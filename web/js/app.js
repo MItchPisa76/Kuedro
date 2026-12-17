@@ -1,7 +1,7 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
 import * as THREE from "../vendor/three.module.min.js";
 import { LEVEL } from "./level-data.js";
-import { Game, ROTATIONS, solve, hintFromSolution, goalsFromUnity, levelFromUnityBlocks } from "./game.js";
+import { Game, ROTATIONS, solve, hintFromSolution, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -391,6 +391,7 @@ const ui = {
   tray: $("tray"), controls: $("controls"), pieceName: $("pieceName"), pieceStatus: $("pieceStatus"),
   jollyForms: $("jollyForms"), jollyPanel: $("jollyPanel"), jollyGrid: $("jollyGrid"),
   progress: $("progress"), solved: $("solved"), toast: $("toast"),
+  solCount: $("solCount"),
   goalBtn: $("goalBtn"), goalName: $("goalName"), goalPanel: $("goalPanel"), goalGrid: $("goalGrid"), solvedInfo: $("solvedInfo"),
 };
 
@@ -452,9 +453,12 @@ const fmt = (n) => n.toLocaleString("it-IT");
 const goalCards = goals.map((gl, i) => {
   const el = document.createElement("div");
   el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
-  el.innerHTML = `<span class="card__info"></span><span class="card__label"></span>`;
+  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__label"></span>`;
   el.querySelector(".card__label").textContent = goalLabel(gl);
-  el.querySelector(".card__info").textContent = gl.solutions ? fmt(gl.solutions) + " soluzioni" : "";
+  if (gl.solutions) {
+    el.querySelector(".card__info b").textContent = fmt(gl.solutions);
+    el.querySelector(".card__info small").textContent = "nel database";
+  }
   onTap(el, () => {
     if (gl === goal) { setGoalPanel(false); return; }
     store.set("kuedro.goal", gl.name);
@@ -474,7 +478,51 @@ ui.goalName.textContent = goalLabel(goal);
 ui.goalBtn.classList.toggle("hidden", goals.length < 2);
 ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
 $("goalClose").addEventListener("click", () => setGoalPanel(false));
-ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)}: una delle ${fmt(goal.solutions)} soluzioni` : "";
+ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
+
+// ------------------------------------------------------------------ solutions still possible
+// Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).
+// Here every solution counts, with any jolly form: the database holds only part of them.
+const COUNT_STEPS = 2500000; // search steps before giving up: then "più di N"
+let counter = null, countId = 0, countTimer = 0, countKey = "";
+function showCount(text, cls = "") {
+  ui.solCount.textContent = text;
+  ui.solCount.className = "chip solcount " + cls;
+}
+function countSolutions() {
+  const k = game.pieces.map((p) => (p.onBoard && p.state === "ok" ? p.formIndex + ":" + p.worldCells().join(";") : "-")).join("|");
+  if (k === countKey) return;
+  countKey = k;
+  clearTimeout(countTimer);
+  if (counter) { counter.terminate(); counter = null; }
+  if (game.solved) { ui.solCount.classList.add("hidden"); return; }
+  showCount("Soluzioni possibili: conto…", "solcount--busy");
+  countTimer = setTimeout(() => {
+    const { rows, ncol } = coverProblem(game);
+    const id = ++countId;
+    const done = (count, complete) => {
+      if (id !== countId) return;
+      if (!complete) showCount(`Soluzioni possibili: più di ${fmt(count)}`);
+      else if (count === 0) showCount("Nessuna soluzione: togli un pezzo", "solcount--none");
+      else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
+    };
+    try {
+      counter = new Worker(new URL("./count-worker.js", import.meta.url), { type: "module" });
+      counter.onmessage = (e) => {
+        const m = e.data;
+        if (m.id !== countId) return;
+        if (m.done) { done(m.count, m.complete); counter?.terminate(); counter = null; }
+        else showCount(`Soluzioni possibili: almeno ${fmt(m.count)}…`, "solcount--busy");
+      };
+      counter.onerror = () => { counter = null; showCount("Soluzioni possibili: -"); };
+      counter.postMessage({ id, rows, ncol, maxNodes: COUNT_STEPS });
+    } catch {
+      // no module workers: count a little on the page instead
+      const r = countCovers(rows, ncol, { maxNodes: 200000 });
+      done(r.count, r.complete);
+    }
+  }, 250);
+}
 
 /** Tap = pointer down and up without moving (so scrolling the tray does not select). */
 function onTap(el, fn) {
@@ -511,6 +559,7 @@ function refresh() {
     ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
   }
   ui.solved.classList.toggle("hidden", !game.solved);
+  countSolutions();
 }
 game.onChange(refresh);
 

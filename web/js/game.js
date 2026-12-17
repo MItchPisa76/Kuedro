@@ -467,3 +467,97 @@ export function goalsFromUnity(goalRows, solutionRows = []) {
     return goal;
   }).sort((a, b) => a.level - b.level);
 }
+
+/**
+ * The exact-cover problem left by the board: one column per free target cell and per free piece,
+ * one row per way a free piece fits. Pieces placed right stay where they are; a free jolly may take
+ * any of its forms. Used to count the solutions still possible.
+ */
+export function coverProblem(game) {
+  const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok");
+  const taken = new Set();
+  for (const p of fixed) for (const c of p.worldCells()) taken.add(key(c));
+  const free = game.pieces.filter((p) => !fixed.includes(p));
+  const cellIndex = new Map();
+  for (const c of game.targetCells) if (!taken.has(key(c))) cellIndex.set(key(c), cellIndex.size);
+  const N = cellIndex.size;
+  const rows = [];
+  free.forEach((p, pi) => {
+    const seen = new Set();
+    const saved = p.cells;
+    const shapes = p.isJolly ? p.forms.map((f) => f.cells) : [p.cells];
+    for (const cells of shapes) {
+      p.setCells(cells);
+      for (let r = 0; r < ROTATIONS.length; r++)
+        for (const pos of game.targetCells) {
+          const ids = [];
+          for (const c of p.worldCells(pos, r)) {
+            const i = cellIndex.get(key(c));
+            if (i === undefined) break;
+            ids.push(i);
+          }
+          if (ids.length !== cells.length) continue;
+          ids.sort((a, b) => a - b);
+          const k = ids.join();
+          if (seen.has(k)) continue;
+          seen.add(k);
+          rows.push([N + pi, ...ids]);
+        }
+    }
+    p.setCells(saved);
+  });
+  return { rows, ncol: N + free.length };
+}
+
+/**
+ * Counts the exact covers of rows (arrays of column ids) with Knuth's dancing links.
+ * Stops after maxNodes search steps: then complete is false and count is only a lower bound.
+ * onProgress(count) is called every progressEvery steps.
+ */
+export function countCovers(rows, ncol, { maxNodes = Infinity, onProgress = null, progressEvery = 200000 } = {}) {
+  if (ncol === 0) return { count: 1, complete: true };
+  const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
+  const L = new Int32Array(n), R = new Int32Array(n), U = new Int32Array(n), D = new Int32Array(n), C = new Int32Array(n);
+  const S = new Int32Array(ncol + 1);
+  for (let i = 0; i <= ncol; i++) { L[i] = i - 1; R[i] = i + 1; U[i] = D[i] = C[i] = i; }
+  L[0] = ncol; R[ncol] = 0;
+  let k = ncol + 1;
+  for (const row of rows) {
+    let first = -1;
+    for (const c0 of row) {
+      const c = c0 + 1;
+      C[k] = c; U[k] = U[c]; D[k] = c; D[U[c]] = k; U[c] = k; S[c]++;
+      if (first < 0) { first = k; L[k] = R[k] = k; }
+      else { L[k] = L[first]; R[k] = first; R[L[first]] = k; L[first] = k; }
+      k++;
+    }
+  }
+  const cover = (c) => {
+    L[R[c]] = L[c]; R[L[c]] = R[c];
+    for (let i = D[c]; i !== c; i = D[i])
+      for (let j = R[i]; j !== i; j = R[j]) { U[D[j]] = U[j]; D[U[j]] = D[j]; S[C[j]]--; }
+  };
+  const uncover = (c) => {
+    for (let i = U[c]; i !== c; i = U[i])
+      for (let j = L[i]; j !== i; j = L[j]) { S[C[j]]++; U[D[j]] = j; D[U[j]] = j; }
+    L[R[c]] = c; R[L[c]] = c;
+  };
+  let count = 0, nodes = 0, stopped = false;
+  const rec = () => {
+    if (R[0] === 0) { count++; return; }
+    if (++nodes > maxNodes) { stopped = true; return; }
+    if (onProgress && nodes % progressEvery === 0) onProgress(count);
+    let best = R[0];
+    for (let j = R[best]; j !== 0; j = R[j]) if (S[j] < S[best]) best = j;
+    if (!S[best]) return;
+    cover(best);
+    for (let r = D[best]; r !== best && !stopped; r = D[r]) {
+      for (let j = R[r]; j !== r; j = R[j]) cover(C[j]);
+      rec();
+      for (let j = L[r]; j !== r; j = L[j]) uncover(C[j]);
+    }
+    uncover(best);
+  };
+  rec();
+  return { count, complete: !stopped };
+}
