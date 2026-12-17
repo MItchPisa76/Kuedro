@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5dc">
+  <title>Kuedro — prototipo three.js</title>
+  <meta name="claude:search" content="Puzzle 3D in cui si riempie un cubo 4×4×4 con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Puzzle 3D"></canvas>
+
+  <div id="ui">
+    <header class="topbar">
+      <div class="brand">KUEDRO</div>
+      <div id="progress" class="chip">0 / 13</div>
+      <div class="grow"></div>
+      <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
+      <button id="clear" class="btn btn--small" title="Togli tutti i pezzi">Svuota</button>
+    </header>
+
+    <div class="cambar">
+      <button id="zoomIn" class="btn btn--round" aria-label="Avvicina">+</button>
+      <button id="zoomOut" class="btn btn--round" aria-label="Allontana">−</button>
+      <button id="viewReset" class="btn btn--round" aria-label="Vista iniziale">⌂</button>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <div id="solved" class="solved hidden">
+      <div class="solved__box">
+        <div class="solved__title">Risolto!</div>
+        <button id="again" class="btn btn--accent">Gioca ancora</button>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <section id="jollyPanel" class="jolly hidden" aria-label="Forme del jolly">
+      <div class="row">
+        <div class="title">Jolly: scegli la forma</div>
+        <div class="grow"></div>
+        <button id="jollyClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="jollyGrid" class="jolly__grid"></div>
+    </section>
+
+    <section class="dock">
+      <div id="controls" class="controls hidden">
+        <div class="row controls__head">
+          <div id="pieceName" class="title">-</div>
+          <div id="pieceStatus" class="chip"></div>
+          <div class="grow"></div>
+          <button id="jollyForms" class="btn btn--jolly hidden">Forma</button>
+          <button id="toTray" class="btn" title="Rimetti nel vassoio (Backspace)">Vassoio</button>
+          <button id="done" class="btn btn--accent" title="Fatto (Esc)">Fatto</button>
+        </div>
+        <div class="pads">
+          <div class="pad">
+            <div class="pad__label">MUOVI</div>
+            <div class="row">
+              <button class="btn key key--small" data-move="away" title="Lontano (PagSu)">Lontano</button>
+              <button class="btn key" data-move="up" aria-label="Su">▲</button>
+              <button class="btn key key--small" data-move="near" title="Vicino (PagGiù)">Vicino</button>
+            </div>
+            <div class="row">
+              <button class="btn key" data-move="left" aria-label="Sinistra">◀</button>
+              <button class="btn key" data-move="down" aria-label="Giù">▼</button>
+              <button class="btn key" data-move="right" aria-label="Destra">▶</button>
+            </div>
+          </div>
+          <div class="pad">
+            <div class="pad__label">RUOTA</div>
+            <div class="row">
+              <button class="btn key key--rot" data-rot="spinL" title="Gira a sinistra (Q)"><span>↺</span><small>gira</small></button>
+              <button class="btn key key--rot" data-rot="tiltUp" title="Inclina su (R)"><span>⤒</span><small>inclina</small></button>
+              <button class="btn key key--rot" data-rot="spinR" title="Gira a destra (E)"><span>↻</span><small>gira</small></button>
+            </div>
+            <div class="row">
+              <button class="btn key key--rot" data-rot="turnL" title="Volta a sinistra (A)"><span>⟲</span><small>volta</small></button>
+              <button class="btn key key--rot" data-rot="tiltDown" title="Inclina giù (F)"><span>⤓</span><small>inclina</small></button>
+              <button class="btn key key--rot" data-rot="turnR" title="Volta a destra (D)"><span>⟳</span><small>volta</small></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tray" class="tray" aria-label="Pezzi"></div>
+    </section>
+  </div>
+
+  <noscript>Serve JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

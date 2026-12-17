@@ -1,0 +1,678 @@
+// Kuedro prototype: three.js rendering + phone UI on top of game.js.
+import * as THREE from "../vendor/three.module.min.js";
+import { LEVEL } from "./level-data.js";
+import { Game, ROTATIONS, solve, levelFromUnityBlocks } from "./game.js";
+
+// The Unity project renders in Gamma colour space with no tone mapping:
+// turn off three.js colour management so colours and lighting are computed the same way.
+THREE.ColorManagement.enabled = false;
+
+/** Look settings, taken from the Unity project (see README for the mapping). */
+const LOOK = {
+  background: [0.96, 0.96, 0.86], // Color.beige, set by MTCSelectionManagerCenter.background
+  cell: 3, // BaseCube is scaled x3 in Mino.AddCube
+  roughness: 1 - 0.589, // Standard shader: smoothness = albedo alpha (1) x _GlossMapScale 0.589
+  metalness: 0, // _Metallic 0
+  normalScale: 1.3, // _BumpScale 1.3, rosewood_veneer1_nor_gl
+  emission: 0.55, // Unity: _EmissionColor = piece colour (1.0). Lower here so the wood and light show.
+  emissionGood: 1.25, // baseMaterialGoodFixed
+  emissionSelected: 1.1, // baseMaterialSelected
+  ambientSky: [0.212, 0.227, 0.259], // RenderSettings ambient (skybox gradient)
+  ambientGround: [0.047, 0.043, 0.035],
+  ambientBoost: 2.2, // Unity's skybox ambient is brighter than the plain gradient colours
+  spotIntensity: 1, // Spot Light on the camera: intensity 1, angle 96, soft shadows
+  spotAngle: 96,
+  selectLight: 0.6, // UpdateSpotLight: point light on the selected piece, range = extents x 3
+  fov: 60,
+};
+
+// ------------------------------------------------------------------ level
+async function loadLevel() {
+  const q = new URLSearchParams(location.search).get("level");
+  if (!q) return LEVEL;
+  try {
+    const res = await fetch(q);
+    const data = await res.json();
+    if (Array.isArray(data)) return levelFromUnityBlocks(data, [4, 4, 4]);
+    return data;
+  } catch (e) {
+    console.warn("Level not loaded, using the built-in one", e);
+    return LEVEL;
+  }
+}
+
+const level = await loadLevel();
+const game = new Game(level);
+const S = LOOK.cell;
+const D = game.dims;
+
+// ------------------------------------------------------------------ renderer
+const canvas = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // gamma workflow, like Unity
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.autoClear = false;
+renderer.setClearColor(new THREE.Color(...LOOK.background), 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(LOOK.fov, 1, 0.3, 1000);
+scene.add(camera);
+
+// Lights
+const hemi = new THREE.HemisphereLight(
+  new THREE.Color(...LOOK.ambientSky), new THREE.Color(...LOOK.ambientGround), Math.PI * LOOK.ambientBoost);
+scene.add(hemi);
+
+// Unity "Spot Light" is a child of the camera. Its range (10) is extended here so it reaches the board.
+const spot = new THREE.SpotLight(0xffffff, Math.PI * LOOK.spotIntensity, 0, THREE.MathUtils.degToRad(LOOK.spotAngle / 2), 0.45, 0);
+spot.position.set(-1.6, 0.8, 0);
+spot.castShadow = true;
+spot.shadow.mapSize.set(1024, 1024);
+spot.shadow.bias = -0.0004;
+spot.shadow.radius = 3;
+camera.add(spot);
+camera.add(spot.target);
+spot.target.position.set(0, 0, -1);
+
+// Highlight on the selected piece (MTCSelectionManagerCenter.UpdateSpotLight).
+const selLight = new THREE.PointLight(0xffffff, 0, 12, 0);
+scene.add(selLight);
+
+// Textures: rosewood_veneer1 (diffuse tinted by the piece colour, normal map)
+const texLoader = new THREE.TextureLoader();
+const diffuse = texLoader.load("textures/rosewood_diff_1k.jpg");
+const normal = texLoader.load("textures/rosewood_nor_1k.jpg");
+for (const t of [diffuse, normal]) {
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+}
+
+// ------------------------------------------------------------------ board
+const boardSize = new THREE.Vector3(D[0] * S, D[1] * S, D[2] * S);
+const cellToWorld = (c, out = new THREE.Vector3()) =>
+  out.set((c[0] - (D[0] - 1) / 2) * S, (c[1] - (D[1] - 1) / 2) * S, (c[2] - (D[2] - 1) / 2) * S);
+
+function buildBoard() {
+  const g = new THREE.Group();
+  const lines = [];
+  const h = boardSize.clone().multiplyScalar(0.5);
+  // floor grid
+  for (let i = 0; i <= D[0]; i++) {
+    const x = -h.x + i * S;
+    lines.push(x, -h.y, -h.z, x, -h.y, h.z);
+  }
+  for (let k = 0; k <= D[2]; k++) {
+    const z = -h.z + k * S;
+    lines.push(-h.x, -h.y, z, h.x, -h.y, z);
+  }
+  const grid = new THREE.BufferGeometry();
+  grid.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
+  g.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.55 })));
+  // box edges
+  const box = new THREE.EdgesGeometry(new THREE.BoxGeometry(boardSize.x, boardSize.y, boardSize.z));
+  g.add(new THREE.LineSegments(box, new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.35 })));
+  // floor that only shows shadows
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(boardSize.x * 3, boardSize.z * 3), new THREE.ShadowMaterial({ opacity: 0.18 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -h.y - 0.02;
+  floor.receiveShadow = true;
+  g.add(floor);
+  return g;
+}
+scene.add(buildBoard());
+
+// ------------------------------------------------------------------ piece meshes
+const FACES = [
+  { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
+  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+  { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },
+  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
+];
+
+/** One geometry per piece with only the outer faces (like the merged Unity cubes). */
+function pieceGeometry(cells, pivot) {
+  const set = new Set(cells.map((c) => c.join()));
+  const pos = [], nor = [], uv = [], idx = [];
+  const half = S / 2;
+  for (const c of cells) {
+    const o = [(c[0] - pivot[0]) * S, (c[1] - pivot[1]) * S, (c[2] - pivot[2]) * S];
+    for (const f of FACES) {
+      if (set.has([c[0] + f.n[0], c[1] + f.n[1], c[2] + f.n[2]].join())) continue;
+      const base = pos.length / 3;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        for (let i = 0; i < 3; i++) pos.push(o[i] + (f.n[i] + a * f.u[i] + b * f.v[i]) * half);
+        nor.push(...f.n);
+        uv.push((a + 1) / 2, (b + 1) / 2);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeTangents?.();
+  g.computeBoundingSphere();
+  return g;
+}
+
+function pieceMaterial(color) {
+  const c = new THREE.Color(color[0], color[1], color[2]);
+  return new THREE.MeshStandardMaterial({
+    color: c,
+    map: diffuse,
+    normalMap: normal,
+    normalScale: new THREE.Vector2(LOOK.normalScale, LOOK.normalScale),
+    roughness: LOOK.roughness,
+    metalness: LOOK.metalness,
+    emissive: c.clone(),
+    emissiveIntensity: LOOK.emission,
+    transparent: true,
+    opacity: 1,
+    // pushes the faces back a little so the selection outline draws cleanly on top
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  });
+}
+
+const rotQuat = ROTATIONS.map((m) => {
+  const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
+  return new THREE.Quaternion().setFromRotationMatrix(mat);
+});
+
+class PieceView {
+  constructor(piece) {
+    this.piece = piece;
+    this.material = pieceMaterial(piece.color);
+    this.edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+    this.group = new THREE.Group();
+    this.mesh = new THREE.Mesh(undefined, this.material);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.userData.view = this;
+    this.edges = new THREE.LineSegments(undefined, this.edgeMat);
+    this.group.add(this.mesh, this.edges);
+    this.group.visible = false;
+    scene.add(this.group);
+    // thumbnail copy (shares geometry and material)
+    this.thumb = new THREE.Group();
+    this.thumbMesh = new THREE.Mesh(undefined, this.material);
+    this.thumb.add(this.thumbMesh);
+    this.rebuild();
+    this.targetPos = new THREE.Vector3();
+    this.targetQuat = new THREE.Quaternion();
+    this.snapNext = true;
+  }
+
+  rebuild() {
+    const p = this.piece;
+    this.mesh.geometry?.dispose();
+    this.edges.geometry?.dispose();
+    const g = pieceGeometry(p.cells, p.pivot);
+    this.mesh.geometry = g;
+    this.thumbMesh.geometry = g;
+    this.edges.geometry = new THREE.EdgesGeometry(g, 1);
+    // centre the thumbnail on the piece's bounding box
+    g.computeBoundingBox();
+    const ctr = g.boundingBox.getCenter(new THREE.Vector3());
+    this.thumbMesh.position.copy(ctr).multiplyScalar(-1);
+    this.thumbRadius = g.boundingBox.getSize(new THREE.Vector3()).length() / 2;
+    if (p.isJolly) {
+      const form = p.forms[p.formIndex];
+      this.material.color.setRGB(...form.color);
+      this.material.emissive.setRGB(...form.color);
+    }
+  }
+
+  update(dt, selected, solved) {
+    const p = this.piece;
+    this.group.visible = p.onBoard;
+    if (!p.onBoard) { this.snapNext = true; return; }
+    cellToWorld(p.pos, this.targetPos);
+    this.targetQuat.copy(rotQuat[p.rot]);
+    if (this.snapNext) {
+      // fly in from the tray side
+      this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, -S * 4, S * 3));
+      this.group.quaternion.copy(this.targetQuat);
+      this.snapNext = false;
+    }
+    const k = 1 - Math.exp(-dt * 14);
+    this.group.position.lerp(this.targetPos, k);
+    this.group.quaternion.slerp(this.targetQuat, k);
+
+    const bad = p.state === "outside" || p.state === "overlap";
+    let em = LOOK.emission;
+    if (selected) em *= LOOK.emissionSelected;
+    if (solved) em *= LOOK.emissionGood + 0.15 * Math.sin(performance.now() / 180);
+    this.material.emissiveIntensity = em;
+    this.material.opacity = bad ? 0.72 : 1;
+    this.material.depthWrite = !bad;
+    this.edgeMat.color.set(bad ? 0xff3b30 : 0xffffff);
+    this.edgeMat.opacity = bad ? 0.95 : selected ? 0.9 : 0;
+    this.edges.visible = this.edgeMat.opacity > 0;
+  }
+}
+
+const views = game.pieces.map((p) => new PieceView(p));
+const viewOf = (p) => views[p.index];
+
+// Jolly forms for the picker: thumbnails only
+const formThumbs = game.jolly
+  ? game.jolly.forms.map((f) => {
+      const g = pieceGeometry(f.cells, f.cells[0]);
+      g.computeBoundingBox();
+      const m = new THREE.Mesh(g, pieceMaterial(f.color));
+      m.position.copy(g.boundingBox.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+      const grp = new THREE.Group();
+      grp.add(m);
+      return { group: grp, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
+    })
+  : [];
+
+// ------------------------------------------------------------------ thumbnails scene
+const thumbScene = new THREE.Scene();
+thumbScene.add(new THREE.HemisphereLight(new THREE.Color(...LOOK.ambientSky), new THREE.Color(...LOOK.ambientGround), Math.PI * LOOK.ambientBoost));
+const thumbKey = new THREE.DirectionalLight(0xffffff, Math.PI * 0.9);
+thumbKey.position.set(-2, 3, 4);
+thumbScene.add(thumbKey);
+const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+const thumbHolder = new THREE.Group();
+thumbScene.add(thumbHolder);
+
+// ------------------------------------------------------------------ camera orbit
+const orbit = { theta: THREE.MathUtils.degToRad(35), phi: THREE.MathUtils.degToRad(28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
+const orbitHome = { theta: orbit.theta, phi: orbit.phi };
+/** Free screen area between the top bar and the dock: the board is framed there. */
+const landscapeMQ = window.matchMedia("(orientation: landscape) and (max-height: 600px)");
+function freeArea() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const top = document.querySelector(".topbar").getBoundingClientRect().bottom;
+  let bottom = Math.min(h, document.querySelector(".dock").getBoundingClientRect().top);
+  let left = 0, right = w;
+  if (landscapeMQ.matches) {
+    // landscape: the controls float on the right, above the tray
+    bottom = Math.min(h, ui.tray.getBoundingClientRect().top);
+    if (!ui.controls.classList.contains("hidden")) right = Math.max(w * 0.4, ui.controls.getBoundingClientRect().left - 8);
+    left = 56; // camera buttons
+  }
+  return { top, bottom: Math.max(top + 120, bottom), left, right };
+}
+/** Camera distance that fits the whole box in a band `bandH` pixels high. */
+function fitDistance(bandH = window.innerHeight, bandW = window.innerWidth) {
+  const r = boardSize.length() / 2;
+  const t = Math.tan(THREE.MathUtils.degToRad(LOOK.fov) / 2);
+  const vband = 2 * Math.atan(t * bandH / window.innerHeight);
+  const hband = 2 * Math.atan(t * camera.aspect * bandW / window.innerWidth);
+  return r / Math.sin(Math.min(vband, hband) / 2) * 1.02;
+}
+const camTarget = new THREE.Vector3(0, 0, 0);
+function updateCamera(dt) {
+  orbit.phi = THREE.MathUtils.clamp(orbit.phi, -1.45, 1.45);
+  orbit.zoom = THREE.MathUtils.clamp(orbit.zoom, 0.4, 2.6);
+  // keep the board centred in the free band (it moves when the controls open)
+  const h = window.innerHeight, w = window.innerWidth;
+  const fa = freeArea();
+  const k = 1 - Math.exp(-dt * 8);
+  orbit.shift += (h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) * k;
+  orbit.shiftX += (w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) * k;
+  orbit.dist += (fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) * k;
+  camera.setViewOffset(w, h, orbit.shiftX, orbit.shift, w, h);
+  const cp = Math.cos(orbit.phi);
+  camera.position.set(
+    camTarget.x + orbit.dist * cp * Math.sin(orbit.theta),
+    camTarget.y + orbit.dist * Math.sin(orbit.phi),
+    camTarget.z + orbit.dist * cp * Math.cos(orbit.theta));
+  camera.lookAt(camTarget);
+}
+
+// ------------------------------------------------------------------ UI refs
+const $ = (id) => document.getElementById(id);
+const ui = {
+  tray: $("tray"), controls: $("controls"), pieceName: $("pieceName"), pieceStatus: $("pieceStatus"),
+  jollyForms: $("jollyForms"), jollyPanel: $("jollyPanel"), jollyGrid: $("jollyGrid"),
+  progress: $("progress"), solved: $("solved"), toast: $("toast"),
+};
+
+let selected = null;
+function select(p) {
+  selected = p;
+  if (p && !p.onBoard) game.placeFromTray(p);
+  if (!p || !p.isJolly) setJollyPanel(false);
+  refresh();
+}
+
+let toastTimer = 0;
+function toast(msg, ms = 2600) {
+  ui.toast.textContent = msg;
+  ui.toast.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ui.toast.classList.add("hidden"), ms);
+}
+
+// cards
+const trayCards = game.pieces.map((p) => {
+  const el = document.createElement("div");
+  el.className = "card" + (p.isJolly ? " card--jolly" : "");
+  el.innerHTML = `<span class="card__badge"></span><span class="card__label"></span>`;
+  el.querySelector(".card__label").textContent = p.isJolly ? "JOLLY" : p.pretty;
+  onTap(el, () => {
+    if (p.isJolly) { select(p); setJollyPanel(true); return; }
+    if (selected === p && p.onBoard) return;
+    select(p);
+  });
+  ui.tray.appendChild(el);
+  return { el, piece: p, badge: el.querySelector(".card__badge") };
+});
+
+const formCards = formThumbs.map((ft, i) => {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `<span class="card__label"></span>`;
+  el.querySelector(".card__label").textContent = game.jolly.forms[i].name;
+  onTap(el, () => {
+    game.setJollyForm(i);
+    viewOf(game.jolly).rebuild();
+    if (!game.jolly.onBoard) game.placeFromTray(game.jolly);
+    select(game.jolly);
+  });
+  ui.jollyGrid.appendChild(el);
+  return { el, index: i };
+});
+
+function setJollyPanel(open) {
+  ui.jollyPanel.classList.toggle("hidden", !open);
+  document.querySelector(".cambar").classList.toggle("hidden", open);
+}
+
+/** Tap = pointer down and up without moving (so scrolling the tray does not select). */
+function onTap(el, fn) {
+  let sx = 0, sy = 0, down = false;
+  el.addEventListener("pointerdown", (e) => { down = true; sx = e.clientX; sy = e.clientY; });
+  el.addEventListener("pointerup", (e) => {
+    if (down && Math.hypot(e.clientX - sx, e.clientY - sy) < 12) fn();
+    down = false;
+  });
+  el.addEventListener("pointercancel", () => (down = false));
+}
+
+const STATE_TEXT = { ok: ["al suo posto", "chip--good"], outside: ["fuori", "chip--bad"], overlap: ["sovrapposto", "chip--bad"], tray: ["nel vassoio", ""] };
+
+function refresh() {
+  if (game.solved && selected) { selected = null; setJollyPanel(false); }
+  const placed = game.placedCount, total = game.pieces.length;
+  ui.progress.textContent = `${placed} / ${total} · ${game.filledCells}/${game.cellCount}`;
+  for (const c of trayCards) {
+    const p = c.piece, s = p.state;
+    c.el.classList.toggle("card--placed", s === "ok");
+    c.el.classList.toggle("card--bad", s === "outside" || s === "overlap");
+    c.el.classList.toggle("card--selected", p === selected);
+    c.badge.textContent = s === "ok" ? "✓" : s === "outside" || s === "overlap" ? "!" : "";
+    if (p.isJolly) c.el.querySelector(".card__label").textContent = "JOLLY " + p.forms[p.formIndex].name;
+  }
+  for (const c of formCards) c.el.classList.toggle("card--selected", game.jolly && game.jolly.formIndex === c.index);
+  ui.controls.classList.toggle("hidden", !selected);
+  if (selected) {
+    ui.pieceName.textContent = selected.isJolly ? "Jolly · " + selected.forms[selected.formIndex].name : "Pezzo " + selected.pretty;
+    const [t, cls] = STATE_TEXT[selected.state];
+    ui.pieceStatus.textContent = t;
+    ui.pieceStatus.className = "chip " + cls;
+    ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
+  }
+  ui.solved.classList.toggle("hidden", !game.solved);
+}
+game.onChange(refresh);
+
+// ------------------------------------------------------------------ moves (screen relative)
+const tmpV = new THREE.Vector3();
+function camAxes() {
+  const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const f = camera.getWorldDirection(new THREE.Vector3());
+  return { r, u, f };
+}
+const dominant = (v, exclude) => {
+  let best = -1, bv = -1;
+  for (let i = 0; i < 3; i++) {
+    if (i === exclude) continue;
+    const a = Math.abs(v.getComponent(i));
+    if (a > bv) { bv = a; best = i; }
+  }
+  return best;
+};
+const unit = (i, v) => { const o = [0, 0, 0]; o[i] = v.getComponent(i) >= 0 ? 1 : -1; return o; };
+
+/** Grid axes closest to the screen's right, up and forward; never the same axis twice. */
+function gridAxes() {
+  const { r, u, f } = camAxes();
+  const ri = dominant(r, -1);
+  const ui2 = dominant(u, ri);
+  const fi = 3 - ri - ui2;
+  return { right: unit(ri, r), up: unit(ui2, u), fwd: unit(fi, f) };
+}
+const neg = (a) => a.map((v) => -v);
+
+function doMove(kind) {
+  if (!selected) return;
+  const a = gridAxes();
+  const map = { left: neg(a.right), right: a.right, up: a.up, down: neg(a.up), away: a.fwd, near: neg(a.fwd) };
+  game.move(selected, map[kind]);
+}
+function doRotate(kind) {
+  if (!selected) return;
+  const a = gridAxes();
+  // Right-handed: +90 around an axis is counter-clockwise seen from its tip.
+  const map = {
+    spinL: neg(a.fwd), spinR: a.fwd, // around the view direction
+    tiltUp: neg(a.right), tiltDown: a.right, // the face toward you goes up / down
+    turnL: neg(a.up), turnR: a.up, // the face toward you goes left / right
+  };
+  game.rotate(selected, map[kind]);
+}
+
+/** Press-and-hold repeat for move keys. */
+function holdRepeat(el, fn) {
+  let t1 = 0, t2 = 0;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); el.classList.remove("pressed"); };
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    el.classList.add("pressed");
+    fn();
+    t1 = setTimeout(() => (t2 = setInterval(fn, 170)), 380);
+  });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, stop);
+}
+document.querySelectorAll("[data-move]").forEach((b) => holdRepeat(b, () => doMove(b.dataset.move)));
+document.querySelectorAll("[data-rot]").forEach((b) => b.addEventListener("click", () => doRotate(b.dataset.rot)));
+
+$("toTray").addEventListener("click", () => { if (selected) { game.toTray(selected); select(null); } });
+$("done").addEventListener("click", () => select(null));
+$("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.classList.contains("hidden")));
+$("jollyClose").addEventListener("click", () => setJollyPanel(false));
+$("clear").addEventListener("click", () => { game.clear(); select(null); });
+$("again").addEventListener("click", () => { game.clear(); select(null); });
+holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
+holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
+$("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
+
+$("hint").addEventListener("click", () => {
+  toast("Cerco una mossa…", 1500);
+  setTimeout(() => {
+    const steps = solve(game);
+    if (!steps) { toast("Con i pezzi messi così non c'è soluzione: prova a toglierne uno."); return; }
+    if (!steps.length) return;
+    const step = steps.find((s) => s.piece === selected) || steps[0];
+    const p = step.piece;
+    if (step.formIndex != null) { game.setJollyForm(step.formIndex); viewOf(p).rebuild(); }
+    p.pos = step.pos; p.rot = step.rot;
+    if (!p.onBoard) viewOf(p).snapNext = true;
+    p.onBoard = true;
+    game.emit();
+    select(p);
+    toast(p.isJolly ? `Jolly come ${p.forms[p.formIndex].name}` : `Pezzo ${p.pretty} sistemato`);
+  }, 30);
+});
+
+// keyboard (desktop)
+window.addEventListener("keydown", (e) => {
+  const k = e.key;
+  const mv = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" }[k];
+  const rt = { q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" }[k.toLowerCase()];
+  if (mv) { doMove(mv); e.preventDefault(); }
+  else if (rt) doRotate(rt);
+  else if (k === "Escape") select(null);
+  else if (k === "Backspace" && selected) { game.toTray(selected); select(null); e.preventDefault(); }
+  else if (k.toLowerCase() === "h") $("hint").click();
+});
+
+// ------------------------------------------------------------------ canvas gestures
+const pointers = new Map();
+let gesture = null; // {type:'tap'|'orbit'|'pinch', ...}
+const raycaster = new THREE.Raycaster();
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) gesture = { type: "tap", sx: e.clientX, sy: e.clientY, t: performance.now() };
+  else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    gesture = { type: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+});
+canvas.addEventListener("pointermove", (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const cur = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, cur);
+  if (!gesture) return;
+  if (gesture.type === "pinch" && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (gesture.d > 0 && d > 0) orbit.zoom *= gesture.d / d;
+    gesture.d = d;
+    return;
+  }
+  if (gesture.type === "tap" && Math.hypot(cur.x - gesture.sx, cur.y - gesture.sy) > 10) gesture.type = "orbit";
+  if (gesture.type === "orbit") {
+    const k = (Math.PI * 1.1) / Math.max(320, window.innerHeight);
+    orbit.theta -= (cur.x - prev.x) * k;
+    orbit.phi += (cur.y - prev.y) * k;
+  }
+});
+const endPointer = (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (gesture && gesture.type === "tap" && pointers.size === 0 && performance.now() - gesture.t < 600) pick(e.clientX, e.clientY);
+  if (pointers.size === 0) gesture = null;
+  else if (gesture && gesture.type === "pinch") gesture = { type: "orbit-wait" };
+};
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); orbit.zoom *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+
+function pick(x, y) {
+  const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const meshes = views.filter((v) => v.piece.onBoard).map((v) => v.mesh);
+  const hit = raycaster.intersectObjects(meshes, false)[0];
+  if (hit) select(hit.object.userData.view.piece);
+  // a tap on empty space keeps the selection (like the Unity phone UI)
+}
+
+// ------------------------------------------------------------------ frame loop
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+{
+  const fa = freeArea();
+  orbit.dist = fitDistance(fa.bottom - fa.top, fa.right - fa.left);
+  orbit.shift = window.innerHeight / 2 - (fa.top + fa.bottom) / 2;
+  orbit.shiftX = window.innerWidth / 2 - (fa.left + fa.right) / 2;
+}
+
+function renderThumb(group, radius, rect, clip, t) {
+  const x = Math.max(rect.left, clip.left), y = Math.max(rect.top, clip.top);
+  const r = Math.min(rect.right, clip.right), b = Math.min(rect.bottom, clip.bottom);
+  if (r - x < 2 || b - y < 2) return;
+  const H = window.innerHeight;
+  // the label sits at the bottom of the card: draw the piece a bit higher
+  const vw = rect.width, vh = rect.height - 14;
+  renderer.setViewport(rect.left, H - rect.top - vh, vw, vh);
+  renderer.setScissor(x, H - b, r - x, b - y);
+  thumbCam.aspect = vw / vh;
+  thumbCam.position.set(0, 0, radius / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov / 2)) * 1.02);
+  thumbCam.lookAt(0, 0, 0);
+  thumbCam.updateProjectionMatrix();
+  thumbHolder.clear();
+  thumbHolder.add(group);
+  thumbHolder.rotation.set(0.45, t * 0.6, 0.15);
+  renderer.clearDepth();
+  renderer.render(thumbScene, thumbCam);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  updateCamera(dt);
+
+  for (const v of views) v.update(dt, v.piece === selected, game.solved);
+  if (selected && selected.onBoard) {
+    const v = viewOf(selected);
+    v.group.getWorldPosition(tmpV);
+    selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
+    selLight.intensity = Math.PI * LOOK.selectLight;
+    selLight.distance = S * 4;
+  } else selLight.intensity = 0;
+
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+  renderer.clear();
+  renderer.render(scene, camera);
+
+  // card thumbnails: drawn into the canvas behind each transparent card
+  renderer.setScissorTest(true);
+  const t = now / 1000;
+  const trayClip = ui.tray.getBoundingClientRect();
+  for (const c of trayCards) {
+    if (c.piece.onBoard) continue;
+    const v = viewOf(c.piece);
+    renderThumb(v.thumb, v.thumbRadius, c.el.getBoundingClientRect(), trayClip, t);
+  }
+  if (!ui.jollyPanel.classList.contains("hidden")) {
+    const clip = ui.jollyGrid.getBoundingClientRect();
+    formCards.forEach((c, i) => renderThumb(formThumbs[i].group, formThumbs[i].radius, c.el.getBoundingClientRect(), clip, t));
+  }
+  renderer.setScissorTest(false);
+  requestAnimationFrame(frame);
+}
+// Keep the game when the page reloads for a new version (claude.ai artifact viewer); no-op elsewhere.
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({
+  pieces: game.pieces.map((p) => ({ b: p.onBoard, pos: p.pos, rot: p.rot, f: p.formIndex })),
+  orbit: { t: orbit.theta, p: orbit.phi, z: orbit.zoom },
+}));
+function restore(d) {
+  if (!d || !Array.isArray(d.pieces) || d.pieces.length !== game.pieces.length) return;
+  d.pieces.forEach((s, i) => {
+    const p = game.pieces[i];
+    if (p.isJolly && Number.isInteger(s.f) && p.forms[s.f]) { p.formIndex = s.f; p.setCells(p.forms[s.f].cells); viewOf(p).rebuild(); }
+    p.onBoard = !!s.b;
+    if (Array.isArray(s.pos)) p.pos = s.pos;
+    if (Number.isInteger(s.rot)) p.rot = s.rot;
+  });
+  if (d.orbit) { orbit.theta = d.orbit.t; orbit.phi = d.orbit.p; orbit.zoom = d.orbit.z; }
+  game.emit();
+}
+if (hot?.ready) hot.ready(restore);
+
+refresh();
+requestAnimationFrame(frame);
