@@ -33,7 +33,7 @@ html, body {
   display: flex; flex-direction: column;
   pointer-events: none;
 }
-#ui button, .tray, .jolly, .controls { pointer-events: auto; }
+#ui button, .tray, .jolly, .goal, .controls { pointer-events: auto; }
 
 .hidden { display: none !important; }
 .row { display: flex; align-items: center; }
@@ -75,9 +75,13 @@ html, body {
 }
 .topbar .btn { pointer-events: auto; }
 .brand {
-  font-weight: 800; letter-spacing: 3px; font-size: 16px;
-  color: #3a3226; text-shadow: none; margin-right: 6px;
+  font: inherit; font-weight: 800; font-size: 15px; color: #3a3226;
+  display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05;
+  background: none; border: 0; padding: 2px 4px; margin-right: 4px; cursor: pointer;
+  position: relative; padding-right: 16px; white-space: nowrap;
 }
+.brand small { font-size: 10px; letter-spacing: 3px; opacity: .7; }
+.brand b { position: absolute; right: 2px; bottom: 2px; font-size: 12px; opacity: .7; }
 .topbar .chip { color: #fff; background: rgba(40, 34, 24, 0.55); }
 
 .cambar { position: absolute; right: 8px; top: 64px; display: flex; flex-direction: column; }
@@ -159,6 +163,19 @@ html, body {
 .jolly__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 42vh; overflow-y: auto; }
 .jolly__grid .card { --card: 74px; background: rgba(255, 255, 255, 0.16); }
 
+/* ---------- target figure picker ---------- */
+.goal {
+  margin: 0 6px 6px 6px; padding: 6px; border-radius: 18px;
+  background: rgba(30, 26, 18, 0.32); border: 2px solid rgba(255, 255, 255, 0.6);
+  max-width: 560px; align-self: center; width: calc(100% - 12px);
+}
+.goal .jolly__grid .card { --card: 96px; }
+.card__info {
+  position: absolute; top: 4px; left: 0; right: 0; text-align: center;
+  font-size: 10px; font-weight: 700; color: #3a3226; text-shadow: 0 1px 0 rgba(255,255,255,.6);
+}
+.solved__info { font-size: 14px; margin: -4px 0 12px; opacity: .9; }
+
 /* ---------- landscape: controls on the right ---------- */
 @media (orientation: landscape) and (max-height: 600px) {
   :root { --card: 84px; }
@@ -167,7 +184,14 @@ html, body {
     margin: 0;
   }
   .key { width: 54px; min-width: 54px; height: 46px; }
-  .jolly { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
+  .jolly, .goal { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
   .jolly__grid { max-height: 52vh; }
   .cambar { top: 52px; left: 8px; right: auto; }
+}
+.goal .card--goal .card__label { font-size: 12px; line-height: 1.15; text-align: center; max-width: 92%; }
+@media (orientation: landscape) and (max-height: 600px) {
+  /* one scrolling row, so the picker stays below the top bar */
+  .goal { width: min(72%, 640px); }
+  .goal .jolly__grid { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
+  .goal .jolly__grid .card { --card: 82px; }
 }

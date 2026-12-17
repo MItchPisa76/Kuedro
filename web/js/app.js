@@ -1,7 +1,7 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
 import * as THREE from "../vendor/three.module.min.js";
 import { LEVEL } from "./level-data.js";
-import { Game, ROTATIONS, solve, levelFromUnityBlocks } from "./game.js";
+import { Game, ROTATIONS, solve, hintFromSolution, goalsFromUnity, levelFromUnityBlocks } from "./game.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -41,8 +41,47 @@ async function loadLevel() {
   }
 }
 
-const level = await loadLevel();
-const game = new Game(level);
+/**
+ * Target figures (the Unity "goals" table with solution counts and one stored solution each).
+ * data/goals.json by default; ?goals=URL loads them from elsewhere, either in that format or as raw
+ * Unity rows (then ?solutions=URL adds the stored solutions). Returns [] if nothing loads.
+ */
+async function loadGoals() {
+  const q = new URLSearchParams(location.search);
+  const get = async (url) => (await fetch(url)).json();
+  try {
+    const data = await get(q.get("goals") || "data/goals.json");
+    if (!Array.isArray(data)) return [];
+    if (data.length && data[0].hashSeeds !== undefined) {
+      const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
+      return goalsFromUnity(data, Array.isArray(sols) ? sols : []);
+    }
+    return data.filter((g) => g && Array.isArray(g.cells) && g.cells.length);
+  } catch (e) {
+    console.warn("Target figures not loaded, using the plain box", e);
+    return [];
+  }
+}
+
+/** Names shown for the Unity goals. */
+const GOAL_NAMES = {
+  Square8x8: "Quadrato 8×8", Triangle: "Triangolo", Cube4x4x4: "Cubo 4×4×4",
+  Pyramid2: "Piramide", Prism3D6x6x2: "Prisma 6×6×2", ThreeCubes: "Tre cubi",
+};
+const goalLabel = (g) => (g ? GOAL_NAMES[g.name] || g.name : "Cubo");
+const DEFAULT_GOAL = "Cube4x4x4";
+
+// localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } },
+};
+
+const [level, goals] = await Promise.all([loadLevel(), loadGoals()]);
+const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+if (goal) store.set("kuedro.goal", goal.name);
+const game = new Game(level, goal);
 const S = LOOK.cell;
 const D = game.dims;
 
@@ -98,23 +137,27 @@ const cellToWorld = (c, out = new THREE.Vector3()) =>
 
 function buildBoard() {
   const g = new THREE.Group();
-  const lines = [];
   const h = boardSize.clone().multiplyScalar(0.5);
-  // floor grid
-  for (let i = 0; i <= D[0]; i++) {
-    const x = -h.x + i * S;
-    lines.push(x, -h.y, -h.z, x, -h.y, h.z);
-  }
-  for (let k = 0; k <= D[2]; k++) {
-    const z = -h.z + k * S;
-    lines.push(-h.x, -h.y, z, h.x, -h.y, z);
+  // floor grid under the figure: one square per column of the target
+  const lines = [];
+  const foot = new Set(game.targetCells.map((c) => c[0] + "," + c[2]));
+  for (const k of foot) {
+    const [x, z] = k.split(",").map(Number);
+    const x0 = -h.x + x * S, z0 = -h.z + z * S;
+    lines.push(x0, -h.y, z0, x0 + S, -h.y, z0, x0 + S, -h.y, z0, x0 + S, -h.y, z0 + S,
+      x0 + S, -h.y, z0 + S, x0, -h.y, z0 + S, x0, -h.y, z0 + S, x0, -h.y, z0);
   }
   const grid = new THREE.BufferGeometry();
   grid.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
   g.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.55 })));
-  // box edges
-  const box = new THREE.EdgesGeometry(new THREE.BoxGeometry(boardSize.x, boardSize.y, boardSize.z));
-  g.add(new THREE.LineSegments(box, new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.35 })));
+  // the target figure: a faint ghost with its outline (Unity: SolutionPrimalCube wires)
+  const ghostGeo = pieceGeometry(game.targetCells, [0, 0, 0]);
+  const ghost = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.07, depthWrite: false }));
+  ghost.position.copy(cellToWorld([0, 0, 0]));
+  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(ghostGeo, 1),
+    new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.4 }));
+  outline.position.copy(ghost.position);
+  g.add(ghost, outline);
   // floor that only shows shadows
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(boardSize.x * 3, boardSize.z * 3), new THREE.ShadowMaterial({ opacity: 0.18 }));
   floor.rotation.x = -Math.PI / 2;
@@ -123,7 +166,6 @@ function buildBoard() {
   g.add(floor);
   return g;
 }
-scene.add(buildBoard());
 
 // ------------------------------------------------------------------ piece meshes
 const FACES = [
@@ -258,6 +300,7 @@ class PieceView {
   }
 }
 
+scene.add(buildBoard());
 const views = game.pieces.map((p) => new PieceView(p));
 const viewOf = (p) => views[p.index];
 
@@ -274,6 +317,17 @@ const formThumbs = game.jolly
     })
   : [];
 
+// Target figures for the picker: thumbnails in a neutral wood colour
+const goalThumbs = goals.map((gl) => {
+  const g = pieceGeometry(gl.cells, [0, 0, 0]);
+  g.computeBoundingBox();
+  const m = new THREE.Mesh(g, pieceMaterial([0.86, 0.7, 0.5]));
+  m.position.copy(g.boundingBox.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+  const grp = new THREE.Group();
+  grp.add(m);
+  return { group: grp, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
+});
+
 // ------------------------------------------------------------------ thumbnails scene
 const thumbScene = new THREE.Scene();
 thumbScene.add(new THREE.HemisphereLight(new THREE.Color(...LOOK.ambientSky), new THREE.Color(...LOOK.ambientGround), Math.PI * LOOK.ambientBoost));
@@ -285,7 +339,8 @@ const thumbHolder = new THREE.Group();
 thumbScene.add(thumbHolder);
 
 // ------------------------------------------------------------------ camera orbit
-const orbit = { theta: THREE.MathUtils.degToRad(35), phi: THREE.MathUtils.degToRad(28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
+const flat = game.dims[1] === 1;
+const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
 const orbitHome = { theta: orbit.theta, phi: orbit.phi };
 /** Free screen area between the top bar and the dock: the board is framed there. */
 const landscapeMQ = window.matchMedia("(orientation: landscape) and (max-height: 600px)");
@@ -336,6 +391,7 @@ const ui = {
   tray: $("tray"), controls: $("controls"), pieceName: $("pieceName"), pieceStatus: $("pieceStatus"),
   jollyForms: $("jollyForms"), jollyPanel: $("jollyPanel"), jollyGrid: $("jollyGrid"),
   progress: $("progress"), solved: $("solved"), toast: $("toast"),
+  goalBtn: $("goalBtn"), goalName: $("goalName"), goalPanel: $("goalPanel"), goalGrid: $("goalGrid"), solvedInfo: $("solvedInfo"),
 };
 
 let selected = null;
@@ -343,6 +399,7 @@ function select(p) {
   selected = p;
   if (p && !p.onBoard) game.placeFromTray(p);
   if (!p || !p.isJolly) setJollyPanel(false);
+  if (p) setGoalPanel(false);
   refresh();
 }
 
@@ -385,9 +442,39 @@ const formCards = formThumbs.map((ft, i) => {
 });
 
 function setJollyPanel(open) {
+  if (open) setGoalPanel(false);
   ui.jollyPanel.classList.toggle("hidden", !open);
+  document.querySelector(".cambar").classList.toggle("hidden", open || !ui.goalPanel.classList.contains("hidden"));
+}
+
+// target figure picker: a new figure reloads the page with ?goal=
+const fmt = (n) => n.toLocaleString("it-IT");
+const goalCards = goals.map((gl, i) => {
+  const el = document.createElement("div");
+  el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
+  el.innerHTML = `<span class="card__info"></span><span class="card__label"></span>`;
+  el.querySelector(".card__label").textContent = goalLabel(gl);
+  el.querySelector(".card__info").textContent = gl.solutions ? fmt(gl.solutions) + " soluzioni" : "";
+  onTap(el, () => {
+    if (gl === goal) { setGoalPanel(false); return; }
+    store.set("kuedro.goal", gl.name);
+    const q = new URLSearchParams(location.search);
+    q.set("goal", gl.name);
+    location.search = q.toString();
+  });
+  ui.goalGrid.appendChild(el);
+  return { el, index: i };
+});
+function setGoalPanel(open) {
+  if (open) { select(null); ui.jollyPanel.classList.add("hidden"); }
+  ui.goalPanel.classList.toggle("hidden", !open);
   document.querySelector(".cambar").classList.toggle("hidden", open);
 }
+ui.goalName.textContent = goalLabel(goal);
+ui.goalBtn.classList.toggle("hidden", goals.length < 2);
+ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
+$("goalClose").addEventListener("click", () => setGoalPanel(false));
+ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)}: una delle ${fmt(goal.solutions)} soluzioni` : "";
 
 /** Tap = pointer down and up without moving (so scrolling the tray does not select). */
 function onTap(el, fn) {
@@ -502,7 +589,8 @@ $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; 
 $("hint").addEventListener("click", () => {
   toast("Cerco una mossa…", 1500);
   setTimeout(() => {
-    const steps = solve(game);
+    // the stored solution first (the database), the solver when the board has gone another way
+    const steps = hintFromSolution(game) || solve(game);
     if (!steps) { toast("Con i pezzi messi così non c'è soluzione: prova a toglierne uno."); return; }
     if (!steps.length) return;
     const step = steps.find((s) => s.piece === selected) || steps[0];
@@ -647,6 +735,10 @@ function frame(now) {
     const v = viewOf(c.piece);
     renderThumb(v.thumb, v.thumbRadius, c.el.getBoundingClientRect(), trayClip, t);
   }
+  if (!ui.goalPanel.classList.contains("hidden")) {
+    const clip = ui.goalGrid.getBoundingClientRect();
+    goalCards.forEach((c, i) => renderThumb(goalThumbs[i].group, goalThumbs[i].radius, c.el.getBoundingClientRect(), clip, t));
+  }
   if (!ui.jollyPanel.classList.contains("hidden")) {
     const clip = ui.jollyGrid.getBoundingClientRect();
     formCards.forEach((c, i) => renderThumb(formThumbs[i].group, formThumbs[i].radius, c.el.getBoundingClientRect(), clip, t));
@@ -657,11 +749,13 @@ function frame(now) {
 // Keep the game when the page reloads for a new version (claude.ai artifact viewer); no-op elsewhere.
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({
+  goal: goal && goal.name,
   pieces: game.pieces.map((p) => ({ b: p.onBoard, pos: p.pos, rot: p.rot, f: p.formIndex })),
   orbit: { t: orbit.theta, p: orbit.phi, z: orbit.zoom },
 }));
 function restore(d) {
   if (!d || !Array.isArray(d.pieces) || d.pieces.length !== game.pieces.length) return;
+  if ((d.goal || null) !== (goal ? goal.name : null)) return;
   d.pieces.forEach((s, i) => {
     const p = game.pieces[i];
     if (p.isJolly && Number.isInteger(s.f) && p.forms[s.f]) { p.formIndex = s.f; p.setCells(p.forms[s.f].cells); viewOf(p).rebuild(); }

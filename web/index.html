@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5dc">
   <title>Kuedro — prototipo three.js</title>
-  <meta name="claude:search" content="Puzzle 3D in cui si riempie un cubo 4×4×4 con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
+  <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
 
   <div id="ui">
     <header class="topbar">
-      <div class="brand">KUEDRO</div>
+      <button id="goalBtn" class="brand" title="Scegli la figura"><small>KUEDRO</small><span id="goalName">Cubo</span><b>▾</b></button>
       <div id="progress" class="chip">0 / 13</div>
       <div class="grow"></div>
       <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
@@ -31,11 +31,21 @@
     <div id="solved" class="solved hidden">
       <div class="solved__box">
         <div class="solved__title">Risolto!</div>
+        <div id="solvedInfo" class="solved__info"></div>
         <button id="again" class="btn btn--accent">Gioca ancora</button>
       </div>
     </div>
 
     <div class="spacer"></div>
+
+    <section id="goalPanel" class="panel goal hidden" aria-label="Figure da comporre">
+      <div class="row">
+        <div class="title">Scegli la figura</div>
+        <div class="grow"></div>
+        <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="goalGrid" class="jolly__grid"></div>
+    </section>
 
     <section id="jollyPanel" class="jolly hidden" aria-label="Forme del jolly">
       <div class="row">
