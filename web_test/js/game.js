@@ -1,0 +1,607 @@
+// Kuedro game logic: grid, pieces, 24 orientations, placement checks.
+// No rendering here, so it can be tested with Node.
+
+/** All 24 proper rotations of the cube, as integer 3x3 matrices (row-major). */
+export const ROTATIONS = (() => {
+  const mul = (a, b) => {
+    const r = new Array(9).fill(0);
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++)
+        for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
+    return r;
+  };
+  const rx = [1, 0, 0, 0, 0, -1, 0, 1, 0];
+  const ry = [0, 0, 1, 0, 1, 0, -1, 0, 0];
+  const rz = [0, -1, 0, 1, 0, 0, 0, 0, 1];
+  const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const seen = new Map([[id.join(), id]]);
+  const queue = [id];
+  while (queue.length) {
+    const m = queue.shift();
+    for (const g of [rx, ry, rz]) {
+      const n = mul(g, m);
+      const k = n.join();
+      if (!seen.has(k)) { seen.set(k, n); queue.push(n); }
+    }
+  }
+  return [...seen.values()];
+})();
+
+const ROT_INDEX = new Map(ROTATIONS.map((m, i) => [m.join(), i]));
+
+export function applyRot(m, c) {
+  return [
+    m[0] * c[0] + m[1] * c[1] + m[2] * c[2],
+    m[3] * c[0] + m[4] * c[1] + m[5] * c[2],
+    m[6] * c[0] + m[7] * c[1] + m[8] * c[2],
+  ];
+}
+
+/** Rotation index after turning by +90 degrees around a unit axis ([1,0,0], [0,-1,0], ...). */
+export function rotateIndex(rotIndex, axis) {
+  const [x, y, z] = axis;
+  const s = x + y + z; // +1 or -1
+  let g;
+  if (x) g = [1, 0, 0, 0, 0, -s, 0, s, 0];
+  else if (y) g = [0, 0, s, 0, 1, 0, -s, 0, 0];
+  else g = [0, -s, 0, s, 0, 0, 0, 0, 1];
+  const m = ROTATIONS[rotIndex];
+  const r = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      for (let k = 0; k < 3; k++) r[i * 3 + j] += g[i * 3 + k] * m[k * 3 + j];
+  return ROT_INDEX.get(r.join());
+}
+
+const key = (c) => c[0] + "," + c[1] + "," + c[2];
+
+/** Shape key that is the same for every rotation and position of a set of cells. */
+export function shapeKey(cells) {
+  let best = null;
+  for (const m of ROTATIONS) {
+    const rc = cells.map((c) => applyRot(m, c));
+    const mn = [0, 1, 2].map((i) => Math.min(...rc.map((c) => c[i])));
+    const k = rc.map((c) => c.map((v, i) => v - mn[i]).join()).sort().join("|");
+    if (best === null || k < best) best = k;
+  }
+  return best;
+}
+
+/** All the cells of a box, for levels without a target figure. */
+export function boxCells(dims) {
+  const cells = [];
+  for (let y = 0; y < dims[1]; y++)
+    for (let z = 0; z < dims[2]; z++)
+      for (let x = 0; x < dims[0]; x++) cells.push([x, y, z]);
+  return cells;
+}
+
+export class Piece {
+  constructor(def, index) {
+    this.index = index;
+    this.name = def.name;
+    this.pretty = def.pretty || def.name;
+    this.id = def.id;
+    this.color = def.color;
+    this.isJolly = !!def.isJolly;
+    this.forms = def.forms || null; // jolly only
+    this.formIndex = 0;
+    this.setCells(def.cells);
+    this.onBoard = false;
+    this.pos = [0, 0, 0];
+    this.rot = 0;
+    this.state = "tray"; // tray | ok | outside | overlap
+  }
+
+  setCells(cells) {
+    this.cells = cells.map((c) => c.slice());
+    // Pivot: the cell closest to the centroid (keeps rotations in place, like Unity's centerCube).
+    const n = this.cells.length;
+    const ctr = [0, 1, 2].map((i) => this.cells.reduce((s, c) => s + c[i], 0) / n);
+    let best = this.cells[0], bd = Infinity;
+    for (const c of this.cells) {
+      const d = (c[0] - ctr[0]) ** 2 + (c[1] - ctr[1]) ** 2 + (c[2] - ctr[2]) ** 2;
+      if (d < bd) { bd = d; best = c; }
+    }
+    this.pivot = best.slice();
+  }
+
+  /** Grid cells occupied with the current (or given) position and rotation. */
+  worldCells(pos = this.pos, rot = this.rot) {
+    const m = ROTATIONS[rot];
+    return this.cells.map((c) => {
+      const r = applyRot(m, [c[0] - this.pivot[0], c[1] - this.pivot[1], c[2] - this.pivot[2]]);
+      return [r[0] + pos[0], r[1] + pos[1], r[2] + pos[2]];
+    });
+  }
+}
+
+export class Game {
+  /**
+   * @param level pieces and jolly forms
+   * @param goal optional target figure {name, cells, solution}; without it the target is the level's box
+   */
+  constructor(level, goal = null) {
+    this.goal = goal;
+    const cells = goal ? goal.cells : boxCells(level.dims);
+    const mn = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+    this.targetCells = cells.map((c) => c.map((v, i) => v - mn[i]));
+    this.dims = [0, 1, 2].map((i) => Math.max(...this.targetCells.map((c) => c[i])) + 1);
+    this.target = new Set(this.targetCells.map(key));
+    this.pieces = level.pieces.map((p, i) => new Piece(p, i));
+    this.jolly = null;
+    if (level.jollyForms && level.jollyForms.length) {
+      const f0 = level.jollyForms[0];
+      this.jolly = new Piece(
+        { name: "Jolly", pretty: "Jolly", id: 13, color: [1, 0.78, 0.25], cells: f0.cells, isJolly: true, forms: level.jollyForms },
+        this.pieces.length,
+      );
+      this.pieces.push(this.jolly);
+    }
+    this.cellCount = this.target.size;
+    this.listeners = new Set();
+  }
+
+  onChange(fn) { this.listeners.add(fn); }
+  emit() { this.evaluate(); for (const fn of this.listeners) fn(this); }
+
+  /** True when the cell is part of the target figure. */
+  inside(c) {
+    return this.target.has(key(c));
+  }
+
+  /** Map of occupied grid cells -> list of pieces, ignoring `except`. */
+  occupancy(except = null) {
+    const occ = new Map();
+    for (const p of this.pieces) {
+      if (!p.onBoard || p === except) continue;
+      for (const c of p.worldCells()) {
+        const k = key(c);
+        if (!occ.has(k)) occ.set(k, []);
+        occ.get(k).push(p);
+      }
+    }
+    return occ;
+  }
+
+  fits(piece, pos, rot, occ) {
+    for (const c of piece.worldCells(pos, rot)) {
+      if (!this.inside(c) || occ.has(key(c))) return false;
+    }
+    return true;
+  }
+
+  /** Updates every piece's state (ok / outside / overlap). */
+  evaluate() {
+    const occ = this.occupancy();
+    for (const p of this.pieces) {
+      if (!p.onBoard) { p.state = "tray"; continue; }
+      let st = "ok";
+      for (const c of p.worldCells()) {
+        if (!this.inside(c)) { st = "outside"; break; }
+        if (occ.get(key(c)).length > 1) st = "overlap";
+      }
+      p.state = st;
+    }
+  }
+
+  get placedCount() { return this.pieces.filter((p) => p.onBoard && p.state === "ok").length; }
+
+  get filledCells() {
+    let n = 0;
+    for (const p of this.pieces) if (p.onBoard && p.state === "ok") n += p.cells.length;
+    return n;
+  }
+
+  get solved() {
+    return this.filledCells === this.cellCount && this.pieces.every((p) => !p.onBoard || p.state === "ok");
+  }
+
+  /** Takes a piece from the tray and puts it on the first free spot (Unity: FINDNEWPLACE). */
+  placeFromTray(piece) {
+    if (piece.onBoard) return;
+    const occ = this.occupancy(piece);
+    const spot = this.findSpot(piece, occ);
+    if (spot) { piece.pos = spot.pos; piece.rot = spot.rot; }
+    else {
+      // No room: park it above the box, the player moves it.
+      piece.rot = 0;
+      piece.pos = [Math.floor(this.dims[0] / 2), this.dims[1] + 1, Math.floor(this.dims[2] / 2)];
+    }
+    piece.onBoard = true;
+    this.emit();
+  }
+
+  findSpot(piece, occ) {
+    // the pivot is one of the piece's cells, so it must land on a target cell
+    for (const pos of this.targetCells)
+      for (let r = 0; r < ROTATIONS.length; r++) {
+        if (this.fits(piece, pos, r, occ)) return { pos: pos.slice(), rot: r };
+      }
+    return null;
+  }
+
+  /** Position and rotation that put the piece exactly on these cells, or null. */
+  placementFor(piece, cells) {
+    const want = cells.map(key).sort().join("|");
+    for (const pos of cells)
+      for (let r = 0; r < ROTATIONS.length; r++) {
+        if (piece.worldCells(pos, r).map(key).sort().join("|") === want) return { pos: pos.slice(), rot: r };
+      }
+    return null;
+  }
+
+  /** Index of the jolly form with the same shape as these cells, or -1. */
+  jollyFormFor(cells) {
+    if (!this.jolly) return -1;
+    const k = shapeKey(cells);
+    return this.jolly.forms.findIndex((f) => shapeKey(f.cells) === k);
+  }
+
+  toTray(piece) {
+    piece.onBoard = false;
+    this.emit();
+  }
+
+  clear() {
+    for (const p of this.pieces) p.onBoard = false;
+    this.emit();
+  }
+
+  /** Moves by one cell; refuses to leave the play area by more than a few cells. */
+  move(piece, axis) {
+    const np = [piece.pos[0] + axis[0], piece.pos[1] + axis[1], piece.pos[2] + axis[2]];
+    const lim = 3;
+    const cells = piece.worldCells(np);
+    for (const c of cells)
+      for (let i = 0; i < 3; i++)
+        if (c[i] < -lim || c[i] >= this.dims[i] + lim) return false;
+    piece.pos = np;
+    this.emit();
+    return true;
+  }
+
+  rotate(piece, axis) {
+    piece.rot = rotateIndex(piece.rot, axis);
+    this.emit();
+    return true;
+  }
+
+  /** Jolly: switch to another form, keeping position and rotation. */
+  setJollyForm(formIndex) {
+    const j = this.jolly;
+    if (!j) return;
+    j.formIndex = formIndex;
+    j.setCells(j.forms[formIndex].cells);
+    this.emit();
+  }
+}
+
+/**
+ * Exact-cover solver (Knuth's Algorithm X). Keeps the pieces already placed correctly,
+ * tries every jolly form if the jolly is not on the board yet.
+ * Returns [{piece, pos, rot, formIndex}] for the missing pieces, or null.
+ */
+export function solve(game, maxNodes = 300000) {
+  const cellIndex = new Map(game.targetCells.map((c, i) => [key(c), i]));
+  const N = cellIndex.size;
+  const idx = (c) => cellIndex.get(key(c));
+  const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok");
+  const taken = new Set();
+  for (const p of fixed) for (const c of p.worldCells()) taken.add(idx(c));
+  const free = game.pieces.filter((p) => !fixed.includes(p));
+
+  const jolly = game.jolly;
+  const formsToTry = jolly && free.includes(jolly) ? jolly.forms.map((_, i) => i) : [jolly ? jolly.formIndex : 0];
+  const savedForm = jolly ? jolly.formIndex : 0;
+
+  try {
+    for (const form of formsToTry) {
+      if (jolly && free.includes(jolly)) jolly.setCells(jolly.forms[form].cells);
+      const rows = [];
+      free.forEach((p, pi) => {
+        const seen = new Set();
+        for (let r = 0; r < ROTATIONS.length; r++) {
+          // the pivot is one of the piece's cells, so only target cells can hold it
+          for (const pos of game.targetCells) {
+            const cells = p.worldCells(pos, r);
+            if (!cells.every((c) => game.inside(c))) continue;
+            const ids = cells.map(idx);
+            if (ids.some((i) => taken.has(i))) continue;
+            const k = ids.slice().sort((a, b) => a - b).join();
+            if (seen.has(k)) continue;
+            seen.add(k);
+            rows.push({ pi, pos: pos.slice(), rot: r, cols: [N + pi, ...ids] });
+          }
+        }
+      });
+      const ncol = N + free.length;
+      const colRows = Array.from({ length: ncol }, () => []);
+      rows.forEach((row, i) => row.cols.forEach((c) => colRows[c].push(i)));
+      const active = new Uint8Array(rows.length).fill(1);
+      const covered = new Uint8Array(ncol);
+      for (const t of taken) covered[t] = 1;
+      const sol = [];
+      let nodes = 0;
+      const rec = () => {
+        if (++nodes > maxNodes) return false;
+        let best = -1, bc = Infinity;
+        for (let c = 0; c < ncol; c++) {
+          if (covered[c]) continue;
+          let n = 0;
+          for (const r of colRows[c]) if (active[r]) n++;
+          if (n < bc) { bc = n; best = c; if (n === 0) return false; }
+        }
+        if (best < 0) return true;
+        for (const r of colRows[best]) {
+          if (!active[r]) continue;
+          const removed = [];
+          for (const c of rows[r].cols) {
+            covered[c] = 1;
+            for (const r2 of colRows[c]) if (active[r2]) { active[r2] = 0; removed.push(r2); }
+          }
+          sol.push(r);
+          if (rec()) return true;
+          sol.pop();
+          for (const c of rows[r].cols) covered[c] = 0;
+          for (const r2 of removed) active[r2] = 1;
+        }
+        return false;
+      };
+      if (rec()) {
+        return sol.map((i) => {
+          const row = rows[i];
+          return { piece: free[row.pi], pos: row.pos, rot: row.rot, formIndex: free[row.pi] === jolly ? form : null };
+        });
+      }
+    }
+    return null;
+  } finally {
+    if (jolly) jolly.setCells(jolly.forms[savedForm].cells);
+  }
+}
+
+/**
+ * Builds a level from the rows of the Unity "blocks" table, the same columns
+ * customize.ImportFromDB reads: [name, index, pretty, v, u, h, map, info].
+ * map is h x u x v of 0/1 (Mino.reloadFromFSDATA: coords = (u, h, v)); info may hold {color:[r,g,b]}.
+ * Unity's z is flipped for three.js. Pieces with index 13 are jolly forms.
+ */
+export function levelFromUnityBlocks(rows, dims) {
+  const pieces = [], jollyForms = [];
+  for (const row of rows) {
+    const [name, index, pretty, v, u, h] = row;
+    const map = typeof row[6] === "string" ? JSON.parse(row[6]) : row[6];
+    let info = row[7];
+    if (typeof info === "string") { try { info = JSON.parse(info); } catch { info = null; } }
+    const cells = [];
+    for (let hh = 0; hh < +h; hh++)
+      for (let uu = 0; uu < +u; uu++)
+        for (let vv = 0; vv < +v; vv++)
+          if (+map[hh][uu][vv] === 1) cells.push([uu, hh, -vv]);
+    const color = info && Array.isArray(info.color)
+      ? info.color.slice(0, 3)
+      : [0.2 + Math.random() * 0.8, 0.2 + Math.random() * 0.8, 0.2 + Math.random() * 0.8];
+    const id = +index;
+    if (id === 13) jollyForms.push({ name, color, cells });
+    else pieces.push({ name, pretty, id, color, cells });
+  }
+  pieces.sort((a, b) => a.id - b.id);
+  return { name: "server", dims, pieces, jollyForms };
+}
+
+/**
+ * Next hint from the stored solution of the target figure (the database), when the pieces already
+ * placed right all agree with it. Returns [{piece, pos, rot, formIndex}] for the missing pieces, or null
+ * when the board has gone a different way (then use solve()).
+ */
+export function hintFromSolution(game) {
+  const sol = game.goal && game.goal.solution;
+  if (!sol) return null;
+  const cellsOf = (p) => sol[p.isJolly ? "J" : p.name];
+  const same = (a, b) => a.map(key).sort().join("|") === b.map(key).sort().join("|");
+  const steps = [];
+  for (const p of game.pieces) {
+    const cells = cellsOf(p);
+    if (!cells) return null;
+    if (p.onBoard && p.state === "ok") {
+      if (!same(p.worldCells(), cells)) return null;
+      continue;
+    }
+    let formIndex = null;
+    if (p.isJolly) {
+      formIndex = game.jollyFormFor(cells);
+      if (formIndex < 0) return null;
+    }
+    steps.push({ piece: p, cells, formIndex });
+  }
+  // turn each missing piece into a position and rotation (the jolly takes the form the solution uses)
+  return steps.map((s) => {
+    const p = s.piece;
+    const saved = p.isJolly ? p.formIndex : null;
+    if (p.isJolly) p.setCells(p.forms[s.formIndex].cells);
+    const at = game.placementFor(p, s.cells);
+    if (p.isJolly) p.setCells(p.forms[saved].cells);
+    return at && { piece: p, pos: at.pos, rot: at.rot, formIndex: s.formIndex };
+  }).filter(Boolean);
+}
+
+/**
+ * Target figures from the Unity database rows, in the format of
+ * "SELECT * FROM goals INNER JOIN counts ON goals.name = counts.goal" (cached in Data/GoalsA.json)
+ * and of the stored solutions (Data/GoalsB.json: hash_X ... hash_J, goal).
+ *
+ * hashSeeds is planes x rows x cols; a number > 0 is the id of a cell of the figure.
+ * Unity puts plane p at height p, row r at depth r (Solution.resetSolution: dimension = (cols, planes, rows)).
+ * Here the figure is turned upside down (plane 0 on top, so the pyramid stands on its base) and z is
+ * flipped for the right-handed space: x = col, y = planes - 1 - plane, z = row. That is a rotation,
+ * not a mirror, so the solutions stay valid.
+ * A solution hash lists the cell ids of a piece, two digits each, "00" for padding.
+ */
+export function goalsFromUnity(goalRows, solutionRows = []) {
+  const byGoal = new Map(solutionRows.map((r) => [r.goal, r]));
+  return goalRows.map((g) => {
+    const seeds = typeof g.hashSeeds === "string" ? JSON.parse(g.hashSeeds.replace(/\s+/g, " ")) : g.hashSeeds;
+    const P = seeds.length;
+    const ids = new Map();
+    seeds.forEach((plane, p) =>
+      plane.forEach((row, r) =>
+        row.forEach((v, c) => { if (+v > 0) ids.set(+v, [c, P - 1 - p, r]); })));
+    const goal = {
+      name: g.name,
+      level: +g.level || 0,
+      solutions: +(g["count(goal)"] ?? g.count ?? 0) || 0,
+      cells: [...ids.values()],
+      solution: null,
+    };
+    const row = byGoal.get(g.name);
+    if (row) {
+      const sol = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (!k.startsWith("hash_") || !v) continue;
+        const cells = String(v).match(/\d\d/g).map(Number).filter((n) => n > 0).map((n) => ids.get(n));
+        if (cells.every(Boolean)) sol[k.slice(5)] = cells;
+      }
+      goal.solution = sol;
+    }
+    return goal;
+  }).sort((a, b) => a.level - b.level);
+}
+
+/**
+ * The exact-cover problem left by the board: one column per free target cell and per free piece,
+ * one row per way a free piece fits. Pieces placed right stay where they are; a free jolly may take
+ * any of its forms. Used to count the solutions still possible.
+ */
+export function coverProblem(game, extra = null) {
+  const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok" && (!extra || p !== extra.piece));
+  const taken = new Set();
+  for (const p of fixed) for (const c of p.worldCells()) taken.add(key(c));
+  // extra: {piece, cells}, a piece taken as already placed on those cells (to test a hint)
+  if (extra) { fixed.push(extra.piece); for (const c of extra.cells) taken.add(key(c)); }
+  const free = game.pieces.filter((p) => !fixed.includes(p));
+  const cellIndex = new Map();
+  for (const c of game.targetCells) if (!taken.has(key(c))) cellIndex.set(key(c), cellIndex.size);
+  const N = cellIndex.size;
+  const rows = [];
+  free.forEach((p, pi) => {
+    const seen = new Set();
+    const saved = p.cells;
+    const shapes = p.isJolly ? p.forms.map((f) => f.cells) : [p.cells];
+    for (const cells of shapes) {
+      p.setCells(cells);
+      for (let r = 0; r < ROTATIONS.length; r++)
+        for (const pos of game.targetCells) {
+          const ids = [];
+          for (const c of p.worldCells(pos, r)) {
+            const i = cellIndex.get(key(c));
+            if (i === undefined) break;
+            ids.push(i);
+          }
+          if (ids.length !== cells.length) continue;
+          ids.sort((a, b) => a - b);
+          const k = ids.join();
+          if (seen.has(k)) continue;
+          seen.add(k);
+          rows.push([N + pi, ...ids]);
+        }
+    }
+    p.setCells(saved);
+  });
+  return { rows, ncol: N + free.length };
+}
+
+/**
+ * Counts the exact covers of rows (arrays of column ids) with Knuth's dancing links.
+ * Stops after maxNodes search steps: then complete is false and count is only a lower bound.
+ * onProgress(count) is called every progressEvery steps.
+ */
+export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000 } = {}) {
+  if (ncol === 0) return { count: 1, complete: true };
+  const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
+  const L = new Int32Array(n), R = new Int32Array(n), U = new Int32Array(n), D = new Int32Array(n), C = new Int32Array(n);
+  const S = new Int32Array(ncol + 1);
+  for (let i = 0; i <= ncol; i++) { L[i] = i - 1; R[i] = i + 1; U[i] = D[i] = C[i] = i; }
+  L[0] = ncol; R[ncol] = 0;
+  let k = ncol + 1;
+  for (const row of rows) {
+    let first = -1;
+    for (const c0 of row) {
+      const c = c0 + 1;
+      C[k] = c; U[k] = U[c]; D[k] = c; D[U[c]] = k; U[c] = k; S[c]++;
+      if (first < 0) { first = k; L[k] = R[k] = k; }
+      else { L[k] = L[first]; R[k] = first; R[L[first]] = k; L[first] = k; }
+      k++;
+    }
+  }
+  const cover = (c) => {
+    L[R[c]] = L[c]; R[L[c]] = R[c];
+    for (let i = D[c]; i !== c; i = D[i])
+      for (let j = R[i]; j !== i; j = R[j]) { U[D[j]] = U[j]; D[U[j]] = D[j]; S[C[j]]--; }
+  };
+  const uncover = (c) => {
+    for (let i = U[c]; i !== c; i = U[i])
+      for (let j = L[i]; j !== i; j = L[j]) { S[C[j]]++; U[D[j]] = j; D[U[j]] = j; }
+    L[R[c]] = c; R[L[c]] = c;
+  };
+  let count = 0, nodes = 0, stopped = false;
+  const rec = () => {
+    if (R[0] === 0) { if (++count >= limit) stopped = true; return; }
+    if (++nodes > maxNodes) { stopped = true; return; }
+    if (onProgress && nodes % progressEvery === 0) onProgress(count);
+    let best = R[0];
+    for (let j = R[best]; j !== 0; j = R[j]) if (S[j] < S[best]) best = j;
+    if (!S[best]) return;
+    cover(best);
+    for (let r = D[best]; r !== best && !stopped; r = D[r]) {
+      for (let j = R[r]; j !== r; j = R[j]) cover(C[j]);
+      rec();
+      for (let j = L[r]; j !== r; j = L[j]) uncover(C[j]);
+    }
+    uncover(best);
+  };
+  rec();
+  return { count, complete: !stopped || count >= limit };
+}
+
+/**
+ * Every way to put one piece in the figure (any jolly form) on cells no other well-placed piece holds.
+ * Each: {formIndex, pos, rot, cells}. The place the stored solution gives comes first, then the forms
+ * the jolly has now, then the others. Whether a place still leads to a solution is checked apart
+ * (coverProblem with extra + countCovers with limit 1).
+ */
+export function hintCandidates(game, piece) {
+  const taken = new Set();
+  for (const p of game.pieces) if (p !== piece && p.onBoard && p.state === "ok") for (const c of p.worldCells()) taken.add(key(c));
+  const target = new Set(game.targetCells.map(key));
+  const forms = piece.isJolly ? piece.forms.map((_, i) => i) : [null];
+  if (piece.isJolly) forms.sort((a, b) => (b === piece.formIndex) - (a === piece.formIndex));
+  const saved = piece.cells;
+  const out = [], seen = new Set();
+  try {
+    for (const formIndex of forms) {
+      if (formIndex !== null) piece.setCells(piece.forms[formIndex].cells);
+      for (let rot = 0; rot < ROTATIONS.length; rot++)
+        for (const pos of game.targetCells) {
+          const cells = piece.worldCells(pos, rot);
+          if (!cells.every((c) => target.has(key(c)) && !taken.has(key(c)))) continue;
+          const k = cells.map(key).sort().join("|");
+          if (seen.has(k)) continue;
+          seen.add(k);
+          out.push({ formIndex, pos: pos.slice(), rot, cells, k });
+        }
+    }
+  } finally {
+    piece.setCells(saved);
+  }
+  const step = (hintFromSolution(game) || []).find((s) => s.piece === piece);
+  if (step) {
+    const saved2 = piece.cells;
+    if (step.formIndex != null) piece.setCells(piece.forms[step.formIndex].cells);
+    const k = piece.worldCells(step.pos, step.rot).map(key).sort().join("|");
+    piece.setCells(saved2);
+    const i = out.findIndex((c) => c.k === k);
+    if (i > 0) out.unshift(...out.splice(i, 1));
+  }
+  return out;
+}

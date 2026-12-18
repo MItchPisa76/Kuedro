@@ -1,0 +1,1274 @@
+// Kuedro prototype: three.js rendering + phone UI on top of game.js.
+import * as THREE from "../vendor/three.module.min.js?v=fba7cbd16a";
+import { LEVEL } from "./level-data.js?v=fba7cbd16a";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=fba7cbd16a";
+import { pieceGeometry as buildGeometry, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=fba7cbd16a";
+
+// The Unity project renders in Gamma colour space with no tone mapping:
+// turn off three.js colour management so colours and lighting are computed the same way.
+THREE.ColorManagement.enabled = false;
+
+/**
+ * Looks. "legno" (default) imitates the real Kuedro set: stained beech, satin finish, rounded edges,
+ * a thin groove between pieces, every piece the same colour. "unity" is the look of the Unity scene
+ * (see README for the mapping). Choose with ?look=unity.
+ */
+const LOOKS = {
+  legno: {
+    background: [0.965, 0.96, 0.945],
+    cell: 3,
+    textures: "beech", // procedural beech grain (material.js)
+    roughness: 0.42, // satin varnish
+    metalness: 0,
+    normalScale: 0.2, // the grain is felt more than seen
+    gap: 0.03, // each face pulled in by 3% of a cell: a groove of 6% between two pieces
+    bevel: 0.14, // rounded edges: 14% of half a cell
+    cavity: 0.32, // inside corners a little darker
+    emission: 0.0,
+    selectBoost: 0.2, // the selected piece glows a little
+    solvedPulse: 0.12,
+    color: [0.88, 0.11, 0.16], // the red of the photos; ?color=rrggbb or the picker change it
+    multicolor: false,
+    ambientSky: [0.82, 0.82, 0.84],
+    ambientGround: [0.46, 0.42, 0.4],
+    ambientBoost: 1,
+    key: 1.9, // directional light from the top right, behind: long soft shadow toward the front left
+    keyDir: [0.55, 0.75, -0.35],
+    spotIntensity: 0.45,
+    spotShadow: false,
+    outline: 0.22,
+    spotAngle: 96,
+    shadow: 0.34,
+    selectLight: 0.25,
+    fov: 60,
+  },
+  unity: {
+    background: [0.96, 0.96, 0.86], // Color.beige, set by MTCSelectionManagerCenter.background
+    cell: 3, // BaseCube is scaled x3 in Mino.AddCube
+    textures: "rosewood", // rosewood_veneer1 diffuse + nor_gl
+    roughness: 1 - 0.589, // Standard shader: smoothness = albedo alpha (1) x _GlossMapScale 0.589
+    metalness: 0, // _Metallic 0
+    normalScale: 1.3, // _BumpScale 1.3
+    gap: 0, bevel: 0, cavity: 0,
+    emission: 0.55, // Unity: _EmissionColor = piece colour (1.0). Lower here so the wood and light show.
+    selectBoost: 0.055, // baseMaterialSelected
+    solvedPulse: 0.2, // baseMaterialGoodFixed
+    color: null,
+    multicolor: true,
+    ambientSky: [0.212, 0.227, 0.259], // RenderSettings ambient (skybox gradient)
+    ambientGround: [0.047, 0.043, 0.035],
+    ambientBoost: 2.2, // Unity's skybox ambient is brighter than the plain gradient colours
+    key: 0,
+    spotIntensity: 1, // Spot Light on the camera: intensity 1, angle 96, soft shadows
+    spotShadow: true,
+    spotAngle: 96,
+    shadow: 0.18,
+    outline: 0.4,
+    selectLight: 0.6, // UpdateSpotLight: point light on the selected piece
+    fov: 60,
+  },
+};
+const LOOK_NAME = new URLSearchParams(location.search).get("look") === "unity" ? "unity" : "legno";
+const LOOK = LOOKS[LOOK_NAME];
+
+// ------------------------------------------------------------------ level
+async function loadLevel() {
+  const q = new URLSearchParams(location.search).get("level");
+  if (!q) return LEVEL;
+  try {
+    const res = await fetch(q);
+    const data = await res.json();
+    if (Array.isArray(data)) return levelFromUnityBlocks(data, [4, 4, 4]);
+    return data;
+  } catch (e) {
+    console.warn("Level not loaded, using the built-in one", e);
+    return LEVEL;
+  }
+}
+
+/**
+ * Target figures (the Unity "goals" table with solution counts and one stored solution each).
+ * data/goals.json by default; ?goals=URL loads them from elsewhere, either in that format or as raw
+ * Unity rows (then ?solutions=URL adds the stored solutions). Returns [] if nothing loads.
+ */
+async function loadGoals() {
+  const q = new URLSearchParams(location.search);
+  const get = async (url) => (await fetch(url)).json();
+  try {
+    const data = await get(q.get("goals") || "data/goals.json?v=fba7cbd16a");
+    if (!Array.isArray(data)) return [];
+    if (data.length && data[0].hashSeeds !== undefined) {
+      const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
+      return goalsFromUnity(data, Array.isArray(sols) ? sols : []);
+    }
+    return data.filter((g) => g && Array.isArray(g.cells) && g.cells.length);
+  } catch (e) {
+    console.warn("Target figures not loaded, using the plain box", e);
+    return [];
+  }
+}
+
+/** Names shown for the Unity goals. */
+const GOAL_NAMES = {
+  Square8x8: "Quadrato 8×8", Triangle: "Triangolo", Cube4x4x4: "Cubo 4×4×4",
+  Pyramid2: "Piramide", Prism3D6x6x2: "Prisma 6×6×2", ThreeCubes: "Tre cubi",
+};
+const goalLabel = (g) => (g ? GOAL_NAMES[g.name] || g.name : "Cubo");
+const DEFAULT_GOAL = "Cube4x4x4";
+
+// localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } },
+};
+
+const [level, goals] = await Promise.all([loadLevel(), loadGoals()]);
+const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+if (goal) store.set("kuedro.goal", goal.name);
+
+// One colour for every piece (like the real set), or each piece its own colour ("multi").
+// ?color=rrggbb or ?color=multi; the last choice from the picker is kept.
+const colorChoice = new URLSearchParams(location.search).get("color") || store.get("kuedro.color." + LOOK_NAME);
+let mono = colorChoice === "multi" ? null : parseColor(colorChoice) || (LOOK.multicolor ? null : LOOK.color);
+const game = new Game(level, goal);
+const S = LOOK.cell;
+const D = game.dims;
+
+// ------------------------------------------------------------------ renderer
+const canvas = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // gamma workflow, like Unity
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.autoClear = false;
+renderer.setClearColor(new THREE.Color(...LOOK.background), 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(LOOK.fov, 1, 0.3, 1000);
+scene.add(camera);
+
+// Lights
+const hemi = new THREE.HemisphereLight(
+  new THREE.Color(...LOOK.ambientSky), new THREE.Color(...LOOK.ambientGround), Math.PI * LOOK.ambientBoost);
+scene.add(hemi);
+
+// Unity "Spot Light" is a child of the camera. Its range (10) is extended here so it reaches the board.
+const spot = new THREE.SpotLight(0xffffff, Math.PI * LOOK.spotIntensity, 0, THREE.MathUtils.degToRad(LOOK.spotAngle / 2), 0.45, 0);
+spot.position.set(-1.6, 0.8, 0);
+spot.castShadow = LOOK.spotShadow;
+spot.shadow.mapSize.set(1024, 1024);
+spot.shadow.bias = -0.0004;
+spot.shadow.radius = 3;
+camera.add(spot);
+camera.add(spot.target);
+spot.target.position.set(0, 0, -1);
+
+// Highlight on the selected piece (MTCSelectionManagerCenter.UpdateSpotLight).
+const selLight = new THREE.PointLight(0xffffff, 0, 12, 0);
+scene.add(selLight);
+
+// Studio key light (legno): follows the camera, so the shadow always falls toward the front left
+const boardRadius = new THREE.Vector3(D[0], D[1], D[2]).length() * S / 2;
+let key = null;
+if (LOOK.key) {
+  key = new THREE.DirectionalLight(0xffffff, Math.PI * LOOK.key);
+  key.position.set(...LOOK.keyDir).setLength(boardRadius * 4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.04;
+  key.shadow.radius = 6;
+  const sc = key.shadow.camera;
+  sc.left = sc.bottom = -boardRadius * 2.6;
+  sc.right = sc.top = boardRadius * 2.6;
+  sc.near = boardRadius;
+  sc.far = boardRadius * 8;
+  camera.add(key);
+  scene.add(key.target); // the centre of the board
+}
+
+// Textures: procedural beech (legno) or rosewood_veneer1 (unity), tinted by the piece colour
+let diffuse, normal;
+if (LOOK.textures === "beech") ({ map: diffuse, normalMap: normal } = beechTextures());
+else {
+  const texLoader = new THREE.TextureLoader();
+  diffuse = texLoader.load("textures/rosewood_diff_1k.jpg");
+  normal = texLoader.load("textures/rosewood_nor_1k.jpg");
+  for (const t of [diffuse, normal]) {
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = 4;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  }
+}
+
+// ------------------------------------------------------------------ board
+const boardSize = new THREE.Vector3(D[0] * S, D[1] * S, D[2] * S);
+const cellToWorld = (c, out = new THREE.Vector3()) =>
+  out.set((c[0] - (D[0] - 1) / 2) * S, (c[1] - (D[1] - 1) / 2) * S, (c[2] - (D[2] - 1) / 2) * S);
+
+function buildBoard() {
+  const g = new THREE.Group();
+  const h = boardSize.clone().multiplyScalar(0.5);
+  // floor grid under the figure: one square per column of the target
+  const lines = [];
+  const foot = new Set(game.targetCells.map((c) => c[0] + "," + c[2]));
+  for (const k of foot) {
+    const [x, z] = k.split(",").map(Number);
+    const x0 = -h.x + x * S, z0 = -h.z + z * S;
+    lines.push(x0, -h.y, z0, x0 + S, -h.y, z0, x0 + S, -h.y, z0, x0 + S, -h.y, z0 + S,
+      x0 + S, -h.y, z0 + S, x0, -h.y, z0 + S, x0, -h.y, z0 + S, x0, -h.y, z0);
+  }
+  const grid = new THREE.BufferGeometry();
+  grid.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
+  g.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.55 })));
+  // the target figure: a faint ghost with its outline (Unity: SolutionPrimalCube wires)
+  const ghostGeo = pieceGeometry(game.targetCells, [0, 0, 0], 0);
+  const ghost = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.07, depthWrite: false }));
+  ghost.position.copy(cellToWorld([0, 0, 0]));
+  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(ghostGeo, 1),
+    new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: LOOK.outline }));
+  outline.position.copy(ghost.position);
+  g.add(ghost, outline);
+  // floor that only shows shadows
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(boardRadius * 12, boardRadius * 12), new THREE.ShadowMaterial({ opacity: LOOK.shadow }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -h.y - 0.02;
+  floor.receiveShadow = true;
+  g.add(floor);
+  return g;
+}
+
+// ------------------------------------------------------------------ piece meshes
+/** Geometry of a piece (material.js); gap = groove between pieces, seed = which part of the grain. */
+const pieceGeometry = (cells, pivot, gap = LOOK.gap * S, seed = 0) => buildGeometry(cells, pivot, S, gap, seed);
+
+function pieceMaterial(color) {
+  return woodMaterial({
+    color, map: diffuse, normalMap: normal, normalScale: LOOK.normalScale,
+    roughness: LOOK.roughness, metalness: LOOK.metalness, emissive: LOOK.emission,
+    bevel: LOOK.bevel, cavity: LOOK.cavity,
+  });
+}
+
+// Kuedro logo engraved in gold on the square piece (like the real set)
+const logoTex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
+logoTex.colorSpace = THREE.NoColorSpace;
+logoTex.anisotropy = 8;
+const logoMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0.86, 0.64, 0.3), map: logoTex, transparent: true, depthWrite: false,
+  metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.86, 0.64, 0.3), emissiveIntensity: 0.12,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+});
+const LOGO_PIECE = "O";
+
+/** Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes. */
+function logoDecals(cells, pivot) {
+  const lo = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])));
+  const ext = hi.map((h, i) => h - lo[i] + 1);
+  const thin = ext.indexOf(1);
+  if (thin < 0 || ext.filter((e) => e === 2).length !== 2) return [];
+  const ctr = [0, 1, 2].map((i) => ((lo[i] + hi[i]) / 2 - pivot[i]) * S);
+  const size = 2 * S * 0.8;
+  return [1, -1].map((sgn) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), logoMat);
+    const n = new THREE.Vector3().setComponent(thin, sgn);
+    m.position.set(...ctr).addScaledVector(n, S / 2 - LOOK.gap * S + 0.004);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    // keep the writing upright when the face is the top or the bottom
+    if (thin === 1) m.rotateZ(sgn > 0 ? Math.PI : 0); // as the default camera sees it
+    return m;
+  });
+}
+
+/** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
+const pieceColor = (p) => mono || (p.isJolly ? p.forms[p.formIndex].color : p.color);
+
+const rotQuat = ROTATIONS.map((m) => {
+  const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
+  return new THREE.Quaternion().setFromRotationMatrix(mat);
+});
+
+class PieceView {
+  constructor(piece) {
+    this.piece = piece;
+    this.material = pieceMaterial(pieceColor(piece));
+    this.edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+    this.group = new THREE.Group();
+    this.mesh = new THREE.Mesh(undefined, this.material);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.userData.view = this;
+    this.edges = new THREE.LineSegments(undefined, this.edgeMat);
+    this.group.add(this.mesh, this.edges);
+    this.group.visible = false;
+    scene.add(this.group);
+    // thumbnail copy (shares geometry and material)
+    this.thumb = new THREE.Group();
+    this.thumbMesh = new THREE.Mesh(undefined, this.material);
+    this.thumb.add(this.thumbMesh);
+    this.rebuild();
+    if (piece.name === LOGO_PIECE && !piece.isJolly) {
+      for (const d of logoDecals(piece.cells, piece.pivot)) this.mesh.add(d);
+      for (const d of logoDecals(piece.cells, piece.pivot)) this.thumbMesh.add(d);
+    }
+    this.targetPos = new THREE.Vector3();
+    this.targetQuat = new THREE.Quaternion();
+    this.snapNext = true;
+  }
+
+  rebuild() {
+    const p = this.piece;
+    this.mesh.geometry?.dispose();
+    this.edges.geometry?.dispose();
+    const g = pieceGeometry(p.cells, p.pivot, undefined, p.index + 1);
+    this.mesh.geometry = g;
+    this.thumbMesh.geometry = g;
+    this.edges.geometry = new THREE.EdgesGeometry(g, 1);
+    // centre the thumbnail on the piece's bounding box
+    g.computeBoundingBox();
+    const ctr = g.boundingBox.getCenter(new THREE.Vector3());
+    this.thumbMesh.position.copy(ctr).multiplyScalar(-1);
+    this.thumbRadius = g.boundingBox.getSize(new THREE.Vector3()).length() / 2;
+    this.setColor(pieceColor(p));
+  }
+
+  setColor(c) {
+    this.material.color.setRGB(...c);
+    this.material.emissive.setRGB(...c);
+  }
+
+  update(dt, selected, solved) {
+    const p = this.piece;
+    this.group.visible = p.onBoard;
+    if (!p.onBoard) { this.snapNext = true; return; }
+    cellToWorld(p.pos, this.targetPos);
+    this.targetQuat.copy(rotQuat[p.rot]);
+    if (this.snapNext) {
+      // fly in from the tray side
+      this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, -S * 4, S * 3));
+      this.group.quaternion.copy(this.targetQuat);
+      this.snapNext = false;
+    }
+    const k = 1 - Math.exp(-dt * 14);
+    this.group.position.lerp(this.targetPos, k);
+    this.group.quaternion.slerp(this.targetQuat, k);
+
+    const bad = p.state === "outside" || p.state === "overlap";
+    let em = LOOK.emission;
+    if (selected) em += LOOK.selectBoost;
+    if (solved) em += LOOK.solvedPulse * (1 + Math.sin(performance.now() / 180));
+    this.material.emissiveIntensity = em;
+    this.material.opacity = bad ? 0.72 : 1;
+    this.material.depthWrite = !bad;
+    this.edgeMat.color.set(bad ? 0xff3b30 : 0xffffff);
+    this.edgeMat.opacity = bad ? 0.95 : selected ? 0.9 : 0;
+    this.edges.visible = this.edgeMat.opacity > 0;
+  }
+}
+
+scene.add(buildBoard());
+const views = game.pieces.map((p) => new PieceView(p));
+const viewOf = (p) => views[p.index];
+
+// Jolly forms for the picker: thumbnails only
+const formThumbs = game.jolly
+  ? game.jolly.forms.map((f) => {
+      const g = pieceGeometry(f.cells, f.cells[0]);
+      g.computeBoundingBox();
+      const m = new THREE.Mesh(g, pieceMaterial(mono || f.color));
+      m.userData.color = f.color;
+      m.position.copy(g.boundingBox.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+      const grp = new THREE.Group();
+      grp.add(m);
+      return { group: grp, mesh: m, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
+    })
+  : [];
+
+// Target figures for the picker: thumbnails in a neutral wood colour
+const goalThumbs = goals.map((gl) => {
+  const g = pieceGeometry(gl.cells, [0, 0, 0], 0);
+  g.computeBoundingBox();
+  const m = new THREE.Mesh(g, pieceMaterial(mono || [0.86, 0.7, 0.5]));
+  m.position.copy(g.boundingBox.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+  const grp = new THREE.Group();
+  grp.add(m);
+  return { group: grp, mesh: m, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
+});
+
+// ------------------------------------------------------------------ thumbnails scene
+const thumbScene = new THREE.Scene();
+thumbScene.add(new THREE.HemisphereLight(new THREE.Color(...LOOK.ambientSky), new THREE.Color(...LOOK.ambientGround), Math.PI * LOOK.ambientBoost));
+const thumbKey = new THREE.DirectionalLight(0xffffff, Math.PI * 0.9);
+thumbKey.position.set(-2, 3, 4);
+thumbScene.add(thumbKey);
+const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+const thumbHolder = new THREE.Group();
+thumbScene.add(thumbHolder);
+
+// ------------------------------------------------------------------ camera orbit
+const flat = game.dims[1] === 1;
+const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
+const orbitHome = { theta: orbit.theta, phi: orbit.phi };
+/** Free screen area between the top bar and the dock: the board is framed there. */
+const landscapeMQ = window.matchMedia("(orientation: landscape) and (max-height: 600px)");
+function freeArea() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const top = document.querySelector(".topbar").getBoundingClientRect().bottom;
+  let bottom = Math.min(h, document.querySelector(".dock").getBoundingClientRect().top);
+  let left = 0, right = w;
+  if (landscapeMQ.matches) {
+    // landscape: the controls float on the right, above the tray
+    bottom = Math.min(h, ui.tray.getBoundingClientRect().top);
+    if (!ui.controls.classList.contains("hidden")) right = Math.max(w * 0.4, ui.controls.getBoundingClientRect().left - 8);
+    left = 56; // camera buttons
+  }
+  return { top, bottom: Math.max(top + 120, bottom), left, right };
+}
+/** Camera distance that fits the whole box in a band `bandH` pixels high. */
+function fitDistance(bandH = window.innerHeight, bandW = window.innerWidth) {
+  const r = boardSize.length() / 2;
+  const t = Math.tan(THREE.MathUtils.degToRad(LOOK.fov) / 2);
+  const vband = 2 * Math.atan(t * bandH / window.innerHeight);
+  const hband = 2 * Math.atan(t * camera.aspect * bandW / window.innerWidth);
+  return r / Math.sin(Math.min(vband, hband) / 2) * 1.02;
+}
+const camTarget = new THREE.Vector3(0, 0, 0);
+function updateCamera(dt) {
+  orbit.phi = THREE.MathUtils.clamp(orbit.phi, -1.45, 1.45);
+  orbit.zoom = THREE.MathUtils.clamp(orbit.zoom, 0.4, 2.6);
+  // keep the board centred in the free band (it moves when the controls open)
+  const h = window.innerHeight, w = window.innerWidth;
+  const fa = freeArea();
+  const k = 1 - Math.exp(-dt * 8);
+  orbit.shift += (h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) * k;
+  orbit.shiftX += (w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) * k;
+  orbit.dist += (fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) * k;
+  camera.setViewOffset(w, h, orbit.shiftX, orbit.shift, w, h);
+  const cp = Math.cos(orbit.phi);
+  camera.position.set(
+    camTarget.x + orbit.dist * cp * Math.sin(orbit.theta),
+    camTarget.y + orbit.dist * Math.sin(orbit.phi),
+    camTarget.z + orbit.dist * cp * Math.cos(orbit.theta));
+  camera.lookAt(camTarget);
+}
+
+// ------------------------------------------------------------------ UI refs
+const $ = (id) => document.getElementById(id);
+const ui = {
+  tray: $("tray"), controls: $("controls"), pieceName: $("pieceName"), pieceStatus: $("pieceStatus"),
+  jollyForms: $("jollyForms"), jollyPanel: $("jollyPanel"), jollyGrid: $("jollyGrid"),
+  progress: $("progress"), solved: $("solved"), toast: $("toast"),
+  solCount: $("solCount"),
+  goalBtn: $("goalBtn"), goalName: $("goalName"), goalPanel: $("goalPanel"), goalGrid: $("goalGrid"), solvedInfo: $("solvedInfo"),
+};
+
+let selected = null;
+let pendingCard = null; // a tray card pressed in gesture mode (it may be dragged to the table)
+function select(p) {
+  selected = p;
+  if (p && !p.onBoard) game.placeFromTray(p);
+  if (!p || !p.isJolly) setJollyPanel(false);
+  if (p) setGoalPanel(false);
+  refresh();
+}
+
+let toastTimer = 0;
+function toast(msg, ms = 2600) {
+  ui.toast.textContent = msg;
+  ui.toast.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ui.toast.classList.add("hidden"), ms);
+}
+
+// cards
+const trayCards = game.pieces.map((p) => {
+  const el = document.createElement("div");
+  el.className = "card" + (p.isJolly ? " card--jolly" : "");
+  el.innerHTML = `<span class="card__badge"></span><span class="card__label"></span>`;
+  el.querySelector(".card__label").textContent = p.isJolly ? "JOLLY" : p.pretty;
+  el.addEventListener("pointerdown", (e) => { if (gestures() && !p.onBoard) pendingCard = { id: e.pointerId, piece: p, y: e.clientY }; });
+  onTap(el, () => {
+    if (p.isJolly) { select(p); setJollyPanel(true); return; }
+    if (selected === p && p.onBoard) return;
+    select(p);
+  });
+  ui.tray.appendChild(el);
+  return { el, piece: p, badge: el.querySelector(".card__badge") };
+});
+
+const formCards = formThumbs.map((ft, i) => {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `<span class="card__label"></span>`;
+  el.querySelector(".card__label").textContent = game.jolly.forms[i].name;
+  onTap(el, () => {
+    game.setJollyForm(i);
+    viewOf(game.jolly).rebuild();
+    if (!game.jolly.onBoard) game.placeFromTray(game.jolly);
+    select(game.jolly);
+  });
+  ui.jollyGrid.appendChild(el);
+  return { el, index: i };
+});
+
+function setJollyPanel(open) {
+  if (open) setGoalPanel(false);
+  ui.jollyPanel.classList.toggle("hidden", !open);
+  document.querySelector(".cambar").classList.toggle("hidden", open || !ui.goalPanel.classList.contains("hidden"));
+}
+
+// target figure picker: a new figure reloads the page with ?goal=
+const fmt = (n) => n.toLocaleString("it-IT");
+const goalCards = goals.map((gl, i) => {
+  const el = document.createElement("div");
+  el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
+  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__label"></span>`;
+  el.querySelector(".card__label").textContent = goalLabel(gl);
+  if (gl.solutions) {
+    el.querySelector(".card__info b").textContent = fmt(gl.solutions);
+    el.querySelector(".card__info small").textContent = "nel database";
+  }
+  onTap(el, () => {
+    if (gl === goal) { setGoalPanel(false); return; }
+    store.set("kuedro.goal", gl.name);
+    const q = new URLSearchParams(location.search);
+    q.set("goal", gl.name);
+    location.search = q.toString();
+  });
+  ui.goalGrid.appendChild(el);
+  return { el, index: i };
+});
+function setGoalPanel(open) {
+  if (open) { select(null); ui.jollyPanel.classList.add("hidden"); }
+  ui.goalPanel.classList.toggle("hidden", !open);
+  document.querySelector(".cambar").classList.toggle("hidden", open);
+}
+ui.goalName.textContent = goalLabel(goal);
+ui.goalBtn.classList.toggle("hidden", goals.length < 2);
+ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
+$("goalClose").addEventListener("click", () => setGoalPanel(false));
+
+// controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
+// ?controls=gesti|bottoni; the last choice is kept; with a mouse the default is gesti.
+const CONTROLS = ["bottoni", "gesti"];
+const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
+let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls")].find((m) => CONTROLS.includes(m)) || (hasMouse ? "gesti" : "bottoni");
+const gestures = () => controlsMode === "gesti";
+function applyControls() {
+  document.body.classList.toggle("gestures", gestures());
+  $("ctlButtons").classList.toggle("btn--on", !gestures());
+  $("ctlGestures").classList.toggle("btn--on", gestures());
+}
+for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
+  $(id).addEventListener("click", () => {
+    controlsMode = m;
+    store.set("kuedro.controls", m);
+    applyControls();
+    toast(gestures() ? "Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare." : "Comandi: bottoni.");
+  });
+applyControls();
+
+// colour of the pieces
+const colorPick = $("colorPick"), colorMulti = $("colorMulti");
+function applyColors() {
+  for (const v of views) v.setColor(pieceColor(v.piece));
+  for (const ft of formThumbs) { const c = mono || ft.mesh.userData.color; ft.mesh.material.color.setRGB(...c); ft.mesh.material.emissive.setRGB(...c); }
+  for (const gt of goalThumbs) { const c = mono || [0.86, 0.7, 0.5]; gt.mesh.material.color.setRGB(...c); gt.mesh.material.emissive.setRGB(...c); }
+  colorPick.value = colorHex(mono || LOOK.color || [0.88, 0.11, 0.16]);
+  colorMulti.classList.toggle("btn--on", !mono);
+}
+colorPick.addEventListener("input", () => {
+  mono = parseColor(colorPick.value);
+  store.set("kuedro.color." + LOOK_NAME, colorPick.value);
+  applyColors();
+});
+colorMulti.addEventListener("click", () => {
+  mono = mono ? null : LOOK.color || parseColor(colorPick.value);
+  store.set("kuedro.color." + LOOK_NAME, mono ? colorHex(mono) : "multi");
+  applyColors();
+});
+applyColors();
+ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
+
+// ------------------------------------------------------------------ solutions still possible
+// Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).
+// Here every solution counts, with any jolly form: the database holds only part of them.
+const COUNT_STEPS = 2500000; // search steps before giving up: then "più di N"
+let counter = null, countId = 0, countTimer = 0, countKey = "";
+function showCount(text, cls = "") {
+  ui.solCount.textContent = text;
+  ui.solCount.className = "chip solcount " + cls;
+}
+function countSolutions() {
+  const k = game.pieces.map((p) => (p.onBoard && p.state === "ok" ? p.formIndex + ":" + p.worldCells().join(";") : "-")).join("|");
+  if (k === countKey) return;
+  countKey = k;
+  clearTimeout(countTimer);
+  if (counter) { counter.terminate(); counter = null; }
+  if (game.solved) { ui.solCount.classList.add("hidden"); return; }
+  showCount("Soluzioni possibili: conto…", "solcount--busy");
+  countTimer = setTimeout(() => {
+    const { rows, ncol } = coverProblem(game);
+    const id = ++countId;
+    const done = (count, complete) => {
+      if (id !== countId) return;
+      if (!complete) showCount(`Soluzioni possibili: più di ${fmt(count)}`);
+      else if (count === 0) showCount("Nessuna soluzione: togli un pezzo", "solcount--none");
+      else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
+    };
+    try {
+      counter = new Worker(new URL("./count-worker.js?v=fba7cbd16a", import.meta.url), { type: "module" });
+      counter.onmessage = (e) => {
+        const m = e.data;
+        if (m.id !== countId) return;
+        if (m.done) { done(m.count, m.complete); counter?.terminate(); counter = null; }
+        else showCount(`Soluzioni possibili: almeno ${fmt(m.count)}…`, "solcount--busy");
+      };
+      counter.onerror = () => { counter = null; showCount("Soluzioni possibili: -"); };
+      counter.postMessage({ id, rows, ncol, maxNodes: COUNT_STEPS });
+    } catch {
+      // no module workers: count a little on the page instead
+      const r = countCovers(rows, ncol, { maxNodes: 200000 });
+      done(r.count, r.complete);
+    }
+  }, 250);
+}
+
+/** Tap = pointer down and up without moving (so scrolling the tray does not select). */
+function onTap(el, fn) {
+  let sx = 0, sy = 0, down = false;
+  el.addEventListener("pointerdown", (e) => { down = true; sx = e.clientX; sy = e.clientY; });
+  el.addEventListener("pointerup", (e) => {
+    if (down && Math.hypot(e.clientX - sx, e.clientY - sy) < 12) fn();
+    down = false;
+  });
+  el.addEventListener("pointercancel", () => (down = false));
+}
+
+const STATE_TEXT = { ok: ["al suo posto", "chip--good"], outside: ["fuori", "chip--bad"], overlap: ["sovrapposto", "chip--bad"], tray: ["nel vassoio", ""] };
+
+function refresh() {
+  if (game.solved && selected) { selected = null; setJollyPanel(false); }
+  const placed = game.placedCount, total = game.pieces.length;
+  ui.progress.textContent = `${placed} / ${total} · ${game.filledCells}/${game.cellCount}`;
+  for (const c of trayCards) {
+    const p = c.piece, s = p.state;
+    c.el.classList.toggle("card--placed", s === "ok");
+    c.el.classList.toggle("card--bad", s === "outside" || s === "overlap");
+    c.el.classList.toggle("card--selected", p === selected);
+    c.badge.textContent = s === "ok" ? "✓" : s === "outside" || s === "overlap" ? "!" : "";
+    if (p.isJolly) c.el.querySelector(".card__label").textContent = "JOLLY " + p.forms[p.formIndex].name;
+  }
+  for (const c of formCards) c.el.classList.toggle("card--selected", game.jolly && game.jolly.formIndex === c.index);
+  ui.controls.classList.toggle("hidden", !selected);
+  if (selected) {
+    ui.pieceName.textContent = selected.isJolly ? "Jolly · " + selected.forms[selected.formIndex].name : "Pezzo " + selected.pretty;
+    const [t, cls] = STATE_TEXT[selected.state];
+    ui.pieceStatus.textContent = t;
+    ui.pieceStatus.className = "chip " + cls;
+    ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
+  }
+  ui.solved.classList.toggle("hidden", !game.solved);
+  countSolutions();
+}
+game.onChange(refresh);
+
+// ------------------------------------------------------------------ moves (screen relative)
+const tmpV = new THREE.Vector3();
+function camAxes() {
+  const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const f = camera.getWorldDirection(new THREE.Vector3());
+  return { r, u, f };
+}
+const dominant = (v, exclude) => {
+  let best = -1, bv = -1;
+  for (let i = 0; i < 3; i++) {
+    if (i === exclude) continue;
+    const a = Math.abs(v.getComponent(i));
+    if (a > bv) { bv = a; best = i; }
+  }
+  return best;
+};
+const unit = (i, v) => { const o = [0, 0, 0]; o[i] = v.getComponent(i) >= 0 ? 1 : -1; return o; };
+
+/** Grid axes closest to the screen's right, up and forward; never the same axis twice. */
+function gridAxes() {
+  const { r, u, f } = camAxes();
+  const ri = dominant(r, -1);
+  const ui2 = dominant(u, ri);
+  const fi = 3 - ri - ui2;
+  return { right: unit(ri, r), up: unit(ui2, u), fwd: unit(fi, f) };
+}
+const neg = (a) => a.map((v) => -v);
+
+function doMove(kind) {
+  if (!selected) return;
+  const a = gridAxes();
+  const map = { left: neg(a.right), right: a.right, up: a.up, down: neg(a.up), away: a.fwd, near: neg(a.fwd) };
+  game.move(selected, map[kind]);
+}
+function doRotate(kind) {
+  if (!selected) return;
+  const a = gridAxes();
+  // Right-handed: +90 around an axis is counter-clockwise seen from its tip.
+  const map = {
+    spinL: neg(a.fwd), spinR: a.fwd, // around the view direction
+    tiltUp: neg(a.right), tiltDown: a.right, // the face toward you goes up / down
+    turnL: neg(a.up), turnR: a.up, // the face toward you goes left / right
+  };
+  game.rotate(selected, map[kind]);
+}
+
+/** Press-and-hold repeat for move keys. */
+function holdRepeat(el, fn) {
+  let t1 = 0, t2 = 0;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); el.classList.remove("pressed"); };
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    el.classList.add("pressed");
+    fn();
+    t1 = setTimeout(() => (t2 = setInterval(fn, 170)), 380);
+  });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, stop);
+}
+document.querySelectorAll("[data-move]").forEach((b) => holdRepeat(b, () => doMove(b.dataset.move)));
+document.querySelectorAll("[data-rot]").forEach((b) => b.addEventListener("click", () => doRotate(b.dataset.rot)));
+
+$("toTray").addEventListener("click", () => { if (selected) { game.toTray(selected); select(null); } });
+$("done").addEventListener("click", () => select(null));
+$("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.classList.contains("hidden")));
+$("jollyClose").addEventListener("click", () => setJollyPanel(false));
+$("clear").addEventListener("click", () => { game.clear(); select(null); });
+$("again").addEventListener("click", () => { game.clear(); select(null); });
+holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
+holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
+$("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
+
+// ------------------------------------------------------------------ hints
+// "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
+// Each tap shows the next place that still leads to a solution; the stored solution's place comes first.
+const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
+const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+const hintGroup = new THREE.Group();
+const hintMesh = new THREE.Mesh(undefined, hintMat), hintEdges = new THREE.LineSegments(undefined, hintEdgeMat);
+hintMesh.renderOrder = hintEdges.renderOrder = 2;
+hintGroup.add(hintMesh, hintEdges);
+hintGroup.visible = false;
+scene.add(hintGroup);
+
+// what the hint depends on: the other pieces well placed (the hinted piece itself may move freely)
+const boardKey = (except) =>
+  game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
+    .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
+let hint = null; // {piece, key, cands, at, shown, busy}
+let hintSeq = 0; // counts the hints shown (the browser test waits on it)
+
+function clearHint() {
+  hint = null;
+  hintGroup.visible = false;
+  markHintCard();
+}
+function markHintCard() {
+  for (const c of trayCards) {
+    const on = !!hint && hintGroup.visible && c.piece === hint.piece && !c.piece.onBoard;
+    c.el.classList.toggle("card--hint", on);
+    if (on) c.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }
+}
+
+function showHint(c) {
+  const p = hint.piece;
+  hintMesh.geometry?.dispose();
+  hintEdges.geometry?.dispose();
+  const saved = p.cells;
+  if (c.formIndex != null) p.setCells(p.forms[c.formIndex].cells);
+  const g = pieceGeometry(p.cells, p.pivot, 0);
+  p.setCells(saved);
+  hintMesh.geometry = g;
+  hintEdges.geometry = new THREE.EdgesGeometry(g, 1);
+  hintMat.color.setRGB(...pieceColor(p)).lerp(new THREE.Color(1, 1, 1), 0.35);
+  cellToWorld(c.pos, hintGroup.position);
+  hintGroup.quaternion.copy(rotQuat[c.rot]);
+  hintGroup.visible = true;
+}
+
+let hintWorker = null, hintId = 0;
+/** Does putting the piece on these cells still leave a solution? true, false, or null (search too long). */
+function placeWorks(piece, cells) {
+  const { rows, ncol } = coverProblem(game, { piece, cells });
+  const id = ++hintId;
+  try {
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=fba7cbd16a", import.meta.url), { type: "module" });
+  } catch {
+    const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
+    return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
+  }
+  return new Promise((resolve) => {
+    hintWorker.onmessage = (e) => {
+      if (e.data.id !== id || !e.data.done) return;
+      resolve(e.data.count > 0 ? true : e.data.complete ? false : null);
+    };
+    hintWorker.onerror = () => { hintWorker = null; resolve(null); };
+    hintWorker.postMessage({ id, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
+  });
+}
+
+/** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
+function hintPiece() {
+  if (selected && !(hint && hint.piece === selected && selected.state === "ok" && hint.doneKey === boardKey(null))) return selected;
+  const steps = hintFromSolution(game);
+  if (steps && steps.length) return steps[0].piece;
+  return game.pieces.find((p) => !(p.onBoard && p.state === "ok")) || null;
+}
+
+const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
+
+async function nextHint() {
+  if (game.solved || (hint && hint.busy)) return;
+  const p = hintPiece();
+  if (!p) return;
+  const key = boardKey(p);
+  if (!hint || hint.piece !== p || hint.key !== key) hint = { piece: p, key, cands: hintCandidates(game, p), at: -1, shown: 0, busy: false };
+  const h = hint;
+  if (!h.cands.length) { toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`); return; }
+  h.busy = true;
+  toast("Cerco una posizione…", 4000);
+  // the next place after the one shown that leads to a solution (once round the list)
+  let found = null;
+  for (let n = 1; n <= h.cands.length && !found; n++) {
+    const i = (h.at + n) % h.cands.length;
+    const ok = await placeWorks(p, h.cands[i].cells);
+    if (hint !== h || boardKey(p) !== h.key) { if (hint === h) clearHint(); return; } // the board changed meanwhile
+    if (ok) found = i;
+  }
+  h.busy = false;
+  if (found === null) { clearHint(); toast(`${pieceLabel(p)}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.`); return; }
+  const lap = found <= h.at;
+  h.at = found;
+  h.shown++;
+  const c = h.cands[found];
+  // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
+  if (p.onBoard && selected !== p) select(p);
+  if (p.isJolly && c.formIndex !== p.formIndex) { game.setJollyForm(c.formIndex); viewOf(p).rebuild(); }
+  showHint(c);
+  hintSeq++;
+  markHintCard();
+  const form = p.isJolly ? ` come ${p.forms[c.formIndex].name}` : "";
+  toast(lap && h.shown > 1 ? `${pieceLabel(p)}${form}: non ci sono altre posizioni, ricomincio` : `${pieceLabel(p)}${form}: posizione ${h.shown}. ${p.onBoard ? "Portalo" : "Prendilo dal vassoio e portalo"} dove vedi la sagoma.`);
+}
+
+// the hint goes away when its piece reaches it or the other pieces change
+game.onChange(() => {
+  if (!hint || hint.busy) return;
+  const p = hint.piece;
+  if (boardKey(p) !== hint.key) { clearHint(); return; }
+  markHintCard();
+  const c = hint.cands[hint.at];
+  if (c && p.onBoard && p.worldCells().map((x) => x.join()).sort().join("|") === c.cells.map((x) => x.join()).sort().join("|")) {
+    hintGroup.visible = false;
+    hint.doneKey = boardKey(null);
+    markHintCard();
+    toast(`${pieceLabel(p)}: giusto!`);
+  }
+});
+
+$("hint").addEventListener("click", () => nextHint());
+
+// for the browser test: put the shown piece where the hint says
+window.kuedroTest = {
+  piece: (name) => { const p = game.pieces.find((q) => q.name === name); return { pos: p.pos.slice(), rot: p.rot, onBoard: p.onBoard, state: p.state }; },
+  /** Where a piece's middle is on the screen (pixels). */
+  screen: (name) => screenOf(game.pieces.find((q) => q.name === name)),
+  /** The grid axes the view gives: right, up and away. */
+  viewAxes: () => gridAxes(),
+  controls: () => controlsMode,
+  zone: (name, x, y) => grabZone(game.pieces.find((q) => q.name === name), x, y),
+  /** The piece under (x, y), by name. */
+  at: (x, y) => { const h = hitPiece(x, y); return h ? h.object.userData.view.piece.name : null; },
+  /** The 24 rotation matrices, to tell how far a piece turned. */
+  rotations: () => ROTATIONS,
+  hint: () => hint && hintGroup.visible && {
+    seq: hintSeq, piece: hint.piece.name, ...hint.cands[hint.at],
+    there: hint.piece.onBoard && hint.piece.worldCells().map(String).sort().join("|") === hint.cands[hint.at].k,
+  },
+  placeHint: () => {
+    if (!hint || !hintGroup.visible) return false;
+    const p = hint.piece, c = hint.cands[hint.at];
+    p.pos = c.pos.slice(); p.rot = c.rot; p.onBoard = true;
+    game.emit();
+    return true;
+  },
+};
+
+// keyboard (desktop)
+window.addEventListener("keydown", (e) => {
+  const k = e.key;
+  const mv = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" }[k];
+  const rt = { q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" }[k.toLowerCase()];
+  if (mv) { doMove(mv); e.preventDefault(); }
+  else if (rt) doRotate(rt);
+  else if (k === "Escape") select(null);
+  else if (k === "Backspace" && selected) { game.toTray(selected); select(null); e.preventDefault(); }
+  else if (k.toLowerCase() === "h") $("hint").click();
+});
+
+// ------------------------------------------------------------------ canvas gestures
+const pointers = new Map();
+let gesture = null; // {type:'tap'|'orbit'|'pinch', ...}
+const raycaster = new THREE.Raycaster();
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size > 1) endDrag();
+  if (pointers.size === 1 && gestures() && startGesture(e)) { gesture = null; return; }
+  if (pointers.size === 1) gesture = { type: "tap", sx: e.clientX, sy: e.clientY, t: performance.now() };
+  else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    gesture = { type: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), acc: 0 };
+  }
+});
+canvas.addEventListener("pointermove", (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const cur = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, cur);
+  if (!gesture || drag) return;
+  if (gesture.type === "pinch" && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (gesture.d > 0 && d > 0) orbit.zoom *= gesture.d / d;
+    gesture.d = d;
+    // "Gesti": two fingers twisting turn the selected piece around the view axis
+    if (gestures() && selected && selected.onBoard) turnBy(gesture, Math.atan2(b.y - a.y, b.x - a.x));
+    return;
+  }
+  if (gesture.type === "tap" && Math.hypot(cur.x - gesture.sx, cur.y - gesture.sy) > 10) gesture.type = "orbit";
+  if (gesture.type === "orbit") {
+    const k = (Math.PI * 1.1) / Math.max(320, window.innerHeight);
+    orbit.theta -= (cur.x - prev.x) * k;
+    orbit.phi += (cur.y - prev.y) * k;
+  }
+});
+const endPointer = (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (gesture && gesture.type === "tap" && pointers.size === 0 && performance.now() - gesture.t < 600) pick(e.clientX, e.clientY);
+  if (pointers.size === 0) gesture = null;
+  else if (gesture && gesture.type === "pinch") gesture = { type: "orbit-wait" };
+};
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); orbit.zoom *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+
+function hitPiece(x, y) {
+  const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const meshes = views.filter((v) => v.piece.onBoard).map((v) => v.mesh);
+  return raycaster.intersectObjects(meshes, false)[0] || null;
+}
+function pick(x, y) {
+  const hit = hitPiece(x, y);
+  if (hit) select(hit.object.userData.view.piece);
+  // a tap on empty space keeps the selection (like the Unity phone UI)
+}
+
+// ------------------------------------------------------------------ mouse gestures ("Gesti")
+// Moves follow the view, like the buttons: a drag slides the piece on the grid plane that faces the camera
+// most (screen right/left and up/down go to the grid axes closest to them); Shift + drag moves it along
+// the third axis (away / near). Rotations: a circle drawn with the right button around the piece turns
+// it a quarter turn per quarter circle, around the grid axis closest to the view direction (two fingers
+// twisting do the same on a touch screen). Double click: a quarter turn clockwise (Shift: the other way).
+// A card dragged up out of the tray puts its piece under the pointer.
+const TURN_AT = Math.PI / 3; // a circle this far round gives a quarter turn
+let drag = null; // {id, piece, kind: "move"|"rot", x0, y0, start, axes, steps, depth | cx, cy, ang, acc}
+/** Screen pixels of one cell along a grid axis, from where the piece is. */
+function screenStep(piece, axis) {
+  const a = cellToWorld(piece.pos).project(camera), b = cellToWorld(piece.pos.map((v, i) => v + axis[i])).project(camera);
+  return { x: ((b.x - a.x) / 2) * window.innerWidth, y: (-(b.y - a.y) / 2) * window.innerHeight };
+}
+/**
+ * Starts a move from the pointer at (x, y). The drag is read in screen space: its pixels are split along
+ * the screen directions of the two grid axes closest to screen right and up (depth: along the third
+ * axis, driven by up/down), so a straight drag stays on one axis whatever the perspective.
+ */
+function beginMove(id, piece, x, y, depth) {
+  const g = gridAxes();
+  const axes = depth ? [g.fwd] : [g.right, g.up];
+  drag = { id, piece, kind: "move", depth, x0: x, y0: y, start: piece.pos.slice(), axes, steps: axes.map((a) => screenStep(piece, a)) };
+  if (depth) drag.depthPx = Math.max(24, Math.hypot(...Object.values(screenStep(piece, g.right))));
+  document.body.classList.add("dragging");
+}
+/** Where a piece's middle is on the screen (pixels). */
+function screenOf(piece) {
+  const v = viewOf(piece);
+  v.mesh.geometry.computeBoundingBox();
+  const w = v.mesh.localToWorld(v.mesh.geometry.boundingBox.getCenter(new THREE.Vector3())).project(camera);
+  return { x: ((w.x + 1) / 2) * window.innerWidth, y: ((1 - w.y) / 2) * window.innerHeight };
+}
+// a ring around the piece while it is being turned
+const ring = document.createElement("div");
+ring.className = "turnring hidden";
+document.body.appendChild(ring);
+function showRing(x, y, r) {
+  ring.style.left = x - r + "px"; ring.style.top = y - r + "px";
+  ring.style.width = ring.style.height = 2 * r + "px";
+  ring.classList.remove("hidden");
+}
+/** Adds the angle the pointer went round the centre; a quarter turn when it is far enough. */
+function turnBy(t, ang) {
+  let d = ang - t.ang;
+  if (d > Math.PI) d -= 2 * Math.PI;
+  if (d < -Math.PI) d += 2 * Math.PI;
+  t.ang = ang;
+  t.acc += d;
+  if (Math.abs(t.acc) >= TURN_AT) {
+    // screen y goes down, so a positive angle is clockwise for the player
+    doRotate(t.acc > 0 ? "spinR" : "spinL");
+    t.acc -= Math.sign(t.acc) * (Math.PI / 2);
+  }
+}
+function startGesture(e) {
+  const hit = hitPiece(e.clientX, e.clientY);
+  if (e.button === 2) {
+    if (hit) select(hit.object.userData.view.piece);
+    if (!selected || !selected.onBoard) return false;
+    const c = screenOf(selected);
+    drag = { id: e.pointerId, piece: selected, kind: "rot", cx: c.x, cy: c.y, ang: Math.atan2(e.clientY - c.y, e.clientX - c.x), acc: 0 };
+    showRing(c.x, c.y, Math.max(40, Math.hypot(e.clientX - c.x, e.clientY - c.y)));
+    return true;
+  }
+  if (e.button !== 0 || !hit) return false;
+  const piece = hit.object.userData.view.piece;
+  if (selected !== piece) select(piece);
+  const z = grabZone(piece, e.clientX, e.clientY);
+  if (z.edge && !e.shiftKey) {
+    // taken by the edge: the drag turns it, one quarter turn per drag
+    drag = { id: e.pointerId, piece, kind: "edge", cx: z.c.x, cy: z.c.y, x0: e.clientX, y0: e.clientY, done: false };
+    showRing(z.c.x, z.c.y, z.r);
+    return true;
+  }
+  beginMove(e.pointerId, piece, e.clientX, e.clientY, e.shiftKey);
+  return true;
+}
+
+// Middle or edge: a piece taken near its middle moves, taken by its edge it turns.
+const MIDDLE = 0.45; // share of the piece's screen radius that counts as the middle
+const EDGE_PX = 26; // drag this far from the edge to turn
+/** The piece's middle and radius on the screen, and whether (x, y) is on its edge. */
+function grabZone(piece, x, y) {
+  const c = screenOf(piece);
+  const v = viewOf(piece);
+  const bb = v.mesh.geometry.boundingBox || (v.mesh.geometry.computeBoundingBox(), v.mesh.geometry.boundingBox);
+  let r = 0;
+  for (let i = 0; i < 8; i++) {
+    const w = v.mesh.localToWorld(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z)).project(camera);
+    r = Math.max(r, Math.hypot(((w.x + 1) / 2) * window.innerWidth - c.x, ((1 - w.y) / 2) * window.innerHeight - c.y));
+  }
+  r = Math.max(r, 30);
+  return { c, r, edge: Math.hypot(x - c.x, y - c.y) > MIDDLE * r };
+}
+/**
+ * One quarter turn from a drag that started on the edge, like rolling a ball: along the edge (round the
+ * middle) the piece turns around the view axis, in the turning direction; across it (toward or away from
+ * the middle) the piece rolls over in the drag direction (sideways: volta, up/down: inclina).
+ */
+function edgeTurn(d) {
+  const dx = d.x1 - d.x0, dy = d.y1 - d.y0, len = Math.hypot(dx, dy);
+  let rx = d.x0 - d.cx, ry = d.y0 - d.cy;
+  const rl = Math.hypot(rx, ry) || 1;
+  rx /= rl; ry /= rl;
+  const along = (rx * dy - ry * dx) / len; // > 0: clockwise round the middle (screen y goes down)
+  const across = (rx * dx + ry * dy) / len;
+  if (Math.abs(along) > Math.abs(across)) return along > 0 ? "spinR" : "spinL";
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "turnR" : "turnL";
+  return dy < 0 ? "tiltUp" : "tiltDown";
+}
+// the cursor tells which: move in the middle, turn on the edge
+canvas.addEventListener("pointermove", (e) => {
+  if (!gestures() || drag || e.buttons) return;
+  const hit = hitPiece(e.clientX, e.clientY);
+  const zone = hit ? (grabZone(hit.object.userData.view.piece, e.clientX, e.clientY).edge ? "edge" : "middle") : "";
+  canvas.dataset.zone = zone;
+});
+/** Steps the piece cell by cell toward the target, so the box limits of game.move still hold. */
+function stepTo(piece, target, axes) {
+  for (const i of axes)
+    while (piece.pos[i] !== target[i]) {
+      const d = [0, 0, 0];
+      d[i] = Math.sign(target[i] - piece.pos[i]);
+      if (!game.move(piece, d)) break;
+    }
+}
+window.addEventListener("pointermove", (e) => {
+  if (pendingCard && e.pointerId === pendingCard.id && !drag) {
+    // a card pulled up out of the tray: its piece comes under the pointer
+    if (pendingCard.y - e.clientY > 30) {
+      const p = pendingCard.piece;
+      pendingCard = null;
+      select(p);
+      // the piece comes under the pointer: start the drag from where it is on the screen
+      const c = screenOf(p);
+      beginMove(e.pointerId, p, c.x, c.y, false);
+      dragTo(e.clientX, e.clientY);
+    }
+    return;
+  }
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.kind === "move") {
+    // Shift pressed or released mid-drag: start again from where the piece is
+    if (e.shiftKey !== drag.depth) beginMove(drag.id, drag.piece, e.clientX, e.clientY, e.shiftKey);
+    dragTo(e.clientX, e.clientY);
+  } else if (drag.kind === "edge") {
+    if (drag.done || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < EDGE_PX) return;
+    drag.done = true; // always one quarter turn per drag
+    doRotate(edgeTurn({ ...drag, x1: e.clientX, y1: e.clientY }));
+  } else {
+    const dx = e.clientX - drag.cx, dy = e.clientY - drag.cy;
+    if (Math.hypot(dx, dy) < 14) return; // too near the middle to tell the direction
+    showRing(drag.cx, drag.cy, Math.max(40, Math.hypot(dx, dy)));
+    turnBy(drag, Math.atan2(dy, dx));
+  }
+});
+function dragTo(x, y) {
+  const dx = x - drag.x0, dy = y - drag.y0;
+  let k;
+  if (drag.depth) k = [-dy / drag.depthPx]; // up on the screen: away
+  else {
+    // pixels = a * step(right) + b * step(up): solve for the cells a, b
+    const [r, u] = drag.steps;
+    const det = r.x * u.y - r.y * u.x;
+    if (Math.abs(det) < 1e-3) return;
+    k = [(dx * u.y - dy * u.x) / det, (r.x * dy - r.y * dx) / det];
+  }
+  // a cell changes only when the pointer is well into the next one
+  const target = drag.piece.pos.slice();
+  drag.axes.forEach((axis, j) => {
+    const i = axis.findIndex((v) => v !== 0);
+    const want = drag.start[i] + axis[i] * k[j];
+    if (Math.abs(want - target[i]) > 0.7) target[i] = Math.round(want);
+  });
+  stepTo(drag.piece, target, drag.axes.map((a) => a.findIndex((v) => v !== 0)));
+}
+function endDrag() {
+  drag = null;
+  ring.classList.add("hidden");
+  pendingCard = null;
+  document.body.classList.remove("dragging");
+}
+window.addEventListener("pointerup", (e) => { if ((drag && e.pointerId === drag.id) || (pendingCard && e.pointerId === pendingCard.id)) endDrag(); });
+window.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("contextmenu", (e) => { if (gestures()) e.preventDefault(); });
+canvas.addEventListener("dblclick", (e) => {
+  if (!gestures()) return;
+  const hit = hitPiece(e.clientX, e.clientY);
+  if (hit) { if (selected !== hit.object.userData.view.piece) select(hit.object.userData.view.piece); doRotate(e.shiftKey ? "spinL" : "spinR"); }
+});
+
+// ------------------------------------------------------------------ frame loop
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+{
+  const fa = freeArea();
+  orbit.dist = fitDistance(fa.bottom - fa.top, fa.right - fa.left);
+  orbit.shift = window.innerHeight / 2 - (fa.top + fa.bottom) / 2;
+  orbit.shiftX = window.innerWidth / 2 - (fa.left + fa.right) / 2;
+}
+
+function renderThumb(group, radius, rect, clip, t) {
+  const x = Math.max(rect.left, clip.left), y = Math.max(rect.top, clip.top);
+  const r = Math.min(rect.right, clip.right), b = Math.min(rect.bottom, clip.bottom);
+  if (r - x < 2 || b - y < 2) return;
+  const H = window.innerHeight;
+  // the label sits at the bottom of the card: draw the piece a bit higher
+  const vw = rect.width, vh = rect.height - 14;
+  renderer.setViewport(rect.left, H - rect.top - vh, vw, vh);
+  renderer.setScissor(x, H - b, r - x, b - y);
+  thumbCam.aspect = vw / vh;
+  thumbCam.position.set(0, 0, radius / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov / 2)) * 1.02);
+  thumbCam.lookAt(0, 0, 0);
+  thumbCam.updateProjectionMatrix();
+  thumbHolder.clear();
+  thumbHolder.add(group);
+  thumbHolder.rotation.set(0.45, t * 0.6, 0.15);
+  renderer.clearDepth();
+  renderer.render(thumbScene, thumbCam);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  updateCamera(dt);
+
+  for (const v of views) v.update(dt, v.piece === selected, game.solved);
+  if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
+  if (selected && selected.onBoard) {
+    const v = viewOf(selected);
+    v.group.getWorldPosition(tmpV);
+    selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
+    selLight.intensity = Math.PI * LOOK.selectLight;
+    selLight.distance = S * 4;
+  } else selLight.intensity = 0;
+
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+  renderer.clear();
+  renderer.render(scene, camera);
+
+  // card thumbnails: drawn into the canvas behind each transparent card
+  renderer.setScissorTest(true);
+  const t = now / 1000;
+  const trayClip = ui.tray.getBoundingClientRect();
+  for (const c of trayCards) {
+    if (c.piece.onBoard) continue;
+    const v = viewOf(c.piece);
+    renderThumb(v.thumb, v.thumbRadius, c.el.getBoundingClientRect(), trayClip, t);
+  }
+  if (!ui.goalPanel.classList.contains("hidden")) {
+    const clip = ui.goalGrid.getBoundingClientRect();
+    goalCards.forEach((c, i) => renderThumb(goalThumbs[i].group, goalThumbs[i].radius, c.el.getBoundingClientRect(), clip, t));
+  }
+  if (!ui.jollyPanel.classList.contains("hidden")) {
+    const clip = ui.jollyGrid.getBoundingClientRect();
+    formCards.forEach((c, i) => renderThumb(formThumbs[i].group, formThumbs[i].radius, c.el.getBoundingClientRect(), clip, t));
+  }
+  renderer.setScissorTest(false);
+  requestAnimationFrame(frame);
+}
+// Keep the game when the page reloads for a new version (claude.ai artifact viewer); no-op elsewhere.
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({
+  goal: goal && goal.name,
+  pieces: game.pieces.map((p) => ({ b: p.onBoard, pos: p.pos, rot: p.rot, f: p.formIndex })),
+  orbit: { t: orbit.theta, p: orbit.phi, z: orbit.zoom },
+}));
+function restore(d) {
+  if (!d || !Array.isArray(d.pieces) || d.pieces.length !== game.pieces.length) return;
+  if ((d.goal || null) !== (goal ? goal.name : null)) return;
+  d.pieces.forEach((s, i) => {
+    const p = game.pieces[i];
+    if (p.isJolly && Number.isInteger(s.f) && p.forms[s.f]) { p.formIndex = s.f; p.setCells(p.forms[s.f].cells); viewOf(p).rebuild(); }
+    p.onBoard = !!s.b;
+    if (Array.isArray(s.pos)) p.pos = s.pos;
+    if (Number.isInteger(s.rot)) p.rot = s.rot;
+  });
+  if (d.orbit) { orbit.theta = d.orbit.t; orbit.phi = d.orbit.p; orbit.zoom = d.orbit.z; }
+  game.emit();
+}
+if (hot?.ready) hot.ready(restore);
+
+refresh();
+// opened without a figure in the address: start from the figure picker
+if (goals.length > 1 && !new URLSearchParams(location.search).has("goal")) setGoalPanel(true);
+requestAnimationFrame(frame);
