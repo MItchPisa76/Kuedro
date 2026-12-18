@@ -1,8 +1,8 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=63515d8543";
-import { LEVEL } from "./level-data.js?v=63515d8543";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=63515d8543";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=63515d8543";
+import * as THREE from "../vendor/three.module.min.js?v=2827e46913";
+import { LEVEL } from "./level-data.js?v=2827e46913";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=2827e46913";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=2827e46913";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -95,7 +95,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=63515d8543");
+    const data = await get(q.get("goals") || "data/goals.json?v=2827e46913");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -122,6 +122,24 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } },
 };
 
+// Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
+// (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
+const SETTINGS = { shadows: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, bg: "" };
+const settings = { ...SETTINGS };
+try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
+for (const [k, d] of Object.entries(SETTINGS)) {
+  const q = new URLSearchParams(location.search).get(k);
+  if (q === null) continue;
+  settings[k] = typeof d === "boolean" ? !["0", "false", "no"].includes(q) : typeof d === "number" ? Number(q) || d : q;
+}
+for (const k of ["sens", "viewSpeed"]) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
+settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
+const saveSettings = () => {
+  const out = {};
+  for (const k of Object.keys(SETTINGS)) if (settings[k] !== SETTINGS[k]) out[k] = settings[k];
+  store.set("kuedro.settings", JSON.stringify(out));
+};
+
 const [level, goals] = await Promise.all([loadLevel(), loadGoals()]);
 const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
 const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
@@ -141,10 +159,10 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // gamma workflow, like Unity
 renderer.toneMapping = THREE.NoToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = settings.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.autoClear = false;
-renderer.setClearColor(new THREE.Color(...LOOK.background), 1);
+renderer.setClearColor(settings.bg && parseColor(settings.bg) ? new THREE.Color().setRGB(...parseColor(settings.bg)) : new THREE.Color(...LOOK.background), 1);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(LOOK.fov, 1, 0.3, 1000);
@@ -237,6 +255,8 @@ function buildBoard() {
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -h.y - 0.02;
   floor.receiveShadow = true;
+  floor.name = "shadowFloor";
+  floor.visible = settings.shadows;
   g.add(floor);
   return g;
 }
@@ -542,7 +562,7 @@ const goalCards = goals.map((gl, i) => {
   return { el, index: i };
 });
 function setGoalPanel(open) {
-  if (open) { select(null); ui.jollyPanel.classList.add("hidden"); }
+  if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
   document.querySelector(".cambar").classList.toggle("hidden", open);
 }
@@ -591,6 +611,69 @@ colorMulti.addEventListener("click", () => {
   applyColors();
 });
 applyColors();
+
+// ---- settings panel
+function setSettingsPanel(open) {
+  if (open) { setGoalPanel(false); setJollyPanel(false); }
+  $("settingsPanel").classList.toggle("hidden", !open);
+  document.querySelector(".cambar").classList.toggle("hidden", open);
+}
+$("settingsBtn").addEventListener("click", () => setSettingsPanel($("settingsPanel").classList.contains("hidden")));
+$("settingsClose").addEventListener("click", () => setSettingsPanel(false));
+function applyShadows() {
+  const on = settings.shadows;
+  renderer.shadowMap.enabled = on;
+  if (key) key.castShadow = on;
+  spot.castShadow = on && !!LOOK.spotShadow;
+  const floor = scene.getObjectByName("shadowFloor");
+  if (floor) floor.visible = on;
+  scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+}
+function applyBackground() {
+  renderer.setClearColor(settings.bg && parseColor(settings.bg) ? new THREE.Color().setRGB(...parseColor(settings.bg)) : new THREE.Color(...LOOK.background), 1);
+  $("bgPick").value = settings.bg || colorHex(LOOK.background);
+  $("bgDefault").classList.toggle("btn--on", !settings.bg);
+}
+function applyHints() {
+  $("hint").classList.toggle("hidden", settings.hints === 0);
+  for (const b of $("setHints").children) b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
+  if (settings.hints === 0) clearHint();
+}
+function showSettings() {
+  for (const [id, k] of [["setShadows", "shadows"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"]]) {
+    $(id).textContent = settings[k] ? "Sì" : "No";
+    $(id).classList.toggle("btn--on", settings[k]);
+  }
+  for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]]) {
+    $(id).value = settings[k];
+    $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
+  }
+  applyBackground();
+  applyHints();
+}
+const toggles = { setShadows: "shadows", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount" };
+for (const [id, k] of Object.entries(toggles))
+  $(id).addEventListener("click", () => {
+    settings[k] = !settings[k];
+    saveSettings();
+    if (k === "shadows") applyShadows();
+    if (k === "solCount") countSolutions();
+    showSettings();
+  });
+for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]])
+  $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
+$("bgPick").addEventListener("input", () => { settings.bg = $("bgPick").value; saveSettings(); applyBackground(); });
+$("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
+for (const b of $("setHints").children)
+  b.addEventListener("click", () => { settings.hints = Number(b.dataset.level); saveSettings(); showSettings(); });
+$("setReset").addEventListener("click", () => {
+  Object.assign(settings, SETTINGS);
+  saveSettings();
+  applyShadows();
+  countSolutions();
+  showSettings();
+  toast("Impostazioni ripristinate.");
+});
 ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
 
 // ------------------------------------------------------------------ solutions still possible
@@ -604,6 +687,8 @@ function showCount(text, cls = "") {
 }
 function countSolutions() {
   const k = game.pieces.map((p) => (p.onBoard && p.state === "ok" ? p.formIndex + ":" + p.worldCells().join(";") : "-")).join("|");
+  if (!settings.solCount) { ui.solCount.classList.add("hidden"); countKey = ""; return; }
+  ui.solCount.classList.remove("hidden");
   if (k === countKey) return;
   countKey = k;
   clearTimeout(countTimer);
@@ -620,7 +705,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=63515d8543", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=2827e46913", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -807,7 +892,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=63515d8543", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=2827e46913", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -833,7 +918,7 @@ function hintPiece() {
 const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
 
 async function nextHint() {
-  if (game.solved || (hint && hint.busy)) return;
+  if (settings.hints === 0 || game.solved || (hint && hint.busy)) return;
   const p = hintPiece();
   if (!p) return;
   const key = boardKey(p);
@@ -856,11 +941,28 @@ async function nextHint() {
   h.at = found;
   h.shown++;
   const c = h.cands[found];
+  if (settings.hints === 1) {
+    // level "Pezzo": only which piece to try, not where
+    hintSeq++;
+    const card = trayCards.find((t) => t.piece === p);
+    if (p.onBoard) { if (selected !== p) select(p); }
+    else if (card) { card.el.classList.add("card--hint"); setTimeout(() => card.el.classList.remove("card--hint"), 3000); card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }
+    toast(`Prova con ${pieceLabel(p)}${p.isJolly ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.`);
+    return;
+  }
   // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
   if (p.onBoard && selected !== p) select(p);
   if (p.isJolly && c.formIndex !== p.formIndex) { game.setJollyForm(c.formIndex); viewOf(p).rebuild(); }
   showHint(c);
   hintSeq++;
+  if (settings.hints === 3) {
+    // level "Metti": the piece goes there by itself
+    p.pos = c.pos.slice(); p.rot = c.rot; p.onBoard = true;
+    if (selected !== p) select(p);
+    game.emit();
+    toast(`${pieceLabel(p)}: messo al suo posto.`);
+    return;
+  }
   markHintCard();
   const form = p.isJolly ? ` come ${p.forms[c.formIndex].name}` : "";
   toast(lap && h.shown > 1 ? `${pieceLabel(p)}${form}: non ci sono altre posizioni, ricomincio` : `${pieceLabel(p)}${form}: posizione ${h.shown}. ${p.onBoard ? "Portalo" : "Prendilo dal vassoio e portalo"} dove vedi la sagoma.`);
@@ -918,6 +1020,9 @@ window.kuedroTest = {
     seq: hintSeq, piece: hint.piece.name, ...hint.cands[hint.at],
     there: hint.piece.onBoard && hint.piece.worldCells().map(String).sort().join("|") === hint.cands[hint.at].k,
   },
+  settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible }),
+  hintCount: () => hintSeq,
+  outBy: (name) => { const p = game.pieces.find((q) => q.name === name); return p && p.onBoard ? outBy(p) : null; },
   placeHint: () => {
     if (!hint || !hintGroup.visible) return false;
     const p = hint.piece, c = hint.cands[hint.at];
@@ -971,7 +1076,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
   if (gesture.type === "tap" && Math.hypot(cur.x - gesture.sx, cur.y - gesture.sy) > 10) gesture.type = "orbit";
   if (gesture.type === "orbit") {
-    const k = (Math.PI * 1.1) / Math.max(320, window.innerHeight);
+    const k = ((Math.PI * 1.1) / Math.max(320, window.innerHeight)) * settings.viewSpeed;
     orbit.theta -= (cur.x - prev.x) * k;
     orbit.phi += (cur.y - prev.y) * k;
   }
@@ -1078,6 +1183,7 @@ document.body.appendChild(guide);
 const guideG = guide.querySelector("g");
 function drawGuide(paths) {
   guideG.innerHTML = "";
+  if (!settings.arrows) paths = [];
   for (const { pts, cls } of paths) {
     const el = document.createElementNS(SVGNS, "path");
     el.setAttribute("d", "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join(" L"));
@@ -1123,7 +1229,7 @@ canvas.addEventListener("pointerleave", () => { if (!drag) { hoverPiece = null; 
 const ring2 = (cx, cy, r) => `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`;
 function drawZones() {
   const piece = drag ? drag.piece : hoverPiece;
-  const show = gestures() && piece && piece.onBoard && (drag ? drag.kind !== "rot" : true);
+  const show = settings.zones && gestures() && piece && piece.onBoard && (drag ? drag.kind !== "rot" : true);
   zones.classList.toggle("on", !!show);
   if (!show) return;
   const z = grabZone(piece, 0, 0), c = z.c, rm = z.r * MIDDLE;
@@ -1147,16 +1253,25 @@ function drawZones() {
 
 // ---- moving
 const insideBox = (piece) => piece.worldCells().some((c) => c.every((v, i) => v >= 0 && v < D[i]));
+/** How many steps the piece is out of the box: 0 if any cell is in it, 1 right next to it, and so on. */
+const outBy = (piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));
+const FAR_OUT = 4; // out of the box (1) and then 3 more steps away
+/** Out of the box and then taken at least 3 steps further, or out of sight: back to the tray. */
+function farOut(piece) {
+  if (!piece.onBoard || insideBox(piece)) return false;
+  if (outBy(piece) >= FAR_OUT) return true;
+  const c = toScreen(centreOf(piece));
+  return c.x < 0 || c.y < 0 || c.x > window.innerWidth || c.y > window.innerHeight;
+}
 function backToTray(piece) {
   game.toTray(piece);
   if (selected === piece) select(null);
-  toast(`${pieceLabel(piece)}: fuori dalla scatola, torna nel vassoio.`);
+  toast(`${pieceLabel(piece)}: lontano dalla scatola, torna nel vassoio.`);
 }
 /** Buttons: one cell along an axis; a piece pushed out of the box altogether goes back to the tray. */
 function moveOne(piece, axis) {
-  const wasIn = insideBox(piece);
   if (!game.move(piece, axis)) return false;
-  if (wasIn && !insideBox(piece)) { backToTray(piece); return false; }
+  if (settings.outToTray && farOut(piece)) { backToTray(piece); return false; }
   return true;
 }
 function beginMove(id, piece, x, y, depth) {
@@ -1185,13 +1300,13 @@ function dragTo(x, y) {
     const locked = drag.lock && opts.find((o) => o.axis === drag.lock.axis);
     if (!best && locked) best = { o: locked, sign: drag.lockSign || 1 };
     if (!best) break;
-    const cells = (best.sign * (best.o.v.x * (x - drag.ax) + best.o.v.y * (y - drag.ay))) / (best.o.len * best.o.len);
+    const cells = (settings.sens * best.sign * (best.o.v.x * (x - drag.ax) + best.o.v.y * (y - drag.ay))) / (best.o.len * best.o.len);
     if (cells < 0.6) { drawMoveGuide(drag.piece, opts, best); break; }
     const piece = drag.piece;
     if (!game.move(piece, best.o.axis.map((v) => v * best.sign))) break;
     // the piece stands one step further on the screen; the next step waits for the pointer to go on
-    drag.ax += best.o.v.x * best.sign;
-    drag.ay += best.o.v.y * best.sign;
+    drag.ax += (best.o.v.x * best.sign) / settings.sens;
+    drag.ay += (best.o.v.y * best.sign) / settings.sens;
     drag.lx = x; drag.ly = y;
     drag.lock = best.o;
     drag.lockSign = best.sign;
@@ -1219,7 +1334,7 @@ function turnBy(t, ang) {
   if (d < -Math.PI) d += 2 * Math.PI;
   t.ang = ang;
   t.acc += d;
-  if (Math.abs(t.acc) >= TURN_AT) {
+  if (Math.abs(t.acc) >= TURN_AT / settings.sens) {
     // screen y goes down, so a positive angle is clockwise for the player
     doRotate(t.acc > 0 ? "spinR" : "spinL");
     t.acc -= Math.sign(t.acc) * (Math.PI / 2);
@@ -1298,7 +1413,7 @@ window.addEventListener("pointermove", (e) => {
     if (e.shiftKey !== drag.depth) { const g = drag.grabLocal; beginMove(drag.id, drag.piece, e.clientX, e.clientY, e.shiftKey); drag.grabLocal = g; }
     dragTo(e.clientX, e.clientY);
   } else if (drag.kind === "edge") {
-    if (drag.done || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < EDGE_PX) return;
+    if (drag.done || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < EDGE_PX / settings.sens) return;
     const best = closest(drag.options, e.clientX - drag.x0, e.clientY - drag.y0);
     if (!best) return; // not along any of the paths shown yet
     drag.done = true; // always one quarter turn per drag
@@ -1321,7 +1436,7 @@ function endDrag() {
 window.addEventListener("pointerup", (e) => {
   if (!((drag && e.pointerId === drag.id) || (pendingCard && e.pointerId === pendingCard.id))) return;
   // a piece let go right out of the box goes back to the tray
-  const out = drag && drag.kind === "move" && drag.piece.onBoard && !insideBox(drag.piece) ? drag.piece : null;
+  const out = settings.outToTray && drag && drag.kind === "move" && farOut(drag.piece) ? drag.piece : null;
   endDrag();
   if (out) backToTray(out);
 });
@@ -1435,5 +1550,6 @@ if (hot?.ready) hot.ready(restore);
 
 refresh();
 // opened without a figure in the address: start from the figure picker
+showSettings();
 if (goals.length > 1 && !new URLSearchParams(location.search).has("goal")) setGoalPanel(true);
 requestAnimationFrame(frame);
