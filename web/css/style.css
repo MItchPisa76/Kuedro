@@ -232,3 +232,5 @@ body.gestures .pads { display: none; }
 body.gestures .gesturehelp { display: flex; }
 body.gestures canvas { cursor: grab; }
 body.gestures.dragging canvas { cursor: grabbing; }
+.turnring { position: fixed; z-index: 5; pointer-events: none; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.turnring.hidden { display: none; }
