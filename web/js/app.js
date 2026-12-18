@@ -2,29 +2,74 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { LEVEL } from "./level-data.js";
 import { Game, ROTATIONS, solve, hintFromSolution, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js";
+import { pieceGeometry as buildGeometry, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
 
-/** Look settings, taken from the Unity project (see README for the mapping). */
-const LOOK = {
-  background: [0.96, 0.96, 0.86], // Color.beige, set by MTCSelectionManagerCenter.background
-  cell: 3, // BaseCube is scaled x3 in Mino.AddCube
-  roughness: 1 - 0.589, // Standard shader: smoothness = albedo alpha (1) x _GlossMapScale 0.589
-  metalness: 0, // _Metallic 0
-  normalScale: 1.3, // _BumpScale 1.3, rosewood_veneer1_nor_gl
-  emission: 0.55, // Unity: _EmissionColor = piece colour (1.0). Lower here so the wood and light show.
-  emissionGood: 1.25, // baseMaterialGoodFixed
-  emissionSelected: 1.1, // baseMaterialSelected
-  ambientSky: [0.212, 0.227, 0.259], // RenderSettings ambient (skybox gradient)
-  ambientGround: [0.047, 0.043, 0.035],
-  ambientBoost: 2.2, // Unity's skybox ambient is brighter than the plain gradient colours
-  spotIntensity: 1, // Spot Light on the camera: intensity 1, angle 96, soft shadows
-  spotAngle: 96,
-  selectLight: 0.6, // UpdateSpotLight: point light on the selected piece, range = extents x 3
-  fov: 60,
+/**
+ * Looks. "legno" (default) imitates the real Kuedro set: stained beech, satin finish, rounded edges,
+ * a thin groove between pieces, every piece the same colour. "unity" is the look of the Unity scene
+ * (see README for the mapping). Choose with ?look=unity.
+ */
+const LOOKS = {
+  legno: {
+    background: [0.965, 0.96, 0.945],
+    cell: 3,
+    textures: "beech", // procedural beech grain (material.js)
+    roughness: 0.42, // satin varnish
+    metalness: 0,
+    normalScale: 0.2, // the grain is felt more than seen
+    gap: 0.03, // each face pulled in by 3% of a cell: a groove of 6% between two pieces
+    bevel: 0.14, // rounded edges: 14% of half a cell
+    cavity: 0.32, // inside corners a little darker
+    emission: 0.0,
+    selectBoost: 0.2, // the selected piece glows a little
+    solvedPulse: 0.12,
+    color: [0.88, 0.11, 0.16], // the red of the photos; ?color=rrggbb or the picker change it
+    multicolor: false,
+    ambientSky: [0.82, 0.82, 0.84],
+    ambientGround: [0.46, 0.42, 0.4],
+    ambientBoost: 1,
+    key: 1.9, // directional light from the top right, behind: long soft shadow toward the front left
+    keyDir: [0.55, 0.75, -0.35],
+    spotIntensity: 0.45,
+    spotShadow: false,
+    outline: 0.22,
+    spotAngle: 96,
+    shadow: 0.34,
+    selectLight: 0.25,
+    fov: 60,
+  },
+  unity: {
+    background: [0.96, 0.96, 0.86], // Color.beige, set by MTCSelectionManagerCenter.background
+    cell: 3, // BaseCube is scaled x3 in Mino.AddCube
+    textures: "rosewood", // rosewood_veneer1 diffuse + nor_gl
+    roughness: 1 - 0.589, // Standard shader: smoothness = albedo alpha (1) x _GlossMapScale 0.589
+    metalness: 0, // _Metallic 0
+    normalScale: 1.3, // _BumpScale 1.3
+    gap: 0, bevel: 0, cavity: 0,
+    emission: 0.55, // Unity: _EmissionColor = piece colour (1.0). Lower here so the wood and light show.
+    selectBoost: 0.055, // baseMaterialSelected
+    solvedPulse: 0.2, // baseMaterialGoodFixed
+    color: null,
+    multicolor: true,
+    ambientSky: [0.212, 0.227, 0.259], // RenderSettings ambient (skybox gradient)
+    ambientGround: [0.047, 0.043, 0.035],
+    ambientBoost: 2.2, // Unity's skybox ambient is brighter than the plain gradient colours
+    key: 0,
+    spotIntensity: 1, // Spot Light on the camera: intensity 1, angle 96, soft shadows
+    spotShadow: true,
+    spotAngle: 96,
+    shadow: 0.18,
+    outline: 0.4,
+    selectLight: 0.6, // UpdateSpotLight: point light on the selected piece
+    fov: 60,
+  },
 };
+const LOOK_NAME = new URLSearchParams(location.search).get("look") === "unity" ? "unity" : "legno";
+const LOOK = LOOKS[LOOK_NAME];
 
 // ------------------------------------------------------------------ level
 async function loadLevel() {
@@ -81,6 +126,11 @@ const [level, goals] = await Promise.all([loadLevel(), loadGoals()]);
 const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
 const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
 if (goal) store.set("kuedro.goal", goal.name);
+
+// One colour for every piece (like the real set), or each piece its own colour ("multi").
+// ?color=rrggbb or ?color=multi; the last choice from the picker is kept.
+const colorChoice = new URLSearchParams(location.search).get("color") || store.get("kuedro.color." + LOOK_NAME);
+let mono = colorChoice === "multi" ? null : parseColor(colorChoice) || (LOOK.multicolor ? null : LOOK.color);
 const game = new Game(level, goal);
 const S = LOOK.cell;
 const D = game.dims;
@@ -108,7 +158,7 @@ scene.add(hemi);
 // Unity "Spot Light" is a child of the camera. Its range (10) is extended here so it reaches the board.
 const spot = new THREE.SpotLight(0xffffff, Math.PI * LOOK.spotIntensity, 0, THREE.MathUtils.degToRad(LOOK.spotAngle / 2), 0.45, 0);
 spot.position.set(-1.6, 0.8, 0);
-spot.castShadow = true;
+spot.castShadow = LOOK.spotShadow;
 spot.shadow.mapSize.set(1024, 1024);
 spot.shadow.bias = -0.0004;
 spot.shadow.radius = 3;
@@ -120,14 +170,38 @@ spot.target.position.set(0, 0, -1);
 const selLight = new THREE.PointLight(0xffffff, 0, 12, 0);
 scene.add(selLight);
 
-// Textures: rosewood_veneer1 (diffuse tinted by the piece colour, normal map)
-const texLoader = new THREE.TextureLoader();
-const diffuse = texLoader.load("textures/rosewood_diff_1k.jpg");
-const normal = texLoader.load("textures/rosewood_nor_1k.jpg");
-for (const t of [diffuse, normal]) {
-  t.colorSpace = THREE.NoColorSpace;
-  t.anisotropy = 4;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+// Studio key light (legno): follows the camera, so the shadow always falls toward the front left
+const boardRadius = new THREE.Vector3(D[0], D[1], D[2]).length() * S / 2;
+let key = null;
+if (LOOK.key) {
+  key = new THREE.DirectionalLight(0xffffff, Math.PI * LOOK.key);
+  key.position.set(...LOOK.keyDir).setLength(boardRadius * 4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.04;
+  key.shadow.radius = 6;
+  const sc = key.shadow.camera;
+  sc.left = sc.bottom = -boardRadius * 2.6;
+  sc.right = sc.top = boardRadius * 2.6;
+  sc.near = boardRadius;
+  sc.far = boardRadius * 8;
+  camera.add(key);
+  scene.add(key.target); // the centre of the board
+}
+
+// Textures: procedural beech (legno) or rosewood_veneer1 (unity), tinted by the piece colour
+let diffuse, normal;
+if (LOOK.textures === "beech") ({ map: diffuse, normalMap: normal } = beechTextures());
+else {
+  const texLoader = new THREE.TextureLoader();
+  diffuse = texLoader.load("textures/rosewood_diff_1k.jpg");
+  normal = texLoader.load("textures/rosewood_nor_1k.jpg");
+  for (const t of [diffuse, normal]) {
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = 4;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  }
 }
 
 // ------------------------------------------------------------------ board
@@ -151,15 +225,15 @@ function buildBoard() {
   grid.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
   g.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.55 })));
   // the target figure: a faint ghost with its outline (Unity: SolutionPrimalCube wires)
-  const ghostGeo = pieceGeometry(game.targetCells, [0, 0, 0]);
+  const ghostGeo = pieceGeometry(game.targetCells, [0, 0, 0], 0);
   const ghost = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.07, depthWrite: false }));
   ghost.position.copy(cellToWorld([0, 0, 0]));
   const outline = new THREE.LineSegments(new THREE.EdgesGeometry(ghostGeo, 1),
-    new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.4 }));
+    new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: LOOK.outline }));
   outline.position.copy(ghost.position);
   g.add(ghost, outline);
   // floor that only shows shadows
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(boardSize.x * 3, boardSize.z * 3), new THREE.ShadowMaterial({ opacity: 0.18 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(boardRadius * 12, boardRadius * 12), new THREE.ShadowMaterial({ opacity: LOOK.shadow }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -h.y - 0.02;
   floor.receiveShadow = true;
@@ -168,60 +242,50 @@ function buildBoard() {
 }
 
 // ------------------------------------------------------------------ piece meshes
-const FACES = [
-  { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
-  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
-  { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },
-  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
-  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
-  { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
-];
-
-/** One geometry per piece with only the outer faces (like the merged Unity cubes). */
-function pieceGeometry(cells, pivot) {
-  const set = new Set(cells.map((c) => c.join()));
-  const pos = [], nor = [], uv = [], idx = [];
-  const half = S / 2;
-  for (const c of cells) {
-    const o = [(c[0] - pivot[0]) * S, (c[1] - pivot[1]) * S, (c[2] - pivot[2]) * S];
-    for (const f of FACES) {
-      if (set.has([c[0] + f.n[0], c[1] + f.n[1], c[2] + f.n[2]].join())) continue;
-      const base = pos.length / 3;
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        for (let i = 0; i < 3; i++) pos.push(o[i] + (f.n[i] + a * f.u[i] + b * f.v[i]) * half);
-        nor.push(...f.n);
-        uv.push((a + 1) / 2, (b + 1) / 2);
-      }
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeTangents?.();
-  g.computeBoundingSphere();
-  return g;
-}
+/** Geometry of a piece (material.js); gap = groove between pieces, seed = which part of the grain. */
+const pieceGeometry = (cells, pivot, gap = LOOK.gap * S, seed = 0) => buildGeometry(cells, pivot, S, gap, seed);
 
 function pieceMaterial(color) {
-  const c = new THREE.Color(color[0], color[1], color[2]);
-  return new THREE.MeshStandardMaterial({
-    color: c,
-    map: diffuse,
-    normalMap: normal,
-    normalScale: new THREE.Vector2(LOOK.normalScale, LOOK.normalScale),
-    roughness: LOOK.roughness,
-    metalness: LOOK.metalness,
-    emissive: c.clone(),
-    emissiveIntensity: LOOK.emission,
-    transparent: true,
-    opacity: 1,
-    // pushes the faces back a little so the selection outline draws cleanly on top
-    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  return woodMaterial({
+    color, map: diffuse, normalMap: normal, normalScale: LOOK.normalScale,
+    roughness: LOOK.roughness, metalness: LOOK.metalness, emissive: LOOK.emission,
+    bevel: LOOK.bevel, cavity: LOOK.cavity,
   });
 }
+
+// Kuedro logo engraved in gold on the square piece (like the real set)
+const logoTex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
+logoTex.colorSpace = THREE.NoColorSpace;
+logoTex.anisotropy = 8;
+const logoMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0.86, 0.64, 0.3), map: logoTex, transparent: true, depthWrite: false,
+  metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.86, 0.64, 0.3), emissiveIntensity: 0.12,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+});
+const LOGO_PIECE = "O";
+
+/** Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes. */
+function logoDecals(cells, pivot) {
+  const lo = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])));
+  const ext = hi.map((h, i) => h - lo[i] + 1);
+  const thin = ext.indexOf(1);
+  if (thin < 0 || ext.filter((e) => e === 2).length !== 2) return [];
+  const ctr = [0, 1, 2].map((i) => ((lo[i] + hi[i]) / 2 - pivot[i]) * S);
+  const size = 2 * S * 0.8;
+  return [1, -1].map((sgn) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), logoMat);
+    const n = new THREE.Vector3().setComponent(thin, sgn);
+    m.position.set(...ctr).addScaledVector(n, S / 2 - LOOK.gap * S + 0.004);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    // keep the writing upright when the face is the top or the bottom
+    if (thin === 1) m.rotateZ(sgn > 0 ? Math.PI : 0); // as the default camera sees it
+    return m;
+  });
+}
+
+/** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
+const pieceColor = (p) => mono || (p.isJolly ? p.forms[p.formIndex].color : p.color);
 
 const rotQuat = ROTATIONS.map((m) => {
   const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
@@ -231,7 +295,7 @@ const rotQuat = ROTATIONS.map((m) => {
 class PieceView {
   constructor(piece) {
     this.piece = piece;
-    this.material = pieceMaterial(piece.color);
+    this.material = pieceMaterial(pieceColor(piece));
     this.edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
     this.group = new THREE.Group();
     this.mesh = new THREE.Mesh(undefined, this.material);
@@ -246,6 +310,10 @@ class PieceView {
     this.thumbMesh = new THREE.Mesh(undefined, this.material);
     this.thumb.add(this.thumbMesh);
     this.rebuild();
+    if (piece.name === LOGO_PIECE && !piece.isJolly) {
+      for (const d of logoDecals(piece.cells, piece.pivot)) this.mesh.add(d);
+      for (const d of logoDecals(piece.cells, piece.pivot)) this.thumbMesh.add(d);
+    }
     this.targetPos = new THREE.Vector3();
     this.targetQuat = new THREE.Quaternion();
     this.snapNext = true;
@@ -255,7 +323,7 @@ class PieceView {
     const p = this.piece;
     this.mesh.geometry?.dispose();
     this.edges.geometry?.dispose();
-    const g = pieceGeometry(p.cells, p.pivot);
+    const g = pieceGeometry(p.cells, p.pivot, undefined, p.index + 1);
     this.mesh.geometry = g;
     this.thumbMesh.geometry = g;
     this.edges.geometry = new THREE.EdgesGeometry(g, 1);
@@ -264,11 +332,12 @@ class PieceView {
     const ctr = g.boundingBox.getCenter(new THREE.Vector3());
     this.thumbMesh.position.copy(ctr).multiplyScalar(-1);
     this.thumbRadius = g.boundingBox.getSize(new THREE.Vector3()).length() / 2;
-    if (p.isJolly) {
-      const form = p.forms[p.formIndex];
-      this.material.color.setRGB(...form.color);
-      this.material.emissive.setRGB(...form.color);
-    }
+    this.setColor(pieceColor(p));
+  }
+
+  setColor(c) {
+    this.material.color.setRGB(...c);
+    this.material.emissive.setRGB(...c);
   }
 
   update(dt, selected, solved) {
@@ -289,8 +358,8 @@ class PieceView {
 
     const bad = p.state === "outside" || p.state === "overlap";
     let em = LOOK.emission;
-    if (selected) em *= LOOK.emissionSelected;
-    if (solved) em *= LOOK.emissionGood + 0.15 * Math.sin(performance.now() / 180);
+    if (selected) em += LOOK.selectBoost;
+    if (solved) em += LOOK.solvedPulse * (1 + Math.sin(performance.now() / 180));
     this.material.emissiveIntensity = em;
     this.material.opacity = bad ? 0.72 : 1;
     this.material.depthWrite = !bad;
@@ -309,23 +378,24 @@ const formThumbs = game.jolly
   ? game.jolly.forms.map((f) => {
       const g = pieceGeometry(f.cells, f.cells[0]);
       g.computeBoundingBox();
-      const m = new THREE.Mesh(g, pieceMaterial(f.color));
+      const m = new THREE.Mesh(g, pieceMaterial(mono || f.color));
+      m.userData.color = f.color;
       m.position.copy(g.boundingBox.getCenter(new THREE.Vector3())).multiplyScalar(-1);
       const grp = new THREE.Group();
       grp.add(m);
-      return { group: grp, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
+      return { group: grp, mesh: m, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
     })
   : [];
 
 // Target figures for the picker: thumbnails in a neutral wood colour
 const goalThumbs = goals.map((gl) => {
-  const g = pieceGeometry(gl.cells, [0, 0, 0]);
+  const g = pieceGeometry(gl.cells, [0, 0, 0], 0);
   g.computeBoundingBox();
-  const m = new THREE.Mesh(g, pieceMaterial([0.86, 0.7, 0.5]));
+  const m = new THREE.Mesh(g, pieceMaterial(mono || [0.86, 0.7, 0.5]));
   m.position.copy(g.boundingBox.getCenter(new THREE.Vector3())).multiplyScalar(-1);
   const grp = new THREE.Group();
   grp.add(m);
-  return { group: grp, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
+  return { group: grp, mesh: m, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
 });
 
 // ------------------------------------------------------------------ thumbnails scene
@@ -478,6 +548,27 @@ ui.goalName.textContent = goalLabel(goal);
 ui.goalBtn.classList.toggle("hidden", goals.length < 2);
 ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
 $("goalClose").addEventListener("click", () => setGoalPanel(false));
+
+// colour of the pieces
+const colorPick = $("colorPick"), colorMulti = $("colorMulti");
+function applyColors() {
+  for (const v of views) v.setColor(pieceColor(v.piece));
+  for (const ft of formThumbs) { const c = mono || ft.mesh.userData.color; ft.mesh.material.color.setRGB(...c); ft.mesh.material.emissive.setRGB(...c); }
+  for (const gt of goalThumbs) { const c = mono || [0.86, 0.7, 0.5]; gt.mesh.material.color.setRGB(...c); gt.mesh.material.emissive.setRGB(...c); }
+  colorPick.value = colorHex(mono || LOOK.color || [0.88, 0.11, 0.16]);
+  colorMulti.classList.toggle("btn--on", !mono);
+}
+colorPick.addEventListener("input", () => {
+  mono = parseColor(colorPick.value);
+  store.set("kuedro.color." + LOOK_NAME, colorPick.value);
+  applyColors();
+});
+colorMulti.addEventListener("click", () => {
+  mono = mono ? null : LOOK.color || parseColor(colorPick.value);
+  store.set("kuedro.color." + LOOK_NAME, mono ? colorHex(mono) : "multi");
+  applyColors();
+});
+applyColors();
 ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
 
 // ------------------------------------------------------------------ solutions still possible

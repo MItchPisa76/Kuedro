@@ -208,3 +208,14 @@ html, body {
   .goal .jolly__grid { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
   .goal .jolly__grid .card { --card: 82px; }
 }
+
+/* colour of the pieces, in the figure panel */
+.colorrow { justify-content: center; gap: 6px; margin-top: 6px; }
+.colorrow input[type="color"] {
+  width: 52px; height: 36px; padding: 0; border: 2px solid rgba(255,255,255,.7); border-radius: 10px;
+  background: none; cursor: pointer; pointer-events: auto;
+}
+.colorrow input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.colorrow input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+.btn--on { background: var(--btn-active); }
+@media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }

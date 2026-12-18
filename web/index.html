@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f5f5dc">
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
+  <link rel="icon" href="textures/kuedro_logo.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -46,6 +47,11 @@
         <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div id="goalGrid" class="jolly__grid"></div>
+      <div class="row colorrow">
+        <div class="title">Colore</div>
+        <input id="colorPick" type="color" value="#e01c29" aria-label="Colore dei pezzi">
+        <button id="colorMulti" class="btn btn--small" title="Ogni pezzo con il suo colore">Multicolore</button>
+      </div>
     </section>
 
     <section id="jollyPanel" class="jolly hidden" aria-label="Forme del jolly">
