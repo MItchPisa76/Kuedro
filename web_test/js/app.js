@@ -1,8 +1,8 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=2827e46913";
-import { LEVEL } from "./level-data.js?v=2827e46913";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=2827e46913";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=2827e46913";
+import * as THREE from "../vendor/three.module.min.js?v=653d6c7806";
+import { LEVEL } from "./level-data.js?v=653d6c7806";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=653d6c7806";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=653d6c7806";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -95,7 +95,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=2827e46913");
+    const data = await get(q.get("goals") || "data/goals.json?v=653d6c7806");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -705,7 +705,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=2827e46913", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=653d6c7806", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -892,7 +892,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=2827e46913", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=653d6c7806", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1293,15 +1293,23 @@ function dragMoves() {
  */
 function dragTo(x, y) {
   for (let n = 0; n < 24 && drag && drag.kind === "move"; n++) {
-    const opts = dragMoves();
+    let opts = dragMoves();
+    // one gesture per press: once a move is taken only its axis stays on offer, forward and back
+    if (drag.lock) {
+      const same = opts.find((o) => o.axis.join() === drag.lock.axis.join());
+      const v = same ? same.v : screenStep(drag.piece, drag.lock.axis);
+      opts = [{ axis: drag.lock.axis, v, len: Math.max(len2(v), 1) }];
+    }
     const fx = x - drag.lx, fy = y - drag.ly;
     let best = null;
-    if (Math.hypot(fx, fy) >= 8) best = closest(opts, fx, fy);
-    const locked = drag.lock && opts.find((o) => o.axis === drag.lock.axis);
-    if (!best && locked) best = { o: locked, sign: drag.lockSign || 1 };
+    if (drag.lock) {
+      // on the rail: which way is where the pointer is along it, forward or back
+      const o = opts[0], along = o.v.x * (x - drag.ax) + o.v.y * (y - drag.ay);
+      best = { o, sign: along >= 0 ? 1 : -1 };
+    } else if (Math.hypot(fx, fy) >= 8) best = closest(opts, fx, fy);
     if (!best) break;
     const cells = (settings.sens * best.sign * (best.o.v.x * (x - drag.ax) + best.o.v.y * (y - drag.ay))) / (best.o.len * best.o.len);
-    if (cells < 0.6) { drawMoveGuide(drag.piece, opts, best); break; }
+    if (cells < 0.6) { drawMoveGuide(drag.piece, opts, drag.lock ? best : null); break; }
     const piece = drag.piece;
     if (!game.move(piece, best.o.axis.map((v) => v * best.sign))) break;
     // the piece stands one step further on the screen; the next step waits for the pointer to go on
@@ -1310,7 +1318,7 @@ function dragTo(x, y) {
     drag.lx = x; drag.ly = y;
     drag.lock = best.o;
     drag.lockSign = best.sign;
-    drawMoveGuide(piece, dragMoves(), best);
+    drawMoveGuide(piece, [best.o], best);
   }
 }
 
@@ -1410,15 +1418,29 @@ window.addEventListener("pointermove", (e) => {
   drag.px = e.clientX; drag.py = e.clientY;
   if (drag.kind === "move") {
     // Shift pressed or released mid-drag: go on from here with the other moves
-    if (e.shiftKey !== drag.depth) { const g = drag.grabLocal; beginMove(drag.id, drag.piece, e.clientX, e.clientY, e.shiftKey); drag.grabLocal = g; }
+    if (e.shiftKey !== drag.depth && !drag.lock) { const g = drag.grabLocal; beginMove(drag.id, drag.piece, e.clientX, e.clientY, e.shiftKey); drag.grabLocal = g; }
     dragTo(e.clientX, e.clientY);
   } else if (drag.kind === "edge") {
-    if (drag.done || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < EDGE_PX / settings.sens) return;
-    const best = closest(drag.options, e.clientX - drag.x0, e.clientY - drag.y0);
-    if (!best) return; // not along any of the paths shown yet
-    drag.done = true; // always one quarter turn per drag
-    drawTurnGuide(drag.options, best);
-    game.rotate(drag.piece, best.o.axis.map((v) => v * best.sign));
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (Math.hypot(dx, dy) < EDGE_PX / settings.sens) return;
+    if (!drag.turn) {
+      const best = closest(drag.options, dx, dy);
+      if (!best) return; // not along any of the paths shown yet
+      // one quarter turn; until release the only gesture left is the same turn the other way
+      drag.turn = best;
+      drag.back = { x: -dx, y: -dy };
+    } else {
+      // going back the way it came (within 60 degrees) turns it back, and so on, one step each way
+      const b = drag.back, cos = (dx * b.x + dy * b.y) / (Math.hypot(dx, dy) * Math.hypot(b.x, b.y) || 1);
+      if (cos < 0.5) return;
+      drag.turn = { o: drag.turn.o, sign: -drag.turn.sign };
+      drag.back = { x: -dx, y: -dy };
+    }
+    drag.done = true;
+    drag.turns = (drag.turns || 0) + 1;
+    drag.x0 = e.clientX; drag.y0 = e.clientY;
+    drawTurnGuide([drag.turn.o], drag.turn);
+    game.rotate(drag.piece, drag.turn.o.axis.map((v) => v * drag.turn.sign));
   } else {
     const dx = e.clientX - drag.cx, dy = e.clientY - drag.cy;
     if (Math.hypot(dx, dy) < 14) return; // too near the middle to tell the direction
