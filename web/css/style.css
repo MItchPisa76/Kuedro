@@ -223,3 +223,11 @@ html, body {
 /* the piece the hint is about, still in the tray */
 .card--hint { animation: hintblink 0.9s ease-in-out infinite alternate; }
 @keyframes hintblink { from { box-shadow: 0 0 0 0 rgba(255, 210, 74, 0); } to { box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.95); } }
+
+/* "Gesti": pieces moved with the mouse, the pads give way to a short guide */
+.gesturehelp { display: none; flex-wrap: wrap; gap: 4px 14px; padding: 6px 4px 2px; font-size: 13px; color: rgba(255,255,255,.85); }
+.gesturehelp b { color: #fff; font-weight: 700; }
+body.gestures .pads { display: none; }
+body.gestures .gesturehelp { display: flex; }
+body.gestures canvas { cursor: grab; }
+body.gestures.dragging canvas { cursor: grabbing; }

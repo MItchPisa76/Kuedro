@@ -466,6 +466,7 @@ const ui = {
 };
 
 let selected = null;
+let pendingCard = null; // a tray card pressed in gesture mode (it may be dragged to the table)
 function select(p) {
   selected = p;
   if (p && !p.onBoard) game.placeFromTray(p);
@@ -488,6 +489,7 @@ const trayCards = game.pieces.map((p) => {
   el.className = "card" + (p.isJolly ? " card--jolly" : "");
   el.innerHTML = `<span class="card__badge"></span><span class="card__label"></span>`;
   el.querySelector(".card__label").textContent = p.isJolly ? "JOLLY" : p.pretty;
+  el.addEventListener("pointerdown", (e) => { if (gestures() && !p.onBoard) pendingCard = { id: e.pointerId, piece: p, y: e.clientY }; });
   onTap(el, () => {
     if (p.isJolly) { select(p); setJollyPanel(true); return; }
     if (selected === p && p.onBoard) return;
@@ -548,6 +550,21 @@ ui.goalName.textContent = goalLabel(goal);
 ui.goalBtn.classList.toggle("hidden", goals.length < 2);
 ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
 $("goalClose").addEventListener("click", () => setGoalPanel(false));
+
+// controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
+// ?controls=gesti|bottoni; the last choice is kept; with a mouse the default is gesti.
+const CONTROLS = ["bottoni", "gesti"];
+const hasMouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls")].find((m) => CONTROLS.includes(m)) || (hasMouse ? "gesti" : "bottoni");
+const gestures = () => controlsMode === "gesti";
+function applyControls() {
+  document.body.classList.toggle("gestures", gestures());
+  $("ctlButtons").classList.toggle("btn--on", !gestures());
+  $("ctlGestures").classList.toggle("btn--on", gestures());
+}
+for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
+  $(id).addEventListener("click", () => { controlsMode = m; store.set("kuedro.controls", m); applyControls(); });
+applyControls();
 
 // colour of the pieces
 const colorPick = $("colorPick"), colorMulti = $("colorMulti");
@@ -859,6 +876,15 @@ $("hint").addEventListener("click", () => nextHint());
 
 // for the browser test: put the shown piece where the hint says
 window.kuedroTest = {
+  piece: (name) => { const p = game.pieces.find((q) => q.name === name); return { pos: p.pos.slice(), rot: p.rot, onBoard: p.onBoard, state: p.state }; },
+  /** Where a piece's middle is on the screen (pixels). */
+  screen: (name) => {
+    const v = views[game.pieces.findIndex((q) => q.name === name)];
+    v.mesh.geometry.computeBoundingBox();
+    const w = v.mesh.localToWorld(v.mesh.geometry.boundingBox.getCenter(new THREE.Vector3())).project(camera);
+    return { x: (w.x + 1) / 2 * window.innerWidth, y: (1 - w.y) / 2 * window.innerHeight };
+  },
+  controls: () => controlsMode,
   hint: () => hint && hintGroup.visible && {
     seq: hintSeq, piece: hint.piece.name, ...hint.cands[hint.at],
     there: hint.piece.onBoard && hint.piece.worldCells().map(String).sort().join("|") === hint.cands[hint.at].k,
@@ -891,6 +917,8 @@ const raycaster = new THREE.Raycaster();
 canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size > 1) endDrag();
+  if (pointers.size === 1 && gestures() && startGesture(e)) { gesture = null; return; }
   if (pointers.size === 1) gesture = { type: "tap", sx: e.clientX, sy: e.clientY, t: performance.now() };
   else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
@@ -902,7 +930,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (!prev) return;
   const cur = { x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
-  if (!gesture) return;
+  if (!gesture || drag) return;
   if (gesture.type === "pinch" && pointers.size >= 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -928,14 +956,115 @@ canvas.addEventListener("pointerup", endPointer);
 canvas.addEventListener("pointercancel", endPointer);
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); orbit.zoom *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
 
-function pick(x, y) {
+function hitPiece(x, y) {
   const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   const meshes = views.filter((v) => v.piece.onBoard).map((v) => v.mesh);
-  const hit = raycaster.intersectObjects(meshes, false)[0];
+  return raycaster.intersectObjects(meshes, false)[0] || null;
+}
+function pick(x, y) {
+  const hit = hitPiece(x, y);
   if (hit) select(hit.object.userData.view.piece);
   // a tap on empty space keeps the selection (like the Unity phone UI)
 }
+
+// ------------------------------------------------------------------ mouse gestures ("Gesti")
+// Left drag on a piece: it slides on the floor under the pointer, one cell at a time (Shift: up and down).
+// Right drag: a quarter turn every ROT_PX pixels (sideways: volta, up/down: inclina). Double click: gira.
+// A card dragged up out of the tray puts its piece under the pointer.
+const ROT_PX = 46;
+let drag = null; // {id, piece, kind: "move"|"rot", plane, offset, vertical, ax, ay}
+const worldToCell = (w) => [0, 1, 2].map((i) => Math.round(w.getComponent(i) / S + (D[i] - 1) / 2));
+function rayAt(x, y) {
+  raycaster.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), camera);
+  return raycaster.ray;
+}
+/** A plane through the point: level with the floor, or upright facing the camera (vertical moves). */
+function dragPlane(point, vertical) {
+  if (!vertical) return new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), point);
+  const f = camera.getWorldDirection(new THREE.Vector3()).setY(0);
+  if (f.lengthSq() < 1e-6) f.set(0, 0, 1);
+  return new THREE.Plane().setFromNormalAndCoplanarPoint(f.normalize(), point);
+}
+function beginMove(id, piece, point, vertical) {
+  const cell = worldToCell(point);
+  drag = { id, piece, kind: "move", vertical, plane: dragPlane(point, vertical), offset: piece.pos.map((v, i) => v - cell[i]) };
+  document.body.classList.add("dragging");
+}
+function startGesture(e) {
+  const hit = hitPiece(e.clientX, e.clientY);
+  if (e.button === 2) {
+    if (hit) select(hit.object.userData.view.piece);
+    if (!selected) return false;
+    drag = { id: e.pointerId, piece: selected, kind: "rot", ax: 0, ay: 0, x: e.clientX, y: e.clientY };
+    return true;
+  }
+  if (e.button !== 0 || !hit) return false;
+  const piece = hit.object.userData.view.piece;
+  if (selected !== piece) select(piece);
+  // a point just inside the face that was hit, so it falls in the piece's own cell
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3();
+  beginMove(e.pointerId, piece, hit.point.clone().addScaledVector(n, -S * 0.25), e.shiftKey);
+  return true;
+}
+/** Steps the piece cell by cell toward the target, so the box limits of game.move still hold. */
+function stepTo(piece, target, axes) {
+  for (const i of axes)
+    while (piece.pos[i] !== target[i]) {
+      const d = [0, 0, 0];
+      d[i] = Math.sign(target[i] - piece.pos[i]);
+      if (!game.move(piece, d)) break;
+    }
+}
+window.addEventListener("pointermove", (e) => {
+  if (pendingCard && e.pointerId === pendingCard.id && !drag) {
+    // a card pulled up out of the tray: its piece comes under the pointer
+    if (pendingCard.y - e.clientY > 30) {
+      const p = pendingCard.piece;
+      pendingCard = null;
+      select(p);
+      const at = cellToWorld(p.pos);
+      const pt = rayAt(e.clientX, e.clientY).intersectPlane(dragPlane(at, false), new THREE.Vector3());
+      beginMove(e.pointerId, p, at, false);
+      if (pt) dragTo(e.clientX, e.clientY);
+    }
+    return;
+  }
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.kind === "move") {
+    // Shift pressed or released mid-drag: start again from where the piece is
+    if (e.shiftKey !== drag.vertical) {
+      const pt = rayAt(e.clientX, e.clientY).intersectPlane(dragPlane(cellToWorld(drag.piece.pos), e.shiftKey), new THREE.Vector3());
+      beginMove(drag.id, drag.piece, pt || cellToWorld(drag.piece.pos), e.shiftKey);
+    }
+    dragTo(e.clientX, e.clientY);
+  } else {
+    drag.ax += e.clientX - drag.x; drag.ay += e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (Math.abs(drag.ax) >= ROT_PX) { doRotate(drag.ax > 0 ? "turnR" : "turnL"); drag.ax = drag.ay = 0; }
+    else if (Math.abs(drag.ay) >= ROT_PX) { doRotate(drag.ay < 0 ? "tiltUp" : "tiltDown"); drag.ax = drag.ay = 0; }
+  }
+});
+function dragTo(x, y) {
+  const pt = rayAt(x, y).intersectPlane(drag.plane, new THREE.Vector3());
+  if (!pt) return;
+  const c = worldToCell(pt);
+  const target = c.map((v, i) => v + drag.offset[i]);
+  stepTo(drag.piece, target, drag.vertical ? [1] : [0, 2]);
+}
+function endDrag() {
+  drag = null;
+  pendingCard = null;
+  document.body.classList.remove("dragging");
+}
+window.addEventListener("pointerup", (e) => { if ((drag && e.pointerId === drag.id) || (pendingCard && e.pointerId === pendingCard.id)) endDrag(); });
+window.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("contextmenu", (e) => { if (gestures()) e.preventDefault(); });
+canvas.addEventListener("dblclick", (e) => {
+  if (!gestures()) return;
+  const hit = hitPiece(e.clientX, e.clientY);
+  if (hit) { if (selected !== hit.object.userData.view.piece) select(hit.object.userData.view.piece); doRotate(e.shiftKey ? "spinL" : "spinR"); }
+});
 
 // ------------------------------------------------------------------ frame loop
 function resize() {
