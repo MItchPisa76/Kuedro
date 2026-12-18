@@ -217,7 +217,8 @@ html, body {
 }
 .colorrow input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
 .colorrow input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
-.btn--on { background: var(--btn-active); }
+.btn.btn--on, .btn.btn--on:hover { background: #3f8f5a; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85) inset; }
+.btn.btn--on::before { content: "✓ "; }
 @media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }
 
 /* the piece the hint is about, still in the tray */

@@ -1,8 +1,8 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js";
-import { LEVEL } from "./level-data.js";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js";
-import { pieceGeometry as buildGeometry, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js";
+import * as THREE from "../vendor/three.module.min.js?v=6e8a270fdd";
+import { LEVEL } from "./level-data.js?v=6e8a270fdd";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=6e8a270fdd";
+import { pieceGeometry as buildGeometry, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=6e8a270fdd";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -95,7 +95,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json");
+    const data = await get(q.get("goals") || "data/goals.json?v=6e8a270fdd");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -554,7 +554,7 @@ $("goalClose").addEventListener("click", () => setGoalPanel(false));
 // controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
 // ?controls=gesti|bottoni; the last choice is kept; with a mouse the default is gesti.
 const CONTROLS = ["bottoni", "gesti"];
-const hasMouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls")].find((m) => CONTROLS.includes(m)) || (hasMouse ? "gesti" : "bottoni");
 const gestures = () => controlsMode === "gesti";
 function applyControls() {
@@ -563,7 +563,12 @@ function applyControls() {
   $("ctlGestures").classList.toggle("btn--on", gestures());
 }
 for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
-  $(id).addEventListener("click", () => { controlsMode = m; store.set("kuedro.controls", m); applyControls(); });
+  $(id).addEventListener("click", () => {
+    controlsMode = m;
+    store.set("kuedro.controls", m);
+    applyControls();
+    toast(gestures() ? "Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare." : "Comandi: bottoni.");
+  });
 applyControls();
 
 // colour of the pieces
@@ -615,7 +620,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=6e8a270fdd", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -798,7 +803,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=6e8a270fdd", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
