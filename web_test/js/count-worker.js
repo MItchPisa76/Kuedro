@@ -1,6 +1,6 @@
 // Counts the solutions still possible, away from the page so the game stays smooth.
 // Message in: {id, rows, ncol, maxNodes, limit}. Messages out: {id, count, done, complete}.
-import { countCovers } from "./game.js?v=2a96dc823a";
+import { countCovers } from "./game.js?v=63515d8543";
 
 self.onmessage = (e) => {
   const { id, rows, ncol, maxNodes, limit } = e.data;

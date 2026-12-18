@@ -1,8 +1,8 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=2a96dc823a";
-import { LEVEL } from "./level-data.js?v=2a96dc823a";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=2a96dc823a";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=2a96dc823a";
+import * as THREE from "../vendor/three.module.min.js?v=63515d8543";
+import { LEVEL } from "./level-data.js?v=63515d8543";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=63515d8543";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=63515d8543";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -95,7 +95,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=2a96dc823a");
+    const data = await get(q.get("goals") || "data/goals.json?v=63515d8543");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -620,7 +620,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=2a96dc823a", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=63515d8543", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -807,7 +807,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=2a96dc823a", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=63515d8543", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -899,6 +899,11 @@ window.kuedroTest = {
     return { moves: moveOptions(piece).map(dir), turns: h ? turnOptions(piece, h.point.clone()).map(dir) : [] };
   },
   guide: () => [...guideG.children].map((el) => el.getAttribute("class")).filter((c) => !c.startsWith("head")),
+  /** What the zones layer shows: on or not, the zone under the pointer, and the held point. */
+  zones: () => {
+    const dot = zones.querySelector(".grab-dot");
+    return { on: zones.classList.contains("on"), active: zones.dataset.active || "", held: dot.style.display !== "none" ? { x: +dot.getAttribute("cx"), y: +dot.getAttribute("cy") } : null };
+  },
   /** Turns the view to one of a few set places (-1: back home). */
   view: (k) => {
     if (k < 0) { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; return; }
@@ -1095,7 +1100,7 @@ function drawMoveGuide(piece, options, chosen = null) {
     for (const sign of [1, -1]) {
       const k = Math.max(1, 46 / o.len) * sign;
       paths.push({ pts: [{ x: c.x + o.v.x * 0.25 * sign, y: c.y + o.v.y * 0.25 * sign }, { x: c.x + o.v.x * k, y: c.y + o.v.y * k }],
-        cls: "move" + (chosen && chosen.o === o && chosen.sign === sign ? " chosen" : "") });
+        cls: "move" + (chosen && chosen.o.axis === o.axis && chosen.sign === sign ? " chosen" : "") });
     }
   drawGuide(paths);
 }
@@ -1103,8 +1108,41 @@ function drawTurnGuide(options, chosen = null) {
   const paths = [];
   for (const o of options)
     for (const sign of [1, -1])
-      paths.push({ pts: sign > 0 ? o.plus : o.minus, cls: "turn" + (chosen && chosen.o === o && chosen.sign === sign ? " chosen" : "") });
+      paths.push({ pts: sign > 0 ? o.plus : o.minus, cls: "turn" + (chosen && chosen.o.axis === o.axis && chosen.sign === sign ? " chosen" : "") });
   drawGuide(paths);
+}
+
+// ---- the zones: where a piece moves from (the middle) and turns from (the ring round it), and the
+// point it is held by while dragging, joined to the pointer
+let hoverPiece = null, hoverZone = "";
+const zones = document.createElementNS(SVGNS, "svg");
+zones.id = "gestureZones";
+zones.innerHTML = `<path class="zone-turn"/><circle class="zone-move"/><text class="zone-label zl-move">sposta</text><text class="zone-label zl-turn">ruota</text><line class="grab-line"/><circle class="grab-dot" r="7"/>`;
+document.body.appendChild(zones);
+canvas.addEventListener("pointerleave", () => { if (!drag) { hoverPiece = null; hoverZone = ""; } });
+const ring2 = (cx, cy, r) => `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`;
+function drawZones() {
+  const piece = drag ? drag.piece : hoverPiece;
+  const show = gestures() && piece && piece.onBoard && (drag ? drag.kind !== "rot" : true);
+  zones.classList.toggle("on", !!show);
+  if (!show) return;
+  const z = grabZone(piece, 0, 0), c = z.c, rm = z.r * MIDDLE;
+  const [turn, move, lm, lt, line, dot] = zones.children;
+  // the ring: outer circle with the middle cut out
+  turn.setAttribute("d", ring2(c.x, c.y, z.r) + " " + ring2(c.x, c.y, rm));
+  move.setAttribute("cx", c.x); move.setAttribute("cy", c.y); move.setAttribute("r", rm);
+  const active = drag ? (drag.kind === "edge" ? "edge" : "middle") : hoverZone;
+  zones.dataset.active = active;
+  lm.setAttribute("x", c.x); lm.setAttribute("y", c.y + 4);
+  lt.setAttribute("x", c.x); lt.setAttribute("y", c.y - (rm + z.r) / 2 + 4);
+  // the held point follows the piece; a line to the pointer shows how far it lags
+  const held = drag && drag.grabLocal ? toScreen(viewOf(piece).mesh.localToWorld(drag.grabLocal.clone())) : null;
+  dot.style.display = line.style.display = held ? "" : "none";
+  if (held) {
+    dot.setAttribute("cx", held.x); dot.setAttribute("cy", held.y);
+    line.setAttribute("x1", held.x); line.setAttribute("y1", held.y);
+    line.setAttribute("x2", drag.px ?? held.x); line.setAttribute("y2", drag.py ?? held.y);
+  }
 }
 
 // ---- moving
@@ -1145,7 +1183,7 @@ function dragTo(x, y) {
     let best = null;
     if (Math.hypot(fx, fy) >= 8) best = closest(opts, fx, fy);
     const locked = drag.lock && opts.find((o) => o.axis === drag.lock.axis);
-    if (!best && locked) best = { o: locked, sign: Math.sign(locked.v.x * (x - drag.ax) + locked.v.y * (y - drag.ay)) || 1 };
+    if (!best && locked) best = { o: locked, sign: drag.lockSign || 1 };
     if (!best) break;
     const cells = (best.sign * (best.o.v.x * (x - drag.ax) + best.o.v.y * (y - drag.ay))) / (best.o.len * best.o.len);
     if (cells < 0.6) { drawMoveGuide(drag.piece, opts, best); break; }
@@ -1156,6 +1194,7 @@ function dragTo(x, y) {
     drag.ay += best.o.v.y * best.sign;
     drag.lx = x; drag.ly = y;
     drag.lock = best.o;
+    drag.lockSign = best.sign;
     drawMoveGuide(piece, dragMoves(), best);
   }
 }
@@ -1200,14 +1239,16 @@ function startGesture(e) {
   const piece = hit.object.userData.view.piece;
   if (selected !== piece) select(piece);
   const z = grabZone(piece, e.clientX, e.clientY);
+  const grabLocal = viewOf(piece).mesh.worldToLocal(hit.point.clone());
   if (z.edge && !e.shiftKey) {
     // taken by the edge: the drag turns it, one quarter turn per drag
     const options = turnOptions(piece, hit.point.clone());
-    drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, done: false, options };
+    drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, done: false, options, grabLocal, px: e.clientX, py: e.clientY };
     drawTurnGuide(options);
     return true;
   }
   beginMove(e.pointerId, piece, e.clientX, e.clientY, e.shiftKey);
+  drag.grabLocal = grabLocal;
   return true;
 }
 
@@ -1233,6 +1274,8 @@ canvas.addEventListener("pointermove", (e) => {
   const hit = hitPiece(e.clientX, e.clientY);
   const zone = hit ? (grabZone(hit.object.userData.view.piece, e.clientX, e.clientY).edge ? "edge" : "middle") : "";
   canvas.dataset.zone = zone;
+  hoverPiece = hit ? hit.object.userData.view.piece : null;
+  hoverZone = zone;
 });
 window.addEventListener("pointermove", (e) => {
   if (pendingCard && e.pointerId === pendingCard.id && !drag) {
@@ -1249,9 +1292,10 @@ window.addEventListener("pointermove", (e) => {
     return;
   }
   if (!drag || e.pointerId !== drag.id) return;
+  drag.px = e.clientX; drag.py = e.clientY;
   if (drag.kind === "move") {
     // Shift pressed or released mid-drag: go on from here with the other moves
-    if (e.shiftKey !== drag.depth) beginMove(drag.id, drag.piece, e.clientX, e.clientY, e.shiftKey);
+    if (e.shiftKey !== drag.depth) { const g = drag.grabLocal; beginMove(drag.id, drag.piece, e.clientX, e.clientY, e.shiftKey); drag.grabLocal = g; }
     dragTo(e.clientX, e.clientY);
   } else if (drag.kind === "edge") {
     if (drag.done || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < EDGE_PX) return;
@@ -1333,6 +1377,7 @@ function frame(now) {
 
   for (const v of views) v.update(dt, v.piece === selected, game.solved);
   if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
+  drawZones();
   if (selected && selected.onBoard) {
     const v = viewOf(selected);
     v.group.getWorldPosition(tmpV);
