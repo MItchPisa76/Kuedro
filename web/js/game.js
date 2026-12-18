@@ -473,10 +473,12 @@ export function goalsFromUnity(goalRows, solutionRows = []) {
  * one row per way a free piece fits. Pieces placed right stay where they are; a free jolly may take
  * any of its forms. Used to count the solutions still possible.
  */
-export function coverProblem(game) {
-  const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok");
+export function coverProblem(game, extra = null) {
+  const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok" && (!extra || p !== extra.piece));
   const taken = new Set();
   for (const p of fixed) for (const c of p.worldCells()) taken.add(key(c));
+  // extra: {piece, cells}, a piece taken as already placed on those cells (to test a hint)
+  if (extra) { fixed.push(extra.piece); for (const c of extra.cells) taken.add(key(c)); }
   const free = game.pieces.filter((p) => !fixed.includes(p));
   const cellIndex = new Map();
   for (const c of game.targetCells) if (!taken.has(key(c))) cellIndex.set(key(c), cellIndex.size);
@@ -514,7 +516,7 @@ export function coverProblem(game) {
  * Stops after maxNodes search steps: then complete is false and count is only a lower bound.
  * onProgress(count) is called every progressEvery steps.
  */
-export function countCovers(rows, ncol, { maxNodes = Infinity, onProgress = null, progressEvery = 200000 } = {}) {
+export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000 } = {}) {
   if (ncol === 0) return { count: 1, complete: true };
   const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
   const L = new Int32Array(n), R = new Int32Array(n), U = new Int32Array(n), D = new Int32Array(n), C = new Int32Array(n);
@@ -544,7 +546,7 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, onProgress = null
   };
   let count = 0, nodes = 0, stopped = false;
   const rec = () => {
-    if (R[0] === 0) { count++; return; }
+    if (R[0] === 0) { if (++count >= limit) stopped = true; return; }
     if (++nodes > maxNodes) { stopped = true; return; }
     if (onProgress && nodes % progressEvery === 0) onProgress(count);
     let best = R[0];
@@ -559,5 +561,47 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, onProgress = null
     uncover(best);
   };
   rec();
-  return { count, complete: !stopped };
+  return { count, complete: !stopped || count >= limit };
+}
+
+/**
+ * Every way to put one piece in the figure (any jolly form) on cells no other well-placed piece holds.
+ * Each: {formIndex, pos, rot, cells}. The place the stored solution gives comes first, then the forms
+ * the jolly has now, then the others. Whether a place still leads to a solution is checked apart
+ * (coverProblem with extra + countCovers with limit 1).
+ */
+export function hintCandidates(game, piece) {
+  const taken = new Set();
+  for (const p of game.pieces) if (p !== piece && p.onBoard && p.state === "ok") for (const c of p.worldCells()) taken.add(key(c));
+  const target = new Set(game.targetCells.map(key));
+  const forms = piece.isJolly ? piece.forms.map((_, i) => i) : [null];
+  if (piece.isJolly) forms.sort((a, b) => (b === piece.formIndex) - (a === piece.formIndex));
+  const saved = piece.cells;
+  const out = [], seen = new Set();
+  try {
+    for (const formIndex of forms) {
+      if (formIndex !== null) piece.setCells(piece.forms[formIndex].cells);
+      for (let rot = 0; rot < ROTATIONS.length; rot++)
+        for (const pos of game.targetCells) {
+          const cells = piece.worldCells(pos, rot);
+          if (!cells.every((c) => target.has(key(c)) && !taken.has(key(c)))) continue;
+          const k = cells.map(key).sort().join("|");
+          if (seen.has(k)) continue;
+          seen.add(k);
+          out.push({ formIndex, pos: pos.slice(), rot, cells, k });
+        }
+    }
+  } finally {
+    piece.setCells(saved);
+  }
+  const step = (hintFromSolution(game) || []).find((s) => s.piece === piece);
+  if (step) {
+    const saved2 = piece.cells;
+    if (step.formIndex != null) piece.setCells(piece.forms[step.formIndex].cells);
+    const k = piece.worldCells(step.pos, step.rot).map(key).sort().join("|");
+    piece.setCells(saved2);
+    const i = out.findIndex((c) => c.k === k);
+    if (i > 0) out.unshift(...out.splice(i, 1));
+  }
+  return out;
 }

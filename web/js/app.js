@@ -1,7 +1,7 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
 import * as THREE from "../vendor/three.module.min.js";
 import { LEVEL } from "./level-data.js";
-import { Game, ROTATIONS, solve, hintFromSolution, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js";
 import { pieceGeometry as buildGeometry, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
@@ -726,24 +726,151 @@ holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
 holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
 $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
 
-$("hint").addEventListener("click", () => {
-  toast("Cerco una mossa…", 1500);
-  setTimeout(() => {
-    // the stored solution first (the database), the solver when the board has gone another way
-    const steps = hintFromSolution(game) || solve(game);
-    if (!steps) { toast("Con i pezzi messi così non c'è soluzione: prova a toglierne uno."); return; }
-    if (!steps.length) return;
-    const step = steps.find((s) => s.piece === selected) || steps[0];
-    const p = step.piece;
-    if (step.formIndex != null) { game.setJollyForm(step.formIndex); viewOf(p).rebuild(); }
-    p.pos = step.pos; p.rot = step.rot;
-    if (!p.onBoard) viewOf(p).snapNext = true;
-    p.onBoard = true;
-    game.emit();
-    select(p);
-    toast(p.isJolly ? `Jolly come ${p.forms[p.formIndex].name}` : `Pezzo ${p.pretty} sistemato`);
-  }, 30);
+// ------------------------------------------------------------------ hints
+// "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
+// Each tap shows the next place that still leads to a solution; the stored solution's place comes first.
+const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
+const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+const hintGroup = new THREE.Group();
+const hintMesh = new THREE.Mesh(undefined, hintMat), hintEdges = new THREE.LineSegments(undefined, hintEdgeMat);
+hintMesh.renderOrder = hintEdges.renderOrder = 2;
+hintGroup.add(hintMesh, hintEdges);
+hintGroup.visible = false;
+scene.add(hintGroup);
+
+// what the hint depends on: the other pieces well placed (the hinted piece itself may move freely)
+const boardKey = (except) =>
+  game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
+    .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
+let hint = null; // {piece, key, cands, at, shown, busy}
+let hintSeq = 0; // counts the hints shown (the browser test waits on it)
+
+function clearHint() {
+  hint = null;
+  hintGroup.visible = false;
+  markHintCard();
+}
+function markHintCard() {
+  for (const c of trayCards) {
+    const on = !!hint && hintGroup.visible && c.piece === hint.piece && !c.piece.onBoard;
+    c.el.classList.toggle("card--hint", on);
+    if (on) c.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }
+}
+
+function showHint(c) {
+  const p = hint.piece;
+  hintMesh.geometry?.dispose();
+  hintEdges.geometry?.dispose();
+  const saved = p.cells;
+  if (c.formIndex != null) p.setCells(p.forms[c.formIndex].cells);
+  const g = pieceGeometry(p.cells, p.pivot, 0);
+  p.setCells(saved);
+  hintMesh.geometry = g;
+  hintEdges.geometry = new THREE.EdgesGeometry(g, 1);
+  hintMat.color.setRGB(...pieceColor(p)).lerp(new THREE.Color(1, 1, 1), 0.35);
+  cellToWorld(c.pos, hintGroup.position);
+  hintGroup.quaternion.copy(rotQuat[c.rot]);
+  hintGroup.visible = true;
+}
+
+let hintWorker = null, hintId = 0;
+/** Does putting the piece on these cells still leave a solution? true, false, or null (search too long). */
+function placeWorks(piece, cells) {
+  const { rows, ncol } = coverProblem(game, { piece, cells });
+  const id = ++hintId;
+  try {
+    hintWorker ||= new Worker(new URL("./count-worker.js", import.meta.url), { type: "module" });
+  } catch {
+    const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
+    return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
+  }
+  return new Promise((resolve) => {
+    hintWorker.onmessage = (e) => {
+      if (e.data.id !== id || !e.data.done) return;
+      resolve(e.data.count > 0 ? true : e.data.complete ? false : null);
+    };
+    hintWorker.onerror = () => { hintWorker = null; resolve(null); };
+    hintWorker.postMessage({ id, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
+  });
+}
+
+/** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
+function hintPiece() {
+  if (selected && !(hint && hint.piece === selected && selected.state === "ok" && hint.doneKey === boardKey(null))) return selected;
+  const steps = hintFromSolution(game);
+  if (steps && steps.length) return steps[0].piece;
+  return game.pieces.find((p) => !(p.onBoard && p.state === "ok")) || null;
+}
+
+const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
+
+async function nextHint() {
+  if (game.solved || (hint && hint.busy)) return;
+  const p = hintPiece();
+  if (!p) return;
+  const key = boardKey(p);
+  if (!hint || hint.piece !== p || hint.key !== key) hint = { piece: p, key, cands: hintCandidates(game, p), at: -1, shown: 0, busy: false };
+  const h = hint;
+  if (!h.cands.length) { toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`); return; }
+  h.busy = true;
+  toast("Cerco una posizione…", 4000);
+  // the next place after the one shown that leads to a solution (once round the list)
+  let found = null;
+  for (let n = 1; n <= h.cands.length && !found; n++) {
+    const i = (h.at + n) % h.cands.length;
+    const ok = await placeWorks(p, h.cands[i].cells);
+    if (hint !== h || boardKey(p) !== h.key) { if (hint === h) clearHint(); return; } // the board changed meanwhile
+    if (ok) found = i;
+  }
+  h.busy = false;
+  if (found === null) { clearHint(); toast(`${pieceLabel(p)}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.`); return; }
+  const lap = found <= h.at;
+  h.at = found;
+  h.shown++;
+  const c = h.cands[found];
+  // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
+  if (p.onBoard && selected !== p) select(p);
+  if (p.isJolly && c.formIndex !== p.formIndex) { game.setJollyForm(c.formIndex); viewOf(p).rebuild(); }
+  showHint(c);
+  hintSeq++;
+  markHintCard();
+  const form = p.isJolly ? ` come ${p.forms[c.formIndex].name}` : "";
+  toast(lap && h.shown > 1 ? `${pieceLabel(p)}${form}: non ci sono altre posizioni, ricomincio` : `${pieceLabel(p)}${form}: posizione ${h.shown}. ${p.onBoard ? "Portalo" : "Prendilo dal vassoio e portalo"} dove vedi la sagoma.`);
+}
+
+// the hint goes away when its piece reaches it or the other pieces change
+game.onChange(() => {
+  if (!hint || hint.busy) return;
+  const p = hint.piece;
+  if (boardKey(p) !== hint.key) { clearHint(); return; }
+  markHintCard();
+  const c = hint.cands[hint.at];
+  if (c && p.onBoard && p.worldCells().map((x) => x.join()).sort().join("|") === c.cells.map((x) => x.join()).sort().join("|")) {
+    hintGroup.visible = false;
+    hint.doneKey = boardKey(null);
+    markHintCard();
+    toast(`${pieceLabel(p)}: giusto!`);
+  }
 });
+
+$("hint").addEventListener("click", () => nextHint());
+
+// for the browser test: put the shown piece where the hint says
+window.kuedroTest = {
+  hint: () => hint && hintGroup.visible && {
+    seq: hintSeq, piece: hint.piece.name, ...hint.cands[hint.at],
+    there: hint.piece.onBoard && hint.piece.worldCells().map(String).sort().join("|") === hint.cands[hint.at].k,
+  },
+  placeHint: () => {
+    if (!hint || !hintGroup.visible) return false;
+    const p = hint.piece, c = hint.cands[hint.at];
+    p.pos = c.pos.slice(); p.rot = c.rot; p.onBoard = true;
+    game.emit();
+    return true;
+  },
+};
 
 // keyboard (desktop)
 window.addEventListener("keydown", (e) => {
@@ -853,6 +980,7 @@ function frame(now) {
   updateCamera(dt);
 
   for (const v of views) v.update(dt, v.piece === selected, game.solved);
+  if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
   if (selected && selected.onBoard) {
     const v = viewOf(selected);
     v.group.getWorldPosition(tmpV);
@@ -909,4 +1037,6 @@ function restore(d) {
 if (hot?.ready) hot.ready(restore);
 
 refresh();
+// opened without a figure in the address: start from the figure picker
+if (goals.length > 1 && !new URLSearchParams(location.search).has("goal")) setGoalPanel(true);
 requestAnimationFrame(frame);

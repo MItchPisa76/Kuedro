@@ -219,3 +219,7 @@ html, body {
 .colorrow input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
 .btn--on { background: var(--btn-active); }
 @media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }
+
+/* the piece the hint is about, still in the tray */
+.card--hint { animation: hintblink 0.9s ease-in-out infinite alternate; }
+@keyframes hintblink { from { box-shadow: 0 0 0 0 rgba(255, 210, 74, 0); } to { box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.95); } }
