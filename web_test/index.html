@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=653d6c7806">
+  <link rel="stylesheet" href="css/style.css?v=32b42494d5">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -63,8 +63,17 @@
           <input id="colorPick" type="color" value="#e01c29" aria-label="Colore dei pezzi">
           <button id="colorMulti" class="btn btn--small" title="Ogni pezzo con il suo colore">Multicolore</button></div>
         <div class="setrow"><span>Sfondo</span>
-          <input id="bgPick" type="color" value="#f6f5f1" aria-label="Colore dello sfondo">
+          <input id="bgPick" type="color" value="#ece0c8" aria-label="Colore dello sfondo">
           <button id="bgDefault" class="btn btn--small">Predefinito</button></div>
+        <div class="setrow"><span></span><span class="swatches" id="bgSwatches">
+          <button class="swatch" data-bg="#ece0c8" title="Beige" style="background:#ece0c8"></button>
+          <button class="swatch" data-bg="#e3d3b3" title="Sabbia" style="background:#e3d3b3"></button>
+          <button class="swatch" data-bg="#f5f0e1" title="Crema" style="background:#f5f0e1"></button>
+          <button class="swatch" data-bg="#f6f5f1" title="Bianco carta" style="background:#f6f5f1"></button>
+          <button class="swatch" data-bg="#cfd6d2" title="Grigio verde" style="background:#cfd6d2"></button>
+          <button class="swatch" data-bg="#c9d4e0" title="Azzurro" style="background:#c9d4e0"></button>
+          <button class="swatch" data-bg="#3b342b" title="Scuro" style="background:#3b342b"></button>
+        </span></div>
 
         <h3>Comandi</h3>
         <div class="setrow"><span>Muovere i pezzi</span>
@@ -153,6 +162,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=653d6c7806"></script>
+  <script type="module" src="js/app.js?v=32b42494d5"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=653d6c7806";
-import { LEVEL } from "./level-data.js?v=653d6c7806";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=653d6c7806";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=653d6c7806";
+import * as THREE from "../vendor/three.module.min.js?v=32b42494d5";
+import { LEVEL } from "./level-data.js?v=32b42494d5";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=32b42494d5";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=32b42494d5";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -15,7 +15,7 @@ THREE.ColorManagement.enabled = false;
  */
 const LOOKS = {
   legno: {
-    background: [0.965, 0.96, 0.945],
+    background: [0.925, 0.878, 0.784], // warm beige (#ece0c8)
     cell: 3,
     textures: "beech", // procedural beech grain (material.js)
     roughness: 0.42, // satin varnish
@@ -95,7 +95,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=653d6c7806");
+    const data = await get(q.get("goals") || "data/goals.json?v=32b42494d5");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -633,6 +633,9 @@ function applyBackground() {
   renderer.setClearColor(settings.bg && parseColor(settings.bg) ? new THREE.Color().setRGB(...parseColor(settings.bg)) : new THREE.Color(...LOOK.background), 1);
   $("bgPick").value = settings.bg || colorHex(LOOK.background);
   $("bgDefault").classList.toggle("btn--on", !settings.bg);
+  const now = $("bgPick").value.toLowerCase();
+  for (const b of $("bgSwatches").children) b.classList.toggle("swatch--on", !!settings.bg && b.dataset.bg === now);
+  document.body.style.background = $("bgPick").value; // the page behind the canvas too
 }
 function applyHints() {
   $("hint").classList.toggle("hidden", settings.hints === 0);
@@ -662,7 +665,9 @@ for (const [id, k] of Object.entries(toggles))
   });
 for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]])
   $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
-$("bgPick").addEventListener("input", () => { settings.bg = $("bgPick").value; saveSettings(); applyBackground(); });
+// some browsers send "input" while picking, others only "change" when the picker closes
+for (const ev of ["input", "change"]) $("bgPick").addEventListener(ev, () => { settings.bg = $("bgPick").value; saveSettings(); applyBackground(); });
+for (const b of $("bgSwatches").children) b.addEventListener("click", () => { settings.bg = b.dataset.bg; saveSettings(); applyBackground(); });
 $("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
 for (const b of $("setHints").children)
   b.addEventListener("click", () => { settings.hints = Number(b.dataset.level); saveSettings(); showSettings(); });
@@ -705,7 +710,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=653d6c7806", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=32b42494d5", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -892,7 +897,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=653d6c7806", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=32b42494d5", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1020,7 +1025,8 @@ window.kuedroTest = {
     seq: hintSeq, piece: hint.piece.name, ...hint.cands[hint.at],
     there: hint.piece.onBoard && hint.piece.worldCells().map(String).sort().join("|") === hint.cands[hint.at].k,
   },
-  settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible }),
+  settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
+    clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
   hintCount: () => hintSeq,
   outBy: (name) => { const p = game.pieces.find((q) => q.name === name); return p && p.onBoard ? outBy(p) : null; },
   placeHint: () => {

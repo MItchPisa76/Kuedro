@@ -277,3 +277,6 @@ body.gestures.dragging canvas { cursor: grabbing; }
   .settings { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: min(60%, 560px); }
   .settings__body { max-height: 58vh; }
 }
+.swatches { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); padding: 0; cursor: pointer; }
+.swatch--on { border: 3px solid #3f8f5a; box-shadow: 0 0 0 2px #fff; }
