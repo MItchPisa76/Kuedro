@@ -44,6 +44,13 @@ export function sampleCell(img, H, col, row, cols, rows) {
   return n ? [r / n / 255, g / n / 255, bl / n / 255] : [0, 0, 0];
 }
 
+const hue = ([r, g, b]) => {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+};
+const hueGap = (a, b) => { const d = Math.abs(hue(a) - hue(b)); return Math.min(d, 360 - d); };
 const sat = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
 /**
  * Splits colours in two groups (2-means). The group taken as "pieces" is the more saturated one
@@ -65,6 +72,9 @@ export function splitColours(cols) {
   }
   // two groups too alike: all one kind (an empty board or a full one), told by saturation
   if (Math.sqrt(d2(m[0], m[1])) < 0.08) { const s = sat(m[1]) > 0.35; return cols.map(() => s); }
+  // both groups the same strong colour (lit and shaded faces of the same wood, the logo, the
+  // grooves): all pieces. The paler group must be clearly paler, or of another hue, to be the box.
+  if (sat(m[0]) > 0.45 && sat(m[1]) > 0.45 && hueGap(m[0], m[1]) < 25) return cols.map(() => true);
   return sat(m[1]) >= sat(m[0]) ? g : g.map((x) => !x);
 }
 
@@ -76,7 +86,7 @@ export function splitColours(cols) {
  * focal length by hand. Returns project([X, Y, Z]) -> [x, y] in the picture, Y going up from the
  * table toward the camera, or null when the corners give no camera.
  */
-export function cameraFromBase(H, width, height, fScale = 1) {
+export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4]) {
   const cx = width / 2, cy = height / 2;
   // move the optical centre to the origin
   const h = [H[0] - cx * H[6], H[1] - cx * H[7], H[2] - cx * H[8], H[3] - cy * H[6], H[4] - cy * H[7], H[5] - cy * H[8], H[6], H[7], H[8]];
@@ -100,9 +110,22 @@ export function cameraFromBase(H, width, height, fScale = 1) {
   R3 = R3.map((v) => v / l3);
   // the camera is in front (t's depth positive) and above the table: up is the side it stands on
   const sgnT = t[2] < 0 ? -1 : 1;
-  const T = t.map((v) => v * sgnT), A = R1.map((v) => v * sgnT), B = R2.map((v) => v * sgnT);
+  let T = t.map((v) => v * sgnT), A = R1.map((v) => v * sgnT), B = R2.map((v) => v * sgnT);
   const camN = -(R3[0] * T[0] + R3[1] * T[1] + R3[2] * T[2]);
-  const U = R3.map((v) => v * (camN >= 0 ? 1 : -1));
+  let U = R3.map((v) => v * (camN >= 0 ? 1 : -1));
+  // A photo from far away is nearly flat: then the corners hardly tell a base tilted one way from
+  // one tilted the other (like a Necker cube), and a small error in the marks gives the wrong one,
+  // with "up" pointing down the picture. Photos are taken from above, so up must go up: if not,
+  // the camera is fitted again to the corners with that rule.
+  const upOf = (A, B, U, T) => {
+    const m = [size[0] / 2, size[1] / 2];
+    const a = [0, 1, 2].map((i) => m[0] * A[i] + m[1] * B[i] + T[i]), b = a.map((v, i) => v + U[i]);
+    return b[1] / b[2] < a[1] / a[2];
+  };
+  if (!upOf(A, B, U, T)) {
+    const fit = fitCamera(H, cx, cy, size, fScale === 1 ? null : f * 4);
+    if (fit) ({ f, A, B, U, T } = fit);
+  }
   const project = ([X, Y, Z]) => {
     const p = [0, 1, 2].map((i) => X * A[i] + Z * B[i] + Y * U[i] + T[i]);
     if (p[2] <= 1e-9) return null;
@@ -120,6 +143,83 @@ export function cameraFromBase(H, width, height, fScale = 1) {
   const eye = toFig(solve3(T.map((v) => -v)));
   const ray = (x, y) => ({ from: eye, dir: toFig(solve3([(x - cx) / f, (y - cy) / f, 1])) });
   return { f, project, ray };
+}
+
+/** Rotation matrix (rows) from a rotation vector. */
+function rotation([a, b, g]) {
+  const t = Math.hypot(a, b, g) || 1e-12, k = [a / t, b / t, g / t], C = Math.cos(t), S = Math.sin(t), V = 1 - C;
+  return [
+    [C + k[0] * k[0] * V, k[0] * k[1] * V - k[2] * S, k[0] * k[2] * V + k[1] * S],
+    [k[1] * k[0] * V + k[2] * S, C + k[1] * k[1] * V, k[1] * k[2] * V - k[0] * S],
+    [k[2] * k[0] * V - k[1] * S, k[2] * k[1] * V + k[0] * S, C + k[2] * k[2] * V],
+  ];
+}
+
+/** Downhill simplex (Nelder-Mead) minimum of f from x0. */
+function simplex(f, x0, steps, iters) {
+  const n = x0.length;
+  let s = [x0];
+  for (let i = 0; i < n; i++) { const x = x0.slice(); x[i] += steps[i]; s.push(x); }
+  let v = s.map(f);
+  for (let it = 0; it < iters; it++) {
+    const o = v.map((_, i) => i).sort((a, b) => v[a] - v[b]);
+    s = o.map((i) => s[i]); v = o.map((i) => v[i]);
+    const m = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) m[j] += s[i][j] / n;
+    const at = (t) => m.map((x, j) => x + t * (s[n][j] - x));
+    const r = at(-1), fr = f(r);
+    if (fr < v[0]) { const e = at(-2), fe = f(e); if (fe < fr) { s[n] = e; v[n] = fe; } else { s[n] = r; v[n] = fr; } }
+    else if (fr < v[n - 1]) { s[n] = r; v[n] = fr; }
+    else {
+      const k = at(0.5), fk = f(k);
+      if (fk < v[n]) { s[n] = k; v[n] = fk; }
+      else for (let i = 1; i <= n; i++) { s[i] = s[i].map((x, j) => s[0][j] + 0.5 * (x - s[0][j])); v[i] = f(s[i]); }
+    }
+  }
+  const i = v.indexOf(Math.min(...v));
+  return { x: s[i], cost: v[i] };
+}
+
+/**
+ * The camera fitted to the base corners (as H gives them) by search, keeping the camera above the
+ * table: up from the base goes up the picture. fixedF keeps the focal length given.
+ */
+function fitCamera(H, cx, cy, size, fixedF) {
+  const corners = [[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]];
+  const seen = corners.map((c) => project(H, c));
+  const scale = Math.max(...seen.map((p) => Math.hypot(p[0] - seen[0][0], p[1] - seen[0][1]))) || 1;
+  const parts = (x) => {
+    const R = rotation(x.slice(0, 3)), T = x.slice(3, 6), f = Math.exp(x[6]);
+    return { f, A: [R[0][0], R[1][0], R[2][0]], U: [R[0][1], R[1][1], R[2][1]], B: [R[0][2], R[1][2], R[2][2]], T };
+  };
+  const cost = (x) => {
+    const { f, A, B, U, T } = parts(x);
+    let e = 0;
+    const at = (X, Y, Z) => {
+      const q = [0, 1, 2].map((i) => X * A[i] + Y * U[i] + Z * B[i] + T[i]);
+      return q[2] > 0.05 ? [cx + (f * q[0]) / q[2], cy + (f * q[1]) / q[2]] : null;
+    };
+    for (let i = 0; i < 4; i++) {
+      const q = at(corners[i][0], 0, corners[i][1]);
+      if (!q) return 1e12;
+      e += ((q[0] - seen[i][0]) ** 2 + (q[1] - seen[i][1]) ** 2) / (scale * scale);
+    }
+    const a = at(size[0] / 2, 0, size[1] / 2), b = at(size[0] / 2, 1, size[1] / 2);
+    if (!a || !b || b[1] >= a[1]) e += 1e3;
+    return e;
+  };
+  // the focal length is not searched with the rest (it runs off to a flat camera): a few are tried
+  let best = null;
+  const d = 3 * Math.max(...size);
+  for (const fk of fixedF ? [fixedF] : [1.5, 3, 6, 12, 30].map((k) => k * scale)) {
+    for (let k = 0; k < 8; k++) {
+      const dist = (d * fk) / scale; // far enough for the base to look its size
+      const r = simplex((x) => cost([...x, Math.log(fk)]), [0.9, k * 0.785, 0, -size[0] / 2, 0, dist], [0.3, 0.4, 0.3, 1, 1, dist / 3], 1200);
+      if (!best || r.cost < best.cost) best = { cost: r.cost, x: [...r.x, Math.log(fk)] };
+    }
+  }
+  if (!best || best.cost > 1e-3) return null; // no camera above the table fits the corners
+  return parts(best.x);
 }
 
 /** Mean colour of the 3 x 3 pixels around (x, y), or null outside the picture. */

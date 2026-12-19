@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=51016d558a";
-import { LEVEL } from "./level-data.js?v=51016d558a";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=51016d558a";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=51016d558a";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=51016d558a";
+import * as THREE from "../vendor/three.module.min.js?v=cb52f73697";
+import { LEVEL } from "./level-data.js?v=cb52f73697";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=cb52f73697";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=cb52f73697";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=cb52f73697";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=51016d558a");
+    const data = await get(q.get("goals") || "data/goals.json?v=cb52f73697");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -716,7 +716,7 @@ const view = () => photo.views[photo.vi];
 function viewCamera(v) {
   const base = v.corners.map((_, i) => BASE[(i + v.turn) % 4]);
   const H = homography(base, v.corners);
-  return H && cameraFromBase(H, v.img.width, v.img.height, v.fScale);
+  return H && cameraFromBase(H, v.img.width, v.img.height, v.fScale, [BW, BD]);
 }
 /** The figure from all the photos at an angle: the cubes every photo sees on the pieces' colour. */
 function rebuildFromViews() {
@@ -738,7 +738,8 @@ function addView(url) {
       const w = Math.round(img.width * k), h = Math.round(img.height * k);
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
-      off.getContext("2d").drawImage(img, 0, 0, w, h);
+      // a cut-out photo (transparent around the pieces) stands on white, not black
+      { const g = off.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); }
       // the corners start as a base seen from one of its corners, low in the picture
       photo.views.push({ img: off, data: off.getContext("2d").getImageData(0, 0, w, h), turn: 0, fScale: 1,
         corners: [[w * 0.5, h * 0.5], [w * 0.82, h * 0.66], [w * 0.5, h * 0.86], [w * 0.18, h * 0.66]] });
@@ -860,7 +861,8 @@ function loadPhoto(url) {
       const w = Math.round(img.width * k), h = Math.round(img.height * k);
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
-      off.getContext("2d").drawImage(img, 0, 0, w, h);
+      // a cut-out photo (transparent around the pieces) stands on white, not black
+      { const g = off.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); }
       l.img = off; l.real = true;
       l.data = off.getContext("2d").getImageData(0, 0, w, h);
       // the corners start a little inside the picture, in the shape of the layer
@@ -1059,7 +1061,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=cb52f73697", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1120,7 +1122,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=cb52f73697", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1307,7 +1309,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=cb52f73697", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
