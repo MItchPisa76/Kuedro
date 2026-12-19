@@ -232,6 +232,7 @@ html, body {
 .gesturehelp b { color: #fff; font-weight: 700; }
 body.gestures .pads { display: none; }
 body.gestures .gesturehelp { display: flex; }
+body.gestures.nohelp .gesturehelp { display: none; }
 body.gestures canvas { cursor: grab; }
 body.gestures canvas[data-zone="middle"] { cursor: move; }
 body.gestures canvas[data-zone="edge"] { cursor: alias; }
