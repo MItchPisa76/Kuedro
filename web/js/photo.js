@@ -56,9 +56,9 @@ const sat = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b
  * Splits colours in two groups (2-means). The group taken as "pieces" is the more saturated one
  * (coloured wood against the paler box); returns a boolean per colour.
  */
-export function splitColours(cols) {
-  if (cols.length < 2) return cols.map(() => false);
-  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+/** Two groups of colours (2-means), seeded with the palest and the most saturated: { g, m }. */
+function twoMeans(cols) {
   const bySat = cols.map((c, i) => [sat(c), i]).sort((a, b) => a[0] - b[0]);
   let m = [cols[bySat[0][1]].slice(), cols[bySat[bySat.length - 1][1]].slice()];
   let g = [];
@@ -70,6 +70,11 @@ export function splitColours(cols) {
     });
     m = next;
   }
+  return { g, m };
+}
+export function splitColours(cols) {
+  if (cols.length < 2) return cols.map(() => false);
+  const { g, m } = twoMeans(cols);
   // two groups too alike: all one kind (an empty board or a full one), told by saturation
   if (Math.sqrt(d2(m[0], m[1])) < 0.08) { const s = sat(m[1]) > 0.35; return cols.map(() => s); }
   // both groups the same strong colour (lit and shaded faces of the same wood, the logo, the
@@ -302,11 +307,12 @@ export function analyse(views, cubes) {
       for (const o of inner) {
         const q = v.project([c.at[0] + o[0], c.at[1] + o[1], c.at[2] + o[2]]);
         const col = q && pixel(v.img, q[0], q[1]);
-        if (col) { cols.push(col); owner.push(ci); }
+        if (col) { cols.push(v.mask ? (inMask(v.mask, q[0], q[1]) ? 1 : 0) : col); owner.push(ci); }
       }
     });
     if (!cols.length) continue;
-    const on = splitColours(cols);
+    // where the photo has a mask of the figure, it says; else the pieces' colour
+    const on = v.mask ? cols.map((x) => x === 1) : splitColours(cols);
     const n = new Array(cubes.length).fill(0), hit = new Array(cubes.length).fill(0);
     owner.forEach((ci, k) => { n[ci]++; if (on[k]) hit[ci]++; });
     cubes.forEach((_, ci) => { if (n[ci] >= 3 && hit[ci] / n[ci] < 0.5) kept[ci] = false; });
@@ -323,10 +329,10 @@ export function analyse(views, cubes) {
         const Q = [c.at[0] + o[0], c.at[1] + o[1], c.at[2] + o[2]];
         const q = v.project(Q);
         const col = q && pixel(v.img, q[0], q[1]);
-        if (col) { const { dir } = v.ray(q[0], q[1]); const l = Math.hypot(...dir) || 1; pts.push({ c, Q, col, dir: dir.map((d) => d / l) }); }
+        if (col) { const { dir } = v.ray(q[0], q[1]); const l = Math.hypot(...dir) || 1; pts.push({ c, Q, col, dir: dir.map((d) => d / l), m: v.mask ? inMask(v.mask, q[0], q[1]) : null }); }
       }
     });
-    const on = pts.length ? splitColours(pts.map((p) => p.col)) : [];
+    const on = !pts.length ? [] : v.mask ? pts.map((p) => p.m) : splitColours(pts.map((p) => p.col));
     return pts.filter((_, k) => on[k]);
   });
   /** The cubes of the hull along a line of sight, nearest the camera first, with the face it enters by. */
@@ -390,46 +396,128 @@ export function analyse(views, cubes) {
 }
 
 /**
- * Where the pieces are in a photo, on a coarse grid: the pixels of the pieces' colour (2-means as in
- * splitColours), only the largest connected patch. Returns { mask, w, h, step } or null.
+ * Where the figure is in a photo, on a coarse grid: plain patches of strong colour (the wood, and
+ * the box it stands in), not the pale or printed table around (a printed cloth is not plain: its
+ * blocks vary, or differ from their neighbours). The edges between faces and pieces are bridged,
+ * the patch largest and nearest the middle kept, its holes filled. Returns { mask, w, h, step } or null.
  */
-export function pieceMask(img, size = 260) {
-  const step = Math.max(1, Math.round(Math.max(img.width, img.height) / size));
+export function pieceMask(img, size = 200) {
+  const step = Math.max(2, Math.round(Math.max(img.width, img.height) / size));
   const w = Math.floor(img.width / step), h = Math.floor(img.height / step);
-  const cols = [];
+  const mean = new Float32Array(w * h * 3), dev = new Float32Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const i = ((y * step + (step >> 1)) * img.width + x * step + (step >> 1)) * 4;
-      cols.push([img.data[i] / 255, img.data[i + 1] / 255, img.data[i + 2] / 255]);
+      const cs = [];
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 4; i++) {
+          const px = x * step + Math.floor(((i + 0.5) * step) / 4), py = y * step + Math.floor(((j + 0.5) * step) / 4);
+          const o = (py * img.width + px) * 4;
+          cs.push([img.data[o] / 255, img.data[o + 1] / 255, img.data[o + 2] / 255]);
+        }
+      const m = [0, 1, 2].map((k) => cs.reduce((t, c) => t + c[k], 0) / cs.length);
+      const p = y * w + x;
+      mean.set(m, p * 3);
+      dev[p] = Math.sqrt(cs.reduce((t, c) => t + d2(c, m), 0) / cs.length);
     }
-  const on = splitColours(cols);
-  // grey shadows lie nearer the pieces' colour than the white table: pieces are as saturated as theirs
-  let ms = 0, mn = 0;
-  cols.forEach((c, i) => { if (on[i]) { ms += sat(c); mn++; } });
-  ms = mn ? ms / mn : 0;
-  cols.forEach((c, i) => { if (on[i] && sat(c) < 0.5 * ms) on[i] = false; });
-  // the largest patch (4-connected)
+  const col = (p) => [mean[p * 3], mean[p * 3 + 1], mean[p * 3 + 2]];
+  const near = (p, q) => Math.sqrt(d2(col(p), col(q)));
+  let on = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) {
+    if (dev[p] > 0.06 || sat(col(p)) < 0.3) continue;
+    const x = p % w, y = (p - x) / w;
+    let alike = 0, all = 0;
+    for (let j = -2; j <= 2; j++)
+      for (let i = -2; i <= 2; i++) {
+        const xx = x + i, yy = y + j;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        all++;
+        if (near(p, yy * w + xx) < 0.12) alike++;
+      }
+    if (alike >= 0.4 * all) on[p] = 1;
+  }
+  const morph = (m, r, grow) => {
+    const o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let v = grow ? 0 : 1;
+        for (let j = -r; j <= r && v === (grow ? 0 : 1); j++)
+          for (let i = -r; i <= r; i++) {
+            const xx = x + i, yy = y + j, b2 = xx >= 0 && yy >= 0 && xx < w && yy < h ? m[yy * w + xx] : 0;
+            if (grow ? b2 : !b2) { v = grow ? 1 : 0; break; }
+          }
+        o[y * w + x] = v;
+      }
+    return o;
+  };
+  const plain = morph(on, 1, false); // plain and not a speck: where a jump may land
+  on = morph(plain, 1, true); // specks gone
+  on = morph(morph(on, 3, true), 3, false); // the edges between faces and pieces bridged
   const lab = new Int32Array(w * h).fill(-1);
-  let best = -1, bestN = 0;
-  for (let s = 0, id = 0; s < w * h; s++) {
-    if (!on[s] || lab[s] >= 0) continue;
-    const st = [s];
-    lab[s] = id;
-    let n = 0;
+  let best = -1, bestScore = 0, bestN = 0;
+  for (let s0 = 0, id = 0; s0 < w * h; s0++) {
+    if (!on[s0] || lab[s0] >= 0) continue;
+    const st = [s0];
+    lab[s0] = id;
+    let n = 0, cx = 0, cy = 0;
     while (st.length) {
       const p = st.pop(), x = p % w, y = (p - x) / w;
-      n++;
+      n++; cx += x; cy += y;
       for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1])
         if (q >= 0 && on[q] && lab[q] < 0) { lab[q] = id; st.push(q); }
     }
-    if (n > bestN) { bestN = n; best = id; }
+    const sc = n * (1 - Math.hypot(cx / n / w - 0.5, cy / n / h - 0.5));
+    if (sc > bestScore) { bestScore = sc; best = id; bestN = n; }
     id++;
   }
-  if (bestN < 0.01 * w * h || bestN > 0.97 * w * h) return null; // nothing, or everything: no figure to find
-  const mask = new Uint8Array(w * h);
+  if (bestN < 0.01 * w * h) return null;
+  let mask = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p++) mask[p] = lab[p] === best ? 1 : 0;
+  // grown into the neighbours of the same hue as the patch (faces in shade, grooves, a logo): not
+  // into a printed table of other colours
+  // the patch's main hues: those of at least a tenth of it (a bit of printed cloth taken in is not one)
+  const bins = new Array(36).fill(0);
+  let nb = 0;
+  for (let p = 0; p < w * h; p++) if (mask[p]) { bins[Math.floor(hue(col(p)) / 10) % 36]++; nb++; }
+  const main = bins.map((v, i) => (v >= 0.1 * nb ? i * 10 + 5 : -1)).filter((v) => v >= 0);
+  const hueOk = (c) => main.some((m) => { const d = Math.abs(hue(c) - m); return Math.min(d, 360 - d) < 15; });
+  // blocks of a strong colour of another hue go (a printed motif bridged in)
+  for (let p = 0; p < w * h; p++) if (mask[p] && sat(col(p)) >= 0.3 && !hueOk(col(p))) mask[p] = 0;
+  const grow = [];
+  for (let p = 0; p < w * h; p++) if (mask[p]) grow.push(p);
+  const fits = (p, q) => dev[q] < 0.25 && sat(col(q)) >= 0.3 && (near(p, q) < 0.1 || hueGap(col(p), col(q)) < 8) && hueOk(col(q));
+  while (grow.length) {
+    const p = grow.pop(), x = p % w, y = (p - x) / w;
+    // a step to a neighbour, or a jump over a thin line (a bevel's light, a groove) of up to 2 blocks
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+      for (let k = 1; k <= 3; k++) {
+        const xx = x + dx * k, yy = y + dy * k;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) break;
+        const q = yy * w + xx;
+        if (mask[q]) break;
+        if (fits(p, q) && (k === 1 || plain[q])) {
+          for (let j = 1; j <= k; j++) { const r = (y + dy * j) * w + x + dx * j; if (!mask[r]) { mask[r] = 1; grow.push(r); } }
+          break;
+        }
+      }
+  }
+  mask = morph(morph(mask, 3, true), 3, false);
+  // holes filled: what the outside cannot reach
+  const out = new Uint8Array(w * h), st = [];
+  const seed = (p) => { if (!mask[p] && !out[p]) { out[p] = 1; st.push(p); } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  while (st.length) {
+    const p = st.pop(), x = p % w, y = (p - x) / w;
+    for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0) seed(q);
+  }
+  let n = 0;
+  for (let p = 0; p < w * h; p++) { if (!out[p]) mask[p] = 1; n += mask[p]; }
+  if (n > 0.97 * w * h) return null;
   return { mask, w, h, step };
 }
+
+/** Whether the point (x, y) of the photo is in the mask. */
+export const inMask = (m, x, y) => { const i = Math.floor(x / m.step), j = Math.floor(y / m.step); return i >= 0 && j >= 0 && i < m.w && j < m.h && m.mask[j * m.w + i] === 1; };
 
 /** Convex hull (monotone chain) of points [x, y]. */
 function hull(pts) {
@@ -589,4 +677,99 @@ export function poseCamera(pose, x, width, height) {
     const p = [0, 1, 2].map((i) => X * A[i] + Z * B[i] + Y * U[i] + T[i]);
     return p[2] > 1e-6 ? [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]] : null;
   };
+}
+
+/** How much the colour varies inside a cell (the wood's grain; a plain box bottom has little). */
+function cellGrain(img, H, col, row, cols, rows) {
+  const cs = [];
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 5; j++) {
+      const [x, y] = project(H, [(col + 0.25 + i * 0.125) / cols, (row + 0.25 + j * 0.125) / rows]);
+      const c = pixel(img, x, y);
+      if (c) cs.push(c);
+    }
+  if (cs.length < 3) return 0;
+  const m = [0, 1, 2].map((k) => cs.reduce((t, c) => t + c[k], 0) / cs.length);
+  return Math.sqrt(cs.reduce((t, c) => t + d2(c, m), 0) / cs.length);
+}
+const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+
+/**
+ * Which cells of a figure seen from above hold a piece. Usually by colour (splitColours): the pieces'
+ * wood against the paler box. But in a box of the pieces' own red the empty bottom is red too: then
+ * the edges tell. Between two pieces, or a piece and the bottom, there is always an edge (a groove,
+ * a bevel, a step); inside the empty bottom there is none. The cells are joined into patches across
+ * the borders with no edge, and a patch clearly darker than the patches around it (by a fifth or so: lower down, in
+ * their shade) is the bottom. inFig(a, b) says which cells of the qw x qh grid are the figure's.
+ * Returns { cells: [[a, b]...], on: [bool...] }.
+ */
+export function detectCells(img, H, qw, qh, inFig) {
+  const cells = [], cols = [];
+  for (let a = 0; a < qw; a++) for (let b = 0; b < qh; b++) if (inFig(a, b)) { cells.push([a, b]); cols.push(sampleCell(img, H, a, b, qw, qh)); }
+  const on = splitColours(cols);
+  if (cells.length < 2) return { cells, on };
+  // two strong colours of different hue (coloured wood in a coloured box): the box's bottom is plain,
+  // the wood has its grain
+  const { g, m } = twoMeans(cols);
+  if (sat(m[0]) > 0.4 && sat(m[1]) > 0.4 && hueGap(m[0], m[1]) > 15 && g.some(Boolean) && !g.every(Boolean)) {
+    const devs = cells.map(([a, b]) => cellGrain(img, H, a, b, qw, qh));
+    const md = (k) => { const v = devs.filter((_, i) => g[i] === k).sort((x, y) => x - y); return v[Math.floor(v.length * 0.3)]; }; // low: cells half on a wall are not plain
+    const d0 = md(false), d1 = md(true);
+    if (Math.min(d0, d1) < 0.65 * Math.max(d0, d1)) {
+      const boxIs = d1 < d0; // the plainer group is the box
+      return { cells, on: g.map((x) => x !== boxIs) };
+    }
+  }
+  // all one strong colour? (hue near the cells' own, every cell saturated)
+  const ref = cols.reduce((s, c) => s.map((v, i) => v + c[i] / cols.length), [0, 0, 0]);
+  const oneRed = cols.filter((c) => sat(c) > 0.4 && hueGap(c, ref) < 25).length >= 0.9 * cols.length;
+  if (!oneRed) return { cells, on };
+  const L = (u, v) => { const [x, y] = project(H, [u / qw, v / qh]); const c = pixel(img, x, y); return c ? lum(c) : null; };
+  // the brightness across a line, near it: its spread (an edge, a groove or a bevel makes one)
+  const across = (u, v, du, dv) => {
+    const p = [];
+    for (let k = -3; k <= 3; k++) { const l = L(u + (k * du) / 10, v + (k * dv) / 10); if (l != null) p.push(l); }
+    return p.length < 3 ? 0 : Math.max(...p) - Math.min(...p);
+  };
+  const med = (xs) => { const s = xs.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+  // along a border, the middle of five spreads (one line crossing it by chance does not count)
+  const border = (a, b, vertical) => med([0.2, 0.35, 0.5, 0.65, 0.8].map((t) => (vertical ? across(a + 1, b + t, 1, 0) : across(a + t, b + 1, 0, 1))));
+  // the same through the middle of each cell: what a border with no edge looks like
+  const noise = med(cells.flatMap(([a, b]) => [across(a + 0.5, b + 0.5, 1, 0), across(a + 0.5, b + 0.5, 0, 1)]));
+  const edgeMin = Math.max(0.05, 2.5 * noise);
+  const at = new Map(cells.map(([a, b], i) => [a + "," + b, i]));
+  const parent = cells.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const links = [];
+  let edges = 0, borders = 0;
+  cells.forEach(([a, b], i) => {
+    for (const [da, db, vertical] of [[1, 0, true], [0, 1, false]]) {
+      const j = at.get(a + da + "," + (b + db));
+      if (j == null) continue;
+      borders++;
+      if (border(a, b, vertical) >= edgeMin) { edges++; links.push([i, j]); }
+      else parent[find(i)] = find(j);
+    }
+  });
+  // hardly an edge anywhere: one even surface, the box with nothing in it
+  if (edges < 0.08 * borders) return { cells, on: cells.map(() => false) };
+  // each patch's brightness, against the patches it borders
+  const sum = new Map(), cnt = new Map();
+  cells.forEach((_, i) => { const r = find(i); sum.set(r, (sum.get(r) || 0) + lum(cols[i])); cnt.set(r, (cnt.get(r) || 0) + 1); });
+  const pl = (r) => sum.get(r) / cnt.get(r);
+  const near = new Map();
+  for (const [i, j] of links) {
+    const ri = find(i), rj = find(j);
+    if (ri === rj) continue;
+    if (!near.has(ri)) near.set(ri, new Set()); if (!near.has(rj)) near.set(rj, new Set());
+    near.get(ri).add(rj); near.get(rj).add(ri);
+  }
+  const bottom = new Set();
+  for (const r of sum.keys()) {
+    const ns = [...(near.get(r) || [])];
+    if (!ns.length) continue;
+    const around = ns.reduce((s, n) => s + pl(n) * cnt.get(n), 0) / ns.reduce((s, n) => s + cnt.get(n), 0);
+    if (pl(r) < 0.82 * around) bottom.add(r);
+  }
+  return { cells, on: cells.map((_, i) => !bottom.has(find(i))) };
 }
