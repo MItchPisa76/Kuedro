@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=cc2be99f24">
+  <link rel="stylesheet" href="css/style.css?v=8a6c829ce5">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -45,9 +45,31 @@
       <div class="row">
         <div class="title">Scegli la figura</div>
         <div class="grow"></div>
+        <button id="photoBtn" class="btn btn--small" title="Rifai sullo schermo una partita del gioco vero, da una foto">📷 Da una foto</button>
         <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div id="goalGrid" class="jolly__grid"></div>
+    </section>
+
+    <section id="photoPanel" class="panel photo hidden" aria-label="Da una foto">
+      <div class="row">
+        <div class="title">Da una foto</div>
+        <div class="grow"></div>
+        <button id="photoClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <p class="photo__help" id="photoHelp">Fotografa dall'alto la figura fatta con il gioco vero, anche a metà. Poi porta i 4 pallini sugli angoli della figura: le caselle con un pezzo diventano verdi. Tocca una casella per correggerla.</p>
+      <div class="photo__view"><canvas id="photoCanvas"></canvas></div>
+      <div class="row photo__bar">
+        <button id="photoPick" class="btn btn--small">Scegli foto</button>
+        <input id="photoFile" type="file" accept="image/*" hidden>
+        <button id="photoTurn" class="btn btn--small" title="La foto è girata: gira la griglia di un quarto">Ruota griglia</button>
+        <button id="photoInvert" class="btn btn--small" title="Scambia caselle piene e vuote">Inverti</button>
+        <button id="photoDetect" class="btn btn--small" title="Togli le correzioni e rileva di nuovo">Rileva</button>
+        <div class="grow"></div>
+        <button id="photoBuild" class="btn btn--small btn--accent">Ricostruisci</button>
+        <button id="photoNext" class="btn btn--small hidden">Altra disposizione</button>
+      </div>
+      <div id="photoStatus" class="photo__status"></div>
     </section>
 
     <section id="settingsPanel" class="panel settings hidden" aria-label="Impostazioni">
@@ -163,6 +185,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=cc2be99f24"></script>
+  <script type="module" src="js/app.js?v=8a6c829ce5"></script>
 </body>
 </html>

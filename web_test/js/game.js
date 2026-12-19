@@ -605,3 +605,63 @@ export function hintCandidates(game, piece) {
   }
   return out;
 }
+
+/**
+ * The ways the pieces can cover exactly these cells (a partial solution seen on the real board).
+ * Any subset of the pieces may be used; the jolly takes any of its forms. Returns up to `limit`
+ * layouts, each [{piece, pos, rot, formIndex}], and whether the search went through all of them.
+ */
+export function findLayouts(game, cells, { limit = 50, maxNodes = 400000 } = {}) {
+  const want = new Set(cells.map(key));
+  const order = [...want].sort((a, b) => {
+    const p = a.split(",").map(Number), q = b.split(",").map(Number);
+    return p[1] - q[1] || p[2] - q[2] || p[0] - q[0];
+  });
+  // every way each piece fits inside the cells: [{piece, pos, rot, formIndex, keys}]
+  const fits = new Map(order.map((k) => [k, []]));
+  for (const p of game.pieces) {
+    const saved = p.cells, savedPivot = p.pivot;
+    const forms = p.isJolly ? p.forms.map((f, i) => [f.cells, i]) : [[p.cells, null]];
+    for (const [shape, formIndex] of forms) {
+      p.setCells(shape);
+      const seen = new Set();
+      for (const k of order) {
+        const pos = k.split(",").map(Number);
+        for (let r = 0; r < ROTATIONS.length; r++) {
+          const ks = p.worldCells(pos, r).map(key);
+          if (!ks.every((x) => want.has(x))) continue;
+          const id = ks.slice().sort().join("|");
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const pl = { piece: p, pos, rot: r, formIndex, keys: ks };
+          // filed under its first cell in the search order
+          const first = order.find((x) => ks.includes(x));
+          fits.get(first).push(pl);
+        }
+      }
+    }
+    p.setCells(saved);
+    p.pivot = savedPivot;
+  }
+  const layouts = [], used = new Set(), covered = new Set(), stack = [];
+  let nodes = 0, complete = true;
+  const go = () => {
+    if (layouts.length >= limit) return;
+    if (++nodes > maxNodes) { complete = false; return; }
+    const next = order.find((k) => !covered.has(k));
+    if (!next) { layouts.push(stack.map(({ piece, pos, rot, formIndex }) => ({ piece, pos: pos.slice(), rot, formIndex }))); return; }
+    for (const pl of fits.get(next)) {
+      if (used.has(pl.piece) || pl.keys.some((x) => covered.has(x))) continue;
+      used.add(pl.piece);
+      for (const x of pl.keys) covered.add(x);
+      stack.push(pl);
+      go();
+      stack.pop();
+      for (const x of pl.keys) covered.delete(x);
+      used.delete(pl.piece);
+      if (layouts.length >= limit || !complete) return;
+    }
+  };
+  go();
+  return { layouts, complete: complete && layouts.length < limit };
+}
