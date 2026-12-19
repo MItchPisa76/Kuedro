@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=e18e68f217";
-import { LEVEL } from "./level-data.js?v=e18e68f217";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=e18e68f217";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=e18e68f217";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=e18e68f217";
+import * as THREE from "../vendor/three.module.min.js?v=4f24757186";
+import { LEVEL } from "./level-data.js?v=4f24757186";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=4f24757186";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask } from "./photo.js?v=4f24757186";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=4f24757186";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=e18e68f217");
+    const data = await get(q.get("goals") || "data/goals.json?v=4f24757186");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -704,7 +704,7 @@ const BX = Math.min(...allX), BZ = Math.min(...allZ), BW = Math.max(...allX) - B
 const BY = layers[0].y, BH = layers[layers.length - 1].y - BY + 1;
 const BASE = [[0, 0], [BW, 0], [BW, BD], [0, BD]]; // clockwise seen from above
 const cubes = game.targetCells.map((c) => ({ key: c.join(), at: [c[0] - BX, c[1] - BY, c[2] - BZ] }));
-const photo = { mode: multi ? "view" : "layer", vi: 0, views: [], at: 0, maybe: new Set(), filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
+const photo = { auto: false, mode: multi ? "view" : "layer", vi: 0, views: [], at: 0, maybe: new Set(), filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
 const lay = () => layers[photo.at];
 const pc = $("photoCanvas"), pctx = pc.getContext("2d");
 /** Grid size inside the four corners, as the photo sees it (a quarter turn swaps the sides). */
@@ -749,6 +749,8 @@ function addView(url) {
         corners: [[w * 0.5, h * 0.5], [w * 0.82, h * 0.66], [w * 0.5, h * 0.86], [w * 0.18, h * 0.66]] });
       photo.vi = photo.views.length - 1;
       photo.mode = "view";
+      photo.auto = autoView(view());
+      if (photo.auto) toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
       rebuildFromViews();
       resolve(true);
     };
@@ -876,6 +878,8 @@ function loadPhoto(url) {
       if (bh > h * 0.76) { bh = h * 0.76; bw = bh * ar; }
       const x0 = (w - bw) / 2, y0 = (h - bh) / 2;
       l.corners = [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]];
+      photo.auto = autoLayer(l);
+      if (photo.auto) toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
       detectPhoto();
       resolve(true);
     };
@@ -884,6 +888,50 @@ function loadPhoto(url) {
   });
 }
 const quadH = (l = lay()) => homography([[0, 0], [1, 0], [1, 1], [0, 1]], l.corners);
+/**
+ * The corners found by themselves on a photo from above, and the grid turned the way the pieces lie
+ * best on the figure's cells (it matters for a figure that does not fill its rectangle).
+ */
+function autoLayer(l) {
+  const found = findCorners(l.data, "top", l.keys.size === l.GW * l.GH);
+  if (!found) return false;
+  l.corners = found;
+  const m = pieceMask(l.data);
+  if (m && l.keys.size !== l.GW * l.GH) {
+    let best = -Infinity, bt = 0;
+    for (let t = 0; t < 4; t++) {
+      l.turn = t;
+      const H = quadH(l), [qw, qh] = quadSize(l);
+      let sc = 0;
+      for (let a = 0; a < qw; a++)
+        for (let b = 0; b < qh; b++) {
+          const [x, y] = project(H, [(a + 0.5) / qw, (b + 0.5) / qh]).map((v) => Math.floor(v / m.step));
+          const on = x >= 0 && y >= 0 && x < m.w && y < m.h && m.mask[y * m.w + x];
+          const k = l.keys.has(cellOf(a, b, l).join());
+          sc += k === !!on ? 1 : -1;
+        }
+      if (sc > best) { best = sc; bt = t; }
+    }
+    l.turn = bt;
+  }
+  return true;
+}
+/** The corners found by themselves on a photo at an angle, and the turn that keeps most cubes. */
+function autoView(v) {
+  const found = findCorners(v.data, "angle", true, [BW, BD, BH]);
+  if (!found) return false;
+  v.corners = found;
+  let best = -1, bt = 0;
+  for (let t = 0; t < 4; t++) {
+    v.turn = t;
+    const c = viewCamera(v);
+    if (!c) continue;
+    const n = analyse([{ img: v.data, project: c.project, ray: c.ray }], cubes).hull.length;
+    if (n > best) { best = n; bt = t; }
+  }
+  v.turn = bt;
+  return true;
+}
 /** Which cells of this layer hold a piece: each cell's colour, split in two groups. */
 function detectPhoto() {
   const l = lay();
@@ -964,7 +1012,7 @@ pc.addEventListener("pointerdown", (e) => {
   if (photo.mode === "view" && view()) {
     const v = view(), r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
     const near = v.corners.findIndex(([cx, cy]) => Math.hypot(cx - x, cy - y) * photo.scale < 26);
-    if (near >= 0) { photo.drag = near; pc.setPointerCapture(e.pointerId); return; }
+    if (near >= 0) { photo.drag = near; photo.auto = false; pc.setPointerCapture(e.pointerId); return; }
     const k = cubeAt(v, x, y);
     if (k) { cycleCube(k); drawPhoto(); }
     return;
@@ -974,7 +1022,7 @@ pc.addEventListener("pointerdown", (e) => {
   if (!l.img) return;
   const r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
   const near = l.real ? l.corners.findIndex(([cx, cy]) => Math.hypot(cx - x, cy - y) * photo.scale < 26) : -1;
-  if (near >= 0) { photo.drag = near; pc.setPointerCapture(e.pointerId); return; }
+  if (near >= 0) { photo.drag = near; photo.auto = false; pc.setPointerCapture(e.pointerId); return; }
   const back = homography(l.corners, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   const [u, v] = project(back, [x, y]), [qw, qh] = quadSize(l);
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return;
@@ -1090,7 +1138,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=e18e68f217", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=4f24757186", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1176,7 +1224,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=e18e68f217", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=4f24757186", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1206,6 +1254,7 @@ function onTap(el, fn) {
 
 const STATE_TEXT = { ok: ["al suo posto", "chip--good"], outside: ["fuori", "chip--bad"], overlap: ["sovrapposto", "chip--bad"], tray: ["nel vassoio", ""] };
 
+let solvedClosed = false; // the «Risolto!» box closed by hand, the figure kept
 function refresh() {
   if (game.solved && selected) { selected = null; setJollyPanel(false); }
   const placed = game.placedCount, total = game.pieces.length;
@@ -1227,7 +1276,8 @@ function refresh() {
     ui.pieceStatus.className = "chip " + cls;
     ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
   }
-  ui.solved.classList.toggle("hidden", !game.solved);
+  if (!game.solved) solvedClosed = false;
+  ui.solved.classList.toggle("hidden", !game.solved || solvedClosed);
   countSolutions();
 }
 game.onChange(refresh);
@@ -1300,6 +1350,8 @@ $("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.clas
 $("jollyClose").addEventListener("click", () => setJollyPanel(false));
 $("clear").addEventListener("click", () => { game.clear(); select(null); });
 $("again").addEventListener("click", () => { game.clear(); select(null); });
+// closed, the finished figure stays on the board to be looked at; it shows again when solved anew
+$("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); });
 holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
 holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
 $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
@@ -1363,7 +1415,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=e18e68f217", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=4f24757186", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1508,8 +1560,8 @@ window.kuedroTest = {
   photo: {
     load: (url) => loadPhoto(url),
     addView: (url) => addView(url),
-    viewCorners: (i, c) => { photo.views[i].corners = c; rebuildFromViews(); },
-    corners: (c) => { lay().corners = c; detectPhoto(); },
+    viewCorners: (i, c) => { photo.views[i].corners = c; photo.views[i].turn = 0; rebuildFromViews(); },
+    corners: (c) => { lay().corners = c; lay().turn = 0; detectPhoto(); },
     layer: (i) => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); return layers.length; },
     filled: () => [...photo.filled].sort(),
     // where on the page the dot of a cube is, in the photo shown (only if a tap there hits that cube)
