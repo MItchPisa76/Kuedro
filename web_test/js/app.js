@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=4f24757186";
-import { LEVEL } from "./level-data.js?v=4f24757186";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=4f24757186";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask } from "./photo.js?v=4f24757186";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=4f24757186";
+import * as THREE from "../vendor/three.module.min.js?v=a909583f0a";
+import { LEVEL } from "./level-data.js?v=a909583f0a";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a909583f0a";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap } from "./photo.js?v=a909583f0a";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a909583f0a";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=4f24757186");
+    const data = await get(q.get("goals") || "data/goals.json?v=a909583f0a");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -749,10 +749,14 @@ function addView(url) {
         corners: [[w * 0.5, h * 0.5], [w * 0.82, h * 0.66], [w * 0.5, h * 0.86], [w * 0.18, h * 0.66]] });
       photo.vi = photo.views.length - 1;
       photo.mode = "view";
-      photo.auto = autoView(view());
-      if (photo.auto) toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
-      rebuildFromViews();
-      resolve(true);
+      drawLayers(); drawPhoto();
+      $("photoStatus").textContent = "Cerco gli angoli…";
+      setTimeout(() => {
+        photo.auto = autoView(view());
+        if (photo.auto) toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
+        rebuildFromViews();
+        resolve(true);
+      }, 30);
     };
     img.onerror = () => { toast("Non riesco ad aprire la foto."); resolve(false); };
     img.src = url;
@@ -878,10 +882,13 @@ function loadPhoto(url) {
       if (bh > h * 0.76) { bh = h * 0.76; bw = bh * ar; }
       const x0 = (w - bw) / 2, y0 = (h - bh) / 2;
       l.corners = [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]];
-      photo.auto = autoLayer(l);
-      if (photo.auto) toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
-      detectPhoto();
-      resolve(true);
+      $("photoStatus").textContent = "Cerco gli angoli…";
+      setTimeout(() => {
+        photo.auto = autoLayer(l);
+        if (photo.auto) toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
+        detectPhoto();
+        resolve(true);
+      }, 30);
     };
     img.onerror = () => { toast("Non riesco ad aprire la foto."); resolve(false); };
     img.src = url;
@@ -889,47 +896,106 @@ function loadPhoto(url) {
 }
 const quadH = (l = lay()) => homography([[0, 0], [1, 0], [1, 1], [0, 1]], l.corners);
 /**
- * The corners found by themselves on a photo from above, and the grid turned the way the pieces lie
- * best on the figure's cells (it matters for a figure that does not fill its rectangle).
+ * The corners found by themselves on a photo from above: a first guess from the outline of the
+ * pieces, then moved (and the grid turned) until the figure's cells cover the pieces' patch best.
  */
 function autoLayer(l) {
-  const found = findCorners(l.data, "top", l.keys.size === l.GW * l.GH);
+  const full = l.keys.size === l.GW * l.GH;
+  const found = findCorners(l.data, "top", full);
   if (!found) return false;
-  l.corners = found;
-  const m = pieceMask(l.data);
-  if (m && l.keys.size !== l.GW * l.GH) {
-    let best = -Infinity, bt = 0;
-    for (let t = 0; t < 4; t++) {
-      l.turn = t;
-      const H = quadH(l), [qw, qh] = quadSize(l);
-      let sc = 0;
+  const m = pieceMask(l.data, 160);
+  if (!m) { l.corners = found; return true; }
+  const d = 0.02 * Math.max(l.data.width, l.data.height);
+  let best = null;
+  for (const t of full ? [l.turn] : [0, 1, 2, 3]) {
+    const polysOf = (x) => {
+      const tmp = { ...l, corners: [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]], turn: t };
+      const H = quadH(tmp), [qw, qh] = quadSize(tmp);
+      if (!H) return null;
+      const out = [];
       for (let a = 0; a < qw; a++)
-        for (let b = 0; b < qh; b++) {
-          const [x, y] = project(H, [(a + 0.5) / qw, (b + 0.5) / qh]).map((v) => Math.floor(v / m.step));
-          const on = x >= 0 && y >= 0 && x < m.w && y < m.h && m.mask[y * m.w + x];
-          const k = l.keys.has(cellOf(a, b, l).join());
-          sc += k === !!on ? 1 : -1;
-        }
-      if (sc > best) { best = sc; bt = t; }
-    }
-    l.turn = bt;
+        for (let b = 0; b < qh; b++)
+          if (l.keys.has(cellOf(a, b, tmp).join()))
+            out.push([[a / qw, b / qh], [(a + 1) / qw, b / qh], [(a + 1) / qw, (b + 1) / qh], [a / qw, (b + 1) / qh]].map((q) => project(H, q)));
+      return out;
+    };
+    const r = refineFit(m, polysOf, found.flat(), new Array(8).fill(d));
+    if (!best || r.score > best.score) best = { ...r, t };
   }
+  const x = best.x;
+  l.corners = [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]];
+  l.turn = best.t;
   return true;
 }
-/** The corners found by themselves on a photo at an angle, and the turn that keeps most cubes. */
+// the 8 corners of each cube of the figure, for drawing its outline on a photo
+const cubeCorners = cubes.map((c) => [0, 1].flatMap((dx) => [0, 1].flatMap((dy) => [0, 1].map((dz) => [c.at[0] + dx, c.at[1] + dy, c.at[2] + dz]))));
+/**
+ * The corners found by themselves on a photo at an angle: a first guess from the outline, then for
+ * each turn of the base the camera moved until the figure's cubes cover the pieces' patch best.
+ */
 function autoView(v) {
-  const found = findCorners(v.data, "angle", true, [BW, BD, BH]);
-  if (!found) return false;
-  v.corners = found;
-  let best = -1, bt = 0;
-  for (let t = 0; t < 4; t++) {
-    v.turn = t;
+  const guesses = findCorners(v.data, "angle", true, [BW, BD, BH], true);
+  if (!guesses) return false;
+  v.corners = guesses[0];
+  const m = pieceMask(v.data, 120);
+  if (!m) return true;
+  // each guess and turn scored as it starts, the best refined: the 8 numbers of the corners moved,
+  // with the camera they give (as the photo will use it)
+  const W = v.data.width, Hh = v.data.height, d = 0.015 * Math.max(W, Hh);
+  const tries = [];
+  for (const g of guesses) for (let t = 0; t < 4; t++) {
+    const base = [0, 1, 2, 3].map((i) => BASE[(i + t) % 4]);
+    const polysOf = (x) => {
+      const H = homography(base, [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]]);
+      const c = H && cameraFromBase(H, W, Hh, 1, [BW, BD], true);
+      if (!c) return null;
+      const out = [];
+      for (const cs of cubeCorners) {
+        const q = cs.map(c.project);
+        if (q.some((p) => !p)) return null;
+        out.push(outline(q));
+      }
+      return out;
+    };
+    const p0 = polysOf(g.flat());
+    tries.push({ t, g, polysOf, start: p0 ? overlap(m, p0) : 0 });
+  }
+  let best = null;
+  for (const tr of tries.sort((a2, b2) => b2.start - a2.start).slice(0, 4)) {
+    let r = refineFit(m, tr.polysOf, tr.g.flat(), new Array(8).fill(d), 260);
+    r = refineFit(m, tr.polysOf, r.x, new Array(8).fill(d / 3), 200); // again, from there, with smaller steps
+    if (!best || r.score > best.score) best = { ...r, t: tr.t };
+  }
+  if (!best || best.score <= 0) return autoViewPose(v, guesses, m);
+  const x = best.x;
+  v.corners = [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]];
+  v.turn = best.t;
+  return true;
+}
+/**
+ * When no corners near the guesses give a camera above the table at once (a photo from low down, or
+ * from far away): the camera itself is moved (found once with the search), then its base corners.
+ */
+function autoViewPose(v, guesses, m) {
+  let best = null;
+  for (const g of guesses) for (let t = 0; t < 4; t++) {
+    v.corners = g; v.turn = t;
     const c = viewCamera(v);
     if (!c) continue;
-    const n = analyse([{ img: v.data, project: c.project, ray: c.ray }], cubes).hull.length;
-    if (n > best) { best = n; bt = t; }
+    const polysOf = (x) => {
+      const P = poseCamera(c.pose, x, v.data.width, v.data.height), out = [];
+      for (const cs of cubeCorners) { const q = cs.map(P); if (q.some((p) => !p)) return null; out.push(outline(q)); }
+      return out;
+    };
+    const p0 = polysOf([0, 0, 0, 0, 0, 0, 0]), s0 = p0 ? overlap(m, p0) : 0;
+    if (!best || s0 > best.s0) best = { s0, polysOf, pose: c.pose, t, g };
   }
-  v.turn = bt;
+  if (!best) { v.corners = guesses[0]; v.turn = 0; return true; }
+  let r = refineFit(m, best.polysOf, [0, 0, 0, 0, 0, 0, 0], [0.04, 0.04, 0.04, 0.02, 0.02, 0.02, 0.15], 260);
+  r = refineFit(m, best.polysOf, r.x, [0.02, 0.02, 0.02, 0.01, 0.01, 0.01, 0.08], 200);
+  const P = poseCamera(best.pose, r.x, v.data.width, v.data.height);
+  const cs = [0, 1, 2, 3].map((i) => { const [X, Z] = BASE[(i + best.t) % 4]; return P([X, 0, Z]); });
+  if (cs.every(Boolean)) { v.corners = cs; v.turn = best.t; } else { v.corners = best.g; v.turn = best.t; }
   return true;
 }
 /** Which cells of this layer hold a piece: each cell's colour, split in two groups. */
@@ -1138,7 +1204,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=4f24757186", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a909583f0a", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1224,7 +1290,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=4f24757186", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=a909583f0a", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1415,7 +1481,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=4f24757186", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=a909583f0a", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1560,6 +1626,20 @@ window.kuedroTest = {
   photo: {
     load: (url) => loadPhoto(url),
     addView: (url) => addView(url),
+    allCells: () => game.targetCells.map((c) => c.join()),
+    fitScore: (i) => {
+      const v = photo.views[i], c = viewCamera(v), m = pieceMask(v.data, 160);
+      return c && m ? overlap(m, cubeCorners.map((cs) => outline(cs.map(c.project)))) : -1;
+    },
+    trueScore: (i, corners) => {
+      const v = photo.views[i], keep = [v.corners, v.turn];
+      v.corners = corners; v.turn = 0;
+      const sc = window.kuedroTest.photo.fitScore(i);
+      [v.corners, v.turn] = keep;
+      return sc;
+    },
+    viewInfo: (i) => ({ corners: photo.views[i].corners, turn: photo.views[i].turn }),
+    layerInfo: () => ({ corners: lay().corners, turn: lay().turn }),
     viewCorners: (i, c) => { photo.views[i].corners = c; photo.views[i].turn = 0; rebuildFromViews(); },
     corners: (c) => { lay().corners = c; lay().turn = 0; detectPhoto(); },
     layer: (i) => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); return layers.length; },
