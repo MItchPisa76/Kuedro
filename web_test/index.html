@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=cb52f73697">
+  <link rel="stylesheet" href="css/style.css?v=a98e630e86">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -45,10 +45,16 @@
       <div class="row">
         <div class="title">Scegli la figura</div>
         <div class="grow"></div>
-        <button id="photoBtn" class="btn btn--small" title="Rifai sullo schermo una partita del gioco vero, da una foto">📷 Da una foto</button>
         <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div id="goalGrid" class="jolly__grid"></div>
+      <div class="row goal__steps">
+        <span class="goal__step" id="goalStep">1 · Figura: <b id="goalChosen"></b></span>
+        <div class="grow"></div>
+        <button id="photoBtn" class="btn btn--small" title="Fotografa il gioco vero, anche a metà: i pezzi già messi passano sullo schermo">📷 Importa i pezzi dalle foto</button>
+        <button id="goalPlay" class="btn btn--small btn--accent" title="Chiudi il menu e gioca">▶ Gioca</button>
+      </div>
+      <div id="goalImported" class="goal__imported hidden"></div>
     </section>
 
     <section id="photoPanel" class="panel photo hidden" aria-label="Da una foto">
@@ -58,7 +64,7 @@
         <button id="photoChangeGoal" class="btn btn--small" title="Scegli prima la figura che stai costruendo">Cambia figura</button>
         <button id="photoClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
-      <p class="photo__help" id="photoHelp">Costruisci la figura con il gioco vero, anche a metà, e fotografala dall'alto. Porta i 4 pallini sugli angoli: le caselle con un pezzo diventano verdi; tocca una casella per correggerla (o segnale a mano, senza foto). Figure a più strati: una foto per strato. Poi «Controlla» dice se c'è una soluzione.</p>
+      <p class="photo__help" id="photoHelp">Costruisci la figura con il gioco vero, anche a metà, e fotografala dall'alto. Porta i 4 pallini sugli angoli: le caselle con un pezzo diventano verdi; tocca una casella per correggerla (o segnale a mano, senza foto). Figure a più strati: una foto per strato. Poi «Controlla» dice se c'è una soluzione e «▶ Gioca con questi pezzi» li mette sul tavolo per continuare la partita.</p>
       <div id="photoViews" class="row photo__bar hidden"></div>
       <div id="photoLayers" class="row photo__bar hidden"></div>
       <div class="photo__view"><canvas id="photoCanvas"></canvas></div>
@@ -74,6 +80,7 @@
         <button id="photoBuild" class="btn btn--small btn--accent" title="C'è una soluzione con i pezzi messi così?">Controlla</button>
         <button id="photoNext" class="btn btn--small hidden" title="Gli stessi spazi coperti con altri pezzi">Altra disposizione</button>
         <button id="photoSolve" class="btn btn--small hidden">Mostra la soluzione</button>
+        <button id="photoPlay" class="btn btn--small btn--accent" title="Metti sul tavolo i pezzi delle foto e gioca">▶ Gioca con questi pezzi</button>
       </div>
       <div id="photoStatus" class="photo__status"></div>
     </section>
@@ -191,6 +198,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=cb52f73697"></script>
+  <script type="module" src="js/app.js?v=a98e630e86"></script>
 </body>
 </html>
