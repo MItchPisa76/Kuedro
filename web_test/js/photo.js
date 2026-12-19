@@ -222,6 +222,48 @@ function fitCamera(H, cx, cy, size, fixedF) {
   return parts(best.x);
 }
 
+/**
+ * A camera above the table fitted to points of the figure ([X, Y, Z], Y up) seen at pixels: its
+ * project() and the fit's error (rms, as a share of the points' spread), or null.
+ */
+function fitPoints(P3, P2, cx, cy) {
+  const spread = Math.max(...P2.map((p) => Math.hypot(p[0] - P2[0][0], p[1] - P2[0][1]))) || 1;
+  const size = Math.max(...P3.flat()) || 1;
+  const make = (x) => {
+    const R = rotation(x.slice(0, 3)), T = x.slice(3, 6), f = Math.exp(x[6]);
+    return ([X, Y, Z]) => {
+      const q = [0, 1, 2].map((i) => R[i][0] * X + R[i][1] * Y + R[i][2] * Z + T[i]);
+      return q[2] > 0.05 ? [cx + (f * q[0]) / q[2], cy + (f * q[1]) / q[2]] : null;
+    };
+  };
+  const cost = (x) => {
+    const pr = make(x);
+    let e = 0;
+    for (let i = 0; i < P3.length; i++) {
+      const q = pr(P3[i]);
+      if (!q) return 1e12;
+      e += ((q[0] - P2[i][0]) ** 2 + (q[1] - P2[i][1]) ** 2) / (spread * spread);
+    }
+    const a = pr([size / 2, 0, size / 2]), b = pr([size / 2, 1, size / 2]);
+    if (!a || !b || b[1] >= a[1]) e += 1e3;
+    return e;
+  };
+  let best = null;
+  for (const fk of [1.5, 3, 6, 12]) {
+    const lf = Math.log(fk * spread);
+    for (let k = 0; k < 8; k++) {
+      const dist = 3 * size * fk;
+      const r = simplex((x) => cost([...x, lf]), [0.9, k * 0.785, 0, -size / 2, 0, dist], [0.3, 0.4, 0.3, 1, 1, dist / 3], 1200);
+      if (!best || r.cost < best.cost) best = { cost: r.cost, x: [...r.x, lf] };
+    }
+  }
+  // then the focal length free too, from the best
+  const r = simplex(cost, best.x, [0.05, 0.05, 0.05, 0.3, 0.3, best.x[5] / 10, 0.2], 1500);
+  if (r.cost < best.cost) best = r;
+  if (best.cost >= 1e3) return null;
+  return { project: make(best.x), rms: Math.sqrt(best.cost / P3.length) };
+}
+
 /** Mean colour of the 3 x 3 pixels around (x, y), or null outside the picture. */
 function pixel(img, x, y) {
   const px = Math.round(x), py = Math.round(y);
@@ -344,4 +386,151 @@ export function analyse(views, cubes) {
     hull = hull.filter((c) => !gone.has(c.at.join()));
   }
   return { hull: hull.map((c) => c.key), sure: [...sure] };
+}
+
+/**
+ * Where the pieces are in a photo, on a coarse grid: the pixels of the pieces' colour (2-means as in
+ * splitColours), only the largest connected patch. Returns { mask, w, h, step } or null.
+ */
+export function pieceMask(img, size = 260) {
+  const step = Math.max(1, Math.round(Math.max(img.width, img.height) / size));
+  const w = Math.floor(img.width / step), h = Math.floor(img.height / step);
+  const cols = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = ((y * step + (step >> 1)) * img.width + x * step + (step >> 1)) * 4;
+      cols.push([img.data[i] / 255, img.data[i + 1] / 255, img.data[i + 2] / 255]);
+    }
+  const on = splitColours(cols);
+  // grey shadows lie nearer the pieces' colour than the white table: pieces are as saturated as theirs
+  let ms = 0, mn = 0;
+  cols.forEach((c, i) => { if (on[i]) { ms += sat(c); mn++; } });
+  ms = mn ? ms / mn : 0;
+  cols.forEach((c, i) => { if (on[i] && sat(c) < 0.5 * ms) on[i] = false; });
+  // the largest patch (4-connected)
+  const lab = new Int32Array(w * h).fill(-1);
+  let best = -1, bestN = 0;
+  for (let s = 0, id = 0; s < w * h; s++) {
+    if (!on[s] || lab[s] >= 0) continue;
+    const st = [s];
+    lab[s] = id;
+    let n = 0;
+    while (st.length) {
+      const p = st.pop(), x = p % w, y = (p - x) / w;
+      n++;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1])
+        if (q >= 0 && on[q] && lab[q] < 0) { lab[q] = id; st.push(q); }
+    }
+    if (n > bestN) { bestN = n; best = id; }
+    id++;
+  }
+  if (bestN < 0.01 * w * h || bestN > 0.97 * w * h) return null; // nothing, or everything: no figure to find
+  const mask = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) mask[p] = lab[p] === best ? 1 : 0;
+  return { mask, w, h, step };
+}
+
+/** Convex hull (monotone chain) of points [x, y]. */
+function hull(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+/** The polygon cut down to n corners, dropping each time the corner whose loss takes the least area. */
+function fewer(P, n) {
+  const p = P.slice();
+  while (p.length > n) {
+    let bi = 0, bs = Infinity;
+    for (let i = 0; i < p.length; i++) {
+      const s = area([p[(i + p.length - 1) % p.length], p[i], p[(i + 1) % p.length]]);
+      if (s < bs) { bs = s; bi = i; }
+    }
+    p.splice(bi, 1);
+  }
+  return p;
+}
+const area = (q) => Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - a[1] * b[0]; }, 0)) / 2;
+
+/**
+ * The 4 corners of the figure in a photo, found by themselves (to be checked by hand):
+ * "top" (from above): the largest quadrilateral in the outline of the pieces, or for a figure that
+ * does not fill its rectangle (full = false) the largest triangle completed to a parallelogram;
+ * clockwise on the picture from the top left. "angle" (3/4): the base seen from one of its corners:
+ * the lowest point of the outline (the front corner), the lowest points of its left and right sides,
+ * and the back corner hidden behind, as a parallelogram; in the order back, right, front, left.
+ * Returns corners in the photo's pixels, or null.
+ */
+export function findCorners(img, kind = "top", full = true, box = null) {
+  const m = pieceMask(img);
+  if (!m) return null;
+  const { mask, w, step } = m;
+  const edge = [];
+  for (let p = 0; p < mask.length; p++) {
+    if (!mask[p]) continue;
+    const x = p % w, y = (p - x) / w;
+    if (!mask[p - 1] || !mask[p + 1] || !mask[p - w] || !mask[p + w] || x === 0 || x === w - 1) edge.push([x + 0.5, y + 0.5]);
+  }
+  let H = hull(edge);
+  if (H.length < 3) return null;
+  const px = (q) => q.map(([x, y]) => [x * step, y * step]);
+  if (kind === "angle") {
+    // the outline of a box seen from above at an angle is a hexagon: its lowest corner is the front
+    // corner of the base, the two next to it the left and right ones
+    const P = fewer(H, 6);
+    const fi = P.reduce((bi, q, i) => (q[1] > P[bi][1] ? i : bi), 0);
+    const a = P[(fi + 1) % P.length], b = P[(fi + P.length - 1) % P.length], front = P[fi];
+    const [left, right] = a[0] < b[0] ? [a, b] : [b, a];
+    let back = [left[0] + right[0] - front[0], left[1] + right[1] - front[1]];
+    // the back corner is hidden: with the figure's size, the camera is fitted to the 6 corners of the
+    // outline (3 on the table, 3 on top) and the back corner comes from it; if the outline is not a
+    // box's (a pyramid's top is smaller) the fit is poor and the parallelogram is kept
+    if (box && P.length === 6) {
+      const at = (q) => P.indexOf(q), n6 = (i) => P[(i + 6) % 6];
+      const li = at(left), ri = at(right);
+      const tl = n6(li + (n6(li + 1) === front ? -1 : 1)), tr = n6(ri + (n6(ri + 1) === front ? -1 : 1));
+      const tb = P.find((q) => ![front, left, right, tl, tr].includes(q));
+      const [BW, BD, BH] = box;
+      const S = (q) => [q[0] * step, q[1] * step];
+      const fit = fitPoints(
+        [[0, 0, BD], [BW, 0, BD], [BW, 0, 0], [0, BH, BD], [BW, BH, 0], [0, BH, 0]],
+        [left, front, right, tl, tr, tb].map(S), img.width / 2, img.height / 2);
+      if (fit && fit.rms < 0.04) {
+        const b = fit.project([0, 0, 0]);
+        if (b) back = [b[0] / step, b[1] / step];
+      }
+    }
+    if (area([back, right, front, left]) < 0.02 * mask.length) return null;
+    return px([back, right, front, left]);
+  }
+  // fewer points for the search: the hull thinned to about 40
+  if (H.length > 40) { const k = H.length / 40; H = Array.from({ length: 40 }, (_, i) => H[Math.floor(i * k)]); }
+  const n = H.length;
+  let best = null;
+  if (full) {
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
+      const q = [H[a], H[b], H[c], H[d]], s = area(q);
+      if (!best || s > best.s) best = { q, s };
+    }
+  } else {
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) {
+      const t = [H[a], H[b], H[c]], s = area(t);
+      if (!best || s > best.s) best = { t, s };
+    }
+    // the corner nearest a right angle is the one across from the missing corner
+    const { t } = best;
+    const cosAt = (i) => { const o = t[i], u = t[(i + 1) % 3], v = t[(i + 2) % 3]; const a1 = [u[0] - o[0], u[1] - o[1]], a2 = [v[0] - o[0], v[1] - o[1]]; return Math.abs(a1[0] * a2[0] + a1[1] * a2[1]) / (Math.hypot(...a1) * Math.hypot(...a2)); };
+    const r = [0, 1, 2].reduce((a, b) => (cosAt(b) < cosAt(a) ? b : a));
+    const o = t[r], u = t[(r + 1) % 3], v = t[(r + 2) % 3];
+    best = { q: [o, u, [u[0] + v[0] - o[0], u[1] + v[1] - o[1]], v] };
+  }
+  if (!best || area(best.q) < 0.02 * mask.length) return null;
+  // clockwise on the picture (y down), from the top left
+  let q = best.q;
+  const cx = q.reduce((s, p) => s + p[0], 0) / 4, cy = q.reduce((s, p) => s + p[1], 0) / 4;
+  q = q.slice().sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+  const i0 = q.reduce((bi, p, i) => (p[0] + p[1] < q[bi][0] + q[bi][1] ? i : bi), 0);
+  return px([0, 1, 2, 3].map((i) => q[(i0 + i) % 4]));
 }
