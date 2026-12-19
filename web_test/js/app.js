@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=f3f346bd89";
-import { LEVEL } from "./level-data.js?v=f3f346bd89";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=f3f346bd89";
-import { homography, project, sampleCell, splitColours } from "./photo.js?v=f3f346bd89";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=f3f346bd89";
+import * as THREE from "../vendor/three.module.min.js?v=51016d558a";
+import { LEVEL } from "./level-data.js?v=51016d558a";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=51016d558a";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=51016d558a";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=51016d558a";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=f3f346bd89");
+    const data = await get(q.get("goals") || "data/goals.json?v=51016d558a");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -692,7 +692,15 @@ const layers = [...new Set(game.targetCells.map((c) => c[1]))].sort((a, b) => a 
   return { y, GX, GZ, GW: Math.max(...xs) - GX + 1, GH: Math.max(...zs) - GZ + 1, keys: new Set(cs.map((c) => c.join())),
     img: null, data: null, corners: null, turn: 0, real: false };
 });
-const photo = { at: 0, filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
+// Figures on more levels: photos taken at an angle ("3/4"), each with the 4 corners of the figure's base
+// marked on the table; the figure is rebuilt from all of them (carve), the layer tabs show and correct it.
+const multi = layers.length > 1;
+const allX = game.targetCells.map((c) => c[0]), allZ = game.targetCells.map((c) => c[2]);
+const BX = Math.min(...allX), BZ = Math.min(...allZ), BW = Math.max(...allX) - BX + 1, BD = Math.max(...allZ) - BZ + 1;
+const BY = layers[0].y, BH = layers[layers.length - 1].y - BY + 1;
+const BASE = [[0, 0], [BW, 0], [BW, BD], [0, BD]]; // clockwise seen from above
+const cubes = game.targetCells.map((c) => ({ key: c.join(), at: [c[0] - BX, c[1] - BY, c[2] - BZ] }));
+const photo = { mode: "layer", vi: 0, views: [], at: 0, maybe: new Set(), filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
 const lay = () => layers[photo.at];
 const pc = $("photoCanvas"), pctx = pc.getContext("2d");
 /** Grid size inside the four corners, as the photo sees it (a quarter turn swaps the sides). */
@@ -702,6 +710,81 @@ function cellOf(a, b, l = lay()) {
   const t = l.turn, [qw, qh] = quadSize(l);
   const [x, z] = t === 0 ? [a, b] : t === 1 ? [b, qw - 1 - a] : t === 2 ? [qw - 1 - a, qh - 1 - b] : [qh - 1 - b, a];
   return [l.GX + x, l.y, l.GZ + z];
+}
+const view = () => photo.views[photo.vi];
+/** The camera of a photo at an angle: its base corners (turned) give the base plane, then the heights. */
+function viewCamera(v) {
+  const base = v.corners.map((_, i) => BASE[(i + v.turn) % 4]);
+  const H = homography(base, v.corners);
+  return H && cameraFromBase(H, v.img.width, v.img.height, v.fScale);
+}
+/** The figure from all the photos at an angle: the cubes every photo sees on the pieces' colour. */
+function rebuildFromViews() {
+  const vs = photo.views.map((v) => { const c = viewCamera(v); return { img: v.data, project: c ? c.project : () => null, ray: c && c.ray }; });
+  if (vs.length) {
+    const r = analyse(vs, cubes);
+    photo.filled = new Set(r.sure);
+    photo.maybe = new Set(r.hull.filter((k) => !photo.filled.has(k)));
+  }
+  photoChanged();
+  drawLayers();
+  drawPhoto();
+}
+function addView(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const off = document.createElement("canvas");
+      off.width = w; off.height = h;
+      off.getContext("2d").drawImage(img, 0, 0, w, h);
+      // the corners start as a base seen from one of its corners, low in the picture
+      photo.views.push({ img: off, data: off.getContext("2d").getImageData(0, 0, w, h), turn: 0, fScale: 1,
+        corners: [[w * 0.5, h * 0.5], [w * 0.82, h * 0.66], [w * 0.5, h * 0.86], [w * 0.18, h * 0.66]] });
+      photo.vi = photo.views.length - 1;
+      photo.mode = "view";
+      rebuildFromViews();
+      resolve(true);
+    };
+    img.onerror = () => { toast("Non riesco ad aprire la foto."); resolve(false); };
+    img.src = url;
+  });
+}
+function drawView() {
+  const v = view(), box = pc.parentElement.getBoundingClientRect();
+  const w = v.img.width, h = v.img.height;
+  const k = Math.min((box.width || w) / w, (Math.max(box.height, 180) || h) / h, 2);
+  photo.scale = k;
+  pc.width = Math.round(w * k); pc.height = Math.round(h * k);
+  pctx.drawImage(v.img, 0, 0, pc.width, pc.height);
+  const cam = viewCamera(v);
+  if (cam) {
+    const P = (X, Y, Z) => { const q = cam.project([X, Y, Z]); return q && [q[0] * k, q[1] * k]; };
+    // the figure's box: base, top and the uprights, to check the corners and the perspective
+    pctx.strokeStyle = "rgba(240,190,50,.95)"; pctx.lineWidth = 2;
+    const edge = (a, b) => { if (a && b) { pctx.beginPath(); pctx.moveTo(...a); pctx.lineTo(...b); pctx.stroke(); } };
+    for (let i = 0; i < 4; i++) {
+      const [x0, z0] = BASE[i], [x1, z1] = BASE[(i + 1) % 4];
+      edge(P(x0, 0, z0), P(x1, 0, z1)); edge(P(x0, BH, z0), P(x1, BH, z1)); edge(P(x0, 0, z0), P(x0, BH, z0));
+    }
+    // a dot in each cube of the figure: green where a piece is
+    for (const c of cubes) {
+      const q = P(c.at[0] + 0.5, c.at[1] + 0.5, c.at[2] + 0.5);
+      if (!q) continue;
+      const st = photo.filled.has(c.key) ? 2 : photo.maybe.has(c.key) ? 1 : 0;
+      pctx.beginPath(); pctx.arc(q[0], q[1], st ? 5 : 2.5, 0, 2 * Math.PI);
+      if (st) { pctx.fillStyle = st === 2 ? "rgba(70,220,120,.95)" : "rgba(240,190,50,.95)"; pctx.fill(); pctx.strokeStyle = "#fff"; pctx.lineWidth = 1; pctx.stroke(); }
+      else { pctx.fillStyle = "rgba(255,255,255,.7)"; pctx.fill(); }
+    }
+  }
+  v.corners.forEach(([x, y], i) => {
+    pctx.beginPath(); pctx.arc(x * k, y * k, 11, 0, 2 * Math.PI);
+    pctx.fillStyle = "#3f8f5a"; pctx.fill(); pctx.lineWidth = 3; pctx.strokeStyle = "#fff"; pctx.stroke();
+    pctx.fillStyle = "#fff"; pctx.font = "bold 12px system-ui"; pctx.textAlign = "center"; pctx.fillText(String(i + 1), x * k, y * k + 4);
+  });
+  $("photoFocal").value = v.fScale;
+  photoStatus();
 }
 /** Anything marked changed: the last answer no longer holds. */
 function photoChanged() {
@@ -725,6 +808,10 @@ function setPhotoPanel(open) {
   document.querySelector(".cambar").classList.toggle("hidden", open);
   if (open) { if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); }
 }
+if (multi) {
+  $("photoHelp").textContent = "Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Gli strati mostrano il risultato: tocca una casella per correggerla. Poi «Controlla».";
+  $("photoPick").textContent = "Aggiungi foto 3/4";
+}
 $("photoGoal").textContent = goalLabel(goal);
 $("photoBtn").addEventListener("click", () => setPhotoPanel(true));
 $("photoChangeGoal").addEventListener("click", () => setGoalPanel(true));
@@ -732,20 +819,35 @@ $("photoClose").addEventListener("click", () => setPhotoPanel(false));
 $("photoPick").addEventListener("click", () => $("photoFile").click());
 $("photoFile").addEventListener("change", () => {
   const f = $("photoFile").files[0];
-  if (f) loadPhoto(URL.createObjectURL(f));
+  if (f) (multi ? addView : loadPhoto)(URL.createObjectURL(f));
   $("photoFile").value = "";
 });
 /** The layer tabs (figures with more than one layer): each with the cells marked on it. */
 function drawLayers() {
+  const vbox = $("photoViews");
+  vbox.classList.toggle("hidden", !photo.views.length);
+  vbox.innerHTML = "";
+  photo.views.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.className = "btn btn--small" + (photo.mode === "view" && i === photo.vi ? " btn--on" : "");
+    b.textContent = `📷 Foto ${i + 1}`;
+    b.addEventListener("click", () => { photo.mode = "view"; photo.vi = i; drawLayers(); drawPhoto(); });
+    vbox.appendChild(b);
+  });
+  for (const id of ["photoInvert", "photoDetect"]) $(id).classList.toggle("hidden", multi && photo.mode === "layer");
+  $("photoInvert").classList.toggle("hidden", photo.mode === "view" || multi);
+  $("photoTurn").classList.toggle("hidden", multi && photo.mode === "layer");
+  $("photoFocalRow").classList.toggle("hidden", photo.mode !== "view");
+  $("photoReset").textContent = photo.mode === "view" ? "Togli foto" : "Pulisci";
   const box = $("photoLayers");
   box.classList.toggle("hidden", layers.length < 2);
   box.innerHTML = "";
   layers.forEach((l, i) => {
     const b = document.createElement("button");
-    const n = [...l.keys].filter((k) => photo.filled.has(k)).length;
-    b.className = "btn btn--small" + (i === photo.at ? " btn--on" : "");
-    b.textContent = `Strato ${i + 1}${i === 0 ? " (sotto)" : ""}${n ? " · " + n : ""}${l.real ? " 📷" : ""}`;
-    b.addEventListener("click", () => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); });
+    const n = [...l.keys].filter((k) => photo.filled.has(k)).length, nm = [...l.keys].filter((k) => photo.maybe.has(k)).length;
+    b.className = "btn btn--small" + (photo.mode === "layer" && i === photo.at ? " btn--on" : "");
+    b.textContent = `Strato ${i + 1}${i === 0 ? " (sotto)" : ""}${n ? " · " + n : ""}${nm ? " +" + nm + "?" : ""}${l.real ? " 📷" : ""}`;
+    b.addEventListener("click", () => { photo.mode = "layer"; photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); });
     box.appendChild(b);
   });
 }
@@ -796,6 +898,7 @@ function detectPhoto() {
   drawPhoto();
 }
 function drawPhoto() {
+  if (photo.mode === "view" && view()) { drawView(); return; }
   const l = lay();
   if (!l.img) blankLayer(l);
   const box = pc.parentElement.getBoundingClientRect();
@@ -813,6 +916,7 @@ function drawPhoto() {
       const q = [P(a / qw, b / qh), P((a + 1) / qw, b / qh), P((a + 1) / qw, (b + 1) / qh), P(a / qw, (b + 1) / qh)];
       pctx.beginPath(); pctx.moveTo(...q[0]); for (const p of q.slice(1)) pctx.lineTo(...p); pctx.closePath();
       if (photo.filled.has(c)) { pctx.fillStyle = "rgba(70, 200, 110, 0.5)"; pctx.fill(); }
+      else if (photo.maybe.has(c)) { pctx.fillStyle = "rgba(240, 190, 50, 0.5)"; pctx.fill(); }
       pctx.strokeStyle = l.real ? "rgba(255,255,255,.8)" : "rgba(90,70,50,.55)"; pctx.lineWidth = 1; pctx.stroke();
     }
   // the first row of the layer is marked, to tell how the grid is turned
@@ -829,16 +933,19 @@ function drawPhoto() {
 }
 const VERDICT = {
   yes: "Sì: c'è una soluzione che tiene i pezzi come nella foto",
+  yesIf: "Sì, se i cubetti nascosti sono come nella soluzione: quelli che servono pieni sono sul tavolo",
   no: "No: con i pezzi messi così la figura non si può completare",
   cells: "Le caselle segnate non si coprono con i pezzi: controlla le caselle",
   unknown: "Non lo so: la ricerca è troppo lunga",
   busy: "Cerco una soluzione…",
 };
 function photoStatus() {
-  const n = photo.filled.size;
-  const odd = n % 5 && n % 5 !== 4 ? " (i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)" : "";
+  const n = photo.filled.size, nm = photo.maybe.size;
+  const odd = !nm && n % 5 && n % 5 !== 4 ? " (i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)" : "";
+  const hidden = nm ? ` · nascosti (gialli, pieni o vuoti): ${nm}` : "";
   const many = photo.layouts.length > 1 ? ` · disposizione ${photo.li + 1} di ${photo.layouts.length}${photo.layouts.length >= 60 ? "+" : ""}` : "";
-  $("photoStatus").textContent = `Caselle con un pezzo: ${n}${odd}${photo.verdict ? " · " + VERDICT[photo.verdict] : ""}${many}`;
+  const v = photo.verdict === "yes" && nm ? "yesIf" : photo.verdict;
+  $("photoStatus").textContent = `${multi ? "Cubetti" : "Caselle"} con un pezzo: ${n}${hidden}${odd}${v ? " · " + VERDICT[v] : ""}${many}`;
   $("photoStatus").dataset.verdict = photo.verdict;
   $("photoNext").classList.toggle("hidden", photo.layouts.length < 2);
   $("photoSolve").classList.toggle("hidden", !photo.solution);
@@ -846,6 +953,12 @@ function photoStatus() {
 }
 // on a photo the corners are dragged; a tap on a cell turns it on or off
 pc.addEventListener("pointerdown", (e) => {
+  if (photo.mode === "view" && view()) {
+    const v = view(), r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
+    const near = v.corners.findIndex(([cx, cy]) => Math.hypot(cx - x, cy - y) * photo.scale < 26);
+    if (near >= 0) { photo.drag = near; pc.setPointerCapture(e.pointerId); }
+    return;
+  }
   const l = lay();
   if (!l.img) return;
   const r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
@@ -856,21 +969,30 @@ pc.addEventListener("pointerdown", (e) => {
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return;
   const c = cellOf(Math.floor(u * qw), Math.floor(v * qh), l).join();
   if (!l.keys.has(c)) return;
-  if (photo.filled.has(c)) photo.filled.delete(c); else photo.filled.add(c);
+  if (photo.filled.has(c)) { photo.filled.delete(c); if (multi) photo.maybe.add(c); }
+  else if (photo.maybe.has(c)) photo.maybe.delete(c);
+  else photo.filled.add(c);
   photoChanged();
   drawLayers();
   drawPhoto();
 });
 pc.addEventListener("pointermove", (e) => {
   if (photo.drag < 0) return;
+  if (photo.mode === "view" && view()) {
+    const v = view(), r = pc.getBoundingClientRect();
+    v.corners[photo.drag] = [Math.min(v.img.width, Math.max(0, (e.clientX - r.left) / photo.scale)), Math.min(v.img.height, Math.max(0, (e.clientY - r.top) / photo.scale))];
+    drawPhoto();
+    return;
+  }
   const l = lay(), r = pc.getBoundingClientRect();
   l.corners[photo.drag] = [Math.min(l.img.width, Math.max(0, (e.clientX - r.left) / photo.scale)), Math.min(l.img.height, Math.max(0, (e.clientY - r.top) / photo.scale))];
   drawPhoto();
 });
-const endCorner = () => { if (photo.drag >= 0) { photo.drag = -1; detectPhoto(); } };
+const endCorner = () => { if (photo.drag >= 0) { photo.drag = -1; if (photo.mode === "view") rebuildFromViews(); else detectPhoto(); } };
 pc.addEventListener("pointerup", endCorner);
 pc.addEventListener("pointercancel", endCorner);
 $("photoTurn").addEventListener("click", () => {
+  if (photo.mode === "view" && view()) { view().turn = (view().turn + 1) % 4; rebuildFromViews(); return; }
   const l = lay();
   l.turn = (l.turn + 1) % 4;
   if (!l.real) blankLayer(l);
@@ -880,9 +1002,18 @@ $("photoInvert").addEventListener("click", () => {
   for (const k of lay().keys) if (photo.filled.has(k)) photo.filled.delete(k); else photo.filled.add(k);
   photoChanged(); drawLayers(); drawPhoto();
 });
-$("photoDetect").addEventListener("click", detectPhoto);
+$("photoDetect").addEventListener("click", () => (photo.mode === "view" ? rebuildFromViews() : detectPhoto()));
+$("photoFocal").addEventListener("input", () => { if (view()) { view().fScale = Number($("photoFocal").value); drawPhoto(); } });
+$("photoFocal").addEventListener("change", () => { if (view()) rebuildFromViews(); });
 $("photoReset").addEventListener("click", () => {
-  for (const k of lay().keys) photo.filled.delete(k);
+  if (photo.mode === "view" && view()) {
+    photo.views.splice(photo.vi, 1);
+    photo.vi = Math.max(0, photo.vi - 1);
+    if (!photo.views.length) photo.mode = "layer";
+    rebuildFromViews();
+    return;
+  }
+  for (const k of lay().keys) { photo.filled.delete(k); photo.maybe.delete(k); }
   blankLayer(lay());
   photoChanged(); drawLayers(); drawPhoto();
 });
@@ -902,9 +1033,10 @@ function checkPhoto() {
   if (photo.busy) return Promise.resolve(photo.verdict);
   const cells = [...photo.filled].map((k) => k.split(",").map(Number));
   photoChanged();
-  photo.layouts = findLayouts(game, cells, { limit: 60 }).layouts;
-  if (!photo.layouts.length && cells.length) { photo.verdict = "cells"; photoStatus(); return Promise.resolve("cells"); }
-  const { rows, ncol, meta } = partialProblem(game, cells);
+  const maybe = [...photo.maybe].map((k) => k.split(",").map(Number));
+  photo.layouts = maybe.length ? [] : findLayouts(game, cells, { limit: 60 }).layouts;
+  if (!maybe.length && !photo.layouts.length && cells.length) { photo.verdict = "cells"; photoStatus(); return Promise.resolve("cells"); }
+  const { rows, ncol, meta } = partialProblem(game, cells, maybe);
   const id = ++photo.seq;
   photo.busy = true; photo.verdict = "busy"; photoStatus();
   const done = (count, complete, first) => {
@@ -921,13 +1053,13 @@ function checkPhoto() {
       placeLayout(photo.layouts[0] || []);
     }
     setPhotoPanel(false);
-    toast(VERDICT[photo.verdict] + ".", 5000);
+    toast(VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] + ".", 5000);
     photoStatus();
     return photo.verdict;
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=f3f346bd89", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -988,7 +1120,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=f3f346bd89", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1175,7 +1307,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=f3f346bd89", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1306,12 +1438,26 @@ window.kuedroTest = {
   settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
   hintCount: () => hintSeq,
+  /** The scene drawn now as a picture, and where the figure's base corners are on it (a photo at an angle). */
+  snapshot: () => {
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    renderer.clear();
+    renderer.render(scene, camera);
+    const url = canvas.toDataURL("image/png");
+    const kx = canvas.width / window.innerWidth;
+    const corners = BASE.map(([X, Z]) => { const s = toScreen(cellToWorld([BX - 0.5 + X, BY - 0.5, BZ - 0.5 + Z])); return [s.x * kx, s.y * kx]; });
+    return { url, corners };
+  },
   photo: {
     load: (url) => loadPhoto(url),
+    addView: (url) => addView(url),
+    viewCorners: (i, c) => { photo.views[i].corners = c; rebuildFromViews(); },
     corners: (c) => { lay().corners = c; detectPhoto(); },
     layer: (i) => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); return layers.length; },
     filled: () => [...photo.filled].sort(),
-    setFilled: (keys) => { photo.filled = new Set(keys); photoChanged(); drawLayers(); drawPhoto(); },
+    setFilled: (keys, maybe = []) => { photo.filled = new Set(keys); photo.maybe = new Set(maybe); photoChanged(); drawLayers(); drawPhoto(); },
+    maybe: () => [...photo.maybe].sort(),
     check: () => checkPhoto(),
     verdict: () => photo.verdict,
     layouts: () => photo.layouts.length,

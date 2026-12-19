@@ -678,8 +678,10 @@ export function findLayouts(game, cells, { limit = 50, maxNodes = 400000 } = {})
  * the pieces on the filled cells are a layout of what the player built, and the others finish it.
  * Returns the cover problem and, per row, the placement it stands for.
  */
-export function partialProblem(game, filled) {
+export function partialProblem(game, filled, maybe = []) {
   const want = new Set(filled.map(key));
+  // cells hidden in the photos: a piece may lie on them as built, or they may still be empty
+  const could = new Set([...want, ...maybe.map(key)]);
   const cellIndex = new Map();
   for (const c of game.targetCells) cellIndex.set(key(c), cellIndex.size);
   const N = cellIndex.size;
@@ -696,7 +698,8 @@ export function partialProblem(game, filled) {
           const ids = ks.map((k) => cellIndex.get(k));
           if (ids.some((i) => i === undefined)) continue;
           const inside = ks.filter((k) => want.has(k)).length;
-          if (inside && inside !== ks.length) continue; // across the edge of what was built: no
+          // touching what was built: all on cells that could be built; else on no built cell
+          if (inside && !ks.every((k) => could.has(k))) continue;
           const id = formIndex + ":" + ids.slice().sort((a, b) => a - b).join();
           if (seen.has(id)) continue;
           seen.add(id);
