@@ -516,18 +516,19 @@ export function coverProblem(game, extra = null) {
  * Stops after maxNodes search steps: then complete is false and count is only a lower bound.
  * onProgress(count) is called every progressEvery steps.
  */
-export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000 } = {}) {
-  if (ncol === 0) return { count: 1, complete: true };
+export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false } = {}) {
+  if (ncol === 0) return keep ? { count: 1, complete: true, first: [] } : { count: 1, complete: true };
   const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
   const L = new Int32Array(n), R = new Int32Array(n), U = new Int32Array(n), D = new Int32Array(n), C = new Int32Array(n);
-  const S = new Int32Array(ncol + 1);
+  const S = new Int32Array(ncol + 1), rowOf = new Int32Array(n);
   for (let i = 0; i <= ncol; i++) { L[i] = i - 1; R[i] = i + 1; U[i] = D[i] = C[i] = i; }
   L[0] = ncol; R[ncol] = 0;
   let k = ncol + 1;
-  for (const row of rows) {
+  for (const [ri, row] of rows.entries()) {
     let first = -1;
     for (const c0 of row) {
       const c = c0 + 1;
+      rowOf[k] = ri;
       C[k] = c; U[k] = U[c]; D[k] = c; D[U[c]] = k; U[c] = k; S[c]++;
       if (first < 0) { first = k; L[k] = R[k] = k; }
       else { L[k] = L[first]; R[k] = first; R[L[first]] = k; L[first] = k; }
@@ -544,9 +545,10 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity,
       for (let j = L[i]; j !== i; j = L[j]) { S[C[j]]++; U[D[j]] = j; D[U[j]] = j; }
     L[R[c]] = c; R[L[c]] = c;
   };
-  let count = 0, nodes = 0, stopped = false;
+  let count = 0, nodes = 0, stopped = false, first = null;
+  const path = [];
   const rec = () => {
-    if (R[0] === 0) { if (++count >= limit) stopped = true; return; }
+    if (R[0] === 0) { if (keep && !first) first = path.slice(); if (++count >= limit) stopped = true; return; }
     if (++nodes > maxNodes) { stopped = true; return; }
     if (onProgress && nodes % progressEvery === 0) onProgress(count);
     let best = R[0];
@@ -555,13 +557,17 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity,
     cover(best);
     for (let r = D[best]; r !== best && !stopped; r = D[r]) {
       for (let j = R[r]; j !== r; j = R[j]) cover(C[j]);
+      path.push(rowOf[r]);
       rec();
+      path.pop();
       for (let j = L[r]; j !== r; j = L[j]) uncover(C[j]);
     }
     uncover(best);
   };
   rec();
-  return { count, complete: !stopped || count >= limit };
+  const res = { count, complete: !stopped || count >= limit };
+  if (keep) res.first = first;
+  return res;
 }
 
 /**
@@ -664,4 +670,41 @@ export function findLayouts(game, cells, { limit = 50, maxNodes = 400000 } = {})
   };
   go();
   return { layouts, complete: complete && layouts.length < limit };
+}
+
+/**
+ * A whole solution that agrees with a board seen in a photo: the cells that hold a piece (filled)
+ * and the ones still empty. Every piece goes either all on filled cells or all on empty ones, so
+ * the pieces on the filled cells are a layout of what the player built, and the others finish it.
+ * Returns the cover problem and, per row, the placement it stands for.
+ */
+export function partialProblem(game, filled) {
+  const want = new Set(filled.map(key));
+  const cellIndex = new Map();
+  for (const c of game.targetCells) cellIndex.set(key(c), cellIndex.size);
+  const N = cellIndex.size;
+  const rows = [], meta = [];
+  game.pieces.forEach((p, pi) => {
+    const saved = p.cells;
+    const forms = p.isJolly ? p.forms.map((f, i) => [f.cells, i]) : [[p.cells, null]];
+    const seen = new Set();
+    for (const [shape, formIndex] of forms) {
+      p.setCells(shape);
+      for (let r = 0; r < ROTATIONS.length; r++)
+        for (const pos of game.targetCells) {
+          const ks = p.worldCells(pos, r).map(key);
+          const ids = ks.map((k) => cellIndex.get(k));
+          if (ids.some((i) => i === undefined)) continue;
+          const inside = ks.filter((k) => want.has(k)).length;
+          if (inside && inside !== ks.length) continue; // across the edge of what was built: no
+          const id = formIndex + ":" + ids.slice().sort((a, b) => a - b).join();
+          if (seen.has(id)) continue;
+          seen.add(id);
+          rows.push([N + pi, ...ids]);
+          meta.push({ pi, pos: pos.slice(), rot: r, formIndex, built: inside > 0 });
+        }
+    }
+    p.setCells(saved);
+  });
+  return { rows, ncol: N + game.pieces.length, meta };
 }

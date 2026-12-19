@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=8a6c829ce5";
-import { LEVEL } from "./level-data.js?v=8a6c829ce5";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts } from "./game.js?v=8a6c829ce5";
-import { homography, project, sampleCell, splitColours } from "./photo.js?v=8a6c829ce5";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=8a6c829ce5";
+import * as THREE from "../vendor/three.module.min.js?v=f3f346bd89";
+import { LEVEL } from "./level-data.js?v=f3f346bd89";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=f3f346bd89";
+import { homography, project, sampleCell, splitColours } from "./photo.js?v=f3f346bd89";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=f3f346bd89";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=8a6c829ce5");
+    const data = await get(q.get("goals") || "data/goals.json?v=f3f346bd89");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -681,33 +681,53 @@ $("setReset").addEventListener("click", () => {
   showSettings();
   toast("Impostazioni ripristinate.");
 });
-// ---- a photo of a real board: mark its corners, the cells with a piece are found, the pieces laid out
-// A photo from above shows one layer: this works for the flat figures (all cells at one height).
-const flatGoal = new Set(game.targetCells.map((c) => c[1])).size === 1;
-const tx = game.targetCells.map((c) => c[0]), tz = game.targetCells.map((c) => c[2]);
-const GX = Math.min(...tx), GZ = Math.min(...tz), GW = Math.max(...tx) - GX + 1, GH = Math.max(...tz) - GZ + 1, GY = game.targetCells[0][1];
+// ---- photos of a real board: the cells that hold a piece, then whether a whole solution keeps them
+// One photo from above per layer of the figure (a flat figure has one); a layer without a photo is a
+// plain grid whose cells are marked by hand. The answer comes from one search over the whole figure:
+// every piece either all on the cells built or all on the empty ones (partialProblem).
 const targetKeys = new Set(game.targetCells.map((c) => c.join()));
-const photo = { img: null, data: null, corners: null, turn: 0, filled: new Set(), layouts: [], at: -1, drag: -1, scale: 1 };
+const layers = [...new Set(game.targetCells.map((c) => c[1]))].sort((a, b) => a - b).map((y) => {
+  const cs = game.targetCells.filter((c) => c[1] === y), xs = cs.map((c) => c[0]), zs = cs.map((c) => c[2]);
+  const GX = Math.min(...xs), GZ = Math.min(...zs);
+  return { y, GX, GZ, GW: Math.max(...xs) - GX + 1, GH: Math.max(...zs) - GZ + 1, keys: new Set(cs.map((c) => c.join())),
+    img: null, data: null, corners: null, turn: 0, real: false };
+});
+const photo = { at: 0, filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
+const lay = () => layers[photo.at];
 const pc = $("photoCanvas"), pctx = pc.getContext("2d");
 /** Grid size inside the four corners, as the photo sees it (a quarter turn swaps the sides). */
-const quadSize = () => (photo.turn % 2 ? [GH, GW] : [GW, GH]);
-/** The board cell under the quad cell (a, b). */
-function cellOf(a, b) {
-  const t = photo.turn, [qw, qh] = quadSize();
+const quadSize = (l = lay()) => (l.turn % 2 ? [l.GH, l.GW] : [l.GW, l.GH]);
+/** The board cell under the quad cell (a, b) of a layer. */
+function cellOf(a, b, l = lay()) {
+  const t = l.turn, [qw, qh] = quadSize(l);
   const [x, z] = t === 0 ? [a, b] : t === 1 ? [b, qw - 1 - a] : t === 2 ? [qw - 1 - a, qh - 1 - b] : [qh - 1 - b, a];
-  return [GX + x, GY, GZ + z];
+  return [l.GX + x, l.y, l.GZ + z];
+}
+/** Anything marked changed: the last answer no longer holds. */
+function photoChanged() {
+  photo.layouts = []; photo.li = -1; photo.verdict = ""; photo.solution = null;
+  if (photo.worker) { photo.worker.terminate(); photo.worker = null; photo.busy = false; }
+}
+/** A layer with no photo: a plain grid to mark by hand. */
+function blankLayer(l) {
+  const [qw, qh] = quadSize(l), w = 640, h = Math.round((w * qh) / qw);
+  const off = document.createElement("canvas");
+  off.width = w; off.height = h;
+  const g = off.getContext("2d");
+  g.fillStyle = "#e9dfc9"; g.fillRect(0, 0, w, h);
+  l.img = off; l.data = null; l.real = false;
+  const m = 0.04;
+  l.corners = [[w * m, h * m], [w * (1 - m), h * m], [w * (1 - m), h * (1 - m)], [w * m, h * (1 - m)]];
 }
 function setPhotoPanel(open) {
   if (open) { setGoalPanel(false); setJollyPanel(false); $("settingsPanel").classList.add("hidden"); select(null); }
   $("photoPanel").classList.toggle("hidden", !open);
   document.querySelector(".cambar").classList.toggle("hidden", open);
-  if (open) drawPhoto();
+  if (open) { if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); }
 }
-$("photoBtn").addEventListener("click", () => {
-  if (!flatGoal) { toast("La foto funziona con le figure piatte (Quadrato, Triangolo): una foto dall'alto vede un solo strato.", 4200); return; }
-  setPhotoPanel(true);
-  if (!photo.img) $("photoFile").click();
-});
+$("photoGoal").textContent = goalLabel(goal);
+$("photoBtn").addEventListener("click", () => setPhotoPanel(true));
+$("photoChangeGoal").addEventListener("click", () => setGoalPanel(true));
 $("photoClose").addEventListener("click", () => setPhotoPanel(false));
 $("photoPick").addEventListener("click", () => $("photoFile").click());
 $("photoFile").addEventListener("change", () => {
@@ -715,25 +735,38 @@ $("photoFile").addEventListener("change", () => {
   if (f) loadPhoto(URL.createObjectURL(f));
   $("photoFile").value = "";
 });
+/** The layer tabs (figures with more than one layer): each with the cells marked on it. */
+function drawLayers() {
+  const box = $("photoLayers");
+  box.classList.toggle("hidden", layers.length < 2);
+  box.innerHTML = "";
+  layers.forEach((l, i) => {
+    const b = document.createElement("button");
+    const n = [...l.keys].filter((k) => photo.filled.has(k)).length;
+    b.className = "btn btn--small" + (i === photo.at ? " btn--on" : "");
+    b.textContent = `Strato ${i + 1}${i === 0 ? " (sotto)" : ""}${n ? " · " + n : ""}${l.real ? " 📷" : ""}`;
+    b.addEventListener("click", () => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); });
+    box.appendChild(b);
+  });
+}
 function loadPhoto(url) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       // kept at most 1200 pixels across, for sampling
-      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const l = lay(), k = Math.min(1, 1200 / Math.max(img.width, img.height));
       const w = Math.round(img.width * k), h = Math.round(img.height * k);
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
       off.getContext("2d").drawImage(img, 0, 0, w, h);
-      photo.img = off;
-      photo.data = off.getContext("2d").getImageData(0, 0, w, h);
-      // the corners start a little inside the picture, in the shape of the figure
-      const [qw, qh] = quadSize(), ar = qw / qh;
+      l.img = off; l.real = true;
+      l.data = off.getContext("2d").getImageData(0, 0, w, h);
+      // the corners start a little inside the picture, in the shape of the layer
+      const [qw, qh] = quadSize(l), ar = qw / qh;
       let bw = w * 0.76, bh = bw / ar;
       if (bh > h * 0.76) { bh = h * 0.76; bw = bh * ar; }
       const x0 = (w - bw) / 2, y0 = (h - bh) / 2;
-      photo.corners = [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]];
-      photo.layouts = []; photo.at = -1;
+      l.corners = [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]];
       detectPhoto();
       resolve(true);
     };
@@ -741,129 +774,187 @@ function loadPhoto(url) {
     img.src = url;
   });
 }
-const quadH = () => homography([[0, 0], [1, 0], [1, 1], [0, 1]], photo.corners);
-/** Which cells hold a piece: each cell's colour, split in two groups. */
+const quadH = (l = lay()) => homography([[0, 0], [1, 0], [1, 1], [0, 1]], l.corners);
+/** Which cells of this layer hold a piece: each cell's colour, split in two groups. */
 function detectPhoto() {
-  if (!photo.data) return;
-  const H = quadH(), [qw, qh] = quadSize();
+  const l = lay();
+  if (!l.data) { drawPhoto(); return; }
+  const H = quadH(l), [qw, qh] = quadSize(l);
   const cells = [], cols = [];
   for (let a = 0; a < qw; a++)
     for (let b = 0; b < qh; b++) {
-      const c = cellOf(a, b);
-      if (!targetKeys.has(c.join())) continue;
-      cells.push(c.join());
-      cols.push(sampleCell(photo.data, H, a, b, qw, qh));
+      const c = cellOf(a, b, l).join();
+      if (!l.keys.has(c)) continue;
+      cells.push(c);
+      cols.push(sampleCell(l.data, H, a, b, qw, qh));
     }
   const on = splitColours(cols);
-  photo.filled = new Set(cells.filter((_, i) => on[i]));
-  photo.layouts = []; photo.at = -1;
+  for (const k of l.keys) photo.filled.delete(k);
+  cells.forEach((c, i) => { if (on[i]) photo.filled.add(c); });
+  photoChanged();
+  drawLayers();
   drawPhoto();
 }
 function drawPhoto() {
+  const l = lay();
+  if (!l.img) blankLayer(l);
   const box = pc.parentElement.getBoundingClientRect();
-  if (!photo.img) {
-    pc.width = Math.max(200, box.width); pc.height = 180;
-    pctx.clearRect(0, 0, pc.width, pc.height);
-    pctx.fillStyle = "rgba(255,255,255,.7)"; pctx.font = "15px system-ui"; pctx.textAlign = "center";
-    pctx.fillText("Nessuna foto: «Scegli foto»", pc.width / 2, pc.height / 2);
-    photoStatus();
-    return;
-  }
-  const w = photo.img.width, h = photo.img.height;
+  const w = l.img.width, h = l.img.height;
   const k = Math.min((box.width || w) / w, (Math.max(box.height, 180) || h) / h, 2);
   photo.scale = k;
   pc.width = Math.round(w * k); pc.height = Math.round(h * k);
-  pctx.drawImage(photo.img, 0, 0, pc.width, pc.height);
-  const H = quadH(), [qw, qh] = quadSize();
+  pctx.drawImage(l.img, 0, 0, pc.width, pc.height);
+  const H = quadH(l), [qw, qh] = quadSize(l);
   const P = (u, v) => project(H, [u, v]).map((t) => t * k);
   for (let a = 0; a < qw; a++)
     for (let b = 0; b < qh; b++) {
-      const c = cellOf(a, b).join();
-      if (!targetKeys.has(c)) continue;
+      const c = cellOf(a, b, l).join();
+      if (!l.keys.has(c)) continue;
       const q = [P(a / qw, b / qh), P((a + 1) / qw, b / qh), P((a + 1) / qw, (b + 1) / qh), P(a / qw, (b + 1) / qh)];
       pctx.beginPath(); pctx.moveTo(...q[0]); for (const p of q.slice(1)) pctx.lineTo(...p); pctx.closePath();
-      if (photo.filled.has(c)) { pctx.fillStyle = "rgba(70, 200, 110, 0.45)"; pctx.fill(); }
-      pctx.strokeStyle = "rgba(255,255,255,.8)"; pctx.lineWidth = 1; pctx.stroke();
+      if (photo.filled.has(c)) { pctx.fillStyle = "rgba(70, 200, 110, 0.5)"; pctx.fill(); }
+      pctx.strokeStyle = l.real ? "rgba(255,255,255,.8)" : "rgba(90,70,50,.55)"; pctx.lineWidth = 1; pctx.stroke();
     }
-  // the first row of the board is marked, to tell how the grid is turned
+  // the first row of the layer is marked, to tell how the grid is turned
   pctx.lineWidth = 4; pctx.strokeStyle = "#f0be32";
-  const [r0, r1] = photo.turn === 0 ? [[0, 0], [1, 0]] : photo.turn === 1 ? [[0, 1], [0, 0]] : photo.turn === 2 ? [[1, 1], [0, 1]] : [[1, 0], [1, 1]];
+  const [r0, r1] = l.turn === 0 ? [[0, 0], [1, 0]] : l.turn === 1 ? [[0, 1], [0, 0]] : l.turn === 2 ? [[1, 1], [0, 1]] : [[1, 0], [1, 1]];
   pctx.beginPath(); pctx.moveTo(...P(...r0)); pctx.lineTo(...P(...r1)); pctx.stroke();
-  photo.corners.forEach(([x, y], i) => {
-    pctx.beginPath(); pctx.arc(x * k, y * k, 11, 0, 2 * Math.PI);
-    pctx.fillStyle = "#3f8f5a"; pctx.fill(); pctx.lineWidth = 3; pctx.strokeStyle = "#fff"; pctx.stroke();
-    pctx.fillStyle = "#fff"; pctx.font = "bold 12px system-ui"; pctx.textAlign = "center"; pctx.fillText(String(i + 1), x * k, y * k + 4);
-  });
+  if (l.real)
+    l.corners.forEach(([x, y], i) => {
+      pctx.beginPath(); pctx.arc(x * k, y * k, 11, 0, 2 * Math.PI);
+      pctx.fillStyle = "#3f8f5a"; pctx.fill(); pctx.lineWidth = 3; pctx.strokeStyle = "#fff"; pctx.stroke();
+      pctx.fillStyle = "#fff"; pctx.font = "bold 12px system-ui"; pctx.textAlign = "center"; pctx.fillText(String(i + 1), x * k, y * k + 4);
+    });
   photoStatus();
 }
-function photoStatus(extra = "") {
+const VERDICT = {
+  yes: "Sì: c'è una soluzione che tiene i pezzi come nella foto",
+  no: "No: con i pezzi messi così la figura non si può completare",
+  cells: "Le caselle segnate non si coprono con i pezzi: controlla le caselle",
+  unknown: "Non lo so: la ricerca è troppo lunga",
+  busy: "Cerco una soluzione…",
+};
+function photoStatus() {
   const n = photo.filled.size;
-  $("photoStatus").textContent = photo.img ? `Caselle con un pezzo: ${n}${n % 5 && n % 5 !== 4 ? " (i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)" : ""}${extra ? " · " + extra : ""}` : "";
+  const odd = n % 5 && n % 5 !== 4 ? " (i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)" : "";
+  const many = photo.layouts.length > 1 ? ` · disposizione ${photo.li + 1} di ${photo.layouts.length}${photo.layouts.length >= 60 ? "+" : ""}` : "";
+  $("photoStatus").textContent = `Caselle con un pezzo: ${n}${odd}${photo.verdict ? " · " + VERDICT[photo.verdict] : ""}${many}`;
+  $("photoStatus").dataset.verdict = photo.verdict;
   $("photoNext").classList.toggle("hidden", photo.layouts.length < 2);
+  $("photoSolve").classList.toggle("hidden", !photo.solution);
+  $("photoBuild").disabled = photo.busy;
 }
-// corners are dragged; a tap on a cell turns it on or off
+// on a photo the corners are dragged; a tap on a cell turns it on or off
 pc.addEventListener("pointerdown", (e) => {
-  if (!photo.img) return;
+  const l = lay();
+  if (!l.img) return;
   const r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
-  const near = photo.corners.findIndex(([cx, cy]) => Math.hypot(cx - x, cy - y) * photo.scale < 26);
+  const near = l.real ? l.corners.findIndex(([cx, cy]) => Math.hypot(cx - x, cy - y) * photo.scale < 26) : -1;
   if (near >= 0) { photo.drag = near; pc.setPointerCapture(e.pointerId); return; }
-  const back = homography(photo.corners, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  const [u, v] = project(back, [x, y]), [qw, qh] = quadSize();
+  const back = homography(l.corners, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const [u, v] = project(back, [x, y]), [qw, qh] = quadSize(l);
   if (u < 0 || v < 0 || u >= 1 || v >= 1) return;
-  const c = cellOf(Math.floor(u * qw), Math.floor(v * qh)).join();
-  if (!targetKeys.has(c)) return;
+  const c = cellOf(Math.floor(u * qw), Math.floor(v * qh), l).join();
+  if (!l.keys.has(c)) return;
   if (photo.filled.has(c)) photo.filled.delete(c); else photo.filled.add(c);
-  photo.layouts = []; photo.at = -1;
+  photoChanged();
+  drawLayers();
   drawPhoto();
 });
 pc.addEventListener("pointermove", (e) => {
   if (photo.drag < 0) return;
-  const r = pc.getBoundingClientRect();
-  photo.corners[photo.drag] = [Math.min(photo.img.width, Math.max(0, (e.clientX - r.left) / photo.scale)), Math.min(photo.img.height, Math.max(0, (e.clientY - r.top) / photo.scale))];
+  const l = lay(), r = pc.getBoundingClientRect();
+  l.corners[photo.drag] = [Math.min(l.img.width, Math.max(0, (e.clientX - r.left) / photo.scale)), Math.min(l.img.height, Math.max(0, (e.clientY - r.top) / photo.scale))];
   drawPhoto();
 });
 const endCorner = () => { if (photo.drag >= 0) { photo.drag = -1; detectPhoto(); } };
 pc.addEventListener("pointerup", endCorner);
 pc.addEventListener("pointercancel", endCorner);
-$("photoTurn").addEventListener("click", () => { photo.turn = (photo.turn + 1) % 4; detectPhoto(); });
+$("photoTurn").addEventListener("click", () => {
+  const l = lay();
+  l.turn = (l.turn + 1) % 4;
+  if (!l.real) blankLayer(l);
+  detectPhoto();
+});
 $("photoInvert").addEventListener("click", () => {
-  photo.filled = new Set([...targetKeys].filter((c) => !photo.filled.has(c)));
-  photo.layouts = []; photo.at = -1;
-  drawPhoto();
+  for (const k of lay().keys) if (photo.filled.has(k)) photo.filled.delete(k); else photo.filled.add(k);
+  photoChanged(); drawLayers(); drawPhoto();
 });
 $("photoDetect").addEventListener("click", detectPhoto);
-/** Lays the pieces out on the cells found: the next way of doing it on each press of «Altra». */
-function buildFromPhoto(next = false) {
-  if (!next || !photo.layouts.length) {
-    const cells = [...photo.filled].map((k) => k.split(",").map(Number));
-    const r = findLayouts(game, cells, { limit: 60 });
-    photo.layouts = r.layouts; photo.at = -1;
-    if (!r.layouts.length) {
-      photoStatus("nessuna combinazione di pezzi copre queste caselle: correggi le caselle");
-      return false;
-    }
-  }
-  photo.at = (photo.at + 1) % photo.layouts.length;
+$("photoReset").addEventListener("click", () => {
+  for (const k of lay().keys) photo.filled.delete(k);
+  blankLayer(lay());
+  photoChanged(); drawLayers(); drawPhoto();
+});
+/** Puts these placements on the board, every other piece in the tray. */
+function placeLayout(list) {
   clearHint();
   for (const p of game.pieces) if (p.onBoard) game.toTray(p);
-  for (const s of photo.layouts[photo.at]) {
+  for (const s of list) {
     const p = s.piece;
-    if (p.isJolly && s.formIndex !== p.formIndex) { game.setJollyForm(s.formIndex); viewOf(p).rebuild(); }
+    if (p.isJolly && s.formIndex != null && s.formIndex !== p.formIndex) { game.setJollyForm(s.formIndex); viewOf(p).rebuild(); }
     p.pos = s.pos.slice(); p.rot = s.rot; p.onBoard = true;
   }
   game.emit();
-  // can it still be finished? (a short search)
+}
+/** One search: a whole solution keeping what was built, in a worker; the answer and a layout shown. */
+function checkPhoto() {
+  if (photo.busy) return Promise.resolve(photo.verdict);
+  const cells = [...photo.filled].map((k) => k.split(",").map(Number));
+  photoChanged();
+  photo.layouts = findLayouts(game, cells, { limit: 60 }).layouts;
+  if (!photo.layouts.length && cells.length) { photo.verdict = "cells"; photoStatus(); return Promise.resolve("cells"); }
+  const { rows, ncol, meta } = partialProblem(game, cells);
+  const id = ++photo.seq;
+  photo.busy = true; photo.verdict = "busy"; photoStatus();
+  const done = (count, complete, first) => {
+    if (id !== photo.seq) return photo.verdict;
+    photo.busy = false;
+    if (photo.worker) { photo.worker.terminate(); photo.worker = null; }
+    if (count > 0) {
+      photo.verdict = "yes";
+      photo.solution = first.map((i) => ({ ...meta[i], piece: game.pieces[meta[i].pi] }));
+      placeLayout(photo.solution.filter((s) => s.built));
+    } else {
+      photo.verdict = complete ? "no" : "unknown";
+      photo.li = 0;
+      placeLayout(photo.layouts[0] || []);
+    }
+    setPhotoPanel(false);
+    toast(VERDICT[photo.verdict] + ".", 5000);
+    photoStatus();
+    return photo.verdict;
+  };
+  return new Promise((resolve) => {
+    try {
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=f3f346bd89", import.meta.url), { type: "module" }));
+      w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
+      w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
+      w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
+    } catch {
+      const r = countCovers(rows, ncol, { maxNodes: 500000, limit: 1, keep: true });
+      resolve(done(r.count, r.complete, r.first));
+    }
+  });
+}
+$("photoBuild").addEventListener("click", () => checkPhoto());
+// the other ways the pieces may lie on the cells built (all the same colour on the real board)
+$("photoNext").addEventListener("click", () => {
+  if (photo.layouts.length < 2) return;
+  photo.li = (photo.li + 1) % photo.layouts.length;
+  placeLayout(photo.layouts[photo.li]);
   const { rows, ncol } = coverProblem(game);
   const r = countCovers(rows, ncol, { maxNodes: 300000, limit: 1 });
-  const end = r.count > 0 ? "si può completare" : r.complete ? "così non si può completare" : "completabile: non so";
-  const many = photo.layouts.length > 1 ? `disposizione ${photo.at + 1} di ${photo.layouts.length}${photo.layouts.length >= 60 ? "+" : ""}` : "una sola disposizione";
   setPhotoPanel(false);
-  toast(`Dalla foto: ${photo.layouts[photo.at].length} pezzi, ${many}, ${end}.`, 4500);
-  photoStatus(`${many}, ${end}`);
-  return true;
-}
-$("photoBuild").addEventListener("click", () => buildFromPhoto(false));
-$("photoNext").addEventListener("click", () => buildFromPhoto(true));
+  toast(`Disposizione ${photo.li + 1} di ${photo.layouts.length}: ${r.count > 0 ? "si può completare" : r.complete ? "così non si può completare" : "completabile: non so"}.`, 4500);
+  photoStatus();
+});
+$("photoSolve").addEventListener("click", () => {
+  if (!photo.solution) return;
+  placeLayout(photo.solution);
+  setPhotoPanel(false);
+  toast("La soluzione completa: i pezzi nuovi sono quelli che mancavano.", 4500);
+});
 window.addEventListener("resize", () => { if (!$("photoPanel").classList.contains("hidden")) drawPhoto(); });
 
 ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
@@ -897,7 +988,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=8a6c829ce5", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=f3f346bd89", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1084,7 +1175,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=8a6c829ce5", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=f3f346bd89", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1217,9 +1308,12 @@ window.kuedroTest = {
   hintCount: () => hintSeq,
   photo: {
     load: (url) => loadPhoto(url),
-    corners: (c) => { photo.corners = c; detectPhoto(); },
+    corners: (c) => { lay().corners = c; detectPhoto(); },
+    layer: (i) => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); return layers.length; },
     filled: () => [...photo.filled].sort(),
-    build: (next = false) => buildFromPhoto(next),
+    setFilled: (keys) => { photo.filled = new Set(keys); photoChanged(); drawLayers(); drawPhoto(); },
+    check: () => checkPhoto(),
+    verdict: () => photo.verdict,
     layouts: () => photo.layouts.length,
     placed: () => game.pieces.filter((p) => p.onBoard).flatMap((p) => p.worldCells().map((c) => c.join())).sort(),
   },

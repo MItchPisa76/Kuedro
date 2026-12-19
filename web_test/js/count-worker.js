@@ -1,13 +1,14 @@
 // Counts the solutions still possible, away from the page so the game stays smooth.
 // Message in: {id, rows, ncol, maxNodes, limit}. Messages out: {id, count, done, complete}.
-import { countCovers } from "./game.js?v=8a6c829ce5";
+import { countCovers } from "./game.js?v=f3f346bd89";
 
 self.onmessage = (e) => {
-  const { id, rows, ncol, maxNodes, limit } = e.data;
+  const { id, rows, ncol, maxNodes, limit, keep } = e.data;
   const res = countCovers(rows, ncol, {
     maxNodes,
+    keep: !!keep,
     limit: limit || Infinity,
     onProgress: (count) => self.postMessage({ id, count, done: false }),
   });
-  self.postMessage({ id, count: res.count, done: true, complete: res.complete });
+  self.postMessage({ id, count: res.count, done: true, complete: res.complete, first: res.first });
 };

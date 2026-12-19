@@ -296,3 +296,6 @@ body.gestures.dragging canvas { cursor: grabbing; }
 #photoCanvas { max-width: 100%; touch-action: none; border-radius: 8px; background: rgba(255,255,255,.06); }
 .photo__bar { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .photo__status { font-size: 13px; padding: 4px; min-height: 1.3em; }
+.photo__status[data-verdict="yes"] { color: #8fe3a8; font-weight: 700; }
+.photo__status[data-verdict="no"], .photo__status[data-verdict="cells"] { color: #ffaa9a; font-weight: 700; }
+.photo .btn:disabled { opacity: .5; }
