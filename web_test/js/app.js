@@ -1,8 +1,8 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=32b42494d5";
-import { LEVEL } from "./level-data.js?v=32b42494d5";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=32b42494d5";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=32b42494d5";
+import * as THREE from "../vendor/three.module.min.js?v=d3730a3579";
+import { LEVEL } from "./level-data.js?v=d3730a3579";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers } from "./game.js?v=d3730a3579";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=d3730a3579";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -95,7 +95,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=32b42494d5");
+    const data = await get(q.get("goals") || "data/goals.json?v=d3730a3579");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -710,7 +710,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=32b42494d5", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=d3730a3579", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -897,7 +897,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=32b42494d5", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=d3730a3579", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1038,9 +1038,16 @@ window.kuedroTest = {
   },
 };
 
+// a menu open (figures or settings): the input is for the menu, not the game
+const menuOpen = () => !ui.goalPanel.classList.contains("hidden") || !$("settingsPanel").classList.contains("hidden");
+function closeMenus() { setSettingsPanel(false); setGoalPanel(false); }
+
 // keyboard (desktop)
 window.addEventListener("keydown", (e) => {
   const k = e.key;
+  if (menuOpen()) { if (k === "Escape") closeMenus(); return; }
+  // typing in a field or moving a slider: not a game key
+  if (e.target instanceof Element && e.target.closest("input, select, textarea, .panel")) return;
   const mv = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" }[k];
   const rt = { q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" }[k.toLowerCase()];
   if (mv) { doMove(mv); e.preventDefault(); }
@@ -1055,6 +1062,8 @@ const pointers = new Map();
 let gesture = null; // {type:'tap'|'orbit'|'pinch', ...}
 const raycaster = new THREE.Raycaster();
 canvas.addEventListener("pointerdown", (e) => {
+  // with a menu open a touch on the scene only closes the menu
+  if (menuOpen()) { closeMenus(); e.preventDefault(); return; }
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size > 1) endDrag();
@@ -1096,7 +1105,7 @@ const endPointer = (e) => {
 };
 canvas.addEventListener("pointerup", endPointer);
 canvas.addEventListener("pointercancel", endPointer);
-canvas.addEventListener("wheel", (e) => { e.preventDefault(); orbit.zoom *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (menuOpen()) return; orbit.zoom *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
 
 function hitPiece(x, y) {
   const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
@@ -1399,7 +1408,7 @@ function grabZone(piece, x, y) {
 }
 // the cursor tells which: move in the middle, turn on the edge
 canvas.addEventListener("pointermove", (e) => {
-  if (!gestures() || drag || e.buttons) return;
+  if (!gestures() || drag || e.buttons || menuOpen()) { if (menuOpen()) hoverPiece = null; return; }
   const hit = hitPiece(e.clientX, e.clientY);
   const zone = hit ? (grabZone(hit.object.userData.view.piece, e.clientX, e.clientY).edge ? "edge" : "middle") : "";
   canvas.dataset.zone = zone;

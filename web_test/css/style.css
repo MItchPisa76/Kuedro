@@ -33,7 +33,9 @@ html, body {
   display: flex; flex-direction: column;
   pointer-events: none;
 }
-#ui button, .tray, .jolly, .goal, .controls { pointer-events: auto; }
+#ui button, .tray, .jolly, .goal, .settings, .panel, .controls { pointer-events: auto; }
+/* a menu scrolls itself: the wheel and touch scrolling stay in it */
+.settings__body, .jolly__grid { overscroll-behavior: contain; }
 
 .hidden { display: none !important; }
 .row { display: flex; align-items: center; }
