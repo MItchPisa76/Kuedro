@@ -86,7 +86,7 @@ export function splitColours(cols) {
  * focal length by hand. Returns project([X, Y, Z]) -> [x, y] in the picture, Y going up from the
  * table toward the camera, or null when the corners give no camera.
  */
-export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4]) {
+export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4], quick = false) {
   const cx = width / 2, cy = height / 2;
   // move the optical centre to the origin
   const h = [H[0] - cx * H[6], H[1] - cx * H[7], H[2] - cx * H[8], H[3] - cy * H[6], H[4] - cy * H[7], H[5] - cy * H[8], H[6], H[7], H[8]];
@@ -123,6 +123,7 @@ export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4]) {
     return b[1] / b[2] < a[1] / a[2];
   };
   if (!upOf(A, B, U, T)) {
+    if (quick) return null; // no search: a camera below the table is no answer
     const fit = fitCamera(H, cx, cy, size, fScale === 1 ? null : f * 4);
     if (fit) ({ f, A, B, U, T } = fit);
   }
@@ -142,7 +143,7 @@ export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4]) {
   const toFig = ([a, b, c]) => [a, c, b]; // (X, Z, Y) -> [X, Y, Z]
   const eye = toFig(solve3(T.map((v) => -v)));
   const ray = (x, y) => ({ from: eye, dir: toFig(solve3([(x - cx) / f, (y - cy) / f, 1])) });
-  return { f, project, ray };
+  return { f, project, ray, pose: { f, A, B, U, T } };
 }
 
 /** Rotation matrix (rows) from a rotation vector. */
@@ -463,7 +464,7 @@ const area = (q) => Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % q.len
  * and the back corner hidden behind, as a parallelogram; in the order back, right, front, left.
  * Returns corners in the photo's pixels, or null.
  */
-export function findCorners(img, kind = "top", full = true, box = null) {
+export function findCorners(img, kind = "top", full = true, box = null, all = false) {
   const m = pieceMask(img);
   if (!m) return null;
   const { mask, w, step } = m;
@@ -497,13 +498,16 @@ export function findCorners(img, kind = "top", full = true, box = null) {
       const fit = fitPoints(
         [[0, 0, BD], [BW, 0, BD], [BW, 0, 0], [0, BH, BD], [BW, BH, 0], [0, BH, 0]],
         [left, front, right, tl, tr, tb].map(S), img.width / 2, img.height / 2);
-      if (fit && fit.rms < 0.04) {
-        const b = fit.project([0, 0, 0]);
-        if (b) back = [b[0] / step, b[1] / step];
+      const b = fit && fit.project([0, 0, 0]);
+      if (b && all) {
+        // both guesses, to be tried: the parallelogram and the box's
+        const par = px([back, right, front, left]), bx = px([[b[0] / step, b[1] / step], right, front, left]);
+        return area([back, right, front, left]) < 0.02 * mask.length ? null : [bx, par];
       }
+      if (b && fit.rms < 0.04) back = [b[0] / step, b[1] / step];
     }
     if (area([back, right, front, left]) < 0.02 * mask.length) return null;
-    return px([back, right, front, left]);
+    return all ? [px([back, right, front, left])] : px([back, right, front, left]);
   }
   // fewer points for the search: the hull thinned to about 40
   if (H.length > 40) { const k = H.length / 40; H = Array.from({ length: 40 }, (_, i) => H[Math.floor(i * k)]); }
@@ -533,4 +537,56 @@ export function findCorners(img, kind = "top", full = true, box = null) {
   q = q.slice().sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
   const i0 = q.reduce((bi, p, i) => (p[0] + p[1] < q[bi][0] + q[bi][1] ? i : bi), 0);
   return px([0, 1, 2, 3].map((i) => q[(i0 + i) % 4]));
+}
+
+/** Cells of a coarse grid (w x h, cells of step pixels) inside a convex polygon (in pixels) set to 1. */
+function fillConvex(g, w, h, step, poly) {
+  const P = poly.map(([x, y]) => [x / step - 0.5, y / step - 0.5]);
+  const ys = P.map((p) => p[1]);
+  const y0 = Math.max(0, Math.ceil(Math.min(...ys))), y1 = Math.min(h - 1, Math.floor(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      if ((a[1] <= y && b[1] >= y) || (b[1] <= y && a[1] >= y)) {
+        const x = a[1] === b[1] ? Math.min(a[0], b[0]) : a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]);
+        const x2 = a[1] === b[1] ? Math.max(a[0], b[0]) : x;
+        lo = Math.min(lo, x); hi = Math.max(hi, x2);
+      }
+    }
+    for (let x = Math.max(0, Math.ceil(lo)); x <= Math.min(w - 1, Math.floor(hi)); x++) g[y * w + x] = 1;
+  }
+}
+
+/** How well polygons (the figure drawn on the photo) cover the pieces' patch: intersection over union. */
+export function overlap(m, polys) {
+  const g = new Uint8Array(m.w * m.h);
+  for (const p of polys) fillConvex(g, m.w, m.h, m.step, p);
+  let i = 0, u = 0;
+  for (let k = 0; k < g.length; k++) { const a = g[k], b = m.mask[k]; if (a && b) i++; if (a || b) u++; }
+  return u ? i / u : 0;
+}
+
+/** The outline of a cube's 8 corners as seen: their convex hull. */
+export const outline = (pts) => hull(pts);
+
+/**
+ * Corners moved until the figure they draw covers the pieces' patch best: polysOf(x) gives the
+ * figure's polygons for the parameters x (null when they make no sense). Returns { x, score }.
+ */
+export function refineFit(m, polysOf, x0, steps, iters = 300) {
+  const score = (x) => { const p = polysOf(x); return p ? -overlap(m, p) : 1; };
+  const r = simplex(score, x0, steps, iters);
+  return { x: r.x, score: -r.cost };
+}
+
+/** A camera moved from a pose by small changes x: [rotation (3), shift (3), log of the focal scale]. */
+export function poseCamera(pose, x, width, height) {
+  const R = rotation(x.slice(0, 3)), rot = (v) => [0, 1, 2].map((i) => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
+  const A = rot(pose.A), B = rot(pose.B), U = rot(pose.U), s = Math.hypot(...pose.T);
+  const T = pose.T.map((t, i) => t + x[3 + i] * s), f = pose.f * Math.exp(x[6]), cx = width / 2, cy = height / 2;
+  return ([X, Y, Z]) => {
+    const p = [0, 1, 2].map((i) => X * A[i] + Z * B[i] + Y * U[i] + T[i]);
+    return p[2] > 1e-6 ? [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]] : null;
+  };
 }
