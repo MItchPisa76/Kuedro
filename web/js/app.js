@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=51016d558a";
-import { LEVEL } from "./level-data.js?v=51016d558a";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=51016d558a";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=51016d558a";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=51016d558a";
+import * as THREE from "../vendor/three.module.min.js?v=a98e630e86";
+import { LEVEL } from "./level-data.js?v=a98e630e86";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a98e630e86";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=a98e630e86";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a98e630e86";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=51016d558a");
+    const data = await get(q.get("goals") || "data/goals.json?v=a98e630e86");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -555,6 +555,7 @@ const goalCards = goals.map((gl, i) => {
   onTap(el, () => {
     if (gl === goal) { setGoalPanel(false); return; }
     store.set("kuedro.goal", gl.name);
+    try { sessionStorage.setItem("kuedro.menu", "1"); } catch {}
     const q = new URLSearchParams(location.search);
     q.set("goal", gl.name);
     location.search = q.toString();
@@ -565,12 +566,15 @@ const goalCards = goals.map((gl, i) => {
 function setGoalPanel(open) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
+  if (open && typeof goalImported === "function") goalImported();
   document.querySelector(".cambar").classList.toggle("hidden", open);
 }
 ui.goalName.textContent = goalLabel(goal);
 ui.goalBtn.classList.toggle("hidden", goals.length < 2);
 ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
 $("goalClose").addEventListener("click", () => setGoalPanel(false));
+$("goalChosen").textContent = goalLabel(goal);
+$("goalPlay").addEventListener("click", () => startPlay());
 
 // controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
 // ?controls=gesti|bottoni; the last choice is kept; with a mouse the default is gesti.
@@ -716,7 +720,7 @@ const view = () => photo.views[photo.vi];
 function viewCamera(v) {
   const base = v.corners.map((_, i) => BASE[(i + v.turn) % 4]);
   const H = homography(base, v.corners);
-  return H && cameraFromBase(H, v.img.width, v.img.height, v.fScale);
+  return H && cameraFromBase(H, v.img.width, v.img.height, v.fScale, [BW, BD]);
 }
 /** The figure from all the photos at an angle: the cubes every photo sees on the pieces' colour. */
 function rebuildFromViews() {
@@ -738,7 +742,8 @@ function addView(url) {
       const w = Math.round(img.width * k), h = Math.round(img.height * k);
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
-      off.getContext("2d").drawImage(img, 0, 0, w, h);
+      // a cut-out photo (transparent around the pieces) stands on white, not black
+      { const g = off.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); }
       // the corners start as a base seen from one of its corners, low in the picture
       photo.views.push({ img: off, data: off.getContext("2d").getImageData(0, 0, w, h), turn: 0, fScale: 1,
         corners: [[w * 0.5, h * 0.5], [w * 0.82, h * 0.66], [w * 0.5, h * 0.86], [w * 0.18, h * 0.66]] });
@@ -809,7 +814,7 @@ function setPhotoPanel(open) {
   if (open) { if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); }
 }
 if (multi) {
-  $("photoHelp").textContent = "Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Gli strati mostrano il risultato: tocca una casella per correggerla. Poi «Controlla».";
+  $("photoHelp").textContent = "Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Gli strati mostrano il risultato: tocca una casella per correggerla. Poi «Controlla» e «▶ Gioca con questi pezzi».";
   $("photoPick").textContent = "Aggiungi foto 3/4";
 }
 $("photoGoal").textContent = goalLabel(goal);
@@ -860,7 +865,8 @@ function loadPhoto(url) {
       const w = Math.round(img.width * k), h = Math.round(img.height * k);
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
-      off.getContext("2d").drawImage(img, 0, 0, w, h);
+      // a cut-out photo (transparent around the pieces) stands on white, not black
+      { const g = off.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); }
       l.img = off; l.real = true;
       l.data = off.getContext("2d").getImageData(0, 0, w, h);
       // the corners start a little inside the picture, in the shape of the layer
@@ -950,6 +956,7 @@ function photoStatus() {
   $("photoNext").classList.toggle("hidden", photo.layouts.length < 2);
   $("photoSolve").classList.toggle("hidden", !photo.solution);
   $("photoBuild").disabled = photo.busy;
+  $("photoPlay").disabled = photo.busy;
 }
 // on a photo the corners are dragged; a tap on a cell turns it on or off
 pc.addEventListener("pointerdown", (e) => {
@@ -1052,14 +1059,13 @@ function checkPhoto() {
       photo.li = 0;
       placeLayout(photo.layouts[0] || []);
     }
-    setPhotoPanel(false);
-    toast(VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] + ".", 5000);
     photoStatus();
+    goalImported();
     return photo.verdict;
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a98e630e86", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1070,6 +1076,31 @@ function checkPhoto() {
   });
 }
 $("photoBuild").addEventListener("click", () => checkPhoto());
+/** The pieces the photos show (as «Controlla» laid them), the rest in the tray: the game goes on from there. */
+function startPlay() {
+  setPhotoPanel(false);
+  setGoalPanel(false);
+  const n = game.pieces.filter((p) => p.onBoard).length;
+  if (photo.verdict && photo.verdict !== "busy") {
+    const v = VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict];
+    toast(`${n} ${n === 1 ? "pezzo" : "pezzi"} dal gioco vero sul tavolo. ${v}.`, 5000);
+  }
+}
+async function playFromPhoto() {
+  if (photo.busy) return;
+  // not checked since the last change: check first (it lays the pieces seen)
+  if (!photo.verdict || photo.verdict === "busy") await checkPhoto();
+  if (photo.verdict === "cells") { photoStatus(); return; } // cells no piece covers: to be corrected first
+  startPlay();
+}
+$("photoPlay").addEventListener("click", () => playFromPhoto());
+/** Under the figures: what was imported from the photos. */
+function goalImported() {
+  const el = $("goalImported"), n = game.pieces.filter((p) => p.onBoard).length;
+  const v = photo.verdict && photo.verdict !== "busy" ? VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] : "";
+  el.textContent = v ? `2 · Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}` : "";
+  el.classList.toggle("hidden", !v);
+}
 // the other ways the pieces may lie on the cells built (all the same colour on the real board)
 $("photoNext").addEventListener("click", () => {
   if (photo.layouts.length < 2) return;
@@ -1120,7 +1151,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=a98e630e86", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1307,7 +1338,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=51016d558a", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=a98e630e86", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -2023,5 +2054,8 @@ if (hot?.ready) hot.ready(restore);
 refresh();
 // opened without a figure in the address: start from the figure picker
 showSettings();
-if (goals.length > 1 && !new URLSearchParams(location.search).has("goal")) setGoalPanel(true);
+// opened without a figure, or a figure just chosen in the menu: the menu, for the photos and «Gioca»
+let menuAgain = false;
+try { menuAgain = sessionStorage.getItem("kuedro.menu") === "1"; sessionStorage.removeItem("kuedro.menu"); } catch {}
+if (goals.length > 1 && (menuAgain || !new URLSearchParams(location.search).has("goal"))) setGoalPanel(true);
 requestAnimationFrame(frame);
