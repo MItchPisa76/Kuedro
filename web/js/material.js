@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=3497c8687a";
+import * as THREE from "../vendor/three.module.min.js?v=d3730a3579";
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
@@ -246,4 +246,72 @@ export function parseColor(s) {
 /** [r, g, b] 0..1 -> "#rrggbb". */
 export function colorHex(c) {
   return "#" + new THREE.Color(c[0], c[1], c[2]).getHexString();
+}
+
+// ------------------------------------------------------------------ outlines
+/**
+ * The outline of a piece: only its real edges, where the surface bends. EdgesGeometry alone also draws
+ * the lines where a flat face is split into several triangles that do not share their corners (the
+ * cells of a face, the groove's strips): those would show as lines inside the piece. Each segment is
+ * kept only if the solid around its middle is not a single flat face: the 8 points just around it,
+ * one per octant, are tested against the solid (the cubes pulled in by gap, as pieceGeometry draws them).
+ */
+export function pieceEdges(cells, pivot, size, gap = 0) {
+  const set = new Set(cells.map((c) => c.join()));
+  const half = size / 2;
+  const cellOf = (t, i) => Math.floor((t + half) / size + pivot[i]);
+  // inside the piece as drawn: the box of radius gap around p fits in the cubes
+  const inside = (p) => {
+    const lo = p.map((t, i) => cellOf(t - gap, i)), hi = p.map((t, i) => cellOf(t + gap, i));
+    for (let x = lo[0]; x <= hi[0]; x++)
+      for (let y = lo[1]; y <= hi[1]; y++)
+        for (let z = lo[2]; z <= hi[2]; z++) if (!set.has(x + "," + y + "," + z)) return false;
+    return true;
+  };
+  const eps = (gap > 0 ? Math.min(gap, size) : size) * 0.2;
+  const real = (m) => {
+    const bits = [];
+    for (let k = 0; k < 8; k++) bits.push(inside([m[0] + (k & 1 ? eps : -eps), m[1] + (k & 2 ? eps : -eps), m[2] + (k & 4 ? eps : -eps)]));
+    // flat: the octants split in two halves along one axis, or all on one side
+    for (let axis = 0; axis < 3; axis++) {
+      const bit = 1 << axis;
+      const a = bits.filter((_, k) => k & bit), b = bits.filter((_, k) => !(k & bit));
+      if (a.every((v) => v === a[0]) && b.every((v) => v === b[0])) return false;
+    }
+    return true;
+  };
+  const geo = pieceGeometry(cells, pivot, size, gap);
+  const edges = new THREE.EdgesGeometry(geo, 1);
+  geo.dispose();
+  // the faces on both sides of an edge cut it at different points, so it comes out twice in pieces:
+  // gather the pieces on each line and draw their union once
+  const p = edges.getAttribute("position").array, lines = new Map();
+  const r = (v) => Math.round(v * 1e4) / 1e4;
+  for (let i = 0; i < p.length; i += 6) {
+    const a = [p[i], p[i + 1], p[i + 2]], b = [p[i + 3], p[i + 4], p[i + 5]];
+    if (!real(a.map((v, j) => (v + b[j]) / 2))) continue;
+    const axis = [0, 1, 2].reduce((m, j) => (Math.abs(a[j] - b[j]) > Math.abs(a[m] - b[m]) ? j : m), 0);
+    const key = axis + ":" + [0, 1, 2].filter((j) => j !== axis).map((j) => r(a[j])).join();
+    if (!lines.has(key)) lines.set(key, { axis, at: a, spans: [] });
+    lines.get(key).spans.push([Math.min(a[axis], b[axis]), Math.max(a[axis], b[axis])]);
+  }
+  edges.dispose();
+  const out = [];
+  for (const { axis, at, spans } of lines.values()) {
+    spans.sort((x, y) => x[0] - y[0]);
+    const merged = [];
+    for (const sp of spans) {
+      const last = merged[merged.length - 1];
+      if (last && sp[0] <= last[1] + 1e-4) last[1] = Math.max(last[1], sp[1]);
+      else merged.push(sp.slice());
+    }
+    for (const [lo, hi] of merged) {
+      const a = at.slice(), b = at.slice();
+      a[axis] = lo; b[axis] = hi;
+      out.push(...a, ...b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
+  return g;
 }

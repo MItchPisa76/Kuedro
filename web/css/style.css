@@ -33,7 +33,9 @@ html, body {
   display: flex; flex-direction: column;
   pointer-events: none;
 }
-#ui button, .tray, .jolly, .goal, .controls { pointer-events: auto; }
+#ui button, .tray, .jolly, .goal, .settings, .panel, .controls { pointer-events: auto; }
+/* a menu scrolls itself: the wheel and touch scrolling stay in it */
+.settings__body, .jolly__grid { overscroll-behavior: contain; }
 
 .hidden { display: none !important; }
 .row { display: flex; align-items: center; }
@@ -231,6 +233,52 @@ html, body {
 body.gestures .pads { display: none; }
 body.gestures .gesturehelp { display: flex; }
 body.gestures canvas { cursor: grab; }
+body.gestures canvas[data-zone="middle"] { cursor: move; }
+body.gestures canvas[data-zone="edge"] { cursor: alias; }
 body.gestures.dragging canvas { cursor: grabbing; }
 .turnring { position: fixed; z-index: 5; pointer-events: none; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
 .turnring.hidden { display: none; }
+/* gesture guide: the moves and turns on offer while dragging */
+#gestureGuide { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; display: none; }
+#gestureGuide.on { display: block; }
+#gestureGuide path { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0,0,0,.55)); }
+#gestureGuide path.turn { stroke: rgba(255, 255, 255, 0.92); stroke-dasharray: 7 6; }
+#gestureGuide path.move { stroke: rgba(255, 255, 255, 0.85); }
+#gestureGuide path.chosen { stroke: #ffd24a; stroke-dasharray: none; stroke-width: 5; }
+#gestureGuide path.head { fill: rgba(255, 255, 255, 0.95); stroke: none; stroke-dasharray: none; }
+#gestureGuide path.head.chosen { fill: #ffd24a; }
+/* zones: the middle moves the piece, the ring round it turns it; the dot is the point held */
+#gestureZones { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; display: none; }
+#gestureZones.on { display: block; }
+#gestureZones .zone-move { fill: rgba(80, 170, 255, 0.16); stroke: rgba(80, 170, 255, 0.8); stroke-width: 2; }
+#gestureZones .zone-turn { fill: rgba(255, 210, 74, 0.12); fill-rule: evenodd; stroke: rgba(255, 190, 40, 0.85); stroke-width: 2; stroke-dasharray: 6 5; }
+#gestureZones[data-active="middle"] .zone-move { fill: rgba(80, 170, 255, 0.3); stroke-width: 3; }
+#gestureZones[data-active="edge"] .zone-turn { fill: rgba(255, 210, 74, 0.26); stroke-width: 3; }
+#gestureZones .zone-label { font: 700 12px system-ui, sans-serif; text-anchor: middle; fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 3px; }
+#gestureZones .grab-dot { fill: #fff; stroke: #1d6fd8; stroke-width: 3; }
+#gestureZones .grab-line { stroke: rgba(255, 255, 255, 0.9); stroke-width: 2; stroke-dasharray: 4 4; }
+/* settings */
+.btn--icon { font-size: 18px; min-width: 40px; padding: 0 8px; }
+.settings__body { max-height: min(62vh, 560px); overflow-y: auto; padding: 0 4px 4px; }
+.settings h3 { margin: 10px 4px 4px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.setrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 3px 4px; color: #faf8f0; font-size: 14px; }
+.setrow > span:first-child { flex: 1 1 150px; min-width: 120px; }
+.setrow input[type=range] { flex: 1 1 140px; accent-color: #3f8f5a; }
+.setrow output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.setrow input[type=color] { width: 44px; height: 32px; border: 2px solid rgba(255,255,255,.6); border-radius: 8px; padding: 0; background: none; }
+.seg { display: inline-flex; flex-wrap: wrap; }
+.btn--toggle { min-width: 52px; }
+.settings {
+  margin: 0 6px 6px 6px; padding: 8px 10px; border-radius: 18px;
+  background: rgba(34, 29, 20, 0.9); border: 2px solid rgba(255, 255, 255, 0.6);
+  max-width: 560px; align-self: center; width: calc(100% - 12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+}
+.settings .title { text-shadow: none; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .settings { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: min(60%, 560px); }
+  .settings__body { max-height: 58vh; }
+}
+.swatches { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); padding: 0; cursor: pointer; }
+.swatch--on { border: 3px solid #3f8f5a; box-shadow: 0 0 0 2px #fff; }

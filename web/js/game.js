@@ -251,7 +251,7 @@ export class Game {
   /** Moves by one cell; refuses to leave the play area by more than a few cells. */
   move(piece, axis) {
     const np = [piece.pos[0] + axis[0], piece.pos[1] + axis[1], piece.pos[2] + axis[2]];
-    const lim = 3;
+    const lim = 10; // room to take a piece well out of the box (it then goes back to the tray)
     const cells = piece.worldCells(np);
     for (const c of cells)
       for (let i = 0; i < 3; i++)
