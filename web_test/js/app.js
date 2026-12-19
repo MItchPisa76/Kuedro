@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=a98e630e86";
-import { LEVEL } from "./level-data.js?v=a98e630e86";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a98e630e86";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=a98e630e86";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a98e630e86";
+import * as THREE from "../vendor/three.module.min.js?v=e18e68f217";
+import { LEVEL } from "./level-data.js?v=e18e68f217";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=e18e68f217";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse } from "./photo.js?v=e18e68f217";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=e18e68f217";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=a98e630e86");
+    const data = await get(q.get("goals") || "data/goals.json?v=e18e68f217");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -697,14 +697,14 @@ const layers = [...new Set(game.targetCells.map((c) => c[1]))].sort((a, b) => a 
     img: null, data: null, corners: null, turn: 0, real: false };
 });
 // Figures on more levels: photos taken at an angle ("3/4"), each with the 4 corners of the figure's base
-// marked on the table; the figure is rebuilt from all of them (carve), the layer tabs show and correct it.
+// marked on the table; the figure is rebuilt from all of them (carve), a tap on a cube's dot corrects it.
 const multi = layers.length > 1;
 const allX = game.targetCells.map((c) => c[0]), allZ = game.targetCells.map((c) => c[2]);
 const BX = Math.min(...allX), BZ = Math.min(...allZ), BW = Math.max(...allX) - BX + 1, BD = Math.max(...allZ) - BZ + 1;
 const BY = layers[0].y, BH = layers[layers.length - 1].y - BY + 1;
 const BASE = [[0, 0], [BW, 0], [BW, BD], [0, BD]]; // clockwise seen from above
 const cubes = game.targetCells.map((c) => ({ key: c.join(), at: [c[0] - BX, c[1] - BY, c[2] - BZ] }));
-const photo = { mode: "layer", vi: 0, views: [], at: 0, maybe: new Set(), filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
+const photo = { mode: multi ? "view" : "layer", vi: 0, views: [], at: 0, maybe: new Set(), filled: new Set(), layouts: [], li: -1, drag: -1, scale: 1, verdict: "", solution: null, busy: false, worker: null, seq: 0 };
 const lay = () => layers[photo.at];
 const pc = $("photoCanvas"), pctx = pc.getContext("2d");
 /** Grid size inside the four corners, as the photo sees it (a quarter turn swaps the sides). */
@@ -811,10 +811,10 @@ function setPhotoPanel(open) {
   if (open) { setGoalPanel(false); setJollyPanel(false); $("settingsPanel").classList.add("hidden"); select(null); }
   $("photoPanel").classList.toggle("hidden", !open);
   document.querySelector(".cambar").classList.toggle("hidden", open);
-  if (open) { if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); }
+  if (open) { if (!multi && !lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); }
 }
 if (multi) {
-  $("photoHelp").textContent = "Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Gli strati mostrano il risultato: tocca una casella per correggerla. Poi «Controlla» e «▶ Gioca con questi pezzi».";
+  $("photoHelp").textContent = "Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Tocca un pallino per correggere il suo cubetto (vuoto → con un pezzo → nascosto). Poi «Controlla» e «▶ Gioca con questi pezzi».";
   $("photoPick").textContent = "Aggiungi foto 3/4";
 }
 $("photoGoal").textContent = goalLabel(goal);
@@ -839,22 +839,23 @@ function drawLayers() {
     b.addEventListener("click", () => { photo.mode = "view"; photo.vi = i; drawLayers(); drawPhoto(); });
     vbox.appendChild(b);
   });
-  for (const id of ["photoInvert", "photoDetect"]) $(id).classList.toggle("hidden", multi && photo.mode === "layer");
-  $("photoInvert").classList.toggle("hidden", photo.mode === "view" || multi);
-  $("photoTurn").classList.toggle("hidden", multi && photo.mode === "layer");
-  $("photoFocalRow").classList.toggle("hidden", photo.mode !== "view");
-  $("photoReset").textContent = photo.mode === "view" ? "Togli foto" : "Pulisci";
-  const box = $("photoLayers");
-  box.classList.toggle("hidden", layers.length < 2);
-  box.innerHTML = "";
-  layers.forEach((l, i) => {
-    const b = document.createElement("button");
-    const n = [...l.keys].filter((k) => photo.filled.has(k)).length, nm = [...l.keys].filter((k) => photo.maybe.has(k)).length;
-    b.className = "btn btn--small" + (photo.mode === "layer" && i === photo.at ? " btn--on" : "");
-    b.textContent = `Strato ${i + 1}${i === 0 ? " (sotto)" : ""}${n ? " · " + n : ""}${nm ? " +" + nm + "?" : ""}${l.real ? " 📷" : ""}`;
-    b.addEventListener("click", () => { photo.mode = "layer"; photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); });
-    box.appendChild(b);
-  });
+  const none = multi && !view(); // a figure on more levels before its first photo
+  $("photoInvert").classList.toggle("hidden", multi);
+  for (const id of ["photoTurn", "photoDetect", "photoReset"]) $(id).classList.toggle("hidden", none);
+  $("photoFocalRow").classList.toggle("hidden", !(multi && view()));
+  $("photoReset").textContent = multi ? "Togli foto" : "Pulisci";
+  $("photoLayers").classList.add("hidden");
+}
+/** A figure on more levels with no photo yet: what to do. */
+function drawNoView() {
+  const box = pc.parentElement.getBoundingClientRect(), w = Math.max(240, Math.round(box.width || 480)), h = Math.round(w * 0.5);
+  photo.scale = 1;
+  pc.width = w; pc.height = h;
+  pctx.fillStyle = "#e9dfc9"; pctx.fillRect(0, 0, w, h);
+  pctx.fillStyle = "#6b5a44"; pctx.font = "15px system-ui"; pctx.textAlign = "center";
+  pctx.fillText("Aggiungi una foto di tre quarti della figura", w / 2, h / 2 - 6);
+  pctx.fillText("(meglio 2 o 3, da angoli diversi)", w / 2, h / 2 + 16);
+  photoStatus();
 }
 function loadPhoto(url) {
   return new Promise((resolve) => {
@@ -904,7 +905,7 @@ function detectPhoto() {
   drawPhoto();
 }
 function drawPhoto() {
-  if (photo.mode === "view" && view()) { drawView(); return; }
+  if (multi) { if (view()) drawView(); else drawNoView(); return; }
   const l = lay();
   if (!l.img) blankLayer(l);
   const box = pc.parentElement.getBoundingClientRect();
@@ -963,9 +964,12 @@ pc.addEventListener("pointerdown", (e) => {
   if (photo.mode === "view" && view()) {
     const v = view(), r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
     const near = v.corners.findIndex(([cx, cy]) => Math.hypot(cx - x, cy - y) * photo.scale < 26);
-    if (near >= 0) { photo.drag = near; pc.setPointerCapture(e.pointerId); }
+    if (near >= 0) { photo.drag = near; pc.setPointerCapture(e.pointerId); return; }
+    const k = cubeAt(v, x, y);
+    if (k) { cycleCube(k); drawPhoto(); }
     return;
   }
+  if (multi) return;
   const l = lay();
   if (!l.img) return;
   const r = pc.getBoundingClientRect(), x = (e.clientX - r.left) / photo.scale, y = (e.clientY - r.top) / photo.scale;
@@ -995,6 +999,26 @@ pc.addEventListener("pointermove", (e) => {
   l.corners[photo.drag] = [Math.min(l.img.width, Math.max(0, (e.clientX - r.left) / photo.scale)), Math.min(l.img.height, Math.max(0, (e.clientY - r.top) / photo.scale))];
   drawPhoto();
 });
+/** The cube whose dot is under (x, y) in the photo (in its pixels), the one nearest the camera. */
+function cubeAt(v, x, y) {
+  const cam = viewCamera(v);
+  if (!cam) return null;
+  let best = null;
+  for (const c of cubes) {
+    const C = [c.at[0] + 0.5, c.at[1] + 0.5, c.at[2] + 0.5], q = cam.project(C);
+    if (!q || Math.hypot(q[0] - x, q[1] - y) * photo.scale > 14) continue;
+    const d = Math.hypot(...C.map((t, i) => t - cam.ray(q[0], q[1]).from[i]));
+    if (!best || d < best.d) best = { key: c.key, d };
+  }
+  return best && best.key;
+}
+/** A cube corrected by hand: empty -> with a piece -> hidden -> empty. */
+function cycleCube(k) {
+  if (photo.filled.has(k)) { photo.filled.delete(k); photo.maybe.add(k); }
+  else if (photo.maybe.has(k)) photo.maybe.delete(k);
+  else photo.filled.add(k);
+  photoChanged();
+}
 const endCorner = () => { if (photo.drag >= 0) { photo.drag = -1; if (photo.mode === "view") rebuildFromViews(); else detectPhoto(); } };
 pc.addEventListener("pointerup", endCorner);
 pc.addEventListener("pointercancel", endCorner);
@@ -1013,10 +1037,11 @@ $("photoDetect").addEventListener("click", () => (photo.mode === "view" ? rebuil
 $("photoFocal").addEventListener("input", () => { if (view()) { view().fScale = Number($("photoFocal").value); drawPhoto(); } });
 $("photoFocal").addEventListener("change", () => { if (view()) rebuildFromViews(); });
 $("photoReset").addEventListener("click", () => {
-  if (photo.mode === "view" && view()) {
+  if (multi) {
+    if (!view()) return;
     photo.views.splice(photo.vi, 1);
     photo.vi = Math.max(0, photo.vi - 1);
-    if (!photo.views.length) photo.mode = "layer";
+    if (!photo.views.length) { photo.filled.clear(); photo.maybe.clear(); }
     rebuildFromViews();
     return;
   }
@@ -1065,7 +1090,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a98e630e86", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=e18e68f217", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1151,7 +1176,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=a98e630e86", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=e18e68f217", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1338,7 +1363,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=a98e630e86", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=e18e68f217", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1487,6 +1512,14 @@ window.kuedroTest = {
     corners: (c) => { lay().corners = c; detectPhoto(); },
     layer: (i) => { photo.at = i; if (!lay().img) blankLayer(lay()); drawLayers(); drawPhoto(); return layers.length; },
     filled: () => [...photo.filled].sort(),
+    // where on the page the dot of a cube is, in the photo shown (only if a tap there hits that cube)
+    dotOf: (k) => {
+      const v = view(), cam = v && viewCamera(v), c = cubes.find((t) => t.key === k);
+      const q = cam && c && cam.project([c.at[0] + 0.5, c.at[1] + 0.5, c.at[2] + 0.5]);
+      if (!q || cubeAt(v, q[0], q[1]) !== k) return null;
+      const r = pc.getBoundingClientRect();
+      return { x: r.left + q[0] * photo.scale * (r.width / pc.width), y: r.top + q[1] * photo.scale * (r.height / pc.height) };
+    },
     setFilled: (keys, maybe = []) => { photo.filled = new Set(keys); photo.maybe = new Set(maybe); photoChanged(); drawLayers(); drawPhoto(); },
     maybe: () => [...photo.maybe].sort(),
     check: () => checkPhoto(),
