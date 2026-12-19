@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=1fdb992698";
-import { LEVEL } from "./level-data.js?v=1fdb992698";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=1fdb992698";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells } from "./photo.js?v=1fdb992698";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=1fdb992698";
+import * as THREE from "../vendor/three.module.min.js?v=fa5e53fe80";
+import { LEVEL } from "./level-data.js?v=fa5e53fe80";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=fa5e53fe80";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells } from "./photo.js?v=fa5e53fe80";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=fa5e53fe80";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=1fdb992698");
+    const data = await get(q.get("goals") || "data/goals.json?v=fa5e53fe80");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -724,7 +724,11 @@ function viewCamera(v) {
 }
 /** The figure from all the photos at an angle: the cubes every photo sees on the pieces' colour. */
 function rebuildFromViews() {
-  const vs = photo.views.map((v) => { const c = viewCamera(v); return { img: v.data, project: c ? c.project : () => null, ray: c && c.ray }; });
+  const vs = photo.views.map((v) => {
+    const c = viewCamera(v);
+    if (v.mask === undefined) v.mask = pieceMask(v.data); // where the figure is (not the table around)
+    return { img: v.data, mask: v.mask, project: c ? c.project : () => null, ray: c && c.ray };
+  });
   if (vs.length) {
     const r = analyse(vs, cubes);
     photo.filled = new Set(r.sure);
@@ -927,6 +931,18 @@ function autoLayer(l) {
   l.turn = best.t;
   return true;
 }
+/** A base as a photo may show it: convex, no side much shorter than the others. */
+function fairQuad(q) {
+  let sign = 0;
+  const sides = [];
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+    const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (!sign) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) return false;
+    sides.push(Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  return Math.min(...sides) > 0.25 * Math.max(...sides);
+}
 // the 8 corners of each cube of the figure, for drawing its outline on a photo
 const cubeCorners = cubes.map((c) => [0, 1].flatMap((dx) => [0, 1].flatMap((dy) => [0, 1].map((dz) => [c.at[0] + dx, c.at[1] + dy, c.at[2] + dz]))));
 /**
@@ -946,9 +962,12 @@ function autoView(v) {
   for (const g of guesses) for (let t = 0; t < 4; t++) {
     const base = [0, 1, 2, 3].map((i) => BASE[(i + t) % 4]);
     const polysOf = (x) => {
-      const H = homography(base, [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]]);
+      const q4 = [[x[0], x[1]], [x[2], x[3]], [x[4], x[5]], [x[6], x[7]]];
+      if (!fairQuad(q4)) return null;
+      const H = homography(base, q4);
       const c = H && cameraFromBase(H, W, Hh, 1, [BW, BD], true);
-      if (!c) return null;
+      // a phone's lens: no wider than about 100 degrees across the longer side
+      if (!c || c.f < 0.4 * Math.max(W, Hh)) return null;
       const out = [];
       for (const cs of cubeCorners) {
         const q = cs.map(c.project);
@@ -1056,7 +1075,7 @@ function photoStatus() {
   const n = photo.filled.size, nm = photo.maybe.size;
   const odd = !nm && n % 5 && n % 5 !== 4 ? " (i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)" : "";
   const hidden = nm ? ` · nascosti (gialli, pieni o vuoti): ${nm}` : "";
-  const many = photo.layouts.length > 1 ? ` · disposizione ${photo.li + 1} di ${photo.layouts.length}${photo.layouts.length >= 60 ? "+" : ""}` : "";
+  const many = photo.layouts.length > 1 && photo.li >= 0 ? ` · disposizione ${photo.li + 1} di ${photo.layouts.length}${photo.layouts.length >= 60 ? "+" : ""}` : "";
   const v = photo.verdict === "yes" && nm ? "yesIf" : photo.verdict;
   $("photoStatus").textContent = `${multi ? "Cubetti" : "Caselle"} con un pezzo: ${n}${hidden}${odd}${v ? " · " + VERDICT[v] : ""}${many}`;
   $("photoStatus").dataset.verdict = photo.verdict;
@@ -1196,7 +1215,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=1fdb992698", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=fa5e53fe80", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1282,7 +1301,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=1fdb992698", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=fa5e53fe80", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1473,7 +1492,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=1fdb992698", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=fa5e53fe80", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
