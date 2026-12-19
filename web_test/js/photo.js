@@ -773,3 +773,190 @@ export function detectCells(img, H, qw, qh, inFig) {
   }
   return { cells, on: cells.map((_, i) => !bottom.has(find(i))) };
 }
+
+/*
+ * The camera of a photo at an angle found from the photo itself. A figure built only in part has no
+ * box outline to match, so two things are used together: the pieces' patch, covered by the cubes the
+ * camera would keep (with the cubes on the table all there and none hanging in the air), and the
+ * edges of the pieces, which all run along the three directions of the figure (two across the table
+ * and up): the camera that sends them toward their vanishing points is the right tilt and lens.
+ */
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (v) => { const l = Math.hypot(...v) || 1; return v.map((t) => t / l); };
+
+/**
+ * A camera around the figure (size [W, H, D] in cubes, Y up): x = [turn around, height angle, log of
+ * the distance, roll, where the figure's centre is in the picture (2, pixels from the middle), log of
+ * the focal length]. The optical centre is the middle of the picture, as cameraFromBase takes it.
+ */
+export function orbitCamera(x, width, height, size) {
+  const [az, el, ld, roll, u, v, lf] = x;
+  const f = 0.8 * Math.max(width, height) * Math.exp(lf), d = Math.hypot(...size) * Math.exp(ld);
+  const C = size.map((t) => t / 2), cx = width / 2, cy = height / 2;
+  const eye = [C[0] + d * Math.cos(el) * Math.sin(az), C[1] + d * Math.sin(el), C[2] + d * Math.cos(el) * Math.cos(az)];
+  const fw = unit3(C.map((t, i) => t - eye[i]));
+  let rt = unit3(cross3(fw, [0, 1, 0])), up = cross3(rt, fw);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  [rt, up] = [rt.map((t, i) => cr * t + sr * up[i]), up.map((t, i) => -sr * rt[i] + cr * t)];
+  const dn = up.map((t) => -t);
+  // turned so that the centre lands at (u, v)
+  const w = unit3([u / f, v / f, 1]), ax = cross3([0, 0, 1], w), s = Math.hypot(...ax), co = w[2];
+  let R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  if (s > 1e-9) {
+    const k = ax.map((t) => t / s), V = 1 - co;
+    R = [[co + k[0] * k[0] * V, k[0] * k[1] * V - k[2] * s, k[0] * k[2] * V + k[1] * s],
+      [k[1] * k[0] * V + k[2] * s, co + k[1] * k[1] * V, k[1] * k[2] * V - k[0] * s],
+      [k[2] * k[0] * V - k[1] * s, k[2] * k[1] * V + k[0] * s, co + k[2] * k[2] * V]];
+  }
+  const toCam = (q) => { const p = [dot3(q, rt), dot3(q, dn), dot3(q, fw)]; return R.map((row) => dot3(row, p)); };
+  return {
+    f, eye,
+    /** Where lines along the direction D meet in the picture: [x, y, w] (w 0: they stay parallel). */
+    vp: (D) => toCam(D),
+    project: (X) => {
+      const p = toCam(X.map((t, i) => t - eye[i]));
+      return p[2] > 1e-6 ? [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]] : null;
+    },
+  };
+}
+
+/** Strong brightness edges on the pieces' patch and just around it: [x, y, dx, dy] (along the edge). */
+export function edgels(img, m, share = 0.08) {
+  const s = 2, W = Math.floor(img.width / s), H = Math.floor(img.height / s), G = new Float32Array(W * H), d = img.data;
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      let t = 0;
+      for (let b = 0; b < s; b++) for (let a = 0; a < s; a++) { const o = ((j * s + b) * img.width + i * s + a) * 4; t += 0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2]; }
+      G[j * W + i] = t / (s * s);
+    }
+  const r = 1.2 * m.step, out = [];
+  for (let j = 1; j < H - 1; j++)
+    for (let i = 1; i < W - 1; i++) {
+      const X = (i + 0.5) * s, Y = (j + 0.5) * s;
+      if (!inMask(m, X, Y) && !inMask(m, X - r, Y) && !inMask(m, X + r, Y) && !inMask(m, X, Y - r) && !inMask(m, X, Y + r)) continue;
+      const g = (a, b) => G[(j + b) * W + i + a];
+      const gx = g(1, -1) + 2 * g(1, 0) + g(1, 1) - g(-1, -1) - 2 * g(-1, 0) - g(-1, 1);
+      const gy = g(-1, 1) + 2 * g(0, 1) + g(1, 1) - g(-1, -1) - 2 * g(0, -1) - g(1, -1);
+      const mag = Math.hypot(gx, gy);
+      if (mag > 1) out.push([X, Y, -gy / mag, gx / mag, mag]);
+    }
+  out.sort((a, b) => b[4] - a[4]);
+  const top = out.slice(0, Math.floor(out.length * share));
+  // no more than enough: every k-th of the strongest
+  const k = Math.ceil(top.length / 1500);
+  return k > 1 ? top.filter((_, i) => i % k === 0) : top;
+}
+
+/** How many of the edges run toward one of the figure's three vanishing points (0..1). */
+export function edgeFit(cam, es, width, height) {
+  const vps = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(cam.vp), cx = width / 2, cy = height / 2;
+  // within about 3 degrees: the sine of the angle between the edge and the way to the point, squared
+  const s2 = (3 * Math.PI / 180) ** 2 * 2;
+  const pts = vps.map((v) => (Math.abs(v[2]) < 1e-9 ? { inf: true, x: v[0], y: v[1] } : { inf: false, x: cx + (cam.f * v[0]) / v[2], y: cy + (cam.f * v[1]) / v[2] }));
+  let tot = 0;
+  for (const [X, Y, dx, dy] of es) {
+    let best = Infinity;
+    for (const q of pts) {
+      const tx = q.inf ? q.x : q.x - X, ty = q.inf ? q.y : q.y - Y, l2 = tx * tx + ty * ty;
+      if (l2 < 1e-12) continue;
+      const cr = tx * dy - ty * dx, sin2 = (cr * cr) / l2;
+      if (sin2 < best) best = sin2;
+    }
+    if (best < 9 * s2) tot += Math.exp(-best / s2);
+  }
+  return es.length ? tot / es.length : 0;
+}
+
+/** The rows of a convex polygon on the mask's grid: calls cell(k) for each cell inside. */
+function eachCell(m, poly, cell) {
+  const P = poly.map(([x, y]) => [x / m.step - 0.5, y / m.step - 0.5]);
+  const ys = P.map((p) => p[1]);
+  const y0 = Math.max(0, Math.ceil(Math.min(...ys))), y1 = Math.min(m.h - 1, Math.floor(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      if ((a[1] <= y && b[1] >= y) || (b[1] <= y && a[1] >= y)) {
+        const x = a[1] === b[1] ? Math.min(a[0], b[0]) : a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]);
+        const x2 = a[1] === b[1] ? Math.max(a[0], b[0]) : x;
+        lo = Math.min(lo, x); hi = Math.max(hi, x2);
+      }
+    }
+    for (let x = Math.max(0, Math.ceil(lo)); x <= Math.min(m.w - 1, Math.floor(hi)); x++) cell(y * m.w + x);
+  }
+}
+
+/**
+ * The cubes a camera keeps (almost all their outline on the pieces' patch) and how well they cover
+ * it, less for each cube missing on the table and each kept one with an empty place under it.
+ * polys: the outline of each cube; at: each cube's [x, y, z] in the figure (y 0 on the table).
+ */
+export function keptFit(m, polys, at, share = 0.8, pb = 0.02, pf = 0.01) {
+  const g = new Uint8Array(m.w * m.h), kept = polys.map(() => false);
+  polys.forEach((p, ci) => {
+    let n = 0, on = 0;
+    eachCell(m, p, (k) => { n++; on += m.mask[k]; });
+    if (n && on >= share * n) { kept[ci] = true; eachCell(m, p, (k) => { g[k] = 1; }); }
+  });
+  let i = 0, u = 0;
+  for (let k = 0; k < g.length; k++) { const a = g[k], b = m.mask[k]; if (a && b) i++; if (a || b) u++; }
+  const where = new Map(at.map((c, ci) => [c.join(), ci]));
+  let bottom = 0, hanging = 0;
+  at.forEach((c, ci) => {
+    if (c[1] === 0) { if (!kept[ci]) bottom++; return; }
+    const below = where.get([c[0], c[1] - 1, c[2]].join());
+    if (kept[ci] && below !== undefined && !kept[below]) hanging++;
+  });
+  return { score: (u ? i / u : 0) - pb * bottom - pf * hanging, kept };
+}
+
+/**
+ * The camera of a photo at an angle, searched from the photo alone: every side and height first,
+ * then the best few moved. at: the cubes of the figure ([x, y, z], y up), size: [W, H, D].
+ * Returns { x, camera, score } or null.
+ */
+export function fitOrbit(img, m, at, size, opts = {}) {
+  const W = img.width, H = img.height, es = edgels(img, m);
+  const corners = at.map((c) => [0, 1].flatMap((dx) => [0, 1].flatMap((dy) => [0, 1].map((dz) => [c[0] + dx, c[1] + dy, c[2] + dz]))));
+  const score = (x) => {
+    if (x[1] < 0.1 || x[1] > 1.45 || Math.abs(x[3]) > 0.6) return null; // from above, the phone upright
+    const cam = orbitCamera(x, W, H, size), polys = [];
+    for (const cs of corners) {
+      const q = cs.map(cam.project);
+      if (q.some((p) => !p)) return null;
+      polys.push(hull(q));
+    }
+    return keptFit(m, polys, at, opts.share, opts.pb, opts.pf).score + ew * edgeFit(cam, es, W, H) - 0.02 * Math.abs(x[6]);
+  };
+  const ew = opts.edges ?? 2;
+  // where the patch is and how big
+  let sx = 0, sy = 0, n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let j = 0; j < m.h; j++)
+    for (let i = 0; i < m.w; i++)
+      if (m.mask[j * m.w + i]) {
+        const X = (i + 0.5) * m.step, Y = (j + 0.5) * m.step;
+        sx += X; sy += Y; n++;
+        x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+      }
+  if (!n) return null;
+  const F0 = 0.8 * Math.max(W, H), ld0 = Math.log((F0 * 0.85) / Math.max(x1 - x0, y1 - y0));
+  const starts = [];
+  for (let a = 0; a < 360; a += 15)
+    for (const e of [20, 35, 50, 65, 80]) {
+      const x = [(a * Math.PI) / 180, (e * Math.PI) / 180, ld0, 0, sx / n - W / 2, sy / n - H / 2, 0];
+      const s = score(x);
+      if (s !== null) starts.push({ x, s });
+    }
+  starts.sort((a, b) => b.s - a.s);
+  const cost = (x) => { const s = score(x); return s === null ? 9 : -s; };
+  let best = null;
+  for (const st of starts.slice(0, opts.tries || 6)) {
+    let r = simplex(cost, st.x, [0.15, 0.15, 0.1, 0.05, 20, 20, 0.15], 300);
+    r = simplex(cost, r.x, [0.05, 0.05, 0.04, 0.02, 6, 6, 0.06], 250);
+    if (!best || r.cost < best.cost) best = r;
+  }
+  if (!best || best.cost >= 9) return null;
+  return { x: best.x, camera: orbitCamera(best.x, W, H, size), score: -best.cost };
+}
+
