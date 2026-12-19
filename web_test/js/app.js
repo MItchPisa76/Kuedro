@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=a909583f0a";
-import { LEVEL } from "./level-data.js?v=a909583f0a";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a909583f0a";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap } from "./photo.js?v=a909583f0a";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a909583f0a";
+import * as THREE from "../vendor/three.module.min.js?v=1fdb992698";
+import { LEVEL } from "./level-data.js?v=1fdb992698";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=1fdb992698";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells } from "./photo.js?v=1fdb992698";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=1fdb992698";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=a909583f0a");
+    const data = await get(q.get("goals") || "data/goals.json?v=1fdb992698");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -1003,17 +1003,9 @@ function detectPhoto() {
   const l = lay();
   if (!l.data) { drawPhoto(); return; }
   const H = quadH(l), [qw, qh] = quadSize(l);
-  const cells = [], cols = [];
-  for (let a = 0; a < qw; a++)
-    for (let b = 0; b < qh; b++) {
-      const c = cellOf(a, b, l).join();
-      if (!l.keys.has(c)) continue;
-      cells.push(c);
-      cols.push(sampleCell(l.data, H, a, b, qw, qh));
-    }
-  const on = splitColours(cols);
+  const { cells, on } = detectCells(l.data, H, qw, qh, (a, b) => l.keys.has(cellOf(a, b, l).join()));
   for (const k of l.keys) photo.filled.delete(k);
-  cells.forEach((c, i) => { if (on[i]) photo.filled.add(c); });
+  cells.forEach(([a, b], i) => { if (on[i]) photo.filled.add(cellOf(a, b, l).join()); });
   photoChanged();
   drawLayers();
   drawPhoto();
@@ -1204,7 +1196,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a909583f0a", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=1fdb992698", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1290,7 +1282,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=a909583f0a", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=1fdb992698", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1481,7 +1473,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=a909583f0a", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=1fdb992698", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);

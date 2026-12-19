@@ -590,3 +590,73 @@ export function poseCamera(pose, x, width, height) {
     return p[2] > 1e-6 ? [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]] : null;
   };
 }
+
+const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+
+/**
+ * Which cells of a figure seen from above hold a piece. Usually by colour (splitColours): the pieces'
+ * wood against the paler box. But in a box of the pieces' own red the empty bottom is red too: then
+ * the edges tell. Between two pieces, or a piece and the bottom, there is always an edge (a groove,
+ * a bevel, a step); inside the empty bottom there is none. The cells are joined into patches across
+ * the borders with no edge, and a patch clearly darker than the patches around it (lower down, in
+ * their shade) is the bottom. inFig(a, b) says which cells of the qw x qh grid are the figure's.
+ * Returns { cells: [[a, b]...], on: [bool...] }.
+ */
+export function detectCells(img, H, qw, qh, inFig) {
+  const cells = [], cols = [];
+  for (let a = 0; a < qw; a++) for (let b = 0; b < qh; b++) if (inFig(a, b)) { cells.push([a, b]); cols.push(sampleCell(img, H, a, b, qw, qh)); }
+  const on = splitColours(cols);
+  if (cells.length < 2) return { cells, on };
+  // all one strong colour? (hue near the cells' own, every cell saturated)
+  const ref = cols.reduce((s, c) => s.map((v, i) => v + c[i] / cols.length), [0, 0, 0]);
+  const oneRed = cols.filter((c) => sat(c) > 0.4 && hueGap(c, ref) < 25).length >= 0.9 * cols.length;
+  if (!oneRed) return { cells, on };
+  const L = (u, v) => { const [x, y] = project(H, [u / qw, v / qh]); const c = pixel(img, x, y); return c ? lum(c) : null; };
+  // the brightness across a line, near it: its spread (an edge, a groove or a bevel makes one)
+  const across = (u, v, du, dv) => {
+    const p = [];
+    for (let k = -3; k <= 3; k++) { const l = L(u + (k * du) / 10, v + (k * dv) / 10); if (l != null) p.push(l); }
+    return p.length < 3 ? 0 : Math.max(...p) - Math.min(...p);
+  };
+  const med = (xs) => { const s = xs.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+  // along a border, the middle of five spreads (one line crossing it by chance does not count)
+  const border = (a, b, vertical) => med([0.2, 0.35, 0.5, 0.65, 0.8].map((t) => (vertical ? across(a + 1, b + t, 1, 0) : across(a + t, b + 1, 0, 1))));
+  // the same through the middle of each cell: what a border with no edge looks like
+  const noise = med(cells.flatMap(([a, b]) => [across(a + 0.5, b + 0.5, 1, 0), across(a + 0.5, b + 0.5, 0, 1)]));
+  const edgeMin = Math.max(0.05, 2.5 * noise);
+  const at = new Map(cells.map(([a, b], i) => [a + "," + b, i]));
+  const parent = cells.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const links = [];
+  let edges = 0, borders = 0;
+  cells.forEach(([a, b], i) => {
+    for (const [da, db, vertical] of [[1, 0, true], [0, 1, false]]) {
+      const j = at.get(a + da + "," + (b + db));
+      if (j == null) continue;
+      borders++;
+      if (border(a, b, vertical) >= edgeMin) { edges++; links.push([i, j]); }
+      else parent[find(i)] = find(j);
+    }
+  });
+  // hardly an edge anywhere: one even surface, the box with nothing in it
+  if (edges < 0.08 * borders) return { cells, on: cells.map(() => false) };
+  // each patch's brightness, against the patches it borders
+  const sum = new Map(), cnt = new Map();
+  cells.forEach((_, i) => { const r = find(i); sum.set(r, (sum.get(r) || 0) + lum(cols[i])); cnt.set(r, (cnt.get(r) || 0) + 1); });
+  const pl = (r) => sum.get(r) / cnt.get(r);
+  const near = new Map();
+  for (const [i, j] of links) {
+    const ri = find(i), rj = find(j);
+    if (ri === rj) continue;
+    if (!near.has(ri)) near.set(ri, new Set()); if (!near.has(rj)) near.set(rj, new Set());
+    near.get(ri).add(rj); near.get(rj).add(ri);
+  }
+  const bottom = new Set();
+  for (const r of sum.keys()) {
+    const ns = [...(near.get(r) || [])];
+    if (!ns.length) continue;
+    const around = ns.reduce((s, n) => s + pl(n) * cnt.get(n), 0) / ns.reduce((s, n) => s + cnt.get(n), 0);
+    if (pl(r) < 0.88 * around) bottom.add(r);
+  }
+  return { cells, on: cells.map((_, i) => !bottom.has(find(i))) };
+}
