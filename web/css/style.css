@@ -232,6 +232,7 @@ html, body {
 .gesturehelp b { color: #fff; font-weight: 700; }
 body.gestures .pads { display: none; }
 body.gestures .gesturehelp { display: flex; }
+body.gestures.nohelp .gesturehelp { display: none; }
 body.gestures canvas { cursor: grab; }
 body.gestures canvas[data-zone="middle"] { cursor: move; }
 body.gestures canvas[data-zone="edge"] { cursor: alias; }
@@ -282,3 +283,16 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .swatches { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); padding: 0; cursor: pointer; }
 .swatch--on { border: 3px solid #3f8f5a; box-shadow: 0 0 0 2px #fff; }
+/* photo of a real board */
+.photo {
+  margin: 0 6px 6px 6px; padding: 8px 10px; border-radius: 18px;
+  background: rgba(34, 29, 20, 0.94); border: 2px solid rgba(255, 255, 255, 0.6);
+  width: calc(100% - 12px); max-width: 900px; align-self: center; color: #faf8f0;
+  display: flex; flex-direction: column; max-height: calc(100vh - 90px); box-sizing: border-box;
+}
+.photo.hidden { display: none; }
+.photo__help { margin: 2px 4px 6px; font-size: 13px; opacity: .9; }
+.photo__view { flex: 1 1 auto; min-height: 180px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+#photoCanvas { max-width: 100%; touch-action: none; border-radius: 8px; background: rgba(255,255,255,.06); }
+.photo__bar { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.photo__status { font-size: 13px; padding: 4px; min-height: 1.3em; }
