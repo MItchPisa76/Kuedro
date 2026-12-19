@@ -67,3 +67,181 @@ export function splitColours(cols) {
   if (Math.sqrt(d2(m[0], m[1])) < 0.08) { const s = sat(m[1]) > 0.35; return cols.map(() => s); }
   return sat(m[1]) >= sat(m[0]) ? g : g.map((x) => !x);
 }
+
+/**
+ * The camera of a photo taken at an angle, from the four corners of the figure's base marked on it.
+ * The base is the plane Y = 0 in cell units: H maps (X, Z) on it to the picture. With square pixels
+ * and the optical centre in the middle of the picture, H fixes the focal length and the pose (the
+ * two plane axes must come out at right angles and of the same length). fScale fine-tunes the
+ * focal length by hand. Returns project([X, Y, Z]) -> [x, y] in the picture, Y going up from the
+ * table toward the camera, or null when the corners give no camera.
+ */
+export function cameraFromBase(H, width, height, fScale = 1) {
+  const cx = width / 2, cy = height / 2;
+  // move the optical centre to the origin
+  const h = [H[0] - cx * H[6], H[1] - cx * H[7], H[2] - cx * H[8], H[3] - cy * H[6], H[4] - cy * H[7], H[5] - cy * H[8], H[6], H[7], H[8]];
+  const [a1, a2, a3, b1, b2, b3, c1, c2, c3] = h;
+  // columns of h: (a1, b1, c1) for X, (a2, b2, c2) for Z
+  const cands = [];
+  if (Math.abs(c1 * c2) > 1e-12) cands.push(-(a1 * a2 + b1 * b2) / (c1 * c2));
+  if (Math.abs(c1 * c1 - c2 * c2) > 1e-12) cands.push((a2 * a2 + b2 * b2 - a1 * a1 - b1 * b1) / (c1 * c1 - c2 * c2));
+  const good = cands.filter((v) => v > 0 && Number.isFinite(v));
+  let f = good.length ? Math.sqrt(good.reduce((s, v) => s + v, 0) / good.length) : 1.2 * Math.max(width, height);
+  // a focal length far off (corners almost square on to the camera) is not to be trusted
+  if (!(f > 0.3 * Math.max(width, height) && f < 8 * Math.max(width, height))) f = 1.2 * Math.max(width, height);
+  f *= fScale;
+  const col = (i) => [h[i] / f, h[3 + i] / f, h[6 + i]];
+  const n = (v) => Math.hypot(...v);
+  const r1 = col(0), r2 = col(1), t0 = col(2);
+  const lam = 2 / (n(r1) + n(r2));
+  const R1 = r1.map((v) => v * lam), R2 = r2.map((v) => v * lam), t = t0.map((v) => v * lam);
+  let R3 = [R1[1] * R2[2] - R1[2] * R2[1], R1[2] * R2[0] - R1[0] * R2[2], R1[0] * R2[1] - R1[1] * R2[0]];
+  const l3 = n(R3) || 1;
+  R3 = R3.map((v) => v / l3);
+  // the camera is in front (t's depth positive) and above the table: up is the side it stands on
+  const sgnT = t[2] < 0 ? -1 : 1;
+  const T = t.map((v) => v * sgnT), A = R1.map((v) => v * sgnT), B = R2.map((v) => v * sgnT);
+  const camN = -(R3[0] * T[0] + R3[1] * T[1] + R3[2] * T[2]);
+  const U = R3.map((v) => v * (camN >= 0 ? 1 : -1));
+  const project = ([X, Y, Z]) => {
+    const p = [0, 1, 2].map((i) => X * A[i] + Z * B[i] + Y * U[i] + T[i]);
+    if (p[2] <= 1e-9) return null;
+    return [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]];
+  };
+  // back from the picture: the ray through a pixel, in figure units (inverse of [A B U])
+  const m = [A, B, U];
+  const det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[1][0] * (m[0][1] * m[2][2] - m[0][2] * m[2][1]) + m[2][0] * (m[0][1] * m[1][2] - m[0][2] * m[1][1]);
+  const solve3 = (v) => {
+    // Cramer: v = a*A + b*B + c*U
+    const d = (c0, c1, c2) => c0[0] * (c1[1] * c2[2] - c1[2] * c2[1]) - c1[0] * (c0[1] * c2[2] - c0[2] * c2[1]) + c2[0] * (c0[1] * c1[2] - c0[2] * c1[1]);
+    return [d(v, B, U) / det, d(A, v, U) / det, d(A, B, v) / det];
+  };
+  const toFig = ([a, b, c]) => [a, c, b]; // (X, Z, Y) -> [X, Y, Z]
+  const eye = toFig(solve3(T.map((v) => -v)));
+  const ray = (x, y) => ({ from: eye, dir: toFig(solve3([(x - cx) / f, (y - cy) / f, 1])) });
+  return { f, project, ray };
+}
+
+/** Mean colour of the 3 x 3 pixels around (x, y), or null outside the picture. */
+function pixel(img, x, y) {
+  const px = Math.round(x), py = Math.round(y);
+  if (px < 1 || py < 1 || px >= img.width - 1 || py >= img.height - 1) return null;
+  let r = 0, g = 0, b = 0;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const o = ((py + j) * img.width + px + i) * 4;
+      r += img.data[o]; g += img.data[o + 1]; b += img.data[o + 2];
+    }
+  return [r / 2295, g / 2295, b / 2295];
+}
+
+/**
+ * Which cubes of the figure hold a piece, from photos at an angle (space carving). Each cube is
+ * looked at in each photo at a few points inside it; the colours of a photo split in two groups
+ * (pieces / the rest). A cube stays only where, in every photo that sees it, most of its points fall
+ * on the pieces' colour: what one photo cannot tell (a cube hidden behind a piece) another one can.
+ * views: [{img: ImageData, project}]; cubes: [{key, at: [X, Y, Z]}] (the cube's lower corner).
+ */
+export function carve(views, cubes) {
+  return analyse(views, cubes).hull;
+}
+/**
+ * As carve, and also which of the cubes kept are sure: seen on the pieces' colour along a ray that
+ * crosses no other cube kept (nothing else could make that pixel). The others may be empty or not.
+ * Returns {hull, sure} (keys).
+ */
+export function analyse(views, cubes) {
+  const inner = [[0.5, 0.5, 0.5], [0.22, 0.5, 0.5], [0.78, 0.5, 0.5], [0.5, 0.22, 0.5], [0.5, 0.78, 0.5], [0.5, 0.5, 0.22], [0.5, 0.5, 0.78]];
+  const kept = cubes.map(() => true);
+  for (const v of views) {
+    const cols = [], owner = [];
+    cubes.forEach((c, ci) => {
+      for (const o of inner) {
+        const q = v.project([c.at[0] + o[0], c.at[1] + o[1], c.at[2] + o[2]]);
+        const col = q && pixel(v.img, q[0], q[1]);
+        if (col) { cols.push(col); owner.push(ci); }
+      }
+    });
+    if (!cols.length) continue;
+    const on = splitColours(cols);
+    const n = new Array(cubes.length).fill(0), hit = new Array(cubes.length).fill(0);
+    owner.forEach((ci, k) => { n[ci]++; if (on[k]) hit[ci]++; });
+    cubes.forEach((_, ci) => { if (n[ci] >= 3 && hit[ci] / n[ci] < 0.5) kept[ci] = false; });
+  }
+  let hull = cubes.filter((_, ci) => kept[ci]);
+  // Then the faces: a cube's top and its two sides show different shades. Along a line of sight the
+  // first cube of the hull would be seen through one face; where the picture shows another face's
+  // shade that cube is empty (what is seen is further on). The shade of each face is learnt from the
+  // lines of sight that meet one cube only. Repeated while cubes go.
+  const looks = views.filter((v) => v.ray).map((v) => {
+    const pts = [];
+    hull.forEach((c) => {
+      for (const o of inner) {
+        const Q = [c.at[0] + o[0], c.at[1] + o[1], c.at[2] + o[2]];
+        const q = v.project(Q);
+        const col = q && pixel(v.img, q[0], q[1]);
+        if (col) { const { dir } = v.ray(q[0], q[1]); const l = Math.hypot(...dir) || 1; pts.push({ c, Q, col, dir: dir.map((d) => d / l) }); }
+      }
+    });
+    const on = pts.length ? splitColours(pts.map((p) => p.col)) : [];
+    return pts.filter((_, k) => on[k]);
+  });
+  /** The cubes of the hull along a line of sight, nearest the camera first, with the face it enters by. */
+  const along = (at, Q, dir) => {
+    const out = [];
+    let prev = null;
+    for (let tt = -16; tt <= 16; tt += 0.05) {
+      const P = Q.map((p, i) => p + dir[i] * tt), cell = P.map(Math.floor), key = cell.join();
+      if (prev && key !== prev.key && at.has(key) && !out.some((x) => x.key === key)) {
+        let ax = 0;
+        for (let i = 0; i < 3; i++) if (cell[i] !== prev.cell[i]) ax = i;
+        out.push({ key, face: ax * 2 + (dir[ax] > 0 ? 0 : 1) }); // entered from the low side (0) or the high side (1)
+      }
+      prev = { key, cell };
+    }
+    return out;
+  };
+  let sure = new Set();
+  for (let round = 0; round < 6; round++) {
+    const at = new Map(hull.map((c) => [c.at.join(), c]));
+    const seen = [];
+    looks.forEach((pts, vi) => pts.forEach((p) => { if (at.has(p.c.at.join())) seen.push({ vi, p, hits: along(at, p.Q, p.dir) }); }));
+    // sure: a line of sight with one cube only, at least twice
+    const once = new Map();
+    for (const s of seen) if (s.hits.length === 1) once.set(s.hits[0].key, (once.get(s.hits[0].key) || 0) + 1);
+    sure = new Set([...once].filter(([, n]) => n >= 2).map(([k]) => at.get(k).key));
+    // the shade of each face, per photo: the median colour of the lines of sight entering the first
+    // cube by that face (most of the first cubes are full, so the median holds)
+    const byFace = new Map();
+    for (const s of seen) if (s.hits.length) {
+      const id = s.vi + ":" + s.hits[0].face;
+      if (!byFace.has(id)) byFace.set(id, []);
+      byFace.get(id).push(s.p.col);
+    }
+    const med = (xs) => { const v = xs.slice().sort((a, b) => a - b); return v[v.length >> 1]; };
+    const mean = new Map([...byFace].filter(([, cs]) => cs.length >= 8).map(([id, cs]) => [id, [0, 1, 2].map((i) => med(cs.map((c) => c[i])))]));
+    const shade = byFace;
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+    const empty = new Map(), full = new Map(), emptyIn = new Map();
+    for (const s of seen) {
+      if (s.hits.length < 2) continue;
+      const first = s.hits[0], own = mean.get(s.vi + ":" + first.face);
+      if (!own) continue;
+      let best = null, bd = Infinity;
+      for (const [id, m] of mean) if (id.startsWith(s.vi + ":")) { const d = d2(m, s.p.col); if (d < bd) { bd = d; best = id; } }
+      const dOwn = d2(own, s.p.col);
+      if (best !== s.vi + ":" + first.face && dOwn > 2.5 * bd + 0.002) {
+        empty.set(first.key, (empty.get(first.key) || 0) + 1);
+        if (!emptyIn.has(first.key)) emptyIn.set(first.key, new Set());
+        emptyIn.get(first.key).add(s.vi);
+      }
+      else full.set(first.key, (full.get(first.key) || 0) + 1);
+    }
+    // only with two photos at least: one photo alone may be fooled by its light
+    if (looks.length < 2) break;
+    const gone = new Set([...empty].filter(([k, n]) => n >= 3 && n > 1.5 * (full.get(k) || 0) && !sure.has(at.get(k).key)).map(([k]) => k));
+    if (!gone.size) break;
+    hull = hull.filter((c) => !gone.has(c.at.join()));
+  }
+  return { hull: hull.map((c) => c.key), sure: [...sure] };
+}

@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=f3f346bd89">
+  <link rel="stylesheet" href="css/style.css?v=51016d558a">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -59,8 +59,10 @@
         <button id="photoClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <p class="photo__help" id="photoHelp">Costruisci la figura con il gioco vero, anche a metà, e fotografala dall'alto. Porta i 4 pallini sugli angoli: le caselle con un pezzo diventano verdi; tocca una casella per correggerla (o segnale a mano, senza foto). Figure a più strati: una foto per strato. Poi «Controlla» dice se c'è una soluzione.</p>
+      <div id="photoViews" class="row photo__bar hidden"></div>
       <div id="photoLayers" class="row photo__bar hidden"></div>
       <div class="photo__view"><canvas id="photoCanvas"></canvas></div>
+      <div id="photoFocalRow" class="setrow hidden"><span>Prospettiva</span><input id="photoFocal" type="range" min="0.6" max="1.6" step="0.02" value="1"></div>
       <div class="row photo__bar">
         <button id="photoPick" class="btn btn--small">Scegli foto</button>
         <input id="photoFile" type="file" accept="image/*" hidden>
@@ -189,6 +191,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=f3f346bd89"></script>
+  <script type="module" src="js/app.js?v=51016d558a"></script>
 </body>
 </html>
