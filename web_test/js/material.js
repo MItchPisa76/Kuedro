@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=a8be8dc8ac";
+import * as THREE from "../vendor/three.module.min.js?v=dfca7a7b35";
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
