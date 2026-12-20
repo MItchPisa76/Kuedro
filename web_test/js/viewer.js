@@ -2,10 +2,10 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=2c42dd340d";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=2c42dd340d";
-import { dbQuery, firstNumber } from "./db.js?v=2c42dd340d";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=2c42dd340d";
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=a627ba3521";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=a627ba3521";
+import { dbQuery, firstNumber } from "./db.js?v=a627ba3521";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=a627ba3521";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -205,7 +205,7 @@ function sync() { if (!$("goal").value) return; syncUrl(options(), stage, monoNo
 window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { $("explode").value = v; applyExplode(); } };
 
 try {
-  goals = (await (await fetch("data/goals.json?v=2c42dd340d")).json()).filter((g) => g && Array.isArray(g.cells));
+  goals = (await (await fetch("data/goals.json?v=a627ba3521")).json()).filter((g) => g && Array.isArray(g.cells));
 } catch { goals = []; }
 if (!goals.length) status("Le forme non si caricano (data/goals.json).", true);
 for (const g of goals) {
