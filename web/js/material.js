@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=6452f9410a";
+import * as THREE from "../vendor/three.module.min.js?v=efe9787431";
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
@@ -25,6 +25,7 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
   const has = (c) => set.has(c.join());
   const pos = [], nor = [], uv = [], edge = [], emask = [], cmask = [], fu = [], fv = [], idx = [];
   const half = size / 2;
+  const inner = Math.max(half - gap, half * 0.1);
   const ou = (seed * 0.37) % 1, ov = (seed * 0.61) % 1; // each piece gets its own part of the grain
   for (const c of cells) {
     const o = [(c[0] - pivot[0]) * size, (c[1] - pivot[1]) * size, (c[2] - pivot[2]) * size];
@@ -40,7 +41,8 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
         nor.push(...f.n);
         // grain continues across the cells of a face
         uv.push((dot(o, f.u) / size + 0.5 + x / size) * 0.22 + ou, (dot(o, f.v) / size + 0.5 + y / size) * 0.22 + ov + dot(o, f.n) / size * 0.07);
-        edge.push(x / half, y / half);
+        // measured from the face's own border (half - gap), so the rounding is the same with any groove
+        edge.push(x / inner, y / inner);
         emask.push(...em);
         cmask.push(...cm);
         fu.push(...f.u);
@@ -181,9 +183,12 @@ export function beechTextures(N = 512) {
 /**
  * MeshStandardMaterial that rounds the convex edges in the shading (the normal bends toward the edge)
  * and darkens the inside corners a little.
- * bevel: width of the rounding, as a fraction of half a cell; cavity: darkening of inside corners (0..1).
+ * bevel: width of the rounding, as a fraction of half a cell; cavity: darkening of inside corners (0..1);
+ * round: the profile, false = classic (the normal turns up to ~80 degrees, a sharp light at the edge),
+ * true = round (a quarter circle shared with the next face: 45 degrees at the edge, no seam). Both change
+ * live through m.userData.bevel / m.userData.round.
  */
-export function woodMaterial({ color, map, normalMap, normalScale = 1, roughness = 0.5, metalness = 0, emissive = 0, bevel = 0.2, cavity = 0.3, clearcoat = null }) {
+export function woodMaterial({ color, map, normalMap, normalScale = 1, roughness = 0.5, metalness = 0, emissive = 0, bevel = 0.2, cavity = 0.3, round = false, clearcoat = null }) {
   const c = new THREE.Color(color[0], color[1], color[2]);
   const Mat = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const m = new Mat({
@@ -199,9 +204,11 @@ export function woodMaterial({ color, map, normalMap, normalScale = 1, roughness
   });
   m.userData.bevel = { value: bevel };
   m.userData.cavity = { value: cavity };
+  m.userData.round = { value: round ? 1 : 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBevel = m.userData.bevel;
     sh.uniforms.uCavity = m.userData.cavity;
+    sh.uniforms.uRound = m.userData.round;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
 attribute vec2 edge; attribute vec4 emask; attribute vec4 cmask; attribute vec3 fu; attribute vec3 fv;
@@ -211,9 +218,14 @@ vEdge = edge; vEmask = emask; vCmask = cmask;
 vFu = normalize(normalMatrix * fu); vFv = normalize(normalMatrix * fv);`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
-uniform float uBevel; uniform float uCavity;
+uniform float uBevel; uniform float uCavity; uniform float uRound;
 varying vec2 vEdge; varying vec4 vEmask; varying vec4 vCmask; varying vec3 vFu; varying vec3 vFv;
-float kEdge(float x) { return smoothstep(1.0 - uBevel, 1.0, x); }`)
+float kEdge(float x) { return smoothstep(1.0 - uBevel, 1.0, x); }
+// how far the normal turns at x (0..1 across the face): classic or round (a circle's arc up to 45 degrees)
+float kTurn(float x) {
+  if (uRound < 0.5) return kEdge(x) * 1.4;
+  return asin(0.7071 * clamp((x - (1.0 - uBevel)) / max(uBevel, 1e-4), 0.0, 1.0));
+}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
 {
   float aw = uBevel * 1.6;
@@ -224,9 +236,9 @@ float kEdge(float x) { return smoothstep(1.0 - uBevel, 1.0, x); }`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
 {
   // quarter-round profile: the normal turns up to ~80 degrees toward a convex edge
-  float tx = vEmask.y * kEdge(vEdge.x) - vEmask.x * kEdge(-vEdge.x);
-  float ty = vEmask.w * kEdge(vEdge.y) - vEmask.z * kEdge(-vEdge.y);
-  vec3 bent = normal + vFu * tan(tx * 1.4) + vFv * tan(ty * 1.4);
+  float tx = vEmask.y * kTurn(vEdge.x) - vEmask.x * kTurn(-vEdge.x);
+  float ty = vEmask.w * kTurn(vEdge.y) - vEmask.z * kTurn(-vEdge.y);
+  vec3 bent = normal + vFu * tan(tx) + vFv * tan(ty);
   normal = normalize(bent);
 }`);
   };
