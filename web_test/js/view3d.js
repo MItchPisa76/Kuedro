@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=fe54478373";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=fe54478373";
+import * as THREE from "../vendor/three.module.min.js?v=6452f9410a";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=6452f9410a";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -83,20 +83,31 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   // ---------------------------------------------------------------- orbit view
   // ?yaw= and ?pitch= in degrees (around and above the figure), ?zoom= (1 = all in view, 2 = twice as near)
   const HOME = { yaw: -0.6, pitch: 0.55 };
+  // ?zoommin= and ?zoommax= limit the zoom (as ?zoom=), ?zoomlock=1 keeps it fixed at ?zoom=
+  const ZMIN = 0.25, ZMAX = 2.85;
+  const zr = { min: ZMIN, max: ZMAX, lock: ["1", "si", "sì", "true"].includes(q.get("zoomlock")) };
+  const setRange = (min, max) => {
+    zr.min = Math.min(ZMAX, Math.max(ZMIN, Number(min) || ZMIN));
+    zr.max = Math.min(ZMAX, Math.max(zr.min, Number(max) || ZMAX));
+  };
+  setRange(num("zoommin", ZMIN), num("zoommax", ZMAX));
+  const clampDist = (d) => (zr.lock ? d : Math.min(1 / zr.min, Math.max(1 / zr.max, d)));
   const deg = THREE.MathUtils.degToRad;
   const view = {
     yaw: deg(num("yaw", THREE.MathUtils.radToDeg(HOME.yaw))),
     pitch: Math.min(1.5, Math.max(-1.5, deg(num("pitch", THREE.MathUtils.radToDeg(HOME.pitch))))),
-    dist: Math.min(4, Math.max(0.35, 1 / (num("zoom", 1) || 1))),
+    dist: Math.min(1 / ZMIN, Math.max(1 / ZMAX, 1 / (num("zoom", 1) || 1))),
     target: new THREE.Vector3(), spin: ["1", "si", "sì", "true"].includes(q.get("spin")), radius: 10,
   };
-  const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = 1; render(); changed(); };
+  view.dist = clampDist(view.dist);
+  const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; if (!zr.lock) view.dist = clampDist(1); render(); changed(); };
   /** The view as URL parameters. */
   const viewParams = () => {
     const r = (v, k = 1) => String(Math.round(v * k) / k);
     const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
     return {
       yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0",
+      ...(zr.min !== ZMIN ? { zoommin: r(zr.min, 100) } : {}), ...(zr.max !== ZMAX ? { zoommax: r(zr.max, 100) } : {}), ...(zr.lock ? { zoomlock: "1" } : {}),
       ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap !== GAP_DEFAULT ? { gap: String(gap) } : {}),
     };
   };
@@ -165,7 +176,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
-  function zoom(f) { view.dist = Math.min(4, Math.max(0.35, view.dist * f)); render(); changed(); }
+  function zoom(f) { if (zr.lock) return; view.dist = clampDist(view.dist * f); render(); changed(); }
   window.addEventListener("keydown", (e) => {
     if (e.target.closest("input, select, textarea")) return;
     const step = 0.12;
@@ -255,6 +266,15 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const setBackground = (v) => { bg = v === "none" ? "none" : (parseColor(v) ? colorHex(parseColor(v)).slice(1) : BG); applyBackground(); render(); changed(); };
   const hasShadows = () => shadows;
   const getGap = () => gap;
+  /** The zoom limits: { min, max, lock, now } (zoom 1 = all in view). */
+  const getZoomRange = () => ({ ...zr, now: 1 / view.dist, MIN: ZMIN, MAX: ZMAX });
+  const setZoomRange = ({ min = zr.min, max = zr.max, lock = zr.lock } = {}) => {
+    setRange(min, max);
+    zr.lock = !!lock;
+    view.dist = clampDist(view.dist);
+    render();
+    changed();
+  };
   /** The groove, 0..100; the page builds its pieces again (rebuild). */
   const setGap = (v, rebuild) => { gap = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
   function setShadows(on) {
@@ -269,7 +289,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
   const hasInertia = () => inertia > 0;
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap };
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap, getZoomRange, setZoomRange };
 }
 
 /**
@@ -353,7 +373,7 @@ export function syncUrl(own, stage, color) {
  * The page's address with every option (link), the page alone inside an iframe, or the script that
  * puts it in any HTML page (embed.js). params(): the current options. button opens the panel.
  */
-export function embedPanel(button, params) {
+export function embedPanel(button, params, stage) {
   const base = new URL(".", location.href).href; // the folder of the pages
   const page = location.pathname.split("/").pop() || "index.html";
   const box = document.createElement("div");
@@ -366,11 +386,34 @@ export function embedPanel(button, params) {
     <label class="col">Script (si possono cambiare i data-…)<textarea id="embScript" rows="4" readonly></textarea></label>
     <div class="row"><label><input id="embBare" type="checkbox" checked> solo la vista 3D (senza pannelli)</label>
     <label>Misura <input id="embW" type="number" value="640" min="100" step="10"> × <input id="embH" type="number" value="480" min="100" step="10"></label></div>
+    <div class="row"><b>Zoom</b><label><input id="embZLock" type="checkbox"> fisso (quello di adesso)</label>
+    <label>da <input id="embZMin" type="number" min="0.25" max="2.85" step="0.05"> a <input id="embZMax" type="number" min="0.25" max="2.85" step="0.05"></label></div>
+    <div class="col">Anteprima (trascina l'angolo in basso a destra per cambiare la misura)
+    <div id="embPrev"><iframe id="embPrevFrame" title="Anteprima" loading="lazy"></iframe></div></div>
     <div class="row"><button id="embCopyLink">Copia link</button><button id="embCopyFrame">Copia iframe</button><button id="embCopyScript">Copia script</button><button id="embClose">Chiudi</button></div>`;
   document.body.append(box);
   const $ = (id) => box.querySelector("#" + id);
   const esc = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  function fill() {
+  // the zoom limits of the view (they are also in its address)
+  function showZoom() {
+    const z = stage.getZoomRange();
+    $("embZLock").checked = z.lock;
+    $("embZMin").value = z.min; $("embZMax").value = z.max;
+    $("embZMin").disabled = $("embZMax").disabled = z.lock;
+  }
+  const zoomInput = () => { stage.setZoomRange({ min: $("embZMin").value, max: $("embZMax").value, lock: $("embZLock").checked }); showZoom(); fill(); };
+  for (const id of ["embZLock", "embZMin", "embZMax"]) $(id).addEventListener("change", zoomInput);
+  // the preview: the widget as it will be, at its size; dragging its corner changes the size
+  const prev = $("embPrev"), frame = $("embPrevFrame");
+  let sizing = false, srcTimer = 0;
+  function sizePreview(w, h) { sizing = true; prev.style.width = w + "px"; prev.style.height = h + "px"; requestAnimationFrame(() => { sizing = false; }); }
+  new ResizeObserver(() => {
+    if (sizing || box.hidden) return;
+    $("embW").value = Math.round(prev.offsetWidth / 10) * 10;
+    $("embH").value = Math.round(prev.offsetHeight / 10) * 10;
+    fill(false);
+  }).observe(prev);
+  function fill(resize = true) {
     const p = new URLSearchParams(params());
     if ($("embBare").checked) p.set("ui", "0");
     const src = base + page + "?" + p;
@@ -379,8 +422,12 @@ export function embedPanel(button, params) {
     $("embFrame").value = `<iframe src="${esc(src)}" width="${w}" height="${h}" style="border:0" loading="lazy" allowfullscreen title="Kuedro 3D"></iframe>`;
     const data = [`data-kuedro="${page.replace(/\.html$/, "")}"`, ...[...p].map(([k, v]) => `data-${k}="${esc(v)}"`), `data-width="${w}"`, `data-height="${h}"`];
     $("embScript").value = `<div ${data.join(" ")}></div>\n<script src="${base}js/embed.js" defer></script>`;
+    if (resize) sizePreview(w, h);
+    // the preview page again only when its options change (and not at every step of a drag)
+    clearTimeout(srcTimer);
+    srcTimer = setTimeout(() => { if (!box.hidden && frame.getAttribute("src") !== src) frame.setAttribute("src", src); }, 400);
   }
-  for (const id of ["embBare", "embW", "embH"]) $(id).addEventListener("input", fill);
+  for (const id of ["embBare", "embW", "embH"]) $(id).addEventListener("input", () => fill());
   const copy = (id, b) => {
     $(id).select();
     const done = () => { const t = b.textContent; b.textContent = "Copiato"; setTimeout(() => (b.textContent = t), 1200); };
@@ -390,6 +437,6 @@ export function embedPanel(button, params) {
   $("embCopyFrame").addEventListener("click", (e) => copy("embFrame", e.target));
   $("embCopyScript").addEventListener("click", (e) => copy("embScript", e.target));
   $("embClose").addEventListener("click", () => { box.hidden = true; });
-  button.addEventListener("click", () => { fill(); box.hidden = !box.hidden; });
-  return { refresh: () => { if (!box.hidden) fill(); } };
+  button.addEventListener("click", () => { box.hidden = !box.hidden; if (!box.hidden) { showZoom(); fill(); } });
+  return { refresh: () => { if (!box.hidden) { showZoom(); fill(); } } };
 }
