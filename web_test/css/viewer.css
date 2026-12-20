@@ -33,12 +33,10 @@ a.nav { font-size: 13px; color: var(--ink); text-decoration: underline; margin-l
 input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; cursor: pointer; }
 input[type=color][hidden] { display: none; }
 body.bare .panel { display: none !important; }
-#embed { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100% - 20px)); max-height: calc(100% - 20px);
+#embed { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 20px)); max-height: calc(100% - 20px);
   overflow: auto; display: flex; flex-direction: column; gap: 8px; z-index: 5; }
 #embed[hidden] { display: none; }
 #embed .col { flex-direction: column; align-items: stretch; gap: 3px; }
 #embed textarea { font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; width: 100%; resize: vertical; border: 1px solid #b9a888; border-radius: 8px; padding: 6px; background: #fffaf0; color: inherit; }
 #embed .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #embed input[type=number] { width: 5.5em; }
-#embPrev { resize: both; overflow: hidden; border: 1px dashed #b9a888; border-radius: 6px; max-width: 100%; min-width: 120px; min-height: 100px; background: repeating-conic-gradient(#f4ecdc 0 25%, #fffaf0 0 50%) 0 0 / 16px 16px; }
-#embPrev iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: auto; }

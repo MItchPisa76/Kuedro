@@ -1,10 +1,10 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=6452f9410a";
-import { LEVEL } from "./level-data.js?v=6452f9410a";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=6452f9410a";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=6452f9410a";
-import { dbQuery, firstNumber } from "./db.js?v=6452f9410a";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=6452f9410a";
+import * as THREE from "../vendor/three.module.min.js?v=06eb8c4af5";
+import { LEVEL } from "./level-data.js?v=06eb8c4af5";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=06eb8c4af5";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=06eb8c4af5";
+import { dbQuery, firstNumber } from "./db.js?v=06eb8c4af5";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=06eb8c4af5";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +97,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=6452f9410a");
+    const data = await get(q.get("goals") || "data/goals.json?v=06eb8c4af5");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -126,7 +126,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gap: true, bg: "" };
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bg: "" };
 const settings = { ...SETTINGS };
 try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
 for (const [k, d] of Object.entries(SETTINGS)) {
@@ -135,6 +135,21 @@ for (const [k, d] of Object.entries(SETTINGS)) {
   settings[k] = typeof d === "boolean" ? !["0", "false", "no"].includes(q) : typeof d === "number" ? Number(q) || d : q;
 }
 for (const k of ["sens", "viewSpeed"]) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
+// the groove between pieces, in % of a cell, one for each kind of piece: laid by the challenge, the one
+// being moved, the ones put down (0 allowed: ?gapMove=0). The old on/off «gap» setting maps to all three.
+{
+  let old = null;
+  try { old = JSON.parse(store.get("kuedro.settings") || "{}").gap; } catch { /* none */ }
+  for (const k of ["gapStart", "gapMove", "gapFixed"]) {
+    const q = new URLSearchParams(location.search).get(k);
+    let v = q !== null ? Number(q) : old === false && settings[k] === SETTINGS[k] ? 0 : Number(settings[k]);
+    settings[k] = Number.isFinite(v) ? Math.min(20, Math.max(0, Math.round(v))) : SETTINGS[k];
+  }
+  // the rounded edges, in % of half a cell (0 = sharp, ?bevel=0 allowed)
+  const q = new URLSearchParams(location.search).get("bevel");
+  const v = Number(q !== null ? q : settings.bevel);
+  settings.bevel = Number.isFinite(v) ? Math.min(40, Math.max(0, Math.round(v))) : SETTINGS.bevel;
+}
 settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
 const saveSettings = () => {
   const out = {};
@@ -265,16 +280,24 @@ function buildBoard() {
 
 // ------------------------------------------------------------------ piece meshes
 /** Geometry of a piece (material.js); gap = groove between pieces, seed = which part of the grain. */
-const pieceGap = () => (settings.gap ? LOOK.gap : 0) * S; // the groove between pieces, an option
+/** The groove between pieces (world units) for a kind of piece: "start" (laid by the challenge), "move", "fixed". */
+const pieceGap = (kind = "fixed") => (settings[{ start: "gapStart", move: "gapMove", fixed: "gapFixed" }[kind]] / 100) * S;
 const pieceGeometry = (cells, pivot, gap = pieceGap(), seed = 0) => buildGeometry(cells, pivot, S, gap, seed);
 
+// every piece material, so the «Smussatura» slider can round their edges again at once
+const pieceMats = new Set();
+const pieceBevel = () => settings.bevel / 100;
 function pieceMaterial(color) {
-  return woodMaterial({
+  const m = woodMaterial({
     color, map: diffuse, normalMap: normal, normalScale: LOOK.normalScale,
     roughness: LOOK.roughness, metalness: LOOK.metalness, emissive: LOOK.emission,
-    bevel: LOOK.bevel, cavity: LOOK.cavity,
+    bevel: pieceBevel(), cavity: LOOK.cavity,
   });
+  pieceMats.add(m);
+  return m;
 }
+/** Rounds the edges of every piece again (Settings «Smussatura»). */
+function applyBevel() { for (const m of pieceMats) m.userData.bevel.value = pieceBevel(); }
 
 // Kuedro logo engraved in gold on the square piece (like the real set)
 const logoTex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
@@ -347,14 +370,18 @@ class PieceView {
   /** At the next frames: hidden for «delay» seconds, then a slower flight from above to its place. */
   flyIn(delay) { this.snapNext = true; this.wait = delay; this.slow = true; }
 
+  /** The groove this piece should have now: by what it is (laid by the challenge, held, put down). */
+  gapKind() { return isLocked(this.piece) ? "start" : this.piece === selected ? "move" : "fixed"; }
+
   rebuild() {
     const p = this.piece;
     this.mesh.geometry?.dispose();
     this.edges.geometry?.dispose();
-    const g = pieceGeometry(p.cells, p.pivot, undefined, p.index + 1);
+    this.gap = pieceGap(this.gapKind());
+    const g = pieceGeometry(p.cells, p.pivot, this.gap, p.index + 1);
     this.mesh.geometry = g;
     this.thumbMesh.geometry = g;
-    this.edges.geometry = pieceEdges(p.cells, p.pivot, S, pieceGap());
+    this.edges.geometry = pieceEdges(p.cells, p.pivot, S, this.gap);
     // centre the thumbnail on the piece's bounding box
     g.computeBoundingBox();
     const ctr = g.boundingBox.getCenter(new THREE.Vector3());
@@ -372,6 +399,7 @@ class PieceView {
     const p = this.piece;
     this.group.visible = p.onBoard;
     if (!p.onBoard) { this.snapNext = true; this.wait = 0; this.slow = false; return; }
+    if (Math.abs(pieceGap(this.gapKind()) - this.gap) > 1e-9) this.rebuild(); // held, put down or laid: its own groove
     if (this.wait > 0) { this.wait -= dt; this.group.visible = false; return; }
     cellToWorld(p.pos, this.targetPos);
     this.targetQuat.copy(rotQuat[p.rot]);
@@ -395,22 +423,28 @@ class PieceView {
     const bad = p.state === "outside" || p.state === "overlap";
     let em = LOOK.emission;
     if (selected) em += LOOK.selectBoost;
+    // put down where no solution is left: it glows until the board changes
+    const dead = deadPiece === p;
+    if (dead) em += 0.35 + 0.3 * Math.sin(performance.now() / 140);
     if (solved) em += LOOK.solvedPulse * (1 + Math.sin(performance.now() / 180));
     this.material.emissiveIntensity = em;
     this.material.opacity = bad ? 0.72 : 1;
     this.material.depthWrite = !bad;
-    this.edgeMat.color.set(bad ? 0xff3b30 : 0xffffff);
-    this.edgeMat.opacity = bad ? 0.95 : selected ? 0.9 : 0;
+    this.edgeMat.color.set(bad ? 0xff3b30 : dead ? 0xffd24a : 0xffffff);
+    this.edgeMat.opacity = bad ? 0.95 : dead ? 0.6 + 0.4 * Math.sin(performance.now() / 140) : selected ? 0.9 : 0;
     this.edges.visible = this.edgeMat.opacity > 0;
   }
 }
 
+/** The pieces laid by the challenge: not to be moved or turned until «Svuota». */
+const lockedPieces = new Set();
+/** The piece put down last when, with it there, no solution is left (it glows); null otherwise. */
+let deadPiece = null, deadKey = "";
+const isLocked = (p) => lockedPieces.has(p) && p.onBoard;
+let selected = null; // the piece being moved (declared before the views: they read it)
 scene.add(buildBoard());
 const views = game.pieces.map((p) => new PieceView(p));
 const viewOf = (p) => views[p.index];
-/** The pieces laid by the challenge: not to be moved or turned until «Svuota». */
-const lockedPieces = new Set();
-const isLocked = (p) => lockedPieces.has(p) && p.onBoard;
 
 // Jolly forms for the picker: thumbnails only
 const formThumbs = game.jolly
@@ -505,7 +539,6 @@ const ui = {
   goalBtn: $("goalBtn"), goalName: $("goalName"), goalPanel: $("goalPanel"), goalGrid: $("goalGrid"), solvedInfo: $("solvedInfo"),
 };
 
-let selected = null;
 let pendingCard = null; // a tray card pressed in gesture mode (it may be dragged to the table)
 /**
  * One piece at a time: with a piece selected, another one already on the board is taken only after
@@ -520,7 +553,10 @@ function canSelect(p) {
 /** Selects p (null: none). False when it may not be taken now (see canSelect). */
 function select(p) {
   if (!canSelect(p)) return false;
+  const prev = selected;
   selected = p;
+  // a piece put down (let go on the board, in place): is there still a solution with it there?
+  if (prev && prev !== p && prev.onBoard && prev.state === "ok" && !isLocked(prev)) checkPutDown(prev);
   if (p && !p.onBoard) game.placeFromTray(p);
   if (!p || !p.isJolly) setJollyPanel(false);
   if (p) setGoalPanel(false);
@@ -690,7 +726,7 @@ function buildPreview() {
   game.pieces.forEach((p, i) => {
     const cells = pieceSolCells(preview.sol, p);
     if (!cells) return;
-    if (laid.has(i)) inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], undefined, i + 1), previewMaterial(p)));
+    if (laid.has(i)) inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p)));
     else {
       inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], LOOK.gap * S * 2), previewGhost));
       inner.add(new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, LOOK.gap * S * 2), previewLine));
@@ -924,7 +960,7 @@ function applyHints() {
 }
 function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
-  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setGap", "gap"]]) {
+  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"]]) {
     $(id).textContent = settings[k] ? "Sì" : "No";
     $(id).classList.toggle("btn--on", settings[k]);
   }
@@ -932,19 +968,30 @@ function showSettings() {
     $(id).value = settings[k];
     $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
   }
+  for (const [id, k] of GAP_SLIDERS) { $(id).value = settings[k]; $(id + "Out").textContent = settings[k] + "%"; }
+  $("setBevel").value = settings.bevel; $("setBevelOut").textContent = settings.bevel + "%";
+  applyBevel();
   applyBackground();
   applyHints();
 }
-const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setGap: "gap" };
+const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
+const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal" };
 for (const [id, k] of Object.entries(toggles))
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
     saveSettings();
     if (k === "shadows") applyShadows();
     if (k === "solCount" || k === "solLocal") { countKey = ""; countSolutions(); }
-    if (k === "gap") { for (const v of views) v.rebuild(); buildPreview(); }
     showSettings();
   });
+for (const [id, k] of GAP_SLIDERS)
+  $(id).addEventListener("input", () => {
+    settings[k] = Number($(id).value);
+    saveSettings(); showSettings();
+    for (const v of views) v.rebuild(); // the tray's pictures too
+    buildPreview();
+  });
+$("setBevel").addEventListener("input", () => { settings.bevel = Number($("setBevel").value); saveSettings(); showSettings(); });
 for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]])
   $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
 // some browsers send "input" while picking, others only "change" when the picker closes
@@ -1554,7 +1601,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=6452f9410a", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1642,7 +1689,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=6452f9410a", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1895,7 +1942,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=6452f9410a", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1909,6 +1956,35 @@ function placeWorks(piece, cells) {
     hintWorker.postMessage({ id, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
   });
 }
+
+/**
+ * After a piece is put down: a solution with every piece placed as now? If surely none (the whole
+ * search done), the piece glows until the board changes. Not known within the steps: nothing said.
+ */
+let deadWorker = null, deadSeq = 0;
+function checkPutDown(p) {
+  const key = boardKey(null), seq = ++deadSeq;
+  if (game.solved) return;
+  const { rows, ncol } = coverProblem(game);
+  const done = (count, complete) => {
+    if (seq !== deadSeq || boardKey(null) !== key || !p.onBoard) return;
+    if (count === 0 && complete) {
+      deadPiece = p; deadKey = key;
+      toast(`${pieceLabel(p)}: messo così non c'è più nessuna soluzione.`, 4000);
+    }
+  };
+  try {
+    deadWorker?.terminate();
+    deadWorker = new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" });
+    deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
+    deadWorker.onerror = () => { deadWorker = null; };
+    deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
+  } catch {
+    const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
+    done(r.count, r.complete);
+  }
+}
+game.onChange(() => { if (deadPiece && boardKey(null) !== deadKey) { deadPiece = null; deadKey = ""; } });
 
 /** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
 function hintPiece() {
@@ -2035,6 +2111,11 @@ window.kuedroTest = {
    * frame rate (frames are few on a busy machine, so a short wait proves nothing).
    */
   settled: () => restFrames >= 2,
+  /** Puts a piece at a cell and turn, as a move would (it stays selected if it was). */
+  put: (name, pos, rot) => { const p = game.pieces.find((q) => q.name === name); p.pos = pos.slice(); p.rot = rot; p.onBoard = true; game.emit(); },
+  dead: () => (deadPiece ? deadPiece.name : null),
+  gapOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).gap / S,
+  bevelOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).material.userData.bevel.value,
   /** The camera's state, to tell what went wrong when a test fails. */
   cam: () => ({ shift: orbit.shift, shiftX: orbit.shiftX, dist: orbit.dist, phi: orbit.phi, theta: orbit.theta, zoom: orbit.zoom, fa: freeArea(), w: window.innerWidth, h: window.innerHeight }),
   holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],

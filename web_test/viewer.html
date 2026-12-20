@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — soluzioni in 3D</title>
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/viewer.css?v=6452f9410a">
+  <link rel="stylesheet" href="css/viewer.css?v=06eb8c4af5">
 </head>
 <body>
   <canvas id="view" aria-label="Soluzione in 3D"></canvas>
@@ -34,10 +34,11 @@
     <button id="clearBtn" title="Sfondo trasparente: in un'altra pagina si vede quello che c'è sotto">Trasparente</button>
     <button id="shadowsBtn" title="Le ombre sul piano e tra i pezzi">Ombre</button>
     <label title="La fessura tra un pezzo e l'altro: a sinistra i pezzi si toccano (resta solo il contorno)">Fessure <input id="gapRange" type="range" min="0" max="100" value="50"></label>
+    <label title="Gli spigoli arrotondati dei pezzi: a sinistra spigoli vivi">Smussatura <input id="bevelRange" type="range" min="0" max="100" value="50"></label>
     <button id="reset" title="Vista iniziale">⌂ Vista</button>
     <button id="embedBtn" title="Link, iframe o script per mettere questa vista in un'altra pagina">Incorpora</button>
   </div>
 
-  <script type="module" src="js/viewer.js?v=6452f9410a"></script>
+  <script type="module" src="js/viewer.js?v=06eb8c4af5"></script>
 </body>
 </html>
