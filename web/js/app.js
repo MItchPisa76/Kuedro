@@ -1,10 +1,10 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=032a967ccb";
-import { LEVEL } from "./level-data.js?v=032a967ccb";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=032a967ccb";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=032a967ccb";
-import { dbQuery, firstNumber } from "./db.js?v=032a967ccb";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=032a967ccb";
+import * as THREE from "../vendor/three.module.min.js?v=d72626a7b7";
+import { LEVEL } from "./level-data.js?v=d72626a7b7";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=d72626a7b7";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d72626a7b7";
+import { dbQuery, firstNumber } from "./db.js?v=d72626a7b7";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=d72626a7b7";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +97,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=032a967ccb");
+    const data = await get(q.get("goals") || "data/goals.json?v=d72626a7b7");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -507,13 +507,25 @@ const ui = {
 
 let selected = null;
 let pendingCard = null; // a tray card pressed in gesture mode (it may be dragged to the table)
+/**
+ * One piece at a time: with a piece selected, another one already on the board is taken only after
+ * «Fatto» (or Esc) lets the first go. A piece from the tray may always be taken. Says why when not.
+ */
+function canSelect(p) {
+  if (!p || p === selected) return true;
+  if (isLocked(p)) { toast(`${pieceLabel(p)}: fisso, fa parte della soluzione di partenza.`); return false; }
+  if (selected && p.onBoard) { toast(`Prima lascia ${pieceLabel(selected)} con «Fatto», poi prendi ${pieceLabel(p)}.`, 3200); return false; }
+  return true;
+}
+/** Selects p (null: none). False when it may not be taken now (see canSelect). */
 function select(p) {
-  if (p && isLocked(p)) { toast(`${pieceLabel(p)}: fisso, fa parte della soluzione di partenza.`); return; }
+  if (!canSelect(p)) return false;
   selected = p;
   if (p && !p.onBoard) game.placeFromTray(p);
   if (!p || !p.isJolly) setJollyPanel(false);
   if (p) setGoalPanel(false);
   refresh();
+  return true;
 }
 
 let toastTimer = 0;
@@ -532,7 +544,7 @@ const trayCards = game.pieces.map((p) => {
   el.querySelector(".card__label").textContent = p.isJolly ? "JOLLY" : p.pretty;
   el.addEventListener("pointerdown", (e) => { if (gestures() && !p.onBoard) pendingCard = { id: e.pointerId, piece: p, y: e.clientY }; });
   onTap(el, () => {
-    if (p.isJolly) { select(p); setJollyPanel(true); return; }
+    if (p.isJolly) { if (select(p)) setJollyPanel(true); return; }
     if (selected === p && p.onBoard) return;
     select(p);
   });
@@ -546,6 +558,7 @@ const formCards = formThumbs.map((ft, i) => {
   el.innerHTML = `<span class="card__label"></span>`;
   el.querySelector(".card__label").textContent = game.jolly.forms[i].name;
   onTap(el, () => {
+    if (!canSelect(game.jolly)) return;
     if (!game.jolly.formIndices().includes(i)) { toast("Questa forma del jolly non è nella soluzione della sfida."); return; }
     game.setJollyForm(i);
     viewOf(game.jolly).rebuild();
@@ -1541,7 +1554,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=032a967ccb", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d72626a7b7", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1629,7 +1642,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=032a967ccb", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=d72626a7b7", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1882,7 +1895,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=032a967ccb", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=d72626a7b7", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1899,7 +1912,8 @@ function placeWorks(piece, cells) {
 
 /** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
 function hintPiece() {
-  if (selected && !(hint && hint.piece === selected && selected.state === "ok" && hint.doneKey === boardKey(null))) return selected;
+  // the piece selected is the one the hint is for, always; with none, the next of the solution
+  if (selected) return selected;
   const steps = hintFromSolution(game);
   if (steps && steps.length) return steps[0].piece;
   return game.pieces.find((p) => !(p.onBoard && p.state === "ok")) || null;
@@ -1969,6 +1983,8 @@ game.onChange(() => {
     hintGroup.visible = false;
     hint.doneKey = boardKey(null);
     markHintCard();
+    // put where the hint said: let go, so the next «Aiuto» is for the next piece
+    if (selected === p) setTimeout(() => { if (selected === p) select(null); }, 0);
     toast(`${pieceLabel(p)}: giusto!`);
   }
 });
@@ -2413,7 +2429,7 @@ function turnBy(t, ang) {
 function startGesture(e) {
   const hit = hitPiece(e.clientX, e.clientY);
   if (e.button === 2) {
-    if (hit) select(hit.object.userData.view.piece);
+    if (hit && !select(hit.object.userData.view.piece)) return false;
     if (!selected || !selected.onBoard) return false;
     const c = screenOf(selected);
     drag = { id: e.pointerId, piece: selected, kind: "rot", cx: c.x, cy: c.y, ang: Math.atan2(e.clientY - c.y, e.clientX - c.x), acc: 0 };
@@ -2422,7 +2438,7 @@ function startGesture(e) {
   }
   if (e.button !== 0 || !hit) return false;
   const piece = hit.object.userData.view.piece;
-  if (selected !== piece) select(piece);
+  if (selected !== piece && !select(piece)) return false; // another piece is held: the drag turns the view
   const z = grabZone(piece, e.clientX, e.clientY);
   const grabLocal = viewOf(piece).mesh.worldToLocal(hit.point.clone());
   if (z.edge && !e.shiftKey) {
@@ -2529,7 +2545,7 @@ canvas.addEventListener("contextmenu", (e) => { if (gestures()) e.preventDefault
 canvas.addEventListener("dblclick", (e) => {
   if (!gestures()) return;
   const hit = hitPiece(e.clientX, e.clientY);
-  if (hit) { if (selected !== hit.object.userData.view.piece) select(hit.object.userData.view.piece); doRotate(e.shiftKey ? "spinL" : "spinR"); }
+  if (hit) { if (selected !== hit.object.userData.view.piece && !select(hit.object.userData.view.piece)) return; doRotate(e.shiftKey ? "spinL" : "spinR"); }
 });
 
 // ------------------------------------------------------------------ frame loop
