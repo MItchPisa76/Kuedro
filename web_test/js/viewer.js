@@ -2,10 +2,10 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=3fc3040e64";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=3fc3040e64";
-import { dbQuery, firstNumber } from "./db.js?v=3fc3040e64";
-import { createStage, colorChoice, embedPanel, syncUrl, S } from "./view3d.js?v=3fc3040e64";
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=1419ecf5e6";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=1419ecf5e6";
+import { dbQuery, firstNumber } from "./db.js?v=1419ecf5e6";
+import { createStage, colorChoice, embedPanel, syncUrl, S } from "./view3d.js?v=1419ecf5e6";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -176,8 +176,12 @@ $("random").addEventListener("click", async () => {
   load();
 });
 $("explode").addEventListener("input", () => { applyExplode(); sync(); });
-$("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin").classList.toggle("on", view.spin); });
+$("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin").classList.toggle("on", view.spin);
+$("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
+$("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
 $("spin").classList.toggle("on", view.spin);
+$("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
+$("inertiaBtn").classList.toggle("on", stage.hasInertia());
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
   mono = one;
@@ -197,10 +201,10 @@ const options = () => ({
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow));
 function sync() { if (!$("goal").value) return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 
-window.kuedroViewer = { loaded: null, view, explode: (v) => { $("explode").value = v; applyExplode(); } };
+window.kuedroViewer = { loaded: null, view, flinging: stage.isFlinging, explode: (v) => { $("explode").value = v; applyExplode(); } };
 
 try {
-  goals = (await (await fetch("data/goals.json?v=3fc3040e64")).json()).filter((g) => g && Array.isArray(g.cells));
+  goals = (await (await fetch("data/goals.json?v=1419ecf5e6")).json()).filter((g) => g && Array.isArray(g.cells));
 } catch { goals = []; }
 if (!goals.length) status("Le forme non si caricano (data/goals.json).", true);
 for (const g of goals) {

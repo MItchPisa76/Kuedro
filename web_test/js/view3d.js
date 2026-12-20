@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=3fc3040e64";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=3fc3040e64";
+import * as THREE from "../vendor/three.module.min.js?v=1419ecf5e6";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=1419ecf5e6";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -80,7 +80,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const viewParams = () => {
     const r = (v, k = 1) => String(Math.round(v * k) / k);
     const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
-    return { yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0" };
+    return { yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0", ...(inertia !== 1 ? { inertia: String(inertia) } : {}) };
   };
   let changeTimer = 0;
   const changed = () => { clearTimeout(changeTimer); changeTimer = setTimeout(onViewChange, 250); };
@@ -98,8 +98,15 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
 
   const pointers = new Map();
   let pinch = 0;
+  // Inertia: a drag let go while moving keeps the figure turning, slower and slower.
+  // ?inertia=0 none, 1 normal, 2 twice as long (how long the turn lasts).
+  let inertia = Math.max(0, num("inertia", 1));
+  const fling = { yaw: 0, pitch: 0, t: 0, on: false }; // speed in radians per millisecond
+  const stopFling = () => { fling.on = false; fling.yaw = fling.pitch = 0; };
   canvas.style.touchAction = "none";
   canvas.addEventListener("pointerdown", (e) => {
+    if (fling.on) { stopFling(); changed(); }
+    fling.t = performance.now();
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -108,9 +115,15 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const p = pointers.get(e.pointerId);
     if (!p) return;
     if (pointers.size === 1) {
-      view.yaw -= (e.clientX - p.x) * 0.008;
-      view.pitch = Math.min(1.5, Math.max(-1.5, view.pitch + (e.clientY - p.y) * 0.008));
-    }
+      const dy = -(e.clientX - p.x) * 0.008, dp = (e.clientY - p.y) * 0.008;
+      view.yaw += dy;
+      view.pitch = Math.min(1.5, Math.max(-1.5, view.pitch + dp));
+      // the speed of the last moves, smoothed
+      const now = performance.now(), dt = Math.max(1, now - fling.t);
+      fling.t = now;
+      fling.yaw = fling.yaw * 0.4 + (dy / dt) * 0.6;
+      fling.pitch = fling.pitch * 0.4 + (dp / dt) * 0.6;
+    } else stopFling();
     p.x = e.clientX; p.y = e.clientY;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -120,7 +133,15 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     }
     render();
   });
-  const up = (e) => { if (pointers.delete(e.pointerId)) changed(); pinch = 0; };
+  const up = (e) => {
+    const one = pointers.size === 1;
+    if (!pointers.delete(e.pointerId)) return;
+    pinch = 0;
+    // let go while still moving (the last move under 80 ms ago, fast enough): the figure goes on turning
+    const fast = Math.hypot(fling.yaw, fling.pitch) > 0.0003;
+    if (one && inertia > 0 && e.type === "pointerup" && fast && performance.now() - fling.t < 80) { fling.on = true; fling.t = performance.now(); render(); }
+    else { stopFling(); changed(); }
+  };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
@@ -167,6 +188,16 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     queued = false;
     const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
     if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) renderer.setSize(w, h, false);
+    if (fling.on) {
+      const dt = Math.min(50, Math.max(0, now - fling.t));
+      fling.t = now;
+      view.yaw += fling.yaw * dt;
+      view.pitch = Math.min(1.5, Math.max(-1.5, view.pitch + fling.pitch * dt));
+      const k = Math.exp(-dt / (700 * inertia)); // friction: slower and slower
+      fling.yaw *= k; fling.pitch *= k;
+      if (Math.hypot(fling.yaw, fling.pitch) < 0.00002) { stopFling(); changed(); }
+      else render();
+    }
     if (view.spin) {
       view.yaw += Math.min(0.05, (now - (last || now)) / 1000) * 0.5;
       last = now;
@@ -197,7 +228,13 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
 
   const setSpin = (on) => { view.spin = on; render(); changed(); };
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin };
+  const isFlinging = () => fling.on;
+  /** Inertia on (the strength from the address, or 1) or off. */
+  const startInertia = inertia || 1;
+  const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
+  const hasInertia = () => inertia > 0;
+
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia };
 }
 
 /**
