@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=032a967ccb">
+  <link rel="stylesheet" href="css/style.css?v=68d74fab86">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -29,7 +29,6 @@
     </div>
 
     <div id="solCount" class="chip solcount" title="Soluzioni del database (o calcolate sul dispositivo, nelle impostazioni) con i pezzi messi giusti"></div>
-    <div id="holes" class="chip solcount solcount--none holes hidden" title="Posti della figura chiusi da ogni lato dai pezzi: non si vedono (in rosso attraverso i pezzi)"></div>
     <div id="toast" class="toast hidden"></div>
 
     <div id="solved" class="solved hidden">
@@ -156,8 +155,6 @@
           <button class="swatch" data-bg="#3b342b" title="Scuro" style="background:#3b342b"></button>
         </span></div>
 
-        <div class="setrow"><span>Separazione tra i pezzi</span><button id="setGap" class="btn btn--small btn--toggle">Sì</button></div>
-
         <h3>Comandi</h3>
         <div class="setrow"><span>Muovere i pezzi</span>
           <button id="ctlButtons" class="btn btn--small" title="Muovi e ruota con i bottoni">Bottoni</button>
@@ -247,6 +244,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=032a967ccb"></script>
+  <script type="module" src="js/app.js?v=68d74fab86"></script>
 </body>
 </html>

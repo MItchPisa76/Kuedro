@@ -321,5 +321,3 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .preview__jolly { flex-wrap: nowrap; align-items: center; }
 .preview__jolly .card { --card: 64px; flex: 0 0 auto; }
 .menu-open #tray { display: none; }
-.holes { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 84px); }
-.previewing .holes, .menu-open .holes { visibility: hidden; }

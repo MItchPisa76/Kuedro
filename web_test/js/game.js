@@ -799,28 +799,3 @@ export function countSql(goalName, hashes = []) {
   const cond = hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
   return `SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'${cond}`;
 }
-
-/**
- * The empty cells of the figure that cannot be seen from outside: looking along each of the 6 axis
- * directions, a filled cell is always in the way. filled: keys ("x,y,z") of the cells pieces take.
- */
-export function hiddenEmptyCells(targetCells, filled) {
-  const lo = [0, 1, 2].map((i) => Math.min(...targetCells.map((c) => c[i])));
-  const hi = [0, 1, 2].map((i) => Math.max(...targetCells.map((c) => c[i])));
-  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-  const seen = (c, d) => {
-    const q = c.slice();
-    for (;;) {
-      q[0] += d[0]; q[1] += d[1]; q[2] += d[2];
-      if (q.some((v, i) => v < lo[i] || v > hi[i])) return true;
-      if (filled.has(key(q))) return false;
-    }
-  };
-  return targetCells.filter((c) => !filled.has(key(c)) && !dirs.some((d) => seen(c, d)));
-}
-/** The hidden empty cells of the board now (any piece on the board is in the way). */
-export function hiddenEmpty(game) {
-  const filled = new Set();
-  for (const p of game.pieces) if (p.onBoard) for (const c of p.worldCells()) filled.add(key(c));
-  return hiddenEmptyCells(game.targetCells, filled);
-}
