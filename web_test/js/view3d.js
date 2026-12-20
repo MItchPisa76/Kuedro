@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=40f6030310";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=40f6030310";
+import * as THREE from "../vendor/three.module.min.js?v=3fc3040e64";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=3fc3040e64";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -13,14 +13,22 @@ export const RED = [0.88, 0.11, 0.16]; // the red of the real set
  * The stage on a canvas. Returns { THREE, scene, view, render, frame, piece, resetView }.
  * extraZoom(): a factor on the camera distance (the solution viewer's explosion makes the figure larger).
  */
-export function createStage(canvas, { extraZoom = () => 1 } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => {} } = {}) {
+  const q = new URLSearchParams(location.search);
+  const num = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
+  // ?ui=0: only the 3D view, no panels (for a page put inside another one)
+  if (["0", "no", "false"].includes(q.get("ui"))) document.body.classList.add("bare");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: q.get("bg") === "none" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.setClearColor(new THREE.Color(0.925, 0.878, 0.784), 1);
+  const bg = parseColor(q.get("bg") || "");
+  renderer.setClearColor(bg ? new THREE.Color(...bg) : new THREE.Color(0.925, 0.878, 0.784), 1);
+  if (q.get("bg") === "none") renderer.setClearColor(0x000000, 0); // see-through, over the host page
+  if (bg || q.get("bg") === "none")
+    for (const el of [document.documentElement, document.body]) el.style.background = q.get("bg") === "none" ? "transparent" : colorHex(bg);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.3, 2000);
@@ -58,9 +66,24 @@ export function createStage(canvas, { extraZoom = () => 1 } = {}) {
   }
 
   // ---------------------------------------------------------------- orbit view
+  // ?yaw= and ?pitch= in degrees (around and above the figure), ?zoom= (1 = all in view, 2 = twice as near)
   const HOME = { yaw: -0.6, pitch: 0.55 };
-  const view = { yaw: HOME.yaw, pitch: HOME.pitch, dist: 1, target: new THREE.Vector3(), spin: false, radius: 10 };
-  const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = 1; render(); };
+  const deg = THREE.MathUtils.degToRad;
+  const view = {
+    yaw: deg(num("yaw", THREE.MathUtils.radToDeg(HOME.yaw))),
+    pitch: Math.min(1.5, Math.max(-1.5, deg(num("pitch", THREE.MathUtils.radToDeg(HOME.pitch))))),
+    dist: Math.min(4, Math.max(0.35, 1 / (num("zoom", 1) || 1))),
+    target: new THREE.Vector3(), spin: ["1", "si", "sì", "true"].includes(q.get("spin")), radius: 10,
+  };
+  const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = 1; render(); changed(); };
+  /** The view as URL parameters. */
+  const viewParams = () => {
+    const r = (v, k = 1) => String(Math.round(v * k) / k);
+    const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
+    return { yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0" };
+  };
+  let changeTimer = 0;
+  const changed = () => { clearTimeout(changeTimer); changeTimer = setTimeout(onViewChange, 250); };
   /** What to look at: a sphere of this radius whose centre is at this height. */
   function frame(radius, height) {
     view.radius = radius;
@@ -97,11 +120,11 @@ export function createStage(canvas, { extraZoom = () => 1 } = {}) {
     }
     render();
   });
-  const up = (e) => { pointers.delete(e.pointerId); pinch = 0; };
+  const up = (e) => { if (pointers.delete(e.pointerId)) changed(); pinch = 0; };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
-  function zoom(f) { view.dist = Math.min(4, Math.max(0.35, view.dist * f)); render(); }
+  function zoom(f) { view.dist = Math.min(4, Math.max(0.35, view.dist * f)); render(); changed(); }
   window.addEventListener("keydown", (e) => {
     if (e.target.closest("input, select, textarea")) return;
     const step = 0.12;
@@ -113,6 +136,7 @@ export function createStage(canvas, { extraZoom = () => 1 } = {}) {
     else if (e.key === "-") zoom(1.1);
     else return;
     render();
+    changed();
   });
 
   function placeCamera() {
@@ -171,7 +195,9 @@ export function createStage(canvas, { extraZoom = () => 1 } = {}) {
     return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen };
+  const setSpin = (on) => { view.spin = on; render(); changed(); };
+
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin };
 }
 
 /**
@@ -182,7 +208,9 @@ export function createStage(canvas, { extraZoom = () => 1 } = {}) {
 export function colorChoice(button, picker, onChange) {
   const KEY = "kuedro.viewer.color";
   const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* not kept */ } } };
-  const asked = new URLSearchParams(location.search).get("color") ?? store.get();
+  // in the address it wins and is not kept (a page inside another one must not change the visitor's choice)
+  const fromUrl = new URLSearchParams(location.search).get("color");
+  const asked = fromUrl ?? store.get();
   let mono = asked === "rosso" ? RED : asked === "multi" || asked == null ? null : parseColor(asked);
   let last = mono || parseColor(store.get() === "multi" ? "" : store.get()) || RED; // the colour the picker comes back with
   const show = () => {
@@ -192,15 +220,77 @@ export function colorChoice(button, picker, onChange) {
   };
   button.addEventListener("click", () => {
     mono = mono ? null : last;
-    store.set(mono ? colorHex(mono) : "multi");
+    if (fromUrl == null) store.set(mono ? colorHex(mono) : "multi");
     show();
     onChange(mono);
   });
   picker.addEventListener("input", () => {
     mono = last = parseColor(picker.value) || RED;
-    store.set(picker.value);
+    if (fromUrl == null) store.set(picker.value);
     onChange(mono);
   });
   show();
-  return () => mono;
+  const get = () => mono;
+  get.param = () => (mono ? colorHex(mono).slice(1) : "multi");
+  return get;
+}
+
+/** Options kept as they came (another server, its key, the background, no panels). */
+const PASSED = ["db", "dbkey", "bg", "ui"];
+/**
+ * Writes the page's options in its address (so a reload or a copied link shows the same), with the
+ * view, the colour and the options passed in. Returns the options.
+ */
+export function syncUrl(own, stage, color) {
+  const start = new URLSearchParams(location.search);
+  const out = { ...own, color: color.param(), ...stage.viewParams() };
+  for (const k of PASSED) if (start.has(k)) out[k] = start.get(k);
+  for (const [k, v] of Object.entries(out)) if (v === "" || v == null) delete out[k];
+  history.replaceState(null, "", "?" + new URLSearchParams(out));
+  return out;
+}
+
+/**
+ * The page's address with every option (link), the page alone inside an iframe, or the script that
+ * puts it in any HTML page (embed.js). params(): the current options. button opens the panel.
+ */
+export function embedPanel(button, params) {
+  const base = new URL(".", location.href).href; // the folder of the pages
+  const page = location.pathname.split("/").pop() || "index.html";
+  const box = document.createElement("div");
+  box.id = "embed";
+  box.className = "panel";
+  box.hidden = true;
+  box.innerHTML = `<b>Incorpora questa vista</b>
+    <label class="col">Link<textarea id="embLink" rows="2" readonly></textarea></label>
+    <label class="col">iframe<textarea id="embFrame" rows="3" readonly></textarea></label>
+    <label class="col">Script (si possono cambiare i data-…)<textarea id="embScript" rows="4" readonly></textarea></label>
+    <div class="row"><label><input id="embBare" type="checkbox" checked> solo la vista 3D (senza pannelli)</label>
+    <label>Misura <input id="embW" type="number" value="640" min="100" step="10"> × <input id="embH" type="number" value="480" min="100" step="10"></label></div>
+    <div class="row"><button id="embCopyLink">Copia link</button><button id="embCopyFrame">Copia iframe</button><button id="embCopyScript">Copia script</button><button id="embClose">Chiudi</button></div>`;
+  document.body.append(box);
+  const $ = (id) => box.querySelector("#" + id);
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function fill() {
+    const p = new URLSearchParams(params());
+    if ($("embBare").checked) p.set("ui", "0");
+    const src = base + page + "?" + p;
+    const w = Math.max(100, Number($("embW").value) || 640), h = Math.max(100, Number($("embH").value) || 480);
+    $("embLink").value = base + page + "?" + new URLSearchParams(params());
+    $("embFrame").value = `<iframe src="${esc(src)}" width="${w}" height="${h}" style="border:0" loading="lazy" allowfullscreen title="Kuedro 3D"></iframe>`;
+    const data = [`data-kuedro="${page.replace(/\.html$/, "")}"`, ...[...p].map(([k, v]) => `data-${k}="${esc(v)}"`), `data-width="${w}"`, `data-height="${h}"`];
+    $("embScript").value = `<div ${data.join(" ")}></div>\n<script src="${base}js/embed.js" defer></script>`;
+  }
+  for (const id of ["embBare", "embW", "embH"]) $(id).addEventListener("input", fill);
+  const copy = (id, b) => {
+    $(id).select();
+    const done = () => { const t = b.textContent; b.textContent = "Copiato"; setTimeout(() => (b.textContent = t), 1200); };
+    (navigator.clipboard?.writeText($(id).value) || Promise.reject()).then(done, () => { document.execCommand?.("copy"); done(); });
+  };
+  $("embCopyLink").addEventListener("click", (e) => copy("embLink", e.target));
+  $("embCopyFrame").addEventListener("click", (e) => copy("embFrame", e.target));
+  $("embCopyScript").addEventListener("click", (e) => copy("embScript", e.target));
+  $("embClose").addEventListener("click", () => { box.hidden = true; });
+  button.addEventListener("click", () => { fill(); box.hidden = !box.hidden; });
+  return { refresh: () => { if (!box.hidden) fill(); } };
 }

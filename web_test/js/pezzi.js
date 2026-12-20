@@ -1,7 +1,7 @@
 // Kuedro: the pieces in 3D, one at a time or all together: the 12 pieces and the 16 forms of the jolly
 // (js/level-data.js, from the Unity scene). URL: pezzi.html?piece=X, ?piece=jolly-L3D1, ?piece=tutti.
-import { LEVEL } from "./level-data.js?v=40f6030310";
-import { createStage, colorChoice, S } from "./view3d.js?v=40f6030310";
+import { LEVEL } from "./level-data.js?v=3fc3040e64";
+import { createStage, colorChoice, embedPanel, syncUrl, S } from "./view3d.js?v=3fc3040e64";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -12,7 +12,7 @@ const ITEMS = [
 ];
 const ALL = "tutti";
 
-const stage = createStage($("view"));
+const stage = createStage($("view"), { onViewChange: () => sync() });
 const { THREE, view, render } = stage;
 const shelf = new THREE.Group();
 stage.scene.add(shelf);
@@ -55,9 +55,7 @@ function show(id) {
     $("info").textContent = `${what}: ${it.cells.length} cubetti, ingombro ${size[0]} × ${size[2]} × ${size[1]} (l'ultimo è l'altezza).`;
   }
   for (const b of document.querySelectorAll("[data-item]")) b.classList.toggle("sel", b.dataset.item === current);
-  const q = new URLSearchParams(location.search);
-  q.set("piece", current);
-  history.replaceState(null, "", "?" + q);
+  sync();
   window.kuedroPieces.shown = { current, pieces: shown.map((s) => s.item.id), cubes: shown.reduce((n, s) => n + s.item.cells.length, 0) };
   render();
 }
@@ -92,15 +90,19 @@ $("view").addEventListener("pointerup", (e) => {
   if (o) show(o.userData.item.id);
 });
 
-$("spin").addEventListener("click", () => { view.spin = !view.spin; $("spin").classList.toggle("on", view.spin); render(); });
+$("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin").classList.toggle("on", view.spin); });
+$("spin").classList.toggle("on", view.spin);
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
   mono = one;
   for (const s of shown) { const c = mono || s.item.color; s.mat.color.setRGB(...c); s.mat.emissive.setRGB(...c); }
   buttons();
   render();
+  sync();
 });
 mono = monoNow();
+const embed = embedPanel($("embedBtn"), () => syncUrl({ piece: current }, stage, monoNow));
+function sync() { if (current) { syncUrl({ piece: current }, stage, monoNow); embed.refresh(); } }
 
 window.kuedroPieces = {
   shown: null, show, items: ITEMS.map((it) => it.id),
