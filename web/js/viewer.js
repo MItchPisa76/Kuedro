@@ -2,10 +2,10 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import { LEVEL } from "./level-data.js?v=b193b54a48";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=b193b54a48";
-import { dbQuery, firstNumber } from "./db.js?v=b193b54a48";
-import { createStage, S, RED } from "./view3d.js?v=b193b54a48";
+import { LEVEL } from "./level-data.js?v=73efa59134";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=73efa59134";
+import { dbQuery, firstNumber } from "./db.js?v=73efa59134";
+import { createStage, S, RED } from "./view3d.js?v=73efa59134";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -176,7 +176,7 @@ $("colors").classList.toggle("on", !mono);
 window.kuedroViewer = { loaded: null, view, explode: (v) => { $("explode").value = v; applyExplode(); } };
 
 try {
-  goals = (await (await fetch("data/goals.json?v=b193b54a48")).json()).filter((g) => g && Array.isArray(g.cells));
+  goals = (await (await fetch("data/goals.json?v=73efa59134")).json()).filter((g) => g && Array.isArray(g.cells));
 } catch { goals = []; }
 if (!goals.length) status("Le forme non si caricano (data/goals.json).", true);
 for (const g of goals) {
