@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=f7a2c3650d";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=f7a2c3650d";
+import * as THREE from "../vendor/three.module.min.js?v=fe54478373";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=fe54478373";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -22,8 +22,10 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
-  // ?gap=0: no groove between the pieces (like the game's setting); only the thin outlines show them
-  let gap = !["0", "no", "false"].includes(q.get("gap"));
+  // ?gap=0..100: the groove between the pieces, 50 = the game's (3% of a cell on each face), 0 = none
+  // (the pieces touch, only thin outlines show them), 100 = twice the game's
+  const GAP_DEFAULT = 50;
+  let gap = Math.min(100, Math.max(0, Math.round(num("gap", GAP_DEFAULT))));
   // ?shadows=0: no shadows (on the floor and between the pieces)
   let shadows = !["0", "no", "false"].includes(q.get("shadows"));
   renderer.shadowMap.enabled = shadows;
@@ -63,8 +65,10 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   /** A wooden piece on these cells (cell coordinates, pivot at 0): { group, mat }. */
   function piece(cells, color, seed = 0) {
     // without the groove the rounded edges would still draw a seam between the pieces: flat edges then
-    const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: gap ? 0.14 : 0, cavity: gap ? 0.32 : 0 });
-    const g = gap ? GAP : 0;
+    // the rounded edges shrink with the groove (they would still draw a seam where the pieces touch)
+    const k = Math.min(1, gap / GAP_DEFAULT);
+    const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * k, cavity: 0.32 * k });
+    const g = GAP * gap / GAP_DEFAULT;
     const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
     mesh.castShadow = mesh.receiveShadow = true;
     const group = new THREE.Group();
@@ -93,7 +97,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
     return {
       yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0",
-      ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap ? {} : { gap: "0" }),
+      ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap !== GAP_DEFAULT ? { gap: String(gap) } : {}),
     };
   };
   let changeTimer = 0;
@@ -250,9 +254,9 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const getBackground = () => bg;
   const setBackground = (v) => { bg = v === "none" ? "none" : (parseColor(v) ? colorHex(parseColor(v)).slice(1) : BG); applyBackground(); render(); changed(); };
   const hasShadows = () => shadows;
-  const hasGap = () => gap;
-  /** Groove on or off; the page builds its pieces again (rebuild). */
-  const setGap = (on, rebuild) => { gap = on; rebuild(); render(); changed(); };
+  const getGap = () => gap;
+  /** The groove, 0..100; the page builds its pieces again (rebuild). */
+  const setGap = (v, rebuild) => { gap = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
   function setShadows(on) {
     shadows = on;
     renderer.shadowMap.enabled = on;
@@ -265,7 +269,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
   const hasInertia = () => inertia > 0;
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, hasGap, setGap };
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap };
 }
 
 /**
@@ -305,9 +309,9 @@ export function colorChoice(button, picker, onChange) {
 
 /**
  * The look options of a page, the same in the two viewers: the background picker, «Trasparente»,
- * «Ombre» and «Fessure» (rebuild: the page builds its pieces again, with or without the groove).
+ * «Ombre» and the «Fessure» slider (rebuild: the page builds its pieces again with the new groove).
  */
-export function lookOptions(stage, { picker, clear, shadows, gaps, rebuild }) {
+export function lookOptions(stage, { picker, clear, shadows, gap, rebuild }) {
   let lastColor = stage.getBackground() === "none" ? "ece0c8" : stage.getBackground();
   const show = () => {
     const b = stage.getBackground();
@@ -315,12 +319,18 @@ export function lookOptions(stage, { picker, clear, shadows, gaps, rebuild }) {
     picker.disabled = b === "none";
     clear.classList.toggle("on", b === "none");
     shadows.classList.toggle("on", stage.hasShadows());
-    gaps.classList.toggle("on", stage.hasGap());
+    gap.value = stage.getGap();
   };
   picker.addEventListener("input", () => { stage.setBackground(picker.value); show(); });
   clear.addEventListener("click", () => { stage.setBackground(stage.getBackground() === "none" ? lastColor : "none"); show(); });
   shadows.addEventListener("click", () => { stage.setShadows(!stage.hasShadows()); show(); });
-  gaps.addEventListener("click", () => { stage.setGap(!stage.hasGap(), rebuild); show(); });
+  // the pieces are built again at most once a frame while the slider moves
+  let pending = false;
+  gap.addEventListener("input", () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; stage.setGap(Number(gap.value), rebuild); });
+  });
   show();
 }
 
