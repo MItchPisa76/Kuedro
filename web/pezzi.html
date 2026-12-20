@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — i pezzi in 3D</title>
+  <link rel="icon" href="textures/kuedro_logo.png">
+  <link rel="stylesheet" href="css/viewer.css?v=b193b54a48">
+</head>
+<body>
+  <canvas id="view" aria-label="Pezzo in 3D"></canvas>
+
+  <div id="controls" class="panel">
+    <h1>KUEDRO</h1>
+    <button id="all" class="chip">Tutti</button>
+    <a class="nav" href="viewer.html">Le soluzioni →</a>
+    <div class="group" id="pieces"><b>PEZZI</b></div>
+    <div class="group" id="jolly"><b>JOLLY</b></div>
+  </div>
+
+  <div id="side" class="panel">
+    <div id="info" role="status"></div>
+    <button id="spin" title="Gira da sola">Gira</button>
+    <button id="colors" title="Pezzi colorati o tutti rossi come il gioco vero">Colori</button>
+    <button id="reset" title="Vista iniziale">⌂ Vista</button>
+  </div>
+
+  <script type="module" src="js/pezzi.js?v=b193b54a48"></script>
+</body>
+</html>
