@@ -454,10 +454,7 @@ export function solutionFromRow(goal, row) {
   const sol = {};
   for (const [k, v] of Object.entries(row)) {
     if (!k.startsWith("hash_") || !v) continue;
-    // a hash read as a number loses its leading zero (cell ids under 10): "010203040500" -> 10203040500
-    let h = String(v).replace(/\D/g, "");
-    if (h.length % 2) h = "0" + h;
-    const cells = (h.match(/\d\d/g) || []).map(Number).filter((n) => n > 0).map((n) => at.get(n));
+    const cells = String(v).match(/\d\d/g).map(Number).filter((n) => n > 0).map((n) => at.get(n));
     if (cells.length && cells.every(Boolean)) sol[k.slice(5)] = cells;
   }
   return Object.keys(sol).length ? sol : null;
