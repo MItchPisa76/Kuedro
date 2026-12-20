@@ -6,9 +6,11 @@ const params = new URLSearchParams(location.search);
 // base64 like the Unity game. Public in this page by the owner's choice; ?dbkey= gives another one.
 export const DB_KEY = params.get("dbkey") || "7G8FKIKam_yN4uU-xdbXc4zoDt9bCjRmaC35QuMAiWLPhd--aSaSTQ";
 export const DB_URL = params.get("db") || "https://kuedro.myqnapcloud.com:3004";
-export async function dbQuery(sql) {
+// A solution far down the table (LIMIT 261731,1 on the cube) makes SQLite walk all the rows before it:
+// on the NAS that takes more than a few seconds, so the wait is long.
+export async function dbQuery(sql, { timeout = 60000 } = {}) {
   if (DB_URL === "off") throw new Error("no database");
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout);
   try {
     const r = await fetch(DB_URL + "/query?", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: btoa(sql), key: btoa(DB_KEY) }), signal: ctl.signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
