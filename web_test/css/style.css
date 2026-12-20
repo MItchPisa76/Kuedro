@@ -323,3 +323,31 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .menu-open #tray { display: none; }
 .holes { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 84px); }
 .previewing .holes, .menu-open .holes { visibility: hidden; }
+
+/* ---------- screen options (Settings «Schermo») ---------- */
+.nozoom #zoomIn, .nozoom #zoomOut { display: none; }
+.noclear #clear { display: none; }
+.noprogress #progress { display: none; }
+/* the solutions still possible: at the top, in the middle */
+.solcount { left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- the figure picker: in the middle of the screen, bigger ---------- */
+#goalPanel {
+  position: fixed; left: 50%; top: 50%; bottom: auto; right: auto; transform: translate(-50%, -50%); margin: 0; z-index: 20;
+  width: min(94vw, 860px); max-width: none; max-height: 92vh; overflow-y: auto; box-sizing: border-box; padding: 10px 12px;
+}
+#goalPanel .jolly__grid { max-height: none; }
+#goalPanel .jolly__grid .card { --card: clamp(96px, 17vw, 150px); }
+#goalPanel .title { font-size: 18px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  #goalPanel { width: min(94vw, 860px); }
+  #goalPanel .jolly__grid .card { --card: clamp(82px, 22vh, 120px); }
+}
+
+/* ---------- profiles ---------- */
+.profile { margin: 4px 4px 2px; font-size: 13px; opacity: .85; }
+.admin { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .25); }
+.admin__name { flex: 1 1 120px; min-width: 100px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.3); color: #fff; padding: 0 8px; font: inherit; }
+.admin select { height: 32px; border-radius: 8px; background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.5); font: inherit; max-width: 50%; }
+.admin__help { font-size: 12px; opacity: .85; padding: 2px 4px; word-break: break-all; }
+.admin__pick { width: 18px; height: 18px; accent-color: #3f8f5a; margin: 0 2px 0 0; }

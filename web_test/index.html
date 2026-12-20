@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=efe9787431">
+  <link rel="stylesheet" href="css/style.css?v=5d54b6fd01">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -138,15 +138,28 @@
         <button id="settingsClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div class="settings__body">
+        <div id="profileBar" class="profile hidden"></div>
+        <div id="adminBox" class="admin hidden">
+          <h3>Profili (admin)</h3>
+          <div class="setrow"><span>Profilo</span><select id="adProfiles" aria-label="Profili salvati"></select>
+            <button id="adLoad" class="btn btn--small" title="Metti queste impostazioni nel pannello">Carica</button>
+            <button id="adDelete" class="btn btn--small" title="Elimina il profilo salvato in questo browser">Elimina</button></div>
+          <div class="setrow"><span>Nome</span><input id="adName" class="admin__name" type="text" placeholder="es. scuola" aria-label="Nome del profilo">
+            <button id="adSave" class="btn btn--small btn--accent" title="Salva le impostazioni di ora e le righe spuntate come profilo">Salva profilo</button></div>
+          <div class="setrow"><span>Condividi</span>
+            <button id="adLink" class="btn btn--small" title="Copia il link del gioco con questo profilo">Copia link</button>
+            <button id="adExport" class="btn btn--small" title="Scarica tutti i profili: messo in web/data/profiles.json vale per tutti">Scarica profiles.json</button></div>
+          <div id="adStatus" class="admin__help">Spunta ☑ le righe che i giocatori con il profilo possono ancora cambiare; le altre restano come le hai messe.</div>
+        </div>
         <h3>Aspetto</h3>
-        <div class="setrow"><span>Ombre</span><button id="setShadows" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow"><span>Colore dei pezzi</span>
+        <div class="setrow" data-set="shadows"><span>Ombre</span><button id="setShadows" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="color"><span>Colore dei pezzi</span>
           <input id="colorPick" type="color" value="#e01c29" aria-label="Colore dei pezzi">
           <button id="colorMulti" class="btn btn--small" title="Ogni pezzo con il suo colore">Multicolore</button></div>
-        <div class="setrow"><span>Sfondo</span>
+        <div class="setrow" data-set="bg"><span>Sfondo</span>
           <input id="bgPick" type="color" value="#ece0c8" aria-label="Colore dello sfondo">
           <button id="bgDefault" class="btn btn--small">Predefinito</button></div>
-        <div class="setrow"><span></span><span class="swatches" id="bgSwatches">
+        <div class="setrow" data-set="bg"><span></span><span class="swatches" id="bgSwatches">
           <button class="swatch" data-bg="#ece0c8" title="Beige" style="background:#ece0c8"></button>
           <button class="swatch" data-bg="#e3d3b3" title="Sabbia" style="background:#e3d3b3"></button>
           <button class="swatch" data-bg="#f5f0e1" title="Crema" style="background:#f5f0e1"></button>
@@ -156,37 +169,53 @@
           <button class="swatch" data-bg="#3b342b" title="Scuro" style="background:#3b342b"></button>
         </span></div>
 
-        <div class="setrow"><span>Distanza tra i pezzi: iniziali</span><input id="setGapStart" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi iniziali"><output id="setGapStartOut">3%</output></div>
-        <div class="setrow"><span>Distanza tra i pezzi: mobile</span><input id="setGapMove" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza del pezzo che si muove"><output id="setGapMoveOut">3%</output></div>
-        <div class="setrow"><span>Distanza tra i pezzi: fissati</span><input id="setGapFixed" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi fissati"><output id="setGapFixedOut">3%</output></div>
-        <div class="setrow"><span>Smussatura dei pezzi</span><input id="setBevel" type="range" min="0" max="40" step="1" value="14" aria-label="Smussatura degli spigoli dei pezzi"><output id="setBevelOut">14%</output></div>
-        <div class="setrow"><span>Smussatura: fissati</span><input id="setBevelFixed" type="range" min="0" max="40" step="1" value="14" aria-label="Smussatura dei pezzi fissati"><output id="setBevelFixedOut">14%</output></div>
-        <div class="setrow"><span>Smussatura tonda (no: classica)</span><button id="setBevelRound" class="btn btn--small btn--toggle">No</button></div>
+        <div class="setrow" data-set="gapStart"><span>Distanza tra i pezzi: iniziali</span><input id="setGapStart" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi iniziali"><output id="setGapStartOut">3%</output></div>
+        <div class="setrow" data-set="gapMove"><span>Distanza tra i pezzi: mobile</span><input id="setGapMove" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza del pezzo che si muove"><output id="setGapMoveOut">3%</output></div>
+        <div class="setrow" data-set="gapFixed"><span>Distanza tra i pezzi: fissati</span><input id="setGapFixed" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi fissati"><output id="setGapFixedOut">3%</output></div>
+        <div class="setrow" data-set="bevel"><span>Smussatura dei pezzi</span><input id="setBevel" type="range" min="0" max="40" step="1" value="14" aria-label="Smussatura degli spigoli dei pezzi"><output id="setBevelOut">14%</output></div>
+        <div class="setrow" data-set="bevelFixed"><span>Smussatura: fissati</span><input id="setBevelFixed" type="range" min="0" max="40" step="1" value="14" aria-label="Smussatura dei pezzi fissati"><output id="setBevelFixedOut">14%</output></div>
+        <div class="setrow" data-set="bevelRound"><span>Smussatura tonda (no: classica)</span><button id="setBevelRound" class="btn btn--small btn--toggle">No</button></div>
+
+        <h3>Schermo</h3>
+        <div class="setrow" data-set="zoomBtns"><span>Bottoni dello zoom</span>
+          <span class="seg" id="setZoomBtns">
+            <button class="btn btn--small" data-v="auto" title="Spariscono appena usi la rotella o le due dita">Intelligente</button>
+            <button class="btn btn--small" data-v="show">Mostra</button>
+            <button class="btn btn--small" data-v="hide">Nascondi</button>
+          </span></div>
+        <div class="setrow" data-set="clearBtn"><span>Bottone «Svuota»</span><button id="setClearBtn" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="progress"><span>Pezzi messi (0 / 13)</span><button id="setProgress" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="emptyCells"><span>Caselle vuote della figura</span>
+          <span class="seg" id="setEmptyCells">
+            <button class="btn btn--small" data-v="outline" title="Solo il contorno della figura">Solo contorno</button>
+            <button class="btn btn--small" data-v="ghost" title="Il contorno, la figura in trasparenza e la griglia sul piano">Come ora</button>
+            <button class="btn btn--small" data-v="cubes" title="Ogni cubo che manca ancora, uno per uno">Tutti i cubi</button>
+          </span></div>
 
         <h3>Comandi</h3>
-        <div class="setrow"><span>Muovere i pezzi</span>
+        <div class="setrow" data-set="controls"><span>Muovere i pezzi</span>
           <button id="ctlButtons" class="btn btn--small" title="Muovi e ruota con i bottoni">Bottoni</button>
           <button id="ctlGestures" class="btn btn--small" title="Muovi e ruota con il mouse">Gesti</button></div>
-        <div class="setrow"><span>Istruzioni dei gesti sul pezzo</span><button id="setHelp" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow"><span>Zone sposta / ruota</span><button id="setZones" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow"><span>Frecce dei gesti</span><button id="setArrows" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow"><span>Lontano dalla scatola torna nel vassoio</span><button id="setOutToTray" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="help"><span>Istruzioni dei gesti sul pezzo</span><button id="setHelp" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="zones"><span>Zone sposta / ruota</span><button id="setZones" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="arrows"><span>Frecce dei gesti</span><button id="setArrows" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="outToTray"><span>Lontano dalla scatola torna nel vassoio</span><button id="setOutToTray" class="btn btn--small btn--toggle">Sì</button></div>
 
         <h3>Sensibilità</h3>
-        <div class="setrow"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
-        <div class="setrow"><span>Rotazione della vista</span><input id="setViewSpeed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setViewSpeedOut">1×</output></div>
+        <div class="setrow" data-set="sens"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
+        <div class="setrow" data-set="viewSpeed"><span>Rotazione della vista</span><input id="setViewSpeed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setViewSpeedOut">1×</output></div>
 
         <h3>Aiuti</h3>
-        <div class="setrow"><span>Livello</span>
+        <div class="setrow" data-set="hints"><span>Livello</span>
           <span class="seg" id="setHints">
             <button class="btn btn--small" data-level="0" title="Nessun aiuto: il bottone Aiuto sparisce">Nessuno</button>
             <button class="btn btn--small" data-level="1" title="Dice quale pezzo provare">Pezzo</button>
             <button class="btn btn--small" data-level="2" title="Mostra una posizione con una sagoma">Posizione</button>
             <button class="btn btn--small" data-level="3" title="Mette il pezzo al suo posto">Metti</button>
           </span></div>
-        <div class="setrow"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
-        <div class="setrow"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
+        <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
+        <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
       </div>
     </section>
 
@@ -252,6 +281,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=efe9787431"></script>
+  <script type="module" src="js/app.js?v=5d54b6fd01"></script>
 </body>
 </html>
