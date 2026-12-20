@@ -2,10 +2,10 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=5d54b6fd01";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=5d54b6fd01";
-import { dbQuery, firstNumber } from "./db.js?v=5d54b6fd01";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=5d54b6fd01";
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=2c42dd340d";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=2c42dd340d";
+import { dbQuery, firstNumber } from "./db.js?v=2c42dd340d";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=2c42dd340d";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -82,7 +82,7 @@ function showSolution(sol) {
     const jf = name === "J" ? jollyByShape.get(shapeKey(cells)) : null;
     const color = jf ? jf.color : info.color;
     const label = jf ? `Jolly ${jf.name}` : info.pretty;
-    const { group, mat } = stage.piece(cells, mono || color, i + 1);
+    const { group, mat } = stage.piece(cells, mono || color, i + 1, name === "O"); // the logo, as on the real set
     // cells -> world: the figure centred on the origin, standing on the floor (y = 0)
     const home = new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S);
     const c = [0, 1, 2].map((k) => cells.reduce((s, q) => s + q[k], 0) / cells.length - mid[k]);
@@ -202,10 +202,10 @@ const options = () => ({
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow), stage);
 function sync() { if (!$("goal").value) return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 
-window.kuedroViewer = { loaded: null, view, flinging: stage.isFlinging, explode: (v) => { $("explode").value = v; applyExplode(); } };
+window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { $("explode").value = v; applyExplode(); } };
 
 try {
-  goals = (await (await fetch("data/goals.json?v=5d54b6fd01")).json()).filter((g) => g && Array.isArray(g.cells));
+  goals = (await (await fetch("data/goals.json?v=2c42dd340d")).json()).filter((g) => g && Array.isArray(g.cells));
 } catch { goals = []; }
 if (!goals.length) status("Le forme non si caricano (data/goals.json).", true);
 for (const g of goals) {

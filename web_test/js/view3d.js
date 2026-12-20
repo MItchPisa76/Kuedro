@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=5d54b6fd01";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=5d54b6fd01";
+import * as THREE from "../vendor/three.module.min.js?v=2c42dd340d";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals } from "./material.js?v=2c42dd340d";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -67,12 +67,13 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const edgeMat = new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.25 });
   const thinEdgeMat = new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.1 }); // only a hint of the pieces
 
-  /** A wooden piece on these cells (cell coordinates, pivot at 0): { group, mat }. */
-  function piece(cells, color, seed = 0) {
+  /** A wooden piece on these cells (cell coordinates, pivot at 0): { group, mat }; logo: the square piece's engraving. */
+  function piece(cells, color, seed = 0, logo = false) {
     // the rounding and the groove are independent: rounded pieces can touch (gap=0)
     const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32, round });
     const g = GAP * gap / GAP_DEFAULT;
     const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
+    if (logo) mesh.add(...logoDecals(cells, [0, 0, 0], S, g));
     mesh.castShadow = mesh.receiveShadow = true;
     const group = new THREE.Group();
     group.add(mesh, new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, g), gap ? edgeMat : thinEdgeMat));
@@ -80,7 +81,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   }
   /** Frees the geometries and materials of these groups (the shared edge material stays). */
   function dispose(groups) {
-    for (const g of groups) g.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== edgeMat && o.material !== thinEdgeMat) o.material.dispose(); });
+    for (const g of groups) g.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== edgeMat && o.material !== thinEdgeMat && !o.material.userData.shared) o.material.dispose(); });
   }
 
   // ---------------------------------------------------------------- orbit view

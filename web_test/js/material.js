@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=5d54b6fd01";
+import * as THREE from "../vendor/three.module.min.js?v=2c42dd340d";
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
@@ -245,6 +245,48 @@ float kTurn(float x) {
   // the shader depends on the attributes, not on the uniform values: one program for all pieces
   m.customProgramCacheKey = () => "kuedro-wood" + (clearcoat ? "-cc" : "");
   return m;
+}
+
+// ------------------------------------------------------------------ logo
+// The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
+// in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
+let logoMat = null;
+export function logoMaterial() {
+  if (logoMat) return logoMat;
+  const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  logoMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0.86, 0.64, 0.3), map: tex, transparent: true, depthWrite: false,
+    metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.86, 0.64, 0.3), emissiveIntensity: 0.12,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  logoMat.userData.shared = true;
+  return logoMat;
+}
+
+/**
+ * Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes.
+ * size: cell size; gap: how far the faces are pulled in (as pieceGeometry).
+ */
+export function logoDecals(cells, pivot, size, gap = 0) {
+  const lo = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])));
+  const ext = hi.map((h, i) => h - lo[i] + 1);
+  const thin = ext.indexOf(1);
+  if (thin < 0 || ext.filter((e) => e === 2).length !== 2) return [];
+  const ctr = [0, 1, 2].map((i) => ((lo[i] + hi[i]) / 2 - pivot[i]) * size);
+  const side = 2 * size * 0.8;
+  return [1, -1].map((sgn) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(side, side), logoMaterial());
+    const n = new THREE.Vector3().setComponent(thin, sgn);
+    m.position.set(...ctr).addScaledVector(n, size / 2 - gap + 0.004);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    // keep the writing upright when the face is the top or the bottom (as the default camera sees it)
+    if (thin === 1) m.rotateZ(sgn > 0 ? Math.PI : 0);
+    m.name = "logo";
+    return m;
+  });
 }
 
 /** "#d8202f", "d8202f", "#d22" or "d22" -> [r, g, b] 0..1, or null. */
