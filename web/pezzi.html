@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i pezzi in 3D</title>
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/viewer.css?v=f7a2c3650d">
+  <link rel="stylesheet" href="css/viewer.css?v=fe54478373">
 </head>
 <body>
   <canvas id="view" aria-label="Pezzo in 3D"></canvas>
@@ -28,11 +28,11 @@
     <label title="Il colore dello sfondo">Sfondo <input id="bgPick" type="color"></label>
     <button id="clearBtn" title="Sfondo trasparente: in un'altra pagina si vede quello che c'è sotto">Trasparente</button>
     <button id="shadowsBtn" title="Le ombre sul piano e tra i pezzi">Ombre</button>
-    <button id="gapBtn" title="La fessura tra un pezzo e l'altro (spenta: i pezzi si toccano, resta solo il contorno)">Fessure</button>
+    <label title="La fessura tra un pezzo e l'altro: a sinistra i pezzi si toccano (resta solo il contorno)">Fessure <input id="gapRange" type="range" min="0" max="100" value="50"></label>
     <button id="reset" title="Vista iniziale">⌂ Vista</button>
     <button id="embedBtn" title="Link, iframe o script per mettere questa vista in un'altra pagina">Incorpora</button>
   </div>
 
-  <script type="module" src="js/pezzi.js?v=f7a2c3650d"></script>
+  <script type="module" src="js/pezzi.js?v=fe54478373"></script>
 </body>
 </html>

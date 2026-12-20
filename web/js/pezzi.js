@@ -1,7 +1,7 @@
 // Kuedro: the pieces in 3D, one at a time or all together: the 12 pieces and the 16 forms of the jolly
 // (js/level-data.js, from the Unity scene). URL: pezzi.html?piece=X, ?piece=jolly-L3D1, ?piece=tutti.
-import { LEVEL } from "./level-data.js?v=f7a2c3650d";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=f7a2c3650d";
+import { LEVEL } from "./level-data.js?v=fe54478373";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=fe54478373";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -90,16 +90,11 @@ $("view").addEventListener("pointerup", (e) => {
   if (o) show(o.userData.item.id);
 });
 
-$("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin").classList.toggle("on", view.spin);
-$("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gaps: $("gapBtn"), rebuild: () => show(current) }); });
-$("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gaps: $("gapBtn"), rebuild: () => show(current) }); });
+$("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin").classList.toggle("on", view.spin); });
 $("spin").classList.toggle("on", view.spin);
-$("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gaps: $("gapBtn"), rebuild: () => show(current) }); });
+$("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
 $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gaps: $("gapBtn"), rebuild: () => show(current) });
+lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $("gapRange"), rebuild: () => show(current) });
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
   mono = one;
