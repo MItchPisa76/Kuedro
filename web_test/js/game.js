@@ -86,7 +86,6 @@ export class Piece {
     this.isJolly = !!def.isJolly;
     this.forms = def.forms || null; // jolly only
     this.formIndex = 0;
-    this.allowed = null; // jolly only: the forms it may take (null: all)
     this.setCells(def.cells);
     this.onBoard = false;
     this.pos = [0, 0, 0];
@@ -105,12 +104,6 @@ export class Piece {
       if (d < bd) { bd = d; best = c; }
     }
     this.pivot = best.slice();
-  }
-
-  /** The forms the jolly may take (indices), all unless some are switched off. */
-  formIndices() {
-    if (!this.forms) return [];
-    return this.forms.map((_, i) => i).filter((i) => !this.allowed || this.allowed.has(i));
   }
 
   /** Grid cells occupied with the current (or given) position and rotation. */
@@ -299,7 +292,7 @@ export function solve(game, maxNodes = 300000) {
   const free = game.pieces.filter((p) => !fixed.includes(p));
 
   const jolly = game.jolly;
-  const formsToTry = jolly && free.includes(jolly) ? jolly.formIndices() : [jolly ? jolly.formIndex : 0];
+  const formsToTry = jolly && free.includes(jolly) ? jolly.forms.map((_, i) => i) : [jolly ? jolly.formIndex : 0];
   const savedForm = jolly ? jolly.formIndex : 0;
 
   try {
@@ -445,25 +438,8 @@ export function hintFromSolution(game) {
  * not a mirror, so the solutions stay valid.
  * A solution hash lists the cell ids of a piece, two digits each, "00" for padding.
  */
-/**
- * A row of the database's solutions table (hash_X ... hash_J: the cell ids of each piece, two digits
- * each, "00" for padding) as {name: cells}, with the goal's cell ids. Null if a piece is missing.
- */
-export function solutionFromRow(goal, row) {
-  const at = new Map(goal.ids.map((id, i) => [id, goal.cells[i]]));
-  const sol = {};
-  for (const [k, v] of Object.entries(row)) {
-    if (!k.startsWith("hash_") || !v) continue;
-    const cells = String(v).match(/\d\d/g).map(Number).filter((n) => n > 0).map((n) => at.get(n));
-    if (cells.length && cells.every(Boolean)) sol[k.slice(5)] = cells;
-  }
-  return Object.keys(sol).length ? sol : null;
-}
-
 export function goalsFromUnity(goalRows, solutionRows = []) {
-  // a goal may have many stored solutions (rows of the solutions table): all kept, the first is the hint's
-  const byGoal = new Map();
-  for (const r of solutionRows) { if (!byGoal.has(r.goal)) byGoal.set(r.goal, []); byGoal.get(r.goal).push(r); }
+  const byGoal = new Map(solutionRows.map((r) => [r.goal, r]));
   return goalRows.map((g) => {
     const seeds = typeof g.hashSeeds === "string" ? JSON.parse(g.hashSeeds.replace(/\s+/g, " ")) : g.hashSeeds;
     const P = seeds.length;
@@ -476,12 +452,18 @@ export function goalsFromUnity(goalRows, solutionRows = []) {
       level: +g.level || 0,
       solutions: +(g["count(goal)"] ?? g.count ?? 0) || 0,
       cells: [...ids.values()],
-      ids: [...ids.keys()], // the database's id of each cell, to read solution rows later
       solution: null,
     };
-    const stored = (byGoal.get(g.name) || []).map((row) => solutionFromRow(goal, row));
-    if (stored.length) goal.solution = stored[0];
-    if (stored.length > 1) goal.stored = stored;
+    const row = byGoal.get(g.name);
+    if (row) {
+      const sol = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (!k.startsWith("hash_") || !v) continue;
+        const cells = String(v).match(/\d\d/g).map(Number).filter((n) => n > 0).map((n) => ids.get(n));
+        if (cells.every(Boolean)) sol[k.slice(5)] = cells;
+      }
+      goal.solution = sol;
+    }
     return goal;
   }).sort((a, b) => a.level - b.level);
 }
@@ -505,7 +487,7 @@ export function coverProblem(game, extra = null) {
   free.forEach((p, pi) => {
     const seen = new Set();
     const saved = p.cells;
-    const shapes = p.isJolly ? p.formIndices().map((i) => p.forms[i].cells) : [p.cells];
+    const shapes = p.isJolly ? p.forms.map((f) => f.cells) : [p.cells];
     for (const cells of shapes) {
       p.setCells(cells);
       for (let r = 0; r < ROTATIONS.length; r++)
@@ -598,7 +580,7 @@ export function hintCandidates(game, piece) {
   const taken = new Set();
   for (const p of game.pieces) if (p !== piece && p.onBoard && p.state === "ok") for (const c of p.worldCells()) taken.add(key(c));
   const target = new Set(game.targetCells.map(key));
-  const forms = piece.isJolly ? piece.formIndices() : [null];
+  const forms = piece.isJolly ? piece.forms.map((_, i) => i) : [null];
   if (piece.isJolly) forms.sort((a, b) => (b === piece.formIndex) - (a === piece.formIndex));
   const saved = piece.cells;
   const out = [], seen = new Set();
@@ -728,35 +710,4 @@ export function partialProblem(game, filled, maybe = []) {
     p.setCells(saved);
   });
   return { rows, ncol: N + game.pieces.length, meta };
-}
-
-/**
- * A game already started on a solution: the pieces of the solution all in place but `missing` of
- * them, picked at random, left in the tray. Returns {placed: [{piece, pos, rot, formIndex}], missing:
- * [pieces], jollyForm} (jollyForm: the form the jolly has in the solution), or null.
- */
-export function challengeFrom(game, solution, missing, rng = Math.random) {
-  const steps = [];
-  let jollyForm = null;
-  for (const p of game.pieces) {
-    const cells = solution[p.isJolly ? "J" : p.name];
-    if (!cells) return null;
-    let formIndex = null;
-    if (p.isJolly) {
-      formIndex = game.jollyFormFor(cells);
-      if (formIndex < 0) return null;
-      jollyForm = formIndex;
-    }
-    const saved = p.cells;
-    if (p.isJolly) p.setCells(p.forms[formIndex].cells);
-    const at = game.placementFor(p, cells);
-    p.setCells(saved);
-    if (!at) return null;
-    steps.push({ piece: p, pos: at.pos, rot: at.rot, formIndex });
-  }
-  const order = steps.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const n = Math.max(0, Math.min(steps.length, missing));
-  const out = new Set(order.slice(0, n));
-  return { placed: steps.filter((_, i) => !out.has(i)), missing: steps.filter((_, i) => out.has(i)).map((s) => s.piece), jollyForm };
 }
