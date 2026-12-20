@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=a1fe5e4909">
+  <link rel="stylesheet" href="css/style.css?v=58ae725610">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -58,6 +58,20 @@
         <button id="goalPlay" class="btn btn--small btn--accent" title="Chiudi il menu e gioca">▶ Gioca</button>
       </div>
       <div id="goalImported" class="goal__imported hidden"></div>
+      <div class="goal__challenge">
+        <div class="row">
+          <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
+        </div>
+        <div class="row goal__steps">
+          <span class="goal__step">Pezzi mancanti</span>
+          <button id="chLess" class="btn btn--small" aria-label="Meno pezzi mancanti">−</button>
+          <b id="chCount" class="goal__count">4</b>
+          <button id="chMore" class="btn btn--small" aria-label="Più pezzi mancanti">+</button>
+          <button id="chJolly" class="btn btn--small" title="Il jolly può prendere solo la forma che ha nella soluzione">Jolly: solo la forma della soluzione</button>
+          <div class="grow"></div>
+          <button id="chStart" class="btn btn--small btn--accent" title="Una soluzione del database a caso, con i pezzi già messi tranne quelli mancanti">🧩 Sfida</button>
+        </div>
+      </div>
     </section>
 
     <section id="photoPanel" class="panel photo hidden" aria-label="Da una foto">
@@ -201,6 +215,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=a1fe5e4909"></script>
+  <script type="module" src="js/app.js?v=58ae725610"></script>
 </body>
 </html>

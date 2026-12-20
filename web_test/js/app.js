@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=a1fe5e4909";
-import { LEVEL } from "./level-data.js?v=a1fe5e4909";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a1fe5e4909";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=a1fe5e4909";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a1fe5e4909";
+import * as THREE from "../vendor/three.module.min.js?v=58ae725610";
+import { LEVEL } from "./level-data.js?v=58ae725610";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow } from "./game.js?v=58ae725610";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=58ae725610";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=58ae725610";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=a1fe5e4909");
+    const data = await get(q.get("goals") || "data/goals.json?v=58ae725610");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -526,6 +526,7 @@ const formCards = formThumbs.map((ft, i) => {
   el.innerHTML = `<span class="card__label"></span>`;
   el.querySelector(".card__label").textContent = game.jolly.forms[i].name;
   onTap(el, () => {
+    if (!game.jolly.formIndices().includes(i)) { toast("Questa forma del jolly non è nella soluzione della sfida."); return; }
     game.setJollyForm(i);
     viewOf(game.jolly).rebuild();
     if (!game.jolly.onBoard) game.placeFromTray(game.jolly);
@@ -575,6 +576,117 @@ ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.c
 $("goalClose").addEventListener("click", () => setGoalPanel(false));
 $("goalChosen").textContent = goalLabel(goal);
 $("goalPlay").addEventListener("click", () => startPlay());
+
+// ---- challenge: a solution (a new one each time, found at random) already laid but for a few pieces
+const challenge = {
+  missing: Math.max(1, Math.min(game.pieces.length, +store.get("kuedro.challenge.missing") || 4)),
+  jollyOnly: store.get("kuedro.challenge.jolly") !== "0",
+  on: false, last: -1, busy: false, where: "",
+};
+function challengeUi() {
+  $("chCount").textContent = challenge.missing;
+  $("chLess").disabled = challenge.missing <= 1;
+  $("chMore").disabled = challenge.missing >= game.pieces.length;
+  $("chJolly").classList.toggle("btn--on", challenge.jollyOnly);
+  $("chJolly").classList.toggle("hidden", !game.jolly);
+  $("chStart").disabled = challenge.busy;
+  $("chStart").textContent = challenge.busy ? "Chiedo al database…" : "🧩 Sfida";
+  $("chInfo").textContent = `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni del database, già avviata, con dei pezzi da trovare`;
+}
+for (const [id, d] of [["chLess", -1], ["chMore", 1]])
+  $(id).addEventListener("click", () => {
+    challenge.missing = Math.max(1, Math.min(game.pieces.length, challenge.missing + d));
+    store.set("kuedro.challenge.missing", String(challenge.missing));
+    challengeUi();
+  });
+$("chJolly").addEventListener("click", () => {
+  challenge.jollyOnly = !challenge.jollyOnly;
+  store.set("kuedro.challenge.jolly", challenge.jollyOnly ? "1" : "0");
+  // in a challenge going on, at once
+  if (challenge.on && game.jolly) game.jolly.allowed = challenge.jollyOnly ? new Set([challenge.jollyForm]) : null;
+  countKey = "";
+  challengeUi();
+  refresh();
+});
+/** Back to a free game: every jolly form, the stored solution for the hints. */
+function endChallenge() {
+  if (!challenge.on) return;
+  challenge.on = false;
+  if (game.jolly) game.jolly.allowed = null;
+  game.goal = goal;
+  countKey = "";
+}
+// The Unity game's database (the same server and API as the game): POST /query with the SQL in
+// base64, the answer the rows as JSON in base64. ?db= gives another server, ?db=off none.
+const DB_URL = new URLSearchParams(location.search).get("db") || "https://kuedro.myqnapcloud.com:3004";
+async function dbQuery(sql) {
+  if (DB_URL === "off") throw new Error("no database");
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(DB_URL + "/query?", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: btoa(sql) }), signal: ctl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    let t = (await r.text()).trim();
+    if (t.startsWith('"')) t = t.slice(1, -1);
+    try { return JSON.parse(atob(t)); } catch { return JSON.parse(t); }
+  } finally { clearTimeout(timer); }
+}
+/** One of the database's solutions of this figure, at random (rows of the solutions table), or null. */
+async function dbSolution() {
+  if (!goal || !goal.ids || !goal.solutions) return null;
+  const name = goal.name.replace(/'/g, "''");
+  try {
+    // how many the database holds now: it can have more, or fewer, than the game's saved count
+    const cnt = await dbQuery(`SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'`);
+    const total = Array.isArray(cnt) && cnt[0] ? parseInt(cnt[0].n, 10) : NaN;
+    if (!(total > 0)) return null;
+    const i = Math.floor(Math.random() * total);
+    const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${name}' LIMIT ${i},1`);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    return row ? { sol: solutionFromRow(goal, row), index: i, total } : null;
+  } catch { return null; }
+}
+/** The solutions of the Unity game's database for this figure (data/goals.json, from its cache). */
+const storedSolutions = () => (goal && (goal.stored || (goal.solution ? [goal.solution] : []))) || [];
+async function startChallenge() {
+  if (challenge.busy) return;
+  challenge.busy = true; challengeUi();
+  const got = await dbSolution();
+  challenge.busy = false; challengeUi();
+  let sol, where;
+  if (got && got.sol) { sol = got.sol; where = `soluzione n. ${fmt(got.index + 1)} di ${fmt(got.total)} del database`; challenge.last = -1; }
+  else {
+    // the server not reached: the solutions saved from the database with the game
+    const all = storedSolutions();
+    if (!all.length) { toast("Il database non risponde e non ci sono soluzioni salvate di questa figura."); return; }
+    let i = Math.floor(Math.random() * all.length);
+    if (all.length > 1 && i === challenge.last) i = (i + 1) % all.length;
+    challenge.last = i;
+    sol = all[i];
+    where = "database non raggiungibile: soluzione salvata" + (all.length > 1 ? ` ${i + 1} di ${all.length}` : "");
+  }
+  challenge.where = where;
+  const c = challengeFrom(game, sol, challenge.missing);
+  if (!c) { toast("Questa soluzione del database non si adatta ai pezzi."); return; }
+  endChallenge();
+  game.goal = { ...goal, solution: sol }; // the hints follow this solution
+  challenge.on = true;
+  challenge.jollyForm = c.jollyForm;
+  if (game.jolly) {
+    game.jolly.allowed = challenge.jollyOnly && c.jollyForm != null ? new Set([c.jollyForm]) : null;
+    // a jolly left in the tray starts in the form of the solution when only that one is allowed
+    if (game.jolly.allowed && !c.placed.some((s) => s.piece === game.jolly)) { game.setJollyForm(c.jollyForm); viewOf(game.jolly).rebuild(); }
+  }
+  placeLayout(c.placed);
+  setGoalPanel(false);
+  countKey = "";
+  const n = c.missing.length;
+  // the tray at the first piece to find
+  const card = trayCards.find((t) => t.piece === c.missing[0]);
+  if (card) setTimeout(() => card.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 300);
+  toast(`Sfida (${where}): ${n === 1 ? "manca 1 pezzo" : "mancano " + n + " pezzi"} (${c.missing.map(pieceLabel).join(", ")}).`, 5000);
+}
+$("chStart").addEventListener("click", () => startChallenge());
+challengeUi();
 
 // controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
 // ?controls=gesti|bottoni; the last choice is kept; with a mouse the default is gesti.
@@ -1278,7 +1390,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a1fe5e4909", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=58ae725610", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1364,7 +1476,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=a1fe5e4909", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=58ae725610", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1407,7 +1519,10 @@ function refresh() {
     c.badge.textContent = s === "ok" ? "✓" : s === "outside" || s === "overlap" ? "!" : "";
     if (p.isJolly) c.el.querySelector(".card__label").textContent = "JOLLY " + p.forms[p.formIndex].name;
   }
-  for (const c of formCards) c.el.classList.toggle("card--selected", game.jolly && game.jolly.formIndex === c.index);
+  for (const c of formCards) {
+    c.el.classList.toggle("card--selected", game.jolly && game.jolly.formIndex === c.index);
+    c.el.classList.toggle("card--off", !!game.jolly && !game.jolly.formIndices().includes(c.index));
+  }
   ui.controls.classList.toggle("hidden", !selected);
   if (selected) {
     ui.pieceName.textContent = selected.isJolly ? "Jolly · " + selected.forms[selected.formIndex].name : "Pezzo " + selected.pretty;
@@ -1488,7 +1603,7 @@ $("toTray").addEventListener("click", () => { if (selected) { game.toTray(select
 $("done").addEventListener("click", () => select(null));
 $("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.classList.contains("hidden")));
 $("jollyClose").addEventListener("click", () => setJollyPanel(false));
-$("clear").addEventListener("click", () => { game.clear(); select(null); });
+$("clear").addEventListener("click", () => { endChallenge(); game.clear(); select(null); });
 $("again").addEventListener("click", () => { game.clear(); select(null); });
 // closed, the finished figure stays on the board to be looked at; it shows again when solved anew
 $("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); });
@@ -1555,7 +1670,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=a1fe5e4909", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=58ae725610", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1688,10 +1803,6 @@ window.kuedroTest = {
   hintCount: () => hintSeq,
   /** The scene drawn now as a picture, and where the figure's base corners are on it (a photo at an angle). */
   snapshot: () => {
-    // the scene at rest: pieces still flying in and the camera still easing would make the picture depend on
-    // the frame rate (a slow machine draws fewer frames in the same time)
-    updateCamera(10);
-    for (const v of views) v.update(10, v.piece === selected, game.solved);
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     renderer.clear();
@@ -1701,6 +1812,8 @@ window.kuedroTest = {
     const corners = BASE.map(([X, Z]) => { const s = toScreen(cellToWorld([BX - 0.5 + X, BY - 0.5, BZ - 0.5 + Z])); return [s.x * kx, s.y * kx]; });
     return { url, corners };
   },
+  challenge: () => ({ on: challenge.on, busy: challenge.busy, where: challenge.where, index: challenge.last, missing: challenge.missing, jollyForm: challenge.jollyForm ?? null,
+    allowed: game.jolly && game.jolly.allowed ? [...game.jolly.allowed] : null, solution: game.goal && game.goal.solution }),
   photo: {
     load: (url) => loadPhoto(url),
     addView: (url) => addView(url),
