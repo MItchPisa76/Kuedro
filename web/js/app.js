@@ -1,10 +1,10 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=d72626a7b7";
-import { LEVEL } from "./level-data.js?v=d72626a7b7";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=d72626a7b7";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d72626a7b7";
-import { dbQuery, firstNumber } from "./db.js?v=d72626a7b7";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=d72626a7b7";
+import * as THREE from "../vendor/three.module.min.js?v=f7a2c3650d";
+import { LEVEL } from "./level-data.js?v=f7a2c3650d";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=f7a2c3650d";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=f7a2c3650d";
+import { dbQuery, firstNumber } from "./db.js?v=f7a2c3650d";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=f7a2c3650d";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +97,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=d72626a7b7");
+    const data = await get(q.get("goals") || "data/goals.json?v=f7a2c3650d");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -1554,7 +1554,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d72626a7b7", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=f7a2c3650d", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1642,7 +1642,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=d72626a7b7", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=f7a2c3650d", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1895,7 +1895,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=d72626a7b7", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=f7a2c3650d", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1991,6 +1991,7 @@ game.onChange(() => {
 
 $("hint").addEventListener("click", () => nextHint());
 
+// ------------------------------------------------------------------ test hooks (tests/e2e.mjs)
 // for the browser test: put the shown piece where the hint says
 window.kuedroTest = {
   piece: (name) => { const p = game.pieces.find((q) => q.name === name); return { pos: p.pos.slice(), rot: p.rot, onBoard: p.onBoard, state: p.state }; },
@@ -2028,6 +2029,14 @@ window.kuedroTest = {
   },
   /** The stored solution on the board but for these pieces (by name). */
   layStored: (except = []) => placeLayout(challengeFrom(game, game.goal.solution, 0).placed.filter((s) => !except.includes(s.piece.name))),
+  /**
+   * Everything at rest: the pieces on the board arrived where they go and the camera done easing to its
+   * band. Screen positions read before that move on: a test aims only once this is true, whatever the
+   * frame rate (frames are few on a busy machine, so a short wait proves nothing).
+   */
+  settled: () => restFrames >= 2,
+  /** The camera's state, to tell what went wrong when a test fails. */
+  cam: () => ({ shift: orbit.shift, shiftX: orbit.shiftX, dist: orbit.dist, phi: orbit.phi, theta: orbit.theta, zoom: orbit.zoom, fa: freeArea(), w: window.innerWidth, h: window.innerHeight }),
   holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],
   locked: () => [...lockedPieces].filter((p) => p.onBoard).map((p) => p.name).sort(),
   flying: () => views.filter((v) => v.piece.onBoard && (v.wait > 0 || v.slow)).length,
@@ -2100,6 +2109,7 @@ window.kuedroTest = {
   },
 };
 
+// ------------------------------------------------------------------ keyboard and menus
 // a menu open (figures or settings): the input is for the menu, not the game
 const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden"));
 function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen()) setPreview(false); }
@@ -2585,6 +2595,19 @@ function renderThumb(group, radius, rect, clip, t, opts = {}) {
   renderer.render(thumbScene, thumbCam);
 }
 
+// At rest: the pieces on the board where they go, the camera done easing and drawn from the same place
+// as the frame before. kuedroTest.settled() waits for 2 such frames in a row (drawn ones, so the
+// matrices used to aim on the screen are the ones the pointer meets).
+let restFrames = 0, lastOrbit = "";
+function atRest() {
+  const fa = freeArea(), h = window.innerHeight, w = window.innerWidth;
+  const sig = [orbit.theta, orbit.phi, orbit.zoom].join();
+  const same = sig === lastOrbit;
+  lastOrbit = sig;
+  const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
+    && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
+  return camOk && views.every((v) => !v.piece.onBoard || (v.wait <= 0 && !v.snapNext && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002));
+}
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -2610,6 +2633,7 @@ function frame(now) {
   // drawn only once the game starts (and not behind the menu when it is opened again)
   const menuOpen = !ui.goalPanel.classList.contains("hidden") || previewOpen();
   if (!menuOpen) renderer.render(scene, camera);
+  restFrames = atRest() ? restFrames + 1 : 0;
   syncMenu(menuOpen);
 
   // card thumbnails: drawn into the canvas behind each transparent card
