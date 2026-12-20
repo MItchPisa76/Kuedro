@@ -1,11 +1,11 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=2c42dd340d";
-import { LEVEL } from "./level-data.js?v=2c42dd340d";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=2c42dd340d";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=2c42dd340d";
-import { dbQuery, firstNumber } from "./db.js?v=2c42dd340d";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js?v=2c42dd340d";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals } from "./material.js?v=2c42dd340d";
+import * as THREE from "../vendor/three.module.min.js?v=c1e6bdf87c";
+import { LEVEL } from "./level-data.js?v=c1e6bdf87c";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=c1e6bdf87c";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=c1e6bdf87c";
+import { dbQuery, firstNumber } from "./db.js?v=c1e6bdf87c";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js?v=c1e6bdf87c";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=c1e6bdf87c";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -98,7 +98,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=2c42dd340d");
+    const data = await get(q.get("goals") || "data/goals.json?v=c1e6bdf87c");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -325,8 +325,36 @@ function applyBevel() {
   for (const m of pieceMats) { m.userData.bevel.value = pieceBevel(); m.userData.round.value = settings.bevelRound ? 1 : 0; }
 }
 
-// Kuedro logo engraved in gold on the square piece (like the real set): material.js, shared with the viewers
+// Kuedro logo engraved in gold on the square piece (like the real set)
+const logoTex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
+logoTex.colorSpace = THREE.NoColorSpace;
+logoTex.anisotropy = 8;
+const logoMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0.86, 0.64, 0.3), map: logoTex, transparent: true, depthWrite: false,
+  metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.86, 0.64, 0.3), emissiveIntensity: 0.12,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+});
 const LOGO_PIECE = "O";
+
+/** Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes. */
+function logoDecals(cells, pivot) {
+  const lo = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])));
+  const ext = hi.map((h, i) => h - lo[i] + 1);
+  const thin = ext.indexOf(1);
+  if (thin < 0 || ext.filter((e) => e === 2).length !== 2) return [];
+  const ctr = [0, 1, 2].map((i) => ((lo[i] + hi[i]) / 2 - pivot[i]) * S);
+  const size = 2 * S * 0.8;
+  return [1, -1].map((sgn) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), logoMat);
+    const n = new THREE.Vector3().setComponent(thin, sgn);
+    m.position.set(...ctr).addScaledVector(n, S / 2 - LOOK.gap * S + 0.004);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    // keep the writing upright when the face is the top or the bottom
+    if (thin === 1) m.rotateZ(sgn > 0 ? Math.PI : 0); // as the default camera sees it
+    return m;
+  });
+}
 
 /** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
 const pieceColor = (p) => mono || (p.isJolly ? p.forms[p.formIndex].color : p.color);
@@ -353,8 +381,11 @@ class PieceView {
     this.thumb = new THREE.Group();
     this.thumbMesh = new THREE.Mesh(undefined, this.material);
     this.thumb.add(this.thumbMesh);
-    this.logos = [];
     this.rebuild();
+    if (piece.name === LOGO_PIECE && !piece.isJolly) {
+      for (const d of logoDecals(piece.cells, piece.pivot)) this.mesh.add(d);
+      for (const d of logoDecals(piece.cells, piece.pivot)) this.thumbMesh.add(d);
+    }
     this.targetPos = new THREE.Vector3();
     this.targetQuat = new THREE.Quaternion();
     this.snapNext = true;
@@ -377,12 +408,6 @@ class PieceView {
     this.mesh.geometry = g;
     this.thumbMesh.geometry = g;
     this.edges.geometry = pieceEdges(p.cells, p.pivot, S, this.gap);
-    // the logo on the faces as they are now (the groove moves them in)
-    for (const d of this.logos) d.removeFromParent();
-    this.logos = [];
-    if (p.name === LOGO_PIECE && !p.isJolly)
-      for (const parent of [this.mesh, this.thumbMesh])
-        for (const d of logoDecals(p.cells, p.pivot, S, this.gap)) { parent.add(d); this.logos.push(d); }
     // centre the thumbnail on the piece's bounding box
     g.computeBoundingBox();
     const ctr = g.boundingBox.getCenter(new THREE.Vector3());
@@ -1711,7 +1736,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=2c42dd340d", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1799,7 +1824,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=2c42dd340d", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -2108,7 +2133,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=2c42dd340d", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -2141,7 +2166,7 @@ function checkPutDown(p) {
   };
   try {
     deadWorker?.terminate();
-    deadWorker = new Worker(new URL("./count-worker.js?v=2c42dd340d", import.meta.url), { type: "module" });
+    deadWorker = new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
     deadWorker.onerror = () => { deadWorker = null; };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
@@ -2237,7 +2262,6 @@ $("hint").addEventListener("click", () => nextHint());
 // for the browser test: put the shown piece where the hint says
 window.kuedroTest = {
   piece: (name) => { const p = game.pieces.find((q) => q.name === name); return { pos: p.pos.slice(), rot: p.rot, onBoard: p.onBoard, state: p.state }; },
-  onBoard: () => game.pieces.filter((p) => p.onBoard).map((p) => p.name + ":" + p.pos + ":" + p.rot).join("|"),
   /** Where a piece's middle is on the screen (pixels). */
   screen: (name) => screenOf(game.pieces.find((q) => q.name === name)),
   /** The grid axes the view gives: right, up and away. */
@@ -2949,48 +2973,9 @@ refresh();
 // opened without a figure in the address: start from the figure picker
 showSettings();
 // opened without a figure, or a figure just chosen in the menu: the menu, for the photos and «Gioca»
-// ------------------------------------------------------------------ pieces kept for the session
-// The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
-// another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
-const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
-let restoring = false;
-function saveSession() {
-  if (restoring) return;
-  const data = {
-    pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
-    locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
-    challenge: challenge.on ? { sol: game.goal.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm } : null,
-  };
-  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch { /* not kept */ }
-}
-/** Puts back the pieces of this figure from earlier in the session; true if there were any. */
-function restoreSession() {
-  let data = null;
-  try { data = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch { /* none */ }
-  const list = (data?.pieces || []).map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form })).filter((s) => s.piece);
-  if (!list.length) return false;
-  restoring = true;
-  const c = data.challenge;
-  if (c && c.sol) {
-    game.goal = { ...goal, solution: c.sol };
-    challenge.on = true;
-    Object.assign(challenge, { where: c.where, last: c.last, jollyForm: c.jollyForm });
-    if (game.jolly) game.jolly.allowed = challenge.jollyOnly && c.jollyForm != null ? new Set([c.jollyForm]) : null;
-  }
-  placeLayout(list);
-  for (const i of data.locked || []) if (game.pieces[i]) lockedPieces.add(game.pieces[i]);
-  restoring = false;
-  countKey = "";
-  challengeUi();
-  refresh();
-  return true;
-}
-const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
-game.onChange(saveSession);
-
 let menuAgain = false;
 try { menuAgain = sessionStorage.getItem("kuedro.menu") === "1"; sessionStorage.removeItem("kuedro.menu"); } catch {}
 // a figure just chosen: the dialog with the solution to play; opened with no figure: the figure picker
 if (goals.length > 1 && menuAgain && goal) setPreview(true);
-else if (goals.length > 1 && !restored && !new URLSearchParams(location.search).has("goal")) setGoalPanel(true);
+else if (goals.length > 1 && !new URLSearchParams(location.search).has("goal")) setGoalPanel(true);
 requestAnimationFrame(frame);
