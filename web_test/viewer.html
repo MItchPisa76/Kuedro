@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — soluzioni in 3D</title>
+  <link rel="icon" href="textures/kuedro_logo.png">
+  <style>
+    :root { --ink: #3a3226; --paper: #ece0c8; --card: rgba(255, 250, 240, 0.92); --accent: #c8202f; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink);
+      font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #view:active { cursor: grabbing; }
+    .panel { position: fixed; background: var(--card); border-radius: 12px; box-shadow: 0 2px 12px rgba(58, 50, 38, 0.18); padding: 10px 12px; }
+    #controls { top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 760px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    #controls h1 { font-size: 13px; letter-spacing: 0.14em; margin: 0 6px 0 0; font-weight: 800; }
+    label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+    select, input[type=number], button { font: inherit; color: inherit; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 6px 9px; }
+    input[type=number] { width: 7.5em; }
+    button { cursor: pointer; }
+    button:hover { background: #fff3dc; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    #status { flex-basis: 100%; font-size: 13px; min-height: 1.3em; }
+    #status.err { color: #a11; }
+    #side { bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; right: 10px; max-width: 760px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    #pieces { display: flex; flex-wrap: wrap; gap: 5px; flex: 1 1 100%; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+    .chip i { width: 16px; height: 16px; border-radius: 4px; display: inline-block; border: 1px solid rgba(0, 0, 0, 0.25); }
+    .chip.off { opacity: 0.35; }
+    input[type=range] { width: 130px; }
+  </style>
+</head>
+<body>
+  <canvas id="view" aria-label="Soluzione in 3D"></canvas>
+
+  <div id="controls" class="panel">
+    <h1>KUEDRO</h1>
+    <label>Forma <select id="goal"></select></label>
+    <label>ID <input id="solId" type="number" min="0" step="1" value="0"></label>
+    <button id="show" class="primary">Mostra</button>
+    <button id="prev" title="ID precedente">◀</button>
+    <button id="next" title="ID seguente">▶</button>
+    <button id="random" title="Un ID a caso">A caso</button>
+    <div id="status" role="status"></div>
+  </div>
+
+  <div id="side" class="panel">
+    <div id="pieces" aria-label="Pezzi: tocca per nascondere o mostrare"></div>
+    <label>Esplodi <input id="explode" type="range" min="0" max="100" value="0"></label>
+    <button id="spin" title="Gira da sola">Gira</button>
+    <button id="colors" title="Pezzi colorati o tutti rossi come il gioco vero">Colori</button>
+    <button id="reset" title="Vista iniziale">⌂ Vista</button>
+  </div>
+
+  <script type="module" src="js/viewer.js?v=1ad2127f24"></script>
+</body>
+</html>
