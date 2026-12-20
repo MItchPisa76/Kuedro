@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=1ad2127f24">
+  <link rel="stylesheet" href="css/style.css?v=78b1581fbb">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -28,7 +28,7 @@
       <button id="viewReset" class="btn btn--round" aria-label="Vista iniziale">⌂</button>
     </div>
 
-    <div id="solCount" class="chip solcount" title="Soluzioni ancora possibili con i pezzi messi giusti"></div>
+    <div id="solCount" class="chip solcount" title="Soluzioni del database (o calcolate sul dispositivo, nelle impostazioni) con i pezzi messi giusti"></div>
     <div id="toast" class="toast hidden"></div>
 
     <div id="solved" class="solved hidden">
@@ -59,18 +59,42 @@
       </div>
       <div id="goalImported" class="goal__imported hidden"></div>
       <div class="goal__challenge">
-        <div class="row">
-          <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
-        </div>
         <div class="row goal__steps">
-          <span class="goal__step">Pezzi mancanti</span>
-          <button id="chLess" class="btn btn--small" aria-label="Meno pezzi mancanti">−</button>
-          <b id="chCount" class="goal__count">4</b>
-          <button id="chMore" class="btn btn--small" aria-label="Più pezzi mancanti">+</button>
-          <button id="chJolly" class="btn btn--small" title="Il jolly può prendere solo la forma che ha nella soluzione">Jolly: solo la forma della soluzione</button>
+          <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
           <div class="grow"></div>
-          <button id="chStart" class="btn btn--small btn--accent" title="Una soluzione del database a caso, con i pezzi già messi tranne quelli mancanti">🧩 Sfida</button>
+          <button id="chStart" class="btn btn--small btn--accent" title="Scegli la soluzione del database da giocare e quanti pezzi trovare già messi">🧩 Sfida</button>
         </div>
+      </div>
+    </section>
+
+    <section id="previewPanel" class="panel goal preview hidden" aria-label="Anteprima della soluzione">
+      <div class="row">
+        <div class="title">Soluzione da giocare · <span id="pvGoal"></span></div>
+        <div class="grow"></div>
+        <button id="pvClose" class="btn btn--round" aria-label="Chiudi" title="Chiudi e gioca libero">✕</button>
+      </div>
+      <div id="pvView" class="preview__view" title="Trascina per girare la figura"></div>
+      <div id="pvInfo" class="goal__imported preview__info"></div>
+      <div class="row goal__steps">
+        <span class="goal__step">Soluzione n.</span>
+        <button id="pvPrev" class="btn btn--small" aria-label="Soluzione precedente">◀</button>
+        <input id="pvIndex" class="preview__index" type="number" min="1" step="1" inputmode="numeric" aria-label="Numero della soluzione">
+        <button id="pvNext" class="btn btn--small" aria-label="Soluzione seguente">▶</button>
+        <span class="goal__step" id="pvTotal"></span>
+        <button id="pvRandom" class="btn btn--small" title="Una soluzione a caso">🎲</button>
+      </div>
+      <div class="row goal__steps">
+        <span class="goal__step">Pezzi già messi</span>
+        <button id="pvLess" class="btn btn--small" aria-label="Meno pezzi già messi">−</button>
+        <b id="pvCount" class="goal__count">9</b>
+        <button id="pvMore" class="btn btn--small" aria-label="Più pezzi già messi">+</button>
+        <button id="pvShuffle" class="btn btn--small" title="Lo stesso numero di pezzi, ma altri">🔀 Altri pezzi</button>
+        <button id="pvJolly" class="btn btn--small" title="Il jolly può prendere solo la forma che ha nella soluzione">Jolly: solo la forma della soluzione</button>
+      </div>
+      <div class="row goal__steps">
+        <button id="pvBack" class="btn btn--small" title="Torna alle figure, per esempio per importare i pezzi da una foto">← Figure e foto</button>
+        <div class="grow"></div>
+        <button id="pvPlay" class="btn btn--small btn--accent" title="Questa soluzione sul tavolo, tranne i pezzi da trovare">▶ Gioca questa soluzione</button>
       </div>
     </section>
 
@@ -149,6 +173,7 @@
             <button class="btn btn--small" data-level="3" title="Mette il pezzo al suo posto">Metti</button>
           </span></div>
         <div class="setrow"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
       </div>
     </section>
@@ -215,6 +240,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=1ad2127f24"></script>
+  <script type="module" src="js/app.js?v=78b1581fbb"></script>
 </body>
 </html>

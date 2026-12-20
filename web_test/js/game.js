@@ -760,3 +760,39 @@ export function challengeFrom(game, solution, missing, rng = Math.random) {
   const out = new Set(order.slice(0, n));
   return { placed: steps.filter((_, i) => !out.has(i)), missing: steps.filter((_, i) => out.has(i)).map((s) => s.piece), jollyForm };
 }
+
+/**
+ * The database's hash of a piece on these cells of the figure (Unity Mino.getHash): the ids of the
+ * cells, 2 digits each, from the lowest; a piece of 4 cubes ends with "00". null if a cell is not
+ * in the figure.
+ */
+export function cellsHash(game, cells) {
+  const goal = game.goal;
+  if (!goal || !goal.ids) return null;
+  const idOf = new Map(game.targetCells.map((c, i) => [key(c), goal.ids[i]]));
+  const ids = cells.map((c) => idOf.get(key(c)));
+  if (ids.some((id) => id === undefined)) return null;
+  const s = ids.sort((a, b) => a - b).map((id) => String(id).padStart(2, "0")).join("");
+  return cells.length === 4 ? s + "00" : s;
+}
+/** The database column of a piece: hash_<name>, hash_J for the jolly. */
+export const hashColumn = (p) => "hash_" + (p.isJolly ? "J" : p.name);
+/**
+ * The pieces placed right as conditions on the database's solutions ([column, hash] pairs): the
+ * solutions that hold every one of them where it lies now (Unity RequestTargetSolutionPreviewGhost).
+ */
+export function placedHashes(game) {
+  const out = [];
+  for (const p of game.pieces) {
+    if (!p.onBoard || p.state !== "ok") continue;
+    const h = cellsHash(game, p.worldCells());
+    if (h) out.push([hashColumn(p), h]);
+  }
+  return out;
+}
+/** The SQL that counts the database's solutions of the figure holding these [column, hash] pairs. */
+export function countSql(goalName, hashes = []) {
+  const name = String(goalName).replace(/'/g, "''");
+  const cond = hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
+  return `SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'${cond}`;
+}

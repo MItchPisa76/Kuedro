@@ -306,3 +306,15 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .photo__status[data-verdict="yes"] { color: #8fe3a8; font-weight: 700; }
 .photo__status[data-verdict="no"], .photo__status[data-verdict="cells"] { color: #ffaa9a; font-weight: 700; }
 .photo .btn:disabled { opacity: .5; }
+
+/* ---------- the solution to play, before the game (after a figure is chosen) ---------- */
+.preview__view {
+  height: min(38vh, 300px); margin-top: 6px; border-radius: 14px; touch-action: none; cursor: grab;
+  background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35);
+}
+.preview__info { min-height: 1.2em; }
+.preview__index {
+  width: 4.6em; height: 32px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .5);
+  background: rgba(0, 0, 0, .35); color: #fff; font: inherit; font-weight: 700; text-align: center;
+}
+.previewing .solcount { visibility: hidden; }
