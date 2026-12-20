@@ -1,10 +1,11 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=efe9787431";
-import { LEVEL } from "./level-data.js?v=efe9787431";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=efe9787431";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=efe9787431";
-import { dbQuery, firstNumber } from "./db.js?v=efe9787431";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=efe9787431";
+import * as THREE from "../vendor/three.module.min.js?v=c1e6bdf87c";
+import { LEVEL } from "./level-data.js?v=c1e6bdf87c";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=c1e6bdf87c";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=c1e6bdf87c";
+import { dbQuery, firstNumber } from "./db.js?v=c1e6bdf87c";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js?v=c1e6bdf87c";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=c1e6bdf87c";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +98,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=efe9787431");
+    const data = await get(q.get("goals") || "data/goals.json?v=c1e6bdf87c");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -118,16 +119,32 @@ const GOAL_NAMES = {
 const goalLabel = (g) => (g ? GOAL_NAMES[g.name] || g.name : "Cubo");
 const DEFAULT_GOAL = "Cube4x4x4";
 
-// localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept
+// The admin version (?admin=1) makes profiles of base settings; ?profile=name (or ~inline) plays with one:
+// its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
+const ADMIN = ["1", "yes", "true"].includes(new URLSearchParams(location.search).get("admin"));
+const profile = await findProfile(new URLSearchParams(location.search).get("profile"));
+const reduced = !!profile && !ADMIN;
+
+// localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept.
+// With a profile the player's own choices are kept apart («kuedro.settings@scuola»), so they never mix.
+const OWN_KEYS = ["kuedro.settings", "kuedro.color.", "kuedro.controls"];
+const nsKey = (k) => (reduced && OWN_KEYS.some((o) => k.startsWith(o)) ? k + "@" + profile.name : k);
 const store = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } },
+  get: (k) => { try { return localStorage.getItem(nsKey(k)); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(nsKey(k), v); } catch { /* not kept */ } },
 };
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false, bg: "" };
-const settings = { ...SETTINGS };
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+  zoomBtns: "auto", clearBtn: true, progress: true, emptyCells: "ghost", bg: "" };
+// the choices of the settings made of a few words
+const CHOICES = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"] };
+// the base: the defaults, then the profile's (only known keys of the right type)
+const BASE_SETTINGS = { ...SETTINGS };
+for (const [k, v] of Object.entries(profile?.settings || {}))
+  if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (!CHOICES[k] || CHOICES[k].includes(v))) BASE_SETTINGS[k] = v;
+const settings = { ...BASE_SETTINGS };
 try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
 for (const [k, d] of Object.entries(SETTINGS)) {
   const q = new URLSearchParams(location.search).get(k);
@@ -153,9 +170,10 @@ for (const k of ["sens", "viewSpeed"]) settings[k] = Math.min(2, Math.max(0.5, N
   }
 }
 settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
+for (const [k, list] of Object.entries(CHOICES)) if (!list.includes(settings[k])) settings[k] = BASE_SETTINGS[k];
 const saveSettings = () => {
   const out = {};
-  for (const k of Object.keys(SETTINGS)) if (settings[k] !== SETTINGS[k]) out[k] = settings[k];
+  for (const k of Object.keys(SETTINGS)) if (settings[k] !== BASE_SETTINGS[k]) out[k] = settings[k];
   store.set("kuedro.settings", JSON.stringify(out));
 };
 
@@ -166,7 +184,7 @@ if (goal) store.set("kuedro.goal", goal.name);
 
 // One colour for every piece (like the real set), or each piece its own colour ("multi").
 // ?color=rrggbb or ?color=multi; the last choice from the picker is kept.
-const colorChoice = new URLSearchParams(location.search).get("color") || store.get("kuedro.color." + LOOK_NAME);
+const colorChoice = new URLSearchParams(location.search).get("color") || store.get("kuedro.color." + LOOK_NAME) || profile?.color;
 let mono = colorChoice === "multi" ? null : parseColor(colorChoice) || (LOOK.multicolor ? null : LOOK.color);
 const game = new Game(level, goal);
 const S = LOOK.cell;
@@ -260,7 +278,9 @@ function buildBoard() {
   }
   const grid = new THREE.BufferGeometry();
   grid.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
-  g.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.55 })));
+  const floorGrid = new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.55 }));
+  floorGrid.name = "floorGrid";
+  g.add(floorGrid);
   // the target figure: a faint ghost with its outline (Unity: SolutionPrimalCube wires)
   const ghostGeo = pieceGeometry(game.targetCells, [0, 0, 0], 0);
   const ghost = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.07, depthWrite: false }));
@@ -268,6 +288,7 @@ function buildBoard() {
   const outline = new THREE.LineSegments(pieceEdges(game.targetCells, [0, 0, 0], S, 0),
     new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: LOOK.outline }));
   outline.position.copy(ghost.position);
+  ghost.name = "targetGhost";
   g.add(ghost, outline);
   // floor that only shows shadows
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(boardRadius * 12, boardRadius * 12), new THREE.ShadowMaterial({ opacity: LOOK.shadow }));
@@ -896,7 +917,7 @@ challengeUi();
 // ?controls=gesti|bottoni; the last choice is kept; the default is gesti (on a phone too).
 const CONTROLS = ["bottoni", "gesti"];
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
-let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls")].find((m) => CONTROLS.includes(m)) || "gesti";
+let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m)) || "gesti";
 const gestures = () => controlsMode === "gesti";
 function applyControls() {
   document.body.classList.toggle("gestures", gestures());
@@ -966,7 +987,7 @@ function applyHints() {
 }
 function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
-  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"]]) {
+  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setClearBtn", "clearBtn"], ["setProgress", "progress"]]) {
     $(id).textContent = settings[k] ? "Sì" : "No";
     $(id).classList.toggle("btn--on", settings[k]);
   }
@@ -976,13 +997,16 @@ function showSettings() {
   }
   for (const [id, k] of GAP_SLIDERS) { $(id).value = settings[k]; $(id + "Out").textContent = settings[k] + "%"; }
   for (const [id, k] of BEVEL_SLIDERS) { $(id).value = settings[k]; $(id + "Out").textContent = settings[k] + "%"; }
+  for (const [id, k] of CHOICE_SEGS) for (const b of $(id).children) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
   applyBevel();
+  applyScreen();
   applyBackground();
   applyHints();
 }
+const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
-const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setBevelRound: "bevelRound" };
+const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setBevelRound: "bevelRound", setClearBtn: "clearBtn", setProgress: "progress" };
 for (const [id, k] of Object.entries(toggles))
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -1006,16 +1030,119 @@ for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]])
 for (const ev of ["input", "change"]) $("bgPick").addEventListener(ev, () => { settings.bg = $("bgPick").value; saveSettings(); applyBackground(); });
 for (const b of $("bgSwatches").children) b.addEventListener("click", () => { settings.bg = b.dataset.bg; saveSettings(); applyBackground(); });
 $("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
+for (const [id, k] of CHOICE_SEGS)
+  for (const b of $(id).children) b.addEventListener("click", () => { settings[k] = b.dataset.v; saveSettings(); showSettings(); });
 for (const b of $("setHints").children)
   b.addEventListener("click", () => { settings.hints = Number(b.dataset.level); saveSettings(); showSettings(); });
 $("setReset").addEventListener("click", () => {
-  Object.assign(settings, SETTINGS);
+  Object.assign(settings, BASE_SETTINGS);
   saveSettings();
   applyShadows();
   countSolutions();
   showSettings();
   toast("Impostazioni ripristinate.");
 });
+// ---- profiles: the reduced panel (?profile=) and the admin version (?admin=1), see js/profiles.js
+const setRows = [...document.querySelectorAll("#settingsPanel .setrow[data-set]")];
+/** Hides the section titles with no row left under them. */
+function tidySections() {
+  for (const h of document.querySelectorAll("#settingsPanel .settings__body > h3")) {
+    let n = h.nextElementSibling, any = false;
+    for (; n && n.tagName !== "H3"; n = n.nextElementSibling) if (n.matches(".setrow[data-set]") && !n.classList.contains("hidden")) any = true;
+    h.classList.toggle("hidden", !any);
+  }
+}
+if (reduced) {
+  const keep = new Set([...profile.panel, "reset"]);
+  for (const r of setRows) r.classList.toggle("hidden", !keep.has(r.dataset.set));
+  tidySections();
+  $("profileBar").textContent = `Profilo «${profile.name}»`;
+  $("profileBar").classList.remove("hidden");
+}
+/** The profile the admin is making: the settings changed from the defaults, the colour, the controls, the rows ticked. */
+function currentProfile(name) {
+  const out = {};
+  for (const k of Object.keys(SETTINGS)) if (settings[k] !== SETTINGS[k]) out[k] = settings[k];
+  return {
+    name, settings: out, color: mono ? colorHex(mono) : "multi", controls: controlsMode,
+    panel: setRows.filter((r) => r.querySelector(".admin__pick")?.checked).map((r) => r.dataset.set).filter((k, i, a) => a.indexOf(k) === i),
+  };
+}
+if (ADMIN) {
+  $("adminBox").classList.remove("hidden");
+  document.body.classList.add("admin");
+  const ticked = new Set(profile?.panel || DEFAULT_PANEL);
+  const seen = new Set();
+  for (const r of setRows) {
+    const k = r.dataset.set;
+    if (k === "reset" || seen.has(k)) continue; // one tick per setting (the background has two rows)
+    seen.add(k);
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.className = "admin__pick"; box.checked = ticked.has(k);
+    box.title = "I giocatori con il profilo possono cambiarla"; box.setAttribute("aria-label", "Visibile nel profilo: " + k);
+    r.prepend(box);
+  }
+  let shared = {};
+  const status = (t) => { $("adStatus").textContent = t; };
+  const all = () => ({ ...shared, ...localProfiles() });
+  function fillList(pick) {
+    const sel = $("adProfiles");
+    sel.textContent = "";
+    for (const [n, p] of Object.entries(all())) {
+      const o = document.createElement("option");
+      o.value = n; o.textContent = n + (localProfiles()[n] ? "" : " (condiviso)");
+      sel.append(o);
+    }
+    if (pick) sel.value = pick;
+  }
+  sharedProfiles().then((j) => { shared = j; fillList(profile?.name); });
+  if (profile) $("adName").value = profile.name;
+  $("adLoad").addEventListener("click", () => {
+    const p = all()[$("adProfiles").value];
+    if (!p) return;
+    Object.assign(settings, SETTINGS);
+    for (const [k, v] of Object.entries(p.settings || {})) if (k in SETTINGS && typeof v === typeof SETTINGS[k]) settings[k] = v;
+    saveSettings();
+    if (p.color) { mono = p.color === "multi" ? null : parseColor(p.color); applyColors(); }
+    if (CONTROLS.includes(p.controls)) { controlsMode = p.controls; applyControls(); }
+    const t = new Set(p.panel || DEFAULT_PANEL);
+    for (const b of document.querySelectorAll(".admin__pick")) b.checked = t.has(b.closest(".setrow").dataset.set);
+    $("adName").value = $("adProfiles").value;
+    applyShadows(); for (const v of views) v.rebuild(); showSettings();
+    status(`Caricato «${$("adProfiles").value}».`);
+  });
+  $("adSave").addEventListener("click", () => {
+    const name = $("adName").value.trim().replace(/[^\w\- àèéìòù]/gi, "").slice(0, 40);
+    if (!name) { status("Scrivi un nome per il profilo."); return; }
+    status(saveLocalProfile(currentProfile(name)) ? `Salvato «${name}» in questo browser.` : "Questo browser non salva niente (navigazione privata?).");
+    fillList(name);
+  });
+  $("adDelete").addEventListener("click", () => {
+    const n = $("adProfiles").value;
+    if (!localProfiles()[n]) { status("Si eliminano solo i profili di questo browser: quelli condivisi stanno in data/profiles.json."); return; }
+    deleteLocalProfile(n); fillList(); status(`Eliminato «${n}».`);
+  });
+  $("adLink").addEventListener("click", () => {
+    const name = $("adName").value.trim() || "profilo";
+    const p = currentProfile(name);
+    // the shared file's name when it holds this very profile, otherwise the profile itself in the link
+    const same = shared[name] && JSON.stringify(shared[name]) === JSON.stringify(p);
+    const url = new URL(location.pathname, location.href);
+    url.search = "?profile=" + (same ? encodeURIComponent(name) : encodeProfile(p)); // base64url: nothing to escape
+    // the link shows at once; the copy may be refused or wait for a permission
+    status(url.href);
+    $("adStatus").dataset.link = url.href;
+    navigator.clipboard?.writeText(url.href).then(() => status("Link copiato: " + url.href), () => {});
+  });
+  $("adExport").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(all(), null, 2) + "\n"], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "profiles.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    status("Scaricato profiles.json: mettilo in web/data/ perché valga per tutti.");
+  });
+}
+
 // ---- photos of a real board: the cells that hold a piece, then whether a whole solution keeps them
 // One photo from above per layer of the figure (a flat figure has one); a layer without a photo is a
 // plain grid whose cells are marked by hand. The answer comes from one search over the whole figure:
@@ -1609,7 +1736,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=efe9787431", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1697,7 +1824,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=efe9787431", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1816,6 +1943,62 @@ function showHoles() {
   ui.holes.dataset.cells = k;
 }
 game.onChange(showHoles);
+
+// ------------------------------------------------------------------ screen options (Settings «Schermo»)
+// Zoom buttons: shown, hidden, or «Intelligente» (hidden once the wheel or two fingers have zoomed,
+// remembered); «Svuota» and the «0 / 13» chip can go; the empty cells of the figure are drawn as only
+// the outline, as before (outline, see-through figure, floor grid) or as every cube still missing.
+let zoomUsed = store.get("kuedro.zoomUsed") === "1";
+/** The wheel or a pinch zoomed: with «Intelligente» the buttons are not needed any more. */
+function zoomGestureUsed() {
+  if (zoomUsed) return;
+  zoomUsed = true;
+  store.set("kuedro.zoomUsed", "1");
+  applyScreen();
+}
+const emptyCubes = new THREE.LineSegments(undefined, new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.45 }));
+emptyCubes.position.copy(cellToWorld([0, 0, 0]));
+emptyCubes.visible = false;
+scene.add(emptyCubes);
+let emptyKey = null;
+/** The edges of every empty cell of the figure, a little inside it (only with «Tutti i cubi»). */
+function showEmptyCubes() {
+  const on = settings.emptyCells === "cubes";
+  emptyCubes.visible = on;
+  if (!on) { emptyKey = null; return; }
+  const filled = new Set();
+  for (const p of game.pieces) if (p.onBoard) for (const c of p.worldCells()) filled.add(String(c));
+  const cells = game.targetCells.filter((c) => !filled.has(String(c)));
+  const k = cells.map(String).join("|");
+  if (k === emptyKey) return;
+  emptyKey = k;
+  const h = S * 0.46, pos = [];
+  for (const c of cells) {
+    const o = [c[0] * S, c[1] * S, c[2] * S];
+    // the 12 edges: along each axis, at the 4 corners of the other two
+    for (let ax = 0; ax < 3; ax++)
+      for (const a of [-h, h]) for (const b of [-h, h]) {
+        const p0 = [0, 0, 0], p1 = [0, 0, 0];
+        p0[ax] = -h; p1[ax] = h;
+        p0[(ax + 1) % 3] = p1[(ax + 1) % 3] = a;
+        p0[(ax + 2) % 3] = p1[(ax + 2) % 3] = b;
+        pos.push(o[0] + p0[0], o[1] + p0[1], o[2] + p0[2], o[0] + p1[0], o[1] + p1[1], o[2] + p1[2]);
+      }
+  }
+  emptyCubes.geometry?.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  emptyCubes.geometry = g;
+}
+game.onChange(showEmptyCubes);
+function applyScreen() {
+  const hideZoom = settings.zoomBtns === "hide" || (settings.zoomBtns === "auto" && zoomUsed);
+  document.body.classList.toggle("nozoom", hideZoom);
+  document.body.classList.toggle("noclear", !settings.clearBtn);
+  document.body.classList.toggle("noprogress", !settings.progress);
+  for (const n of ["targetGhost", "floorGrid"]) { const o = scene.getObjectByName(n); if (o) o.visible = settings.emptyCells !== "outline"; }
+  showEmptyCubes();
+}
 
 // ------------------------------------------------------------------ moves (screen relative)
 const tmpV = new THREE.Vector3();
@@ -1950,7 +2133,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=efe9787431", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1983,7 +2166,7 @@ function checkPutDown(p) {
   };
   try {
     deadWorker?.terminate();
-    deadWorker = new Worker(new URL("./count-worker.js?v=efe9787431", import.meta.url), { type: "module" });
+    deadWorker = new Worker(new URL("./count-worker.js?v=c1e6bdf87c", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
     deadWorker.onerror = () => { deadWorker = null; };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
@@ -2124,6 +2307,10 @@ window.kuedroTest = {
   dead: () => (deadPiece ? deadPiece.name : null),
   gapOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).gap / S,
   bevelOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).material.userData.bevel.value,
+  /** What the board shows of the figure: the see-through figure, the floor grid, the empty cubes drawn. */
+  board: () => ({ ghost: scene.getObjectByName("targetGhost").visible, grid: scene.getObjectByName("floorGrid").visible,
+    cubes: emptyCubes.visible && emptyCubes.geometry ? emptyCubes.geometry.attributes.position.count / 24 : 0 }),
+  profile: () => (profile ? { name: profile.name, panel: profile.panel, reduced, admin: ADMIN } : { reduced, admin: ADMIN }),
   roundOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).material.userData.round.value,
   /** The camera's state, to tell what went wrong when a test fails. */
   cam: () => ({ shift: orbit.shift, shiftX: orbit.shiftX, dist: orbit.dist, phi: orbit.phi, theta: orbit.theta, zoom: orbit.zoom, fa: freeArea(), w: window.innerWidth, h: window.innerHeight }),
@@ -2247,6 +2434,8 @@ canvas.addEventListener("pointermove", (e) => {
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     if (gesture.d > 0 && d > 0) orbit.zoom *= gesture.d / d;
     gesture.d = d;
+    gesture.d0 ??= d;
+    if (Math.abs(d - gesture.d0) > 40) zoomGestureUsed(); // a real pinch, not two fingers twisting
     // "Gesti": two fingers twisting turn the selected piece around the view axis
     if (gestures() && selected && selected.onBoard) turnBy(gesture, Math.atan2(b.y - a.y, b.x - a.x));
     return;
@@ -2267,7 +2456,7 @@ const endPointer = (e) => {
 };
 canvas.addEventListener("pointerup", endPointer);
 canvas.addEventListener("pointercancel", endPointer);
-canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (menuOpen()) return; orbit.zoom *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (menuOpen()) return; orbit.zoom *= Math.exp(e.deltaY * 0.0012); zoomGestureUsed(); }, { passive: false });
 
 function hitPiece(x, y) {
   const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
@@ -2700,7 +2889,9 @@ function atRest() {
 }
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // never below 0: the first frame's time can be earlier than the page's own clock read when it started
+  // (rAF gives the frame's start), and a negative step would throw the camera far off (k < 0 in updateCamera)
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   updateCamera(dt);
 
