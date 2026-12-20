@@ -1,8 +1,6 @@
 // Level exported from the Unity scene TestNewE (GameObject "Importati").
 // cells: cube coordinates of each piece, Unity z flipped for the right-handed three.js space.
 // color: the baked Unity colour (gamma space). id 13 = jolly forms.
-// Every form of the jolly has the same colour (it is one piece): the yellow of the Unity form L3D1.
-export const JOLLY_COLOR = [0.9028, 0.8841, 0.2878];
 export const LEVEL = {
   name: "TestNewE",
   dims: [4, 4, 4],
@@ -21,21 +19,21 @@ export const LEVEL = {
     { name: "O", pretty: "O", id: 12, color: [0.0, 0.2, 0.2], cells: [[0, 0, 0], [0, 0, -1], [1, 0, 0], [1, 0, -1]] },
   ],
   jollyForms: [
-    { name: "L3D1", color: JOLLY_COLOR, cells: [[0, -1, 1], [1, -1, 1], [0, 0, 1], [0, 0, 0], [0, 0, -1]] },
-    { name: "L3D3", color: JOLLY_COLOR, cells: [[1, -1, 1], [0, 0, 1], [0, 0, 0], [0, 0, -1], [1, 0, 1]] },
-    { name: "MI", color: JOLLY_COLOR, cells: [[-2, 0, 0], [-1, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0]] },
-    { name: "ML", color: JOLLY_COLOR, cells: [[-2, 0, 0], [-1, 0, 0], [0, 0, 0], [1, 0, 0], [1, 0, -1]] },
-    { name: "MN", color: JOLLY_COLOR, cells: [[-2, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, 0], [1, 0, 1]] },
-    { name: "MP", color: JOLLY_COLOR, cells: [[-1, 0, 0], [-1, 0, -1], [0, 0, 0], [0, 0, -1], [1, 0, 0]] },
-    { name: "MU", color: JOLLY_COLOR, cells: [[-1, 0, 1], [-1, 0, -1], [0, 0, 1], [0, 0, 0], [0, 0, -1]] },
-    { name: "MV", color: JOLLY_COLOR, cells: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [1, 0, -1], [1, 0, -2]] },
-    { name: "MW", color: JOLLY_COLOR, cells: [[-1, 0, 0], [-1, 0, -1], [0, 0, 1], [0, 0, 0], [1, 0, 1]] },
-    { name: "MZ", color: JOLLY_COLOR, cells: [[-1, 0, 0], [-1, 0, -1], [0, 0, 0], [1, 0, 1], [1, 0, 0]] },
-    { name: "P3D1", color: JOLLY_COLOR, cells: [[-1, 0, 0], [0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 1, -1]] },
-    { name: "U3D2", color: JOLLY_COLOR, cells: [[-1, 0, -1], [0, 0, 1], [0, 0, 0], [0, 0, -1], [0, 1, 1]] },
-    { name: "U3D3", color: JOLLY_COLOR, cells: [[-1, 0, 1], [0, 0, 1], [0, 0, 0], [0, 0, -1], [0, 1, -1]] },
-    { name: "V3D1", color: JOLLY_COLOR, cells: [[-1, -1, 0], [0, -1, -1], [-1, 0, 0], [0, 0, 0], [0, 0, -1]] },
-    { name: "V3D2", color: JOLLY_COLOR, cells: [[-1, -1, 0], [-1, 0, 0], [0, 0, 0], [0, 0, -1], [0, 1, -1]] },
-    { name: "W3D1", color: JOLLY_COLOR, cells: [[0, 0, 1], [0, 0, 0], [1, 0, 1], [0, 1, 0], [0, 1, -1]] },
+    { name: "L3D1", color: [0.9028, 0.8841, 0.2878], cells: [[0, -1, 1], [1, -1, 1], [0, 0, 1], [0, 0, 0], [0, 0, -1]] },
+    { name: "L3D3", color: [0.4316, 0.4332, 0.2651], cells: [[1, -1, 1], [0, 0, 1], [0, 0, 0], [0, 0, -1], [1, 0, 1]] },
+    { name: "MI", color: [0.5154, 0.9058, 0.2605], cells: [[-2, 0, 0], [-1, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0]] },
+    { name: "ML", color: [0.7052, 0.4017, 0.809], cells: [[-2, 0, 0], [-1, 0, 0], [0, 0, 0], [1, 0, 0], [1, 0, -1]] },
+    { name: "MN", color: [0.3232, 0.5413, 0.5413], cells: [[-2, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, 0], [1, 0, 1]] },
+    { name: "MP", color: [0.3785, 0.9463, 0.3194], cells: [[-1, 0, 0], [-1, 0, -1], [0, 0, 0], [0, 0, -1], [1, 0, 0]] },
+    { name: "MU", color: [0.9952, 0.2834, 0.434], cells: [[-1, 0, 1], [-1, 0, -1], [0, 0, 1], [0, 0, 0], [0, 0, -1]] },
+    { name: "MV", color: [0.9802, 0.2545, 0.546], cells: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [1, 0, -1], [1, 0, -2]] },
+    { name: "MW", color: [0.593, 0.2026, 0.8717], cells: [[-1, 0, 0], [-1, 0, -1], [0, 0, 1], [0, 0, 0], [1, 0, 1]] },
+    { name: "MZ", color: [0.3269, 0.9145, 0.9145], cells: [[-1, 0, 0], [-1, 0, -1], [0, 0, 0], [1, 0, 1], [1, 0, 0]] },
+    { name: "P3D1", color: [0.6895, 0.4941, 0.889], cells: [[-1, 0, 0], [0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 1, -1]] },
+    { name: "U3D2", color: [0.5527, 0.4697, 0.7036], cells: [[-1, 0, -1], [0, 0, 1], [0, 0, 0], [0, 0, -1], [0, 1, 1]] },
+    { name: "U3D3", color: [0.6262, 0.4865, 0.5946], cells: [[-1, 0, 1], [0, 0, 1], [0, 0, 0], [0, 0, -1], [0, 1, -1]] },
+    { name: "V3D1", color: [0.2976, 0.5787, 0.8004], cells: [[-1, -1, 0], [0, -1, -1], [-1, 0, 0], [0, 0, 0], [0, 0, -1]] },
+    { name: "V3D2", color: [0.5283, 0.417, 0.8711], cells: [[-1, -1, 0], [-1, 0, 0], [0, 0, 0], [0, 0, -1], [0, 1, -1]] },
+    { name: "W3D1", color: [0.7582, 0.5936, 0.4601], cells: [[0, 0, 1], [0, 0, 0], [1, 0, 1], [0, 1, 0], [0, 1, -1]] },
   ],
 };

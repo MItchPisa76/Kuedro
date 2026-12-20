@@ -32,11 +32,3 @@ a.nav { font-size: 13px; color: var(--ink); text-decoration: underline; margin-l
 #info { font-size: 13px; flex: 1 1 auto; }
 input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; cursor: pointer; }
 input[type=color][hidden] { display: none; }
-body.bare .panel { display: none !important; }
-#embed { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 20px)); max-height: calc(100% - 20px);
-  overflow: auto; display: flex; flex-direction: column; gap: 8px; z-index: 5; }
-#embed[hidden] { display: none; }
-#embed .col { flex-direction: column; align-items: stretch; gap: 3px; }
-#embed textarea { font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; width: 100%; resize: vertical; border: 1px solid #b9a888; border-radius: 8px; padding: 6px; background: #fffaf0; color: inherit; }
-#embed .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#embed input[type=number] { width: 5.5em; }

@@ -318,3 +318,5 @@ body.gestures.dragging canvas { cursor: grabbing; }
   background: rgba(0, 0, 0, .35); color: #fff; font: inherit; font-weight: 700; text-align: center;
 }
 .previewing .solcount { visibility: hidden; }
+.preview__jolly { flex-wrap: nowrap; align-items: center; }
+.preview__jolly .card { --card: 64px; flex: 0 0 auto; }
