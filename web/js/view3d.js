@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=73efa59134";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial } from "./material.js?v=73efa59134";
+import * as THREE from "../vendor/three.module.min.js?v=ffee72eaaf";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=ffee72eaaf";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -172,4 +172,35 @@ export function createStage(canvas, { extraZoom = () => 1 } = {}) {
   }
 
   return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen };
+}
+
+/**
+ * Pieces in their own colours or all in one colour, chosen with a colour picker shown only then.
+ * ?color=multi | rosso | rrggbb for this visit; the last choice is kept (shared by the two viewers).
+ * onChange(color) gets the one colour ([r, g, b]) or null for the pieces' own. Returns get().
+ */
+export function colorChoice(button, picker, onChange) {
+  const KEY = "kuedro.viewer.color";
+  const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* not kept */ } } };
+  const asked = new URLSearchParams(location.search).get("color") ?? store.get();
+  let mono = asked === "rosso" ? RED : asked === "multi" || asked == null ? null : parseColor(asked);
+  let last = mono || parseColor(store.get() === "multi" ? "" : store.get()) || RED; // the colour the picker comes back with
+  const show = () => {
+    button.classList.toggle("on", !mono);
+    picker.hidden = !mono;
+    picker.value = colorHex(mono || last);
+  };
+  button.addEventListener("click", () => {
+    mono = mono ? null : last;
+    store.set(mono ? colorHex(mono) : "multi");
+    show();
+    onChange(mono);
+  });
+  picker.addEventListener("input", () => {
+    mono = last = parseColor(picker.value) || RED;
+    store.set(picker.value);
+    onChange(mono);
+  });
+  show();
+  return () => mono;
 }

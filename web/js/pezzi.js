@@ -1,7 +1,7 @@
 // Kuedro: the pieces in 3D, one at a time or all together: the 12 pieces and the 16 forms of the jolly
 // (js/level-data.js, from the Unity scene). URL: pezzi.html?piece=X, ?piece=jolly-L3D1, ?piece=tutti.
-import { LEVEL } from "./level-data.js?v=73efa59134";
-import { createStage, S, RED } from "./view3d.js?v=73efa59134";
+import { LEVEL } from "./level-data.js?v=ffee72eaaf";
+import { createStage, colorChoice, S } from "./view3d.js?v=ffee72eaaf";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -16,7 +16,7 @@ const stage = createStage($("view"));
 const { THREE, view, render } = stage;
 const shelf = new THREE.Group();
 stage.scene.add(shelf);
-let mono = params.get("color") === "rosso";
+let mono = null; // one colour for every piece, or null for their own (colorChoice below)
 let shown = []; // {item, group, mat}
 let current = null;
 
@@ -94,14 +94,13 @@ $("view").addEventListener("pointerup", (e) => {
 
 $("spin").addEventListener("click", () => { view.spin = !view.spin; $("spin").classList.toggle("on", view.spin); render(); });
 $("reset").addEventListener("click", stage.resetView);
-$("colors").addEventListener("click", () => {
-  mono = mono ? null : RED;
-  $("colors").classList.toggle("on", !mono);
+const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
+  mono = one;
   for (const s of shown) { const c = mono || s.item.color; s.mat.color.setRGB(...c); s.mat.emissive.setRGB(...c); }
   buttons();
   render();
 });
-$("colors").classList.toggle("on", !mono);
+mono = monoNow();
 
 window.kuedroPieces = {
   shown: null, show, items: ITEMS.map((it) => it.id),
