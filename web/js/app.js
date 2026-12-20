@@ -1,10 +1,10 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=3fc3040e64";
-import { LEVEL } from "./level-data.js?v=3fc3040e64";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql } from "./game.js?v=3fc3040e64";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=3fc3040e64";
-import { dbQuery, firstNumber } from "./db.js?v=3fc3040e64";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=3fc3040e64";
+import * as THREE from "../vendor/three.module.min.js?v=032a967ccb";
+import { LEVEL } from "./level-data.js?v=032a967ccb";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=032a967ccb";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=032a967ccb";
+import { dbQuery, firstNumber } from "./db.js?v=032a967ccb";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=032a967ccb";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +97,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=3fc3040e64");
+    const data = await get(q.get("goals") || "data/goals.json?v=032a967ccb");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -126,7 +126,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, bg: "" };
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gap: true, bg: "" };
 const settings = { ...SETTINGS };
 try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
 for (const [k, d] of Object.entries(SETTINGS)) {
@@ -265,7 +265,8 @@ function buildBoard() {
 
 // ------------------------------------------------------------------ piece meshes
 /** Geometry of a piece (material.js); gap = groove between pieces, seed = which part of the grain. */
-const pieceGeometry = (cells, pivot, gap = LOOK.gap * S, seed = 0) => buildGeometry(cells, pivot, S, gap, seed);
+const pieceGap = () => (settings.gap ? LOOK.gap : 0) * S; // the groove between pieces, an option
+const pieceGeometry = (cells, pivot, gap = pieceGap(), seed = 0) => buildGeometry(cells, pivot, S, gap, seed);
 
 function pieceMaterial(color) {
   return woodMaterial({
@@ -339,7 +340,12 @@ class PieceView {
     this.targetPos = new THREE.Vector3();
     this.targetQuat = new THREE.Quaternion();
     this.snapNext = true;
+    this.wait = 0; // seconds before a slow fly-in starts (the challenge's pieces)
+    this.slow = false;
   }
+
+  /** At the next frames: hidden for «delay» seconds, then a slower flight from above to its place. */
+  flyIn(delay) { this.snapNext = true; this.wait = delay; this.slow = true; }
 
   rebuild() {
     const p = this.piece;
@@ -348,7 +354,7 @@ class PieceView {
     const g = pieceGeometry(p.cells, p.pivot, undefined, p.index + 1);
     this.mesh.geometry = g;
     this.thumbMesh.geometry = g;
-    this.edges.geometry = pieceEdges(p.cells, p.pivot, S, LOOK.gap * S);
+    this.edges.geometry = pieceEdges(p.cells, p.pivot, S, pieceGap());
     // centre the thumbnail on the piece's bounding box
     g.computeBoundingBox();
     const ctr = g.boundingBox.getCenter(new THREE.Vector3());
@@ -365,16 +371,24 @@ class PieceView {
   update(dt, selected, solved) {
     const p = this.piece;
     this.group.visible = p.onBoard;
-    if (!p.onBoard) { this.snapNext = true; return; }
+    if (!p.onBoard) { this.snapNext = true; this.wait = 0; this.slow = false; return; }
+    if (this.wait > 0) { this.wait -= dt; this.group.visible = false; return; }
     cellToWorld(p.pos, this.targetPos);
     this.targetQuat.copy(rotQuat[p.rot]);
     if (this.snapNext) {
-      // fly in from the tray side
-      this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, -S * 4, S * 3));
-      this.group.quaternion.copy(this.targetQuat);
+      if (this.slow) {
+        // the challenge: from high above, a little turned, down to its place
+        this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, S * 9, S * 2));
+        this.group.quaternion.copy(this.targetQuat).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+      } else {
+        // fly in from the tray side
+        this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, -S * 4, S * 3));
+        this.group.quaternion.copy(this.targetQuat);
+      }
       this.snapNext = false;
     }
-    const k = 1 - Math.exp(-dt * 14);
+    if (this.slow && this.group.position.distanceTo(this.targetPos) < S * 0.02) this.slow = false;
+    const k = 1 - Math.exp(-dt * (this.slow ? 5 : 14));
     this.group.position.lerp(this.targetPos, k);
     this.group.quaternion.slerp(this.targetQuat, k);
 
@@ -394,6 +408,9 @@ class PieceView {
 scene.add(buildBoard());
 const views = game.pieces.map((p) => new PieceView(p));
 const viewOf = (p) => views[p.index];
+/** The pieces laid by the challenge: not to be moved or turned until «Svuota». */
+const lockedPieces = new Set();
+const isLocked = (p) => lockedPieces.has(p) && p.onBoard;
 
 // Jolly forms for the picker: thumbnails only
 const formThumbs = game.jolly
@@ -484,12 +501,14 @@ const ui = {
   jollyForms: $("jollyForms"), jollyPanel: $("jollyPanel"), jollyGrid: $("jollyGrid"),
   progress: $("progress"), solved: $("solved"), toast: $("toast"),
   solCount: $("solCount"),
+  holes: $("holes"),
   goalBtn: $("goalBtn"), goalName: $("goalName"), goalPanel: $("goalPanel"), goalGrid: $("goalGrid"), solvedInfo: $("solvedInfo"),
 };
 
 let selected = null;
 let pendingCard = null; // a tray card pressed in gesture mode (it may be dragged to the table)
 function select(p) {
+  if (p && isLocked(p)) { toast(`${pieceLabel(p)}: fisso, fa parte della soluzione di partenza.`); return; }
   selected = p;
   if (p && !p.onBoard) game.placeFromTray(p);
   if (!p || !p.isJolly) setJollyPanel(false);
@@ -565,9 +584,14 @@ const goalCards = goals.map((gl, i) => {
   ui.goalGrid.appendChild(el);
   return { el, index: i };
 });
+/** The tray of pieces, like the board, only once the game starts: hidden under the figure menu and the solution dialog. */
+function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previewPanel").classList.contains("hidden")) {
+  document.body.classList.toggle("menu-open", open);
+}
 function setGoalPanel(open) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); $("previewPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
+  syncMenu();
   if (open && typeof goalImported === "function") goalImported();
   document.querySelector(".cambar").classList.toggle("hidden", open);
 }
@@ -586,6 +610,7 @@ const challenge = {
     : game.pieces.length - (+store.get("kuedro.challenge.missing") || 4))),
   jollyOnly: store.get("kuedro.challenge.jolly") !== "0",
   on: false, last: -1, busy: false, where: "",
+  locked: lockedPieces, // the pieces laid at the start: they stay where they are
   get missing() { return game.pieces.length - this.placed; },
 };
 /** The dialog: the solution to play (rows of the database or the saved ones), the pieces laid and the ones to find. */
@@ -685,6 +710,7 @@ $("pvJolly").addEventListener("click", () => {
 function endChallenge() {
   if (!challenge.on) return;
   challenge.on = false;
+  challenge.locked.clear();
   if (game.jolly) game.jolly.allowed = null;
   game.goal = goal;
   countKey = "";
@@ -750,6 +776,7 @@ function setPreview(open) {
     if (!preview.sol || preview.source !== "db") loadPreview(preview.sol ? preview.index : null);
   }
   $("previewPanel").classList.toggle("hidden", !open);
+  syncMenu();
   document.querySelector(".cambar").classList.toggle("hidden", open);
   document.body.classList.toggle("previewing", open); // the count chip would sit on the dialog
   challengeUi();
@@ -796,6 +823,9 @@ function startChallenge() {
     if (game.jolly.allowed && !placed.some((s) => s.piece === game.jolly)) { game.setJollyForm(preview.jollyForm); viewOf(game.jolly).rebuild(); }
   }
   placeLayout(placed);
+  for (const s of placed) lockedPieces.add(s.piece);
+  // the pieces laid fly to their places one after the other
+  placed.forEach((s, i) => viewOf(s.piece).flyIn(0.25 + i * 0.16));
   setPreview(false);
   countKey = "";
   const n = missing.length;
@@ -881,7 +911,7 @@ function applyHints() {
 }
 function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
-  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"]]) {
+  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setGap", "gap"]]) {
     $(id).textContent = settings[k] ? "Sì" : "No";
     $(id).classList.toggle("btn--on", settings[k]);
   }
@@ -892,13 +922,14 @@ function showSettings() {
   applyBackground();
   applyHints();
 }
-const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal" };
+const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setGap: "gap" };
 for (const [id, k] of Object.entries(toggles))
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
     saveSettings();
     if (k === "shadows") applyShadows();
     if (k === "solCount" || k === "solLocal") { countKey = ""; countSolutions(); }
+    if (k === "gap") { for (const v of views) v.rebuild(); buildPreview(); }
     showSettings();
   });
 for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]])
@@ -1510,7 +1541,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=3fc3040e64", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=032a967ccb", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1598,7 +1629,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=3fc3040e64", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=032a967ccb", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1668,7 +1699,7 @@ function refresh() {
     c.el.classList.toggle("card--placed", s === "ok");
     c.el.classList.toggle("card--bad", s === "outside" || s === "overlap");
     c.el.classList.toggle("card--selected", p === selected);
-    c.badge.textContent = s === "ok" ? "✓" : s === "outside" || s === "overlap" ? "!" : "";
+    c.badge.textContent = isLocked(p) ? "🔒" : s === "ok" ? "✓" : s === "outside" || s === "overlap" ? "!" : "";
     if (p.isJolly) c.el.querySelector(".card__label").textContent = "JOLLY " + p.forms[p.formIndex].name;
   }
   for (const c of formCards) {
@@ -1688,6 +1719,35 @@ function refresh() {
   countSolutions();
 }
 game.onChange(refresh);
+
+// ------------------------------------------------------------------ empty places no one can see
+// Empty cells of the figure walled in on every side by the pieces placed: shown in light blue through
+// the pieces (red would vanish on red wood), with a warning, since there is no way to look at them.
+const holeMat = new THREE.MeshBasicMaterial({ color: 0x2ec4ff, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });
+const holeMesh = new THREE.Mesh(undefined, holeMat);
+holeMesh.renderOrder = 10;
+const holeEdges = new THREE.LineSegments(undefined, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
+holeEdges.renderOrder = 11;
+holeMesh.add(holeEdges);
+holeMesh.visible = false;
+holeMesh.position.copy(cellToWorld([0, 0, 0]));
+scene.add(holeMesh);
+let holeKey = "";
+function showHoles() {
+  const cells = game.solved ? [] : hiddenEmpty(game);
+  const k = cells.map(String).join("|");
+  if (k === holeKey) return;
+  holeKey = k;
+  holeMesh.geometry?.dispose();
+  holeMesh.visible = cells.length > 0;
+  holeEdges.geometry?.dispose();
+  if (cells.length) { holeMesh.geometry = pieceGeometry(cells, [0, 0, 0], S * 0.12); holeEdges.geometry = pieceEdges(cells, [0, 0, 0], S, S * 0.12); }
+  const n = cells.length;
+  ui.holes.textContent = n === 1 ? "⚠ 1 posto vuoto nascosto dentro la figura" : `⚠ ${n} posti vuoti nascosti dentro la figura`;
+  ui.holes.classList.toggle("hidden", !n);
+  ui.holes.dataset.cells = k;
+}
+game.onChange(showHoles);
 
 // ------------------------------------------------------------------ moves (screen relative)
 const tmpV = new THREE.Vector3();
@@ -1756,7 +1816,7 @@ $("done").addEventListener("click", () => select(null));
 $("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.classList.contains("hidden")));
 $("jollyClose").addEventListener("click", () => setJollyPanel(false));
 $("clear").addEventListener("click", () => { endChallenge(); game.clear(); select(null); });
-$("again").addEventListener("click", () => { game.clear(); select(null); });
+$("again").addEventListener("click", () => { endChallenge(); game.clear(); select(null); });
 // closed, the finished figure stays on the board to be looked at; it shows again when solved anew
 $("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); });
 holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
@@ -1822,7 +1882,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=3fc3040e64", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=032a967ccb", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1950,6 +2010,12 @@ window.kuedroTest = {
     seq: hintSeq, piece: hint.piece.name, ...hint.cands[hint.at],
     there: hint.piece.onBoard && hint.piece.worldCells().map(String).sort().join("|") === hint.cands[hint.at].k,
   },
+  /** The stored solution on the board but for these pieces (by name). */
+  layStored: (except = []) => placeLayout(challengeFrom(game, game.goal.solution, 0).placed.filter((s) => !except.includes(s.piece.name))),
+  holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],
+  locked: () => [...lockedPieces].filter((p) => p.onBoard).map((p) => p.name).sort(),
+  flying: () => views.filter((v) => v.piece.onBoard && (v.wait > 0 || v.slow)).length,
+  geometryGap: (name) => { const v = views.find((w) => w.piece.name === name); v.mesh.geometry.computeBoundingBox(); return v.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).toArray(); },
   settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
   hintCount: () => hintSeq,
@@ -2019,8 +2085,8 @@ window.kuedroTest = {
 };
 
 // a menu open (figures or settings): the input is for the menu, not the game
-const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel"].some((id) => !$(id).classList.contains("hidden"));
-function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); }
+const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden"));
+function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen()) setPreview(false); }
 
 // keyboard (desktop)
 window.addEventListener("keydown", (e) => {
@@ -2090,7 +2156,8 @@ canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (menuOpen()) re
 function hitPiece(x, y) {
   const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  const meshes = views.filter((v) => v.piece.onBoard).map((v) => v.mesh);
+  // the pieces laid by the challenge cannot be taken: a touch on them turns the view
+  const meshes = views.filter((v) => v.piece.onBoard && !isLocked(v.piece)).map((v) => v.mesh);
   return raycaster.intersectObjects(meshes, false)[0] || null;
 }
 function pick(x, y) {
@@ -2510,6 +2577,7 @@ function frame(now) {
 
   for (const v of views) v.update(dt, v.piece === selected, game.solved);
   if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
+  if (holeMesh.visible) holeMat.opacity = 0.5 + 0.25 * Math.sin(now / 200);
   drawZones();
   if (selected && selected.onBoard) {
     const v = viewOf(selected);
@@ -2526,6 +2594,7 @@ function frame(now) {
   // drawn only once the game starts (and not behind the menu when it is opened again)
   const menuOpen = !ui.goalPanel.classList.contains("hidden") || previewOpen();
   if (!menuOpen) renderer.render(scene, camera);
+  syncMenu(menuOpen);
 
   // card thumbnails: drawn into the canvas behind each transparent card
   renderer.setScissorTest(true);
