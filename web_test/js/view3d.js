@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=f8c1260be1";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=f8c1260be1";
+import * as THREE from "../vendor/three.module.min.js?v=1b0450eef3";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=1b0450eef3";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -18,17 +18,23 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const num = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
   // ?ui=0: only the 3D view, no panels (for a page put inside another one)
   if (["0", "no", "false"].includes(q.get("ui"))) document.body.classList.add("bare");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: q.get("bg") === "none" });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = true;
+  // ?shadows=0: no shadows (on the floor and between the pieces)
+  let shadows = !["0", "no", "false"].includes(q.get("shadows"));
+  renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const bg = parseColor(q.get("bg") || "");
-  renderer.setClearColor(bg ? new THREE.Color(...bg) : new THREE.Color(0.925, 0.878, 0.784), 1);
-  if (q.get("bg") === "none") renderer.setClearColor(0x000000, 0); // see-through, over the host page
-  if (bg || q.get("bg") === "none")
-    for (const el of [document.documentElement, document.body]) el.style.background = q.get("bg") === "none" ? "transparent" : colorHex(bg);
+  // ?bg=rrggbb the background, ?bg=none see-through (over the host page)
+  const BG = "ece0c8";
+  let bg = q.get("bg") === "none" ? "none" : parseColor(q.get("bg") || "") ? colorHex(parseColor(q.get("bg"))).slice(1) : BG;
+  function applyBackground() {
+    if (bg === "none") renderer.setClearColor(0x000000, 0);
+    else renderer.setClearColor(new THREE.Color(...parseColor(bg)), 1);
+    for (const el of [document.documentElement, document.body]) el.style.background = bg === "none" ? "transparent" : "#" + bg;
+  }
+  applyBackground();
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.3, 2000);
@@ -80,7 +86,10 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const viewParams = () => {
     const r = (v, k = 1) => String(Math.round(v * k) / k);
     const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
-    return { yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0" };
+    return {
+      yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0",
+      ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }),
+    };
   };
   let changeTimer = 0;
   const changed = () => { clearTimeout(changeTimer); changeTimer = setTimeout(onViewChange, 250); };
@@ -98,9 +107,16 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
 
   const pointers = new Map();
   let pinch = 0;
+  // Inertia: a drag let go while moving keeps the figure turning, slower and slower.
+  // ?inertia=0 none, 1 normal, 2 twice as long (how long the turn lasts).
+  let inertia = Math.max(0, num("inertia", 1));
+  const fling = { yaw: 0, pitch: 0, t: 0, on: false }; // speed in radians per millisecond
+  const stopFling = () => { fling.on = false; fling.yaw = fling.pitch = 0; };
   canvas.style.touchAction = "none";
   canvas.addEventListener("pointerdown", (e) => {
-    canvas.setPointerCapture(e.pointerId);
+    if (fling.on) { stopFling(); changed(); }
+    fling.t = performance.now();
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer the browser does not know */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
   });
@@ -108,9 +124,17 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const p = pointers.get(e.pointerId);
     if (!p) return;
     if (pointers.size === 1) {
-      view.yaw -= (e.clientX - p.x) * 0.008;
-      view.pitch = Math.min(1.5, Math.max(-1.5, view.pitch + (e.clientY - p.y) * 0.008));
-    }
+      const dy = -(e.clientX - p.x) * 0.008, dp = (e.clientY - p.y) * 0.008;
+      view.yaw += dy;
+      view.pitch = Math.min(1.5, Math.max(-1.5, view.pitch + dp));
+      // the speed of the last moves, smoothed
+      const now = performance.now(), dt = Math.max(8, now - fling.t); // events bunched together: not a jump in speed
+      fling.t = now;
+      fling.yaw = fling.yaw * 0.4 + (dy / dt) * 0.6;
+      fling.pitch = fling.pitch * 0.4 + (dp / dt) * 0.6;
+      const sp = Math.hypot(fling.yaw, fling.pitch), MAX = 0.012; // at most about 2 turns a second
+      if (sp > MAX) { fling.yaw *= MAX / sp; fling.pitch *= MAX / sp; }
+    } else stopFling();
     p.x = e.clientX; p.y = e.clientY;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -120,7 +144,15 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     }
     render();
   });
-  const up = (e) => { if (pointers.delete(e.pointerId)) changed(); pinch = 0; };
+  const up = (e) => {
+    const one = pointers.size === 1;
+    if (!pointers.delete(e.pointerId)) return;
+    pinch = 0;
+    // let go while still moving (the last move under 150 ms ago, fast enough): the figure goes on turning
+    const fast = Math.hypot(fling.yaw, fling.pitch) > 0.0003;
+    if (one && inertia > 0 && e.type === "pointerup" && fast && performance.now() - fling.t < 150) { fling.on = true; fling.t = performance.now(); render(); }
+    else { stopFling(); changed(); }
+  };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
@@ -167,6 +199,17 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     queued = false;
     const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
     if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) renderer.setSize(w, h, false);
+    if (fling.on) {
+      // the turn follows the clock, also when frames come slowly
+      const dt = Math.min(200, Math.max(0, now - fling.t));
+      fling.t = now;
+      view.yaw += fling.yaw * dt;
+      view.pitch = Math.min(1.5, Math.max(-1.5, view.pitch + fling.pitch * dt));
+      const k = Math.exp(-dt / (500 * inertia)); // friction: slower and slower
+      fling.yaw *= k; fling.pitch *= k;
+      if (Math.hypot(fling.yaw, fling.pitch) < 0.00005) { stopFling(); changed(); }
+      else render();
+    }
     if (view.spin) {
       view.yaw += Math.min(0.05, (now - (last || now)) / 1000) * 0.5;
       last = now;
@@ -197,7 +240,24 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
 
   const setSpin = (on) => { view.spin = on; render(); changed(); };
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin };
+  const isFlinging = () => fling.on;
+  /** The background: "rrggbb" or "none". */
+  const getBackground = () => bg;
+  const setBackground = (v) => { bg = v === "none" ? "none" : (parseColor(v) ? colorHex(parseColor(v)).slice(1) : BG); applyBackground(); render(); changed(); };
+  const hasShadows = () => shadows;
+  function setShadows(on) {
+    shadows = on;
+    renderer.shadowMap.enabled = on;
+    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); // the shaders change with the shadows
+    render();
+    changed();
+  }
+  /** Inertia on (the strength from the address, or 1) or off. */
+  const startInertia = inertia || 1;
+  const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
+  const hasInertia = () => inertia > 0;
+
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows };
 }
 
 /**
@@ -235,8 +295,20 @@ export function colorChoice(button, picker, onChange) {
   return get;
 }
 
+/** The background picker and the «Ombre» button of a page (the same in the two viewers). */
+export function backgroundAndShadows(stage, picker, button) {
+  const show = () => {
+    const b = stage.getBackground();
+    if (b !== "none") picker.value = "#" + b;
+    button.classList.toggle("on", stage.hasShadows());
+  };
+  picker.addEventListener("input", () => stage.setBackground(picker.value));
+  button.addEventListener("click", () => { stage.setShadows(!stage.hasShadows()); show(); });
+  show();
+}
+
 /** Options kept as they came (another server, its key, the background, no panels). */
-const PASSED = ["db", "dbkey", "bg", "ui"];
+const PASSED = ["db", "dbkey", "ui"];
 /**
  * Writes the page's options in its address (so a reload or a copied link shows the same), with the
  * view, the colour and the options passed in. Returns the options.
