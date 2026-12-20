@@ -175,6 +175,9 @@ html, body {
 .goal__steps { margin-top: 8px; flex-wrap: wrap; gap: 6px; }
 .goal__step { font-size: 13px; opacity: .85; }
 .goal__imported { font-size: 12px; margin-top: 4px; opacity: .85; }
+.goal__challenge { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .25); }
+.goal__count { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.card--off { opacity: .35; filter: grayscale(1); }
 .card__info {
   position: absolute; top: 3px; left: 3px; right: 3px; text-align: center; line-height: 1.05;
   display: flex; flex-direction: column; align-items: center;
@@ -303,3 +306,15 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .photo__status[data-verdict="yes"] { color: #8fe3a8; font-weight: 700; }
 .photo__status[data-verdict="no"], .photo__status[data-verdict="cells"] { color: #ffaa9a; font-weight: 700; }
 .photo .btn:disabled { opacity: .5; }
+
+/* ---------- the solution to play, before the game (after a figure is chosen) ---------- */
+.preview__view {
+  height: min(38vh, 300px); margin-top: 6px; border-radius: 14px; touch-action: none; cursor: grab;
+  background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35);
+}
+.preview__info { min-height: 1.2em; }
+.preview__index {
+  width: 4.6em; height: 32px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .5);
+  background: rgba(0, 0, 0, .35); color: #fff; font: inherit; font-weight: 700; text-align: center;
+}
+.previewing .solcount { visibility: hidden; }
