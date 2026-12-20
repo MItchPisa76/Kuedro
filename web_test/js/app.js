@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=a12c7bfa8d";
-import { LEVEL } from "./level-data.js?v=a12c7bfa8d";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a12c7bfa8d";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=a12c7bfa8d";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a12c7bfa8d";
+import * as THREE from "../vendor/three.module.min.js?v=a1fe5e4909";
+import { LEVEL } from "./level-data.js?v=a1fe5e4909";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem } from "./game.js?v=a1fe5e4909";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=a1fe5e4909";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a1fe5e4909";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=a12c7bfa8d");
+    const data = await get(q.get("goals") || "data/goals.json?v=a1fe5e4909");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -577,10 +577,10 @@ $("goalChosen").textContent = goalLabel(goal);
 $("goalPlay").addEventListener("click", () => startPlay());
 
 // controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
-// ?controls=gesti|bottoni; the last choice is kept; the default is gesti (on a phone too).
+// ?controls=gesti|bottoni; the last choice is kept; with a mouse the default is gesti.
 const CONTROLS = ["bottoni", "gesti"];
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
-let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls")].find((m) => CONTROLS.includes(m)) || "gesti";
+let controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls")].find((m) => CONTROLS.includes(m)) || (hasMouse ? "gesti" : "bottoni");
 const gestures = () => controlsMode === "gesti";
 function applyControls() {
   document.body.classList.toggle("gestures", gestures());
@@ -592,8 +592,7 @@ for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
     controlsMode = m;
     store.set("kuedro.controls", m);
     applyControls();
-    toast(!gestures() ? "Comandi: bottoni." : hasMouse ? "Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare."
-      : "Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita.");
+    toast(gestures() ? "Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare." : "Comandi: bottoni.");
   });
 applyControls();
 
@@ -1279,7 +1278,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a12c7bfa8d", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a1fe5e4909", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1365,7 +1364,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=a12c7bfa8d", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=a1fe5e4909", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1556,7 +1555,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=a12c7bfa8d", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=a1fe5e4909", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1689,6 +1688,10 @@ window.kuedroTest = {
   hintCount: () => hintSeq,
   /** The scene drawn now as a picture, and where the figure's base corners are on it (a photo at an angle). */
   snapshot: () => {
+    // the scene at rest: pieces still flying in and the camera still easing would make the picture depend on
+    // the frame rate (a slow machine draws fewer frames in the same time)
+    updateCamera(10);
+    for (const v of views) v.update(10, v.piece === selected, game.solved);
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     renderer.clear();
