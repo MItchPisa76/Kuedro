@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=06eb8c4af5";
+import * as THREE from "../vendor/three.module.min.js?v=a7d674bac7";
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
@@ -25,6 +25,7 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
   const has = (c) => set.has(c.join());
   const pos = [], nor = [], uv = [], edge = [], emask = [], cmask = [], fu = [], fv = [], idx = [];
   const half = size / 2;
+  const inner = Math.max(half - gap, half * 0.1);
   const ou = (seed * 0.37) % 1, ov = (seed * 0.61) % 1; // each piece gets its own part of the grain
   for (const c of cells) {
     const o = [(c[0] - pivot[0]) * size, (c[1] - pivot[1]) * size, (c[2] - pivot[2]) * size];
@@ -40,7 +41,8 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
         nor.push(...f.n);
         // grain continues across the cells of a face
         uv.push((dot(o, f.u) / size + 0.5 + x / size) * 0.22 + ou, (dot(o, f.v) / size + 0.5 + y / size) * 0.22 + ov + dot(o, f.n) / size * 0.07);
-        edge.push(x / half, y / half);
+        // measured from the face's own border (half - gap), so the rounding is the same with any groove
+        edge.push(x / inner, y / inner);
         emask.push(...em);
         cmask.push(...cm);
         fu.push(...f.u);

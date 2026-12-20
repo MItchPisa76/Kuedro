@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=06eb8c4af5";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=06eb8c4af5";
+import * as THREE from "../vendor/three.module.min.js?v=a7d674bac7";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a7d674bac7";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -67,10 +67,8 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
 
   /** A wooden piece on these cells (cell coordinates, pivot at 0): { group, mat }. */
   function piece(cells, color, seed = 0) {
-    // without the groove the rounded edges would still draw a seam between the pieces: flat edges then
-    // the rounded edges shrink with the groove (they would still draw a seam where the pieces touch)
-    const k = Math.min(1, gap / GAP_DEFAULT);
-    const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT) * k, cavity: 0.32 * k });
+    // the rounding and the groove are independent: rounded pieces can touch (gap=0)
+    const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32 });
     const g = GAP * gap / GAP_DEFAULT;
     const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
     mesh.castShadow = mesh.receiveShadow = true;

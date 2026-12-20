@@ -1,10 +1,10 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=06eb8c4af5";
-import { LEVEL } from "./level-data.js?v=06eb8c4af5";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=06eb8c4af5";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=06eb8c4af5";
-import { dbQuery, firstNumber } from "./db.js?v=06eb8c4af5";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=06eb8c4af5";
+import * as THREE from "../vendor/three.module.min.js?v=a7d674bac7";
+import { LEVEL } from "./level-data.js?v=a7d674bac7";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=a7d674bac7";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=a7d674bac7";
+import { dbQuery, firstNumber } from "./db.js?v=a7d674bac7";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a7d674bac7";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +97,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=06eb8c4af5");
+    const data = await get(q.get("goals") || "data/goals.json?v=a7d674bac7");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -126,7 +126,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bg: "" };
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bg: "" };
 const settings = { ...SETTINGS };
 try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
 for (const [k, d] of Object.entries(SETTINGS)) {
@@ -146,9 +146,11 @@ for (const k of ["sens", "viewSpeed"]) settings[k] = Math.min(2, Math.max(0.5, N
     settings[k] = Number.isFinite(v) ? Math.min(20, Math.max(0, Math.round(v))) : SETTINGS[k];
   }
   // the rounded edges, in % of half a cell (0 = sharp, ?bevel=0 allowed)
-  const q = new URLSearchParams(location.search).get("bevel");
-  const v = Number(q !== null ? q : settings.bevel);
-  settings.bevel = Number.isFinite(v) ? Math.min(40, Math.max(0, Math.round(v))) : SETTINGS.bevel;
+  for (const k of ["bevel", "bevelFixed"]) {
+    const q = new URLSearchParams(location.search).get(k);
+    const v = Number(q !== null ? q : settings[k]);
+    settings[k] = Number.isFinite(v) ? Math.min(40, Math.max(0, Math.round(v))) : SETTINGS[k];
+  }
 }
 settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
 const saveSettings = () => {
@@ -286,7 +288,8 @@ const pieceGeometry = (cells, pivot, gap = pieceGap(), seed = 0) => buildGeometr
 
 // every piece material, so the «Smussatura» slider can round their edges again at once
 const pieceMats = new Set();
-const pieceBevel = () => settings.bevel / 100;
+// the rounded edges, in % of half a cell: the pieces put down have their own (Settings «Smussatura: fissati»)
+const pieceBevel = (kind = "other") => (kind === "fixed" ? settings.bevelFixed : settings.bevel) / 100;
 function pieceMaterial(color) {
   const m = woodMaterial({
     color, map: diffuse, normalMap: normal, normalScale: LOOK.normalScale,
@@ -397,6 +400,7 @@ class PieceView {
 
   update(dt, selected, solved) {
     const p = this.piece;
+    this.material.userData.bevel.value = pieceBevel(p.onBoard && this.gapKind() === "fixed" ? "fixed" : "other");
     this.group.visible = p.onBoard;
     if (!p.onBoard) { this.snapNext = true; this.wait = 0; this.slow = false; return; }
     if (Math.abs(pieceGap(this.gapKind()) - this.gap) > 1e-9) this.rebuild(); // held, put down or laid: its own groove
@@ -969,11 +973,12 @@ function showSettings() {
     $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
   }
   for (const [id, k] of GAP_SLIDERS) { $(id).value = settings[k]; $(id + "Out").textContent = settings[k] + "%"; }
-  $("setBevel").value = settings.bevel; $("setBevelOut").textContent = settings.bevel + "%";
+  for (const [id, k] of BEVEL_SLIDERS) { $(id).value = settings[k]; $(id + "Out").textContent = settings[k] + "%"; }
   applyBevel();
   applyBackground();
   applyHints();
 }
+const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal" };
 for (const [id, k] of Object.entries(toggles))
@@ -991,7 +996,8 @@ for (const [id, k] of GAP_SLIDERS)
     for (const v of views) v.rebuild(); // the tray's pictures too
     buildPreview();
   });
-$("setBevel").addEventListener("input", () => { settings.bevel = Number($("setBevel").value); saveSettings(); showSettings(); });
+for (const [id, k] of BEVEL_SLIDERS)
+  $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
 for (const [id, k] of [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]])
   $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
 // some browsers send "input" while picking, others only "change" when the picker closes
@@ -1601,7 +1607,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1689,7 +1695,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1942,7 +1948,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1975,7 +1981,7 @@ function checkPutDown(p) {
   };
   try {
     deadWorker?.terminate();
-    deadWorker = new Worker(new URL("./count-worker.js?v=06eb8c4af5", import.meta.url), { type: "module" });
+    deadWorker = new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
     deadWorker.onerror = () => { deadWorker = null; };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
