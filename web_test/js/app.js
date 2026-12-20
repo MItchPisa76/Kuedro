@@ -1,9 +1,9 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=d6318ac4e9";
-import { LEVEL } from "./level-data.js?v=d6318ac4e9";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow } from "./game.js?v=d6318ac4e9";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d6318ac4e9";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=d6318ac4e9";
+import * as THREE from "../vendor/three.module.min.js?v=58ae725610";
+import { LEVEL } from "./level-data.js?v=58ae725610";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow } from "./game.js?v=58ae725610";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=58ae725610";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=58ae725610";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -96,7 +96,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=d6318ac4e9");
+    const data = await get(q.get("goals") || "data/goals.json?v=58ae725610");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -634,11 +634,15 @@ async function dbQuery(sql) {
 async function dbSolution() {
   if (!goal || !goal.ids || !goal.solutions) return null;
   const name = goal.name.replace(/'/g, "''");
-  const i = Math.floor(Math.random() * goal.solutions);
   try {
+    // how many the database holds now: it can have more, or fewer, than the game's saved count
+    const cnt = await dbQuery(`SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'`);
+    const total = Array.isArray(cnt) && cnt[0] ? parseInt(cnt[0].n, 10) : NaN;
+    if (!(total > 0)) return null;
+    const i = Math.floor(Math.random() * total);
     const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${name}' LIMIT ${i},1`);
     const row = Array.isArray(rows) ? rows[0] : null;
-    return row ? { sol: solutionFromRow(goal, row), index: i } : null;
+    return row ? { sol: solutionFromRow(goal, row), index: i, total } : null;
   } catch { return null; }
 }
 /** The solutions of the Unity game's database for this figure (data/goals.json, from its cache). */
@@ -649,7 +653,7 @@ async function startChallenge() {
   const got = await dbSolution();
   challenge.busy = false; challengeUi();
   let sol, where;
-  if (got && got.sol) { sol = got.sol; where = `soluzione n. ${fmt(got.index + 1)} di ${fmt(goal.solutions)} del database`; challenge.last = -1; }
+  if (got && got.sol) { sol = got.sol; where = `soluzione n. ${fmt(got.index + 1)} di ${fmt(got.total)} del database`; challenge.last = -1; }
   else {
     // the server not reached: the solutions saved from the database with the game
     const all = storedSolutions();
@@ -1386,7 +1390,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d6318ac4e9", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=58ae725610", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1472,7 +1476,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=d6318ac4e9", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=58ae725610", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1666,7 +1670,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=d6318ac4e9", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=58ae725610", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
