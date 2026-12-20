@@ -168,7 +168,7 @@ html, body {
 /* ---------- target figure picker ---------- */
 .goal {
   margin: 0 6px 6px 6px; padding: 6px; border-radius: 18px;
-  background: rgba(30, 26, 18, 0.62); border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(30, 26, 18, 0.32); border: 2px solid rgba(255, 255, 255, 0.6);
   max-width: 560px; align-self: center; width: calc(100% - 12px);
 }
 .goal .jolly__grid .card { --card: 96px; }
