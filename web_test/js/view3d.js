@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=a7d674bac7";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a7d674bac7";
+import * as THREE from "../vendor/three.module.min.js?v=4f24b8b731";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=4f24b8b731";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -29,6 +29,8 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   // ?bevel=0..100: the rounded edges, 50 = the game's (14% of half a cell), 0 = sharp, 100 = twice the game's
   const BEVEL_DEFAULT = 50;
   let bevel = Math.min(100, Math.max(0, Math.round(num("bevel", BEVEL_DEFAULT))));
+  // ?round=1: the round profile of the edges (as the game's «Smussatura tonda»)
+  let round = ["1", "yes", "true"].includes(q.get("round"));
   // ?shadows=0: no shadows (on the floor and between the pieces)
   let shadows = !["0", "no", "false"].includes(q.get("shadows"));
   renderer.shadowMap.enabled = shadows;
@@ -68,7 +70,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   /** A wooden piece on these cells (cell coordinates, pivot at 0): { group, mat }. */
   function piece(cells, color, seed = 0) {
     // the rounding and the groove are independent: rounded pieces can touch (gap=0)
-    const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32 });
+    const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32, round });
     const g = GAP * gap / GAP_DEFAULT;
     const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -98,7 +100,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
     return {
       yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0",
-      ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap !== GAP_DEFAULT ? { gap: String(gap) } : {}), ...(bevel !== BEVEL_DEFAULT ? { bevel: String(bevel) } : {}),
+      ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap !== GAP_DEFAULT ? { gap: String(gap) } : {}), ...(bevel !== BEVEL_DEFAULT ? { bevel: String(bevel) } : {}), ...(round ? { round: "1" } : {}),
     };
   };
   let changeTimer = 0;
@@ -259,6 +261,9 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   /** The groove, 0..100; the page builds its pieces again (rebuild). */
   const setGap = (v, rebuild) => { gap = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
   const getBevel = () => bevel;
+  const isRound = () => round;
+  /** The round or the classic profile, on every piece at once. */
+  const setRound = (on) => { round = on; scene.traverse((o) => { if (o.material?.userData.round) o.material.userData.round.value = on ? 1 : 0; }); render(); changed(); };
   /** The rounded edges, 0..100; the page builds its pieces again (rebuild). */
   const setBevel = (v, rebuild) => { bevel = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
   function setShadows(on) {
@@ -273,7 +278,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
   const hasInertia = () => inertia > 0;
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap, getBevel, setBevel };
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound };
 }
 
 /**
@@ -315,7 +320,7 @@ export function colorChoice(button, picker, onChange) {
  * The look options of a page, the same in the two viewers: the background picker, «Trasparente»,
  * «Ombre», the «Fessure» and «Smussatura» sliders (rebuild: the page builds its pieces again).
  */
-export function lookOptions(stage, { picker, clear, shadows, gap, bevel, rebuild }) {
+export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, rebuild }) {
   let lastColor = stage.getBackground() === "none" ? "ece0c8" : stage.getBackground();
   const show = () => {
     const b = stage.getBackground();
@@ -325,10 +330,12 @@ export function lookOptions(stage, { picker, clear, shadows, gap, bevel, rebuild
     shadows.classList.toggle("on", stage.hasShadows());
     gap.value = stage.getGap();
     if (bevel) bevel.value = stage.getBevel();
+    round?.classList.toggle("on", stage.isRound());
   };
   picker.addEventListener("input", () => { stage.setBackground(picker.value); show(); });
   clear.addEventListener("click", () => { stage.setBackground(stage.getBackground() === "none" ? lastColor : "none"); show(); });
   shadows.addEventListener("click", () => { stage.setShadows(!stage.hasShadows()); show(); });
+  round?.addEventListener("click", () => { stage.setRound(!stage.isRound()); show(); });
   // the pieces are built again at most once a frame while the slider moves
   let pending = false;
   gap.addEventListener("input", () => {

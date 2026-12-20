@@ -1,10 +1,10 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=a7d674bac7";
-import { LEVEL } from "./level-data.js?v=a7d674bac7";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=a7d674bac7";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=a7d674bac7";
-import { dbQuery, firstNumber } from "./db.js?v=a7d674bac7";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=a7d674bac7";
+import * as THREE from "../vendor/three.module.min.js?v=4f24b8b731";
+import { LEVEL } from "./level-data.js?v=4f24b8b731";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=4f24b8b731";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=4f24b8b731";
+import { dbQuery, firstNumber } from "./db.js?v=4f24b8b731";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex } from "./material.js?v=4f24b8b731";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -97,7 +97,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=a7d674bac7");
+    const data = await get(q.get("goals") || "data/goals.json?v=4f24b8b731");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -126,7 +126,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bg: "" };
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false, bg: "" };
 const settings = { ...SETTINGS };
 try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
 for (const [k, d] of Object.entries(SETTINGS)) {
@@ -294,13 +294,15 @@ function pieceMaterial(color) {
   const m = woodMaterial({
     color, map: diffuse, normalMap: normal, normalScale: LOOK.normalScale,
     roughness: LOOK.roughness, metalness: LOOK.metalness, emissive: LOOK.emission,
-    bevel: pieceBevel(), cavity: LOOK.cavity,
+    bevel: pieceBevel(), cavity: LOOK.cavity, round: settings.bevelRound,
   });
   pieceMats.add(m);
   return m;
 }
 /** Rounds the edges of every piece again (Settings «Smussatura»). */
-function applyBevel() { for (const m of pieceMats) m.userData.bevel.value = pieceBevel(); }
+function applyBevel() {
+  for (const m of pieceMats) { m.userData.bevel.value = pieceBevel(); m.userData.round.value = settings.bevelRound ? 1 : 0; }
+}
 
 // Kuedro logo engraved in gold on the square piece (like the real set)
 const logoTex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
@@ -964,7 +966,7 @@ function applyHints() {
 }
 function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
-  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"]]) {
+  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"]]) {
     $(id).textContent = settings[k] ? "Sì" : "No";
     $(id).classList.toggle("btn--on", settings[k]);
   }
@@ -980,7 +982,7 @@ function showSettings() {
 }
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
-const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal" };
+const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setBevelRound: "bevelRound" };
 for (const [id, k] of Object.entries(toggles))
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -1607,7 +1609,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=4f24b8b731", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1695,7 +1697,7 @@ function countSolutions() {
       else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=4f24b8b731", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -1948,7 +1950,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=4f24b8b731", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -1981,7 +1983,7 @@ function checkPutDown(p) {
   };
   try {
     deadWorker?.terminate();
-    deadWorker = new Worker(new URL("./count-worker.js?v=a7d674bac7", import.meta.url), { type: "module" });
+    deadWorker = new Worker(new URL("./count-worker.js?v=4f24b8b731", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
     deadWorker.onerror = () => { deadWorker = null; };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
@@ -2122,6 +2124,7 @@ window.kuedroTest = {
   dead: () => (deadPiece ? deadPiece.name : null),
   gapOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).gap / S,
   bevelOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).material.userData.bevel.value,
+  roundOf: (name) => viewOf(game.pieces.find((q) => q.name === name)).material.userData.round.value,
   /** The camera's state, to tell what went wrong when a test fails. */
   cam: () => ({ shift: orbit.shift, shiftX: orbit.shiftX, dist: orbit.dist, phi: orbit.phi, theta: orbit.theta, zoom: orbit.zoom, fa: freeArea(), w: window.innerWidth, h: window.innerHeight }),
   holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],
