@@ -1,0 +1,1118 @@
+// Browser tests (Playwright): the game on a phone and on a desktop, the photo import, the challenge, the
+// viewers. Serves dist/ when it exists (run `npm run build` first), else the sources.
+//
+// The tests are split into named sections (see `section(...)` below and the table in web-src/CLAUDE.md):
+//   node tests/e2e.mjs                    all sections, E2E_JOBS at a time (default 3)
+//   node tests/e2e.mjs sfida viewer       only these sections (a name or the start of one: "foto" = all foto-*)
+//   node tests/e2e.mjs --list             the sections and what they cover
+// Optional: CHROMIUM_PATH=/path/to/chromium to use a browser already on the machine.
+import { createRequire } from "node:module";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { startServer } from "../scripts/serve.mjs";
+import { fakeDb } from "./fake-db.mjs";
+
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const here = fileURLToPath(new URL("..", import.meta.url));
+const dir = existsSync(here + "dist/index.html") ? here + "dist" : here.replace(/\/$/, "");
+
+// sections: registered by section(), run by run() at the end of the file
+const sections = [];
+function section(name, what, fn) { sections.push({ name, what, fn }); }
+const current = new AsyncLocalStorage();
+/** Logs a check in the running section; the section's lines are printed together when it ends. */
+const check = (ok, what) => {
+  const s = current.getStore();
+  s.lines.push(`${ok ? "ok  " : "FAIL"} ${process.env.E2E_TIME ? `[${((Date.now() - s.t0) / 1000).toFixed(1)} s] ` : ""}${what}`);
+  if (!ok) s.failed = true;
+};
+/** Page errors and console errors go to the section that opened the page. */
+function trackErrors(page) {
+  const s = current.getStore();
+  page.on("pageerror", (e) => s.errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") s.errors.push(m.text()); });
+}
+let browser, url;
+
+
+/** Taps "Aiuto", waits for the suggested place, and returns it (null if none came). */
+async function hint(page) {
+  const seq = await page.evaluate(() => window.kuedroTest.hint()?.seq ?? -1);
+  await page.tap("#hint");
+  try {
+    // wait for a new hint, not the one already shown
+    await page.waitForFunction((n) => (window.kuedroTest.hint()?.seq ?? -1) > n, seq, { timeout: 15000 });
+  } catch { return null; }
+  return page.evaluate(() => window.kuedroTest.hint());
+}
+/** Solves with hints: each one is shown, then the piece is put there (as the player would). */
+async function solveWithHints(page) {
+  for (let i = 0; i < 16 && !(await page.isVisible("#solved")); i++) {
+    if (!(await hint(page))) break;
+    await page.evaluate(() => window.kuedroTest.placeHint());
+    await page.waitForTimeout(150);
+  }
+}
+
+// the game's database server is never reached by the tests: a stand-in answers from data/goals.json
+const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
+const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
+/** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
+async function settle(page, timeout = 20000) {
+  // two frames first: what was just changed (a view, a move) is seen by the game before its answer counts
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForFunction(() => window.kuedroTest.settled(), null, { timeout }).catch(() => {});
+}
+async function open(options, query = "") {
+  const ctx = await browser.newContext(options);
+  await ctx.route(DB, fakeDb(allGoals));
+  const page = await ctx.newPage();
+  trackErrors(page);
+  await page.goto(url + query);
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  return { ctx, page };
+}
+const goalsJson = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
+
+section("telefono-gesti", "Telefono: senza figura si apre la scelta figura; i comandi sono a gesti", async () => {
+  let ctx, page;
+  // Phone: opened with no figure, the figure picker shows first; the controls are gestures from the start.
+  ({ ctx, page } = await open({ ...devices["Pixel 7"] }));
+  check((await page.evaluate(() => window.kuedroTest.controls())) === "gesti", "phone: the controls are gestures from the start");
+  await ctx.close();
+});
+
+section("telefono", "Telefono con «Bottoni»: pezzo fuori dalla scatola, Aiuto, risolvi, Gioca ancora", async () => {
+  let ctx, page;
+  // Phone with the buttons («Bottoni»): move a piece out of the box with the pads.
+  ({ ctx, page } = await open({ ...devices["Pixel 7"] }, "?controls=bottoni"));
+  check(await page.isVisible("#goalPanel"), "phone: with no figure in the address the figure picker opens");
+  check(!(await page.isVisible("#tray")), "phone: no tray of pieces under the figure picker");
+  check((await page.$$("#goalGrid .card")).length === 6, "phone: the picker lists the 6 target figures");
+  await page.tap("#goalClose");
+  // place a piece, move it out of the box (the tray comes once the picker is closed: wait for it)
+  await page.waitForSelector("#tray .card", { state: "visible", timeout: 5000 }).catch(() => {});
+  check((await page.isVisible("#tray")) && (await page.$$("#tray .card")).length === 13, "phone: the tray once the game starts, 13 cards");
+  await (await page.$$("#tray .card"))[0].tap();
+  // pushed to the left: first partly out of the box (shown as outside), then right out (back to the tray)
+  let sawOutside = false, maxOut = 0;
+  for (let i = 0; i < 24 && (await page.isVisible("#controls")); i++) {
+    await page.tap('[data-move="left"]');
+    await page.waitForTimeout(120);
+    if ((await page.isVisible("#controls")) && /fuori/i.test(await page.textContent("#pieceStatus"))) sawOutside = true;
+    maxOut = Math.max(maxOut, (await page.evaluate(() => window.kuedroTest.outBy("X"))) ?? 0);
+  }
+  check(sawOutside, "phone: a piece partly out of the box is shown as outside");
+  check(maxOut === 3, "phone: a piece right out of the box stays on the table until 3 steps away (it was out by " + maxOut + ")");
+  check(!(await page.isVisible("#controls")) && !(await page.evaluate(() => window.kuedroTest.piece("X").onBoard)),
+    "phone: a piece pushed right out of the box goes back to the tray");
+  // a hint shows a place without moving the piece; the next tap shows another place for the same piece
+  const h1 = await hint(page);
+  check(!!h1 && !h1.there, "phone: a hint shows a place and does not move the piece there");
+  await page.waitForTimeout(100);
+  const h2 = await hint(page);
+  check(!!h2 && h2.piece === h1.piece && JSON.stringify(h2.cells) !== JSON.stringify(h1.cells), "phone: the next hint shows another place for the same piece");
+  await solveWithHints(page);
+  check(await page.isVisible("#solved"), "phone: following the hints solves the puzzle");
+  await page.tap("#again");
+  check((await page.textContent("#progress")).trim().startsWith("0"), "phone: play again empties the box");
+  await ctx.close();
+});
+
+section("quadrato", "Telefono: scelta del Quadrato, anteprima, conteggio soluzioni (database e locale)", async () => {
+  let ctx, page;
+  // Phone: pick another target figure and solve it following the hints.
+  ({ ctx, page } = await open({ ...devices["Pixel 7"] }));
+  await (await page.$$("#goalGrid .card"))[0].tap();
+  await page.waitForURL(/goal=Square8x8/);
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  await page.waitForFunction(() => window.kuedroTest.preview().open && !window.kuedroTest.preview().busy, null, { timeout: 10000 });
+  {
+    const pv = await page.evaluate(() => window.kuedroTest.preview());
+    check(pv.source === "db" && pv.total === 1 && pv.index === 0 && (await page.inputValue("#pvIndex")) === "1" && (await page.textContent("#pvGoal")).includes("Quadrato"),
+      `phone: a figure chosen opens the solution to play, with its number in the database (${JSON.stringify({ ...pv, solution: !!pv.solution })})`);
+  }
+  await page.tap("#pvBack");
+  check(await page.isVisible("#goalPanel") && !(await page.isVisible("#previewPanel")) && (await page.textContent("#goalChosen")).includes("Quadrato") && await page.isVisible("#photoBtn"),
+    "phone: from the solution back to the menu, with the photos to import and «Gioca»");
+  await page.tap("#goalPlay");
+  check(!(await page.isVisible("#goalPanel")), "phone: «Gioca» closes the menu");
+  check((await page.textContent("#goalName")).includes("Quadrato"), "phone: the square is loaded");
+  await page.reload();
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  check(!(await page.isVisible("#goalPanel")), "phone: with a figure in the address the picker stays closed");
+  for (let i = 0; i < 4; i++) { await hint(page); await page.evaluate(() => window.kuedroTest.placeHint()); await page.waitForTimeout(150); }
+  // the hints may lay a piece where no solution of the stand-in database has it: then "Nessuna soluzione"
+  await page.waitForFunction(() => /Soluzioni nel database: \d|Nessuna soluzione nel database/.test(document.getElementById("solCount").textContent), null, { timeout: 10000 });
+  check(true, "phone: the database's count for the pieces placed shows: " + (await page.textContent("#solCount")));
+  // counted on the device only when asked in the settings
+  await page.tap("#settingsBtn");
+  await page.tap("#setSolLocal");
+  await page.tap("#settingsClose");
+  await page.waitForFunction(() => /Soluzioni possibili: \d/.test(document.getElementById("solCount").textContent), null, { timeout: 30000 });
+  check(true, "phone: the count of possible solutions on the device shows: " + (await page.textContent("#solCount")));
+  await page.tap("#settingsBtn");
+  await page.tap("#setSolLocal");
+  await page.tap("#settingsClose");
+  await solveWithHints(page);
+  check(await page.isVisible("#solved"), "phone: the hints solve the square");
+  check(/368\.066/.test(await page.textContent("#solvedInfo")), "phone: the solved banner shows the database count");
+  await ctx.close();
+});
+
+section("tastiera", "Desktop: comandi da tastiera", async () => {
+  let ctx, page;
+  // Desktop: keyboard controls select, move, rotate and release a piece.
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+  await page.click("#goalClose");
+  await (await page.$$("#tray .card"))[5].click();
+  for (const k of ["ArrowRight", "a", "r"]) await page.keyboard.press(k);
+  check(!(await page.getAttribute("#controls", "class")).includes("hidden"), "desktop: a piece is selected and the controls show");
+  await page.keyboard.press("Escape");
+  await ctx.close();
+});
+
+section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift, zone, quarti di giro)", async () => {
+  let ctx, page;
+  // Desktop with a mouse: "Gesti" by default; a card dragged to the table, the piece dragged and turned.
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+  check((await page.evaluate(() => window.kuedroTest.controls())) === "gesti", "desktop: with a mouse the controls are gestures");
+  await page.click("#goalClose");
+  check(!(await page.isVisible(".pads")), "desktop: no move and turn buttons in gesture mode");
+  const card = (await page.$$("#tray .card"))[1];
+  const name = "T";
+  const box = await card.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 80, { steps: 4 });
+  await page.mouse.move(640, 380, { steps: 8 });
+  await page.mouse.up();
+  const a = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+  check(a.onBoard, "desktop: a card dragged to the table puts its piece there");
+  {
+    // over the piece: the zones show, the middle (move) under the pointer; while dragging, the held point
+    // the piece glides to its cell after the card drag: wait until it stands still on screen
+    // (a fixed wait is too short on a busy machine)
+    await settle(page);
+    const m = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+    await page.mouse.move(m.x + 2, m.y + 2);
+    const z = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.on && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
+    check(z.on && z.active === "middle" && !z.held, "desktop: over the piece the move and turn zones show (middle under the pointer)"
+      + (z.on && z.active === "middle" ? "" : ` [at ${JSON.stringify(m)}, zones ${JSON.stringify(z)}, piece ${JSON.stringify(await page.evaluate((n) => window.kuedroTest.piece(n), name))}, camera ${JSON.stringify(await page.evaluate(() => window.kuedroTest.cam()))}]`));
+    await page.mouse.down();
+    await page.mouse.move(m.x + 30, m.y + 2, { steps: 3 });
+    const zd = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.on && z.held && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
+    await page.mouse.up();
+    check(zd.on && !!zd.held, "desktop: while dragging, the point held shows");
+    await page.mouse.move(5, 300);
+    const off = await page.waitForFunction(() => !window.kuedroTest.zones().on, null, { timeout: 5000 }).then(() => true, () => false);
+    check(off, "desktop: away from the pieces the zones go away");
+  }
+  const ax = await page.evaluate(() => window.kuedroTest.viewAxes());
+  const idx = (v) => v.findIndex((x) => x !== 0);
+  await settle(page);
+  const at = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 160, at.y, { steps: 10 });
+  await page.mouse.up();
+  const b = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+  check(b.pos[idx(ax.right)] !== a.pos[idx(ax.right)] && b.pos[idx(ax.fwd)] === a.pos[idx(ax.fwd)] && b.pos[idx(ax.up)] === a.pos[idx(ax.up)],
+    "desktop: a drag to the right moves the piece along the screen's right axis only: " + a.pos + " -> " + b.pos);
+  // a circle drawn with the right button turns the piece around the view axis
+  await settle(page);
+  const at2 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+  const r = 90;
+  await page.mouse.move(at2.x + r, at2.y);
+  await page.mouse.down({ button: "right" });
+  for (let k = 1; k <= 12; k++) await page.mouse.move(at2.x + r * Math.cos((k * Math.PI) / 12), at2.y + r * Math.sin((k * Math.PI) / 12));
+  const ringShown = await page.isVisible(".turnring");
+  await page.mouse.up({ button: "right" });
+  const c = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+  check(ringShown && c.rot !== b.rot, "desktop: a circle with the right button turns the piece (with a ring around it)");
+  check(!(await page.isVisible(".turnring")), "desktop: the ring goes away on release");
+  // Shift + drag: along the view direction
+  await settle(page);
+  const at3 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+  await page.mouse.move(at3.x, at3.y);
+  await page.keyboard.down("Shift");
+  await page.mouse.down();
+  await page.mouse.move(at3.x, at3.y - 140, { steps: 10 });
+  await page.mouse.move(at3.x, at3.y + 140, { steps: 20 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  const d = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+  const same = (i) => d.pos[i] === c.pos[i];
+  // middle or edge: a point on the piece near its edge, then drags from there turn it by exactly 90 degrees
+  const edgePoint = () => page.evaluate((n) => {
+    const t = window.kuedroTest, c = t.screen(n), z = t.zone(n, c.x, c.y);
+    for (let r = z.r * 0.95; r > z.r * 0.5; r -= 4)
+      for (let k = 0; k < 32; k++) {
+        const x = c.x + r * Math.cos((k * Math.PI) / 16), y = c.y + r * Math.sin((k * Math.PI) / 16);
+        if (t.at(x, y) === n && t.zone(n, x, y).edge) return { x, y, cx: c.x, cy: c.y };
+      }
+    return null;
+  }, name);
+  // the angle between two rotations, in quarter turns (from the trace of R1^T R2)
+  const quarters = (r1, r2) => page.evaluate(([a, b]) => {
+    const R = window.kuedroTest.rotations(), m1 = R[a], m2 = R[b];
+    let tr = 0;
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) tr += m1[k * 3 + i] * m2[k * 3 + i];
+    return Math.round((Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2))) / (Math.PI / 2)) * 100) / 100;
+  }, [r1, r2]);
+  {
+    // from several views the gestures on offer never run too close to each other
+    let worst = 0, views = 0;
+    for (let k = 0; k < 6; k++) {
+      await page.evaluate((t) => window.kuedroTest.view(t), k);
+      await settle(page);
+      const ep = await edgePoint();
+      if (!ep) continue;
+      views++;
+      const o = await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y), [name, ep.x, ep.y]);
+      for (const list of [o.moves, o.turns])
+        for (let i = 0; i < list.length; i++)
+          for (let j = i + 1; j < list.length; j++) worst = Math.max(worst, Math.abs(list[i].x * list[j].x + list[i].y * list[j].y));
+    }
+    await page.evaluate(() => window.kuedroTest.view(-1));
+    await settle(page);
+    check(views >= 4 && worst <= Math.cos((25 * Math.PI) / 180) + 1e-9, `desktop: from ${views} views no two gestures closer than 25 degrees`);
+  }
+  for (const [what, pick] of [["along the longest path shown", 0], ["along another path shown", 1]]) {
+    await settle(page); // the piece glides to its cell: let it settle before aiming at its edge
+    const before = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    const ep = await edgePoint();
+    if (!ep) { check(false, "desktop: found a point on the edge of the piece"); break; }
+    const offered = await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).turns, [name, ep.x, ep.y]);
+    const o = offered[Math.min(pick, offered.length - 1)];
+    const [ux, uy] = [o.x, o.y];
+    await page.mouse.move(ep.x, ep.y);
+    await page.mouse.down();
+    // the zones are drawn with the next frame: wait for it
+    const zEdge = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.active === "edge" && z.held && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
+    check(zEdge.active === "edge" && !!zEdge.held, "desktop: taken by the edge, the turn zone lights up and the point held shows");
+    const shown = await page.evaluate(() => window.kuedroTest.guide());
+    check(shown.length >= 2 && shown.every((c) => c.startsWith("turn")), `desktop: grabbing the edge shows the turns on offer (${shown.length / 2} axes)`);
+    await page.mouse.move(ep.x + ux * 150, ep.y + uy * 150, { steps: 12 }); // a long drag: still one turn
+    await page.mouse.up();
+    check((await page.evaluate(() => window.kuedroTest.guide())).length === 0, "desktop: the turn paths go away on release");
+    const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    const q = await quarters(before.rot, after.rot);
+    check(q === 1 && JSON.stringify(after.pos) === JSON.stringify(before.pos),
+      `desktop: a drag from the edge ${what} turns the piece by exactly 90 degrees and does not move it (${q} quarter turns)`);
+  }
+  {
+    // one gesture per press: a quarter turn, then back the same way turns it back (same axis)
+    await settle(page);
+    const before = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    const ep = await edgePoint();
+    const o = ep && (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).turns, [name, ep.x, ep.y]))[0];
+    if (!o) check(false, "desktop: found a point on the edge of the piece");
+    else {
+      await page.mouse.move(ep.x, ep.y);
+      await page.mouse.down();
+      await page.mouse.move(ep.x + o.x * 70, ep.y + o.y * 70, { steps: 6 });
+      const mid = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+      const shown = await page.evaluate(() => window.kuedroTest.guide());
+      await page.mouse.move(ep.x - o.x * 10, ep.y - o.y * 10, { steps: 6 });
+      await page.mouse.up();
+      const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+      check((await quarters(before.rot, mid.rot)) === 1 && shown.length === 2,
+        `desktop: after a turn only that turn stays on offer (${shown.length / 2} axis shown)`);
+      check((await quarters(before.rot, after.rot)) === 0 && JSON.stringify(after.pos) === JSON.stringify(before.pos),
+        "desktop: in the same press, dragging back turns the piece back");
+    }
+    // a move: once taken, only its axis until release (forward and back)
+    await settle(page);
+    const m0 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    await settle(page);
+  const s0 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+    const mv = (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).moves, [name, s0.x, s0.y]))[0];
+    const l = Math.hypot(mv.x, mv.y), u = { x: mv.x / l, y: mv.y / l }, q = { x: -u.y, y: u.x }; // along the move, and across it
+    await page.mouse.move(s0.x, s0.y);
+    await page.mouse.down();
+    await page.mouse.move(s0.x + u.x * 110, s0.y + u.y * 110, { steps: 8 });
+    const m1 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    const p1 = { x: s0.x + u.x * 110 + q.x * 150, y: s0.y + u.y * 110 + q.y * 150 };
+    await page.mouse.move(p1.x, p1.y, { steps: 10 }); // across: another move, not taken
+    const m2 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    await page.mouse.move(p1.x - u.x * 110, p1.y - u.y * 110, { steps: 10 }); // back: the same move the other way
+    await page.mouse.up();
+    const m3 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+    check(JSON.stringify(m1.pos) !== JSON.stringify(m0.pos) && JSON.stringify(m2.pos) === JSON.stringify(m1.pos),
+      `desktop: after a move, a drag another way does not move the piece (${m0.pos} -> ${m1.pos} -> ${m2.pos})`);
+    check(JSON.stringify(m3.pos) === JSON.stringify(m0.pos), `desktop: in the same press, dragging back moves it back (${m3.pos})`);
+  }
+  check(!same(idx(ax.fwd)) && same(idx(ax.right)) && same(idx(ax.up)), "desktop: Shift + drag moves the piece in depth only: " + c.pos + " -> " + d.pos);
+  await ctx.close();
+});
+
+section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina, parametri URL", async () => {
+  let ctx, page;
+  // Settings (⚙): shadows, hint levels, sensitivity; kept across visits.
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+  await page.click("#goalClose");
+  // a piece selected, then the menu open: the input goes to the menu
+  await (await page.$$("#tray .card"))[0].click();
+  const p0 = await page.evaluate(() => window.kuedroTest.piece("X"));
+  await page.click("#settingsBtn");
+  check(await page.isVisible("#settingsPanel") && !(await page.isVisible("#goalPanel")), "settings: the gear opens the settings panel");
+  {
+    const sl = await page.$("#setSens");
+    await sl.scrollIntoViewIfNeeded();
+    const bb = await sl.boundingBox();
+    await page.mouse.click(bb.x + bb.width * 0.95, bb.y + bb.height / 2); // the mouse on the slider: the slider moves
+    const v = Number(await page.inputValue("#setSens"));
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    const p1 = await page.evaluate(() => window.kuedroTest.piece("X"));
+    check(v > 1.5 && JSON.stringify(p1.pos) === JSON.stringify(p0.pos) && JSON.stringify(p1.rot) === JSON.stringify(p0.rot),
+      `settings: with the menu open the mouse and keys work the menu, not the piece (slider ${v}, piece ${p0.pos} -> ${p1.pos})`);
+    await page.click("#settingsClose");
+    await page.click("#settingsBtn");
+    await page.mouse.click(1150, 500); // on the scene, beside the panel
+    const stillThere = await page.evaluate(() => window.kuedroTest.piece("X"));
+    check(!(await page.isVisible("#settingsPanel")) && JSON.stringify(stillThere.pos) === JSON.stringify(p0.pos), "settings: a click on the scene only closes the menu");
+    await page.click("#settingsBtn");
+    await page.keyboard.press("Escape");
+    check(!(await page.isVisible("#settingsPanel")), "settings: Esc closes the menu");
+    await page.click("#settingsBtn");
+    await page.click("#setReset");
+  }
+  check(await page.isVisible("#colorPick") && await page.isVisible("#ctlGestures"), "settings: colour and controls are in the settings panel");
+  let st = await page.evaluate(() => window.kuedroTest.settings());
+  check(st.shadows && st.shadowMap && st.floor && st.hints === 2, "settings: shadows on and hints on 'Posizione' by default");
+  const fd = await page.evaluate(() => window.kuedroTest.floorDepth());
+  check(!fd.depthWrite && fd.renderOrder < 0, "settings: the shadow floor does not cut the pieces that go below level 0 (" + JSON.stringify(fd) + ")");
+  await page.click("#setShadows");
+  st = await page.evaluate(() => window.kuedroTest.settings());
+  check(!st.shadows && !st.shadowMap && !st.floor, "settings: shadows off turns the shadow map and the floor off");
+  check(st.clear === "#ece0c8", "settings: the default background is beige (" + st.clear + ")");
+  await page.click('#bgSwatches [data-bg="#c9d4e0"]');
+  st = await page.evaluate(() => window.kuedroTest.settings());
+  check(st.clear === "#c9d4e0" && st.bg === "#c9d4e0", "settings: a background swatch changes the background (" + st.clear + ")");
+  await page.$eval("#bgPick", (el) => { el.value = "#336699"; el.dispatchEvent(new Event("change")); });
+  st = await page.evaluate(() => window.kuedroTest.settings());
+  check(st.clear === "#336699", "settings: the background picker works on change too (" + st.clear + ")");
+  await page.click("#bgDefault");
+  await page.click("#setHelp");
+  await page.click("#settingsClose");
+  await (await page.$$("#tray .card"))[1].click();
+  check(await page.isVisible("#controls") && !(await page.isVisible(".gesturehelp")), "settings: the gesture instructions can be turned off");
+  await page.click("#settingsBtn");
+  await page.click("#setHelp");
+  await page.click("#settingsClose");
+  check(await page.isVisible(".gesturehelp"), "settings: and back on");
+  await page.click("#settingsBtn");
+  await page.fill("#setSens", "2");
+  await page.dispatchEvent("#setSens", "input");
+  await page.click('#setHints [data-level="0"]');
+  check(!(await page.isVisible("#hint")), "settings: hints 'Nessuno' hides Aiuto");
+  await page.evaluate(() => sessionStorage.clear()); // the settings kept, the pieces not (the hints below start from an empty board)
+  await page.reload();
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  st = await page.evaluate(() => window.kuedroTest.settings());
+  check(!st.shadows && !st.shadowMap && st.sens === 2 && st.hints === 0 && !(await page.isVisible("#hint")), "settings: kept after a reload");
+  if (await page.isVisible("#goalClose")) await page.click("#goalClose"); // the pieces of the session are back: no picker
+  await page.click("#settingsBtn");
+  await page.click('#setHints [data-level="1"]');
+  await page.click("#settingsClose");
+  let n = await page.evaluate(() => window.kuedroTest.hintCount());
+  await page.click("#hint");
+  await page.waitForFunction((k) => window.kuedroTest.hintCount() > k, n, { timeout: 15000 });
+  check(!(await page.evaluate(() => window.kuedroTest.hint())) && (await page.textContent("#progress")).trim().startsWith("0"),
+    "settings: hints 'Pezzo' names a piece without showing a place or moving it");
+  await page.click("#settingsBtn");
+  await page.click('#setHints [data-level="3"]');
+  await page.click("#settingsClose");
+  n = await page.evaluate(() => window.kuedroTest.hintCount());
+  await page.click("#hint");
+  await page.waitForFunction((k) => window.kuedroTest.hintCount() > k, n, { timeout: 15000 });
+  await page.waitForTimeout(200);
+  check((await page.textContent("#progress")).trim().startsWith("1 "), "settings: hints 'Metti' puts the piece in place: " + (await page.textContent("#progress")).trim());
+  await page.click("#settingsBtn");
+  await page.click("#setReset");
+  st = await page.evaluate(() => window.kuedroTest.settings());
+  check(st.shadows && st.shadowMap && st.sens === 1 && st.hints === 2 && await page.isVisible("#hint"), "settings: Ripristina brings the defaults back");
+  await ctx.close();
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+  await page.goto(url + "?goal=Square8x8&shadows=0&hints=3");
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  st = await page.evaluate(() => window.kuedroTest.settings());
+  check(!st.shadowMap && st.hints === 3, "settings: ?shadows=0&hints=3 in the address win");
+  await ctx.close();
+});
+
+section("foto", "Da una foto: schema piatto, angoli a mano, celle, Controlla, Risolto", async () => {
+  let ctx, page;
+  // A photo of a half-done real board: a picture is made in the page (a pale box, some cells red, a
+  // little uneven, seen slightly in perspective), its corners marked, then the pieces laid out.
+  const sol = goalsJson.find((g) => g.name === "Square8x8").solution;
+  const want = ["X", "T", "U", "W", "V"].flatMap((n) => sol[n]).map((c) => c.join()).sort();
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+  await page.goto(url + "?goal=Square8x8");
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  await page.click("#goalBtn");
+  check(await page.isVisible("#photoBtn"), "photo: the figure panel offers «Da una foto»");
+  const corners = [[150, 90], [690, 120], [720, 640], [110, 610]];
+  const dataUrl = await page.evaluate(([cells, q]) => {
+    const cv = document.createElement("canvas");
+    cv.width = 820; cv.height = 720;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#6d6a62"; g.fillRect(0, 0, 820, 720); // the table
+    // bilinear map of the unit square on the four corners (near enough to a photo for the test)
+    const P = (u, v) => [0, 1].map((i) => (1 - u) * (1 - v) * q[0][i] + u * (1 - v) * q[1][i] + u * v * q[2][i] + (1 - u) * v * q[3][i]);
+    const quad = (u0, v0, u1, v1, col) => {
+      g.beginPath(); g.moveTo(...P(u0, v0)); g.lineTo(...P(u1, v0)); g.lineTo(...P(u1, v1)); g.lineTo(...P(u0, v1)); g.closePath();
+      g.fillStyle = col; g.fill();
+    };
+    quad(0, 0, 1, 1, "#e6d9bd"); // the box bottom
+    const on = new Set(cells);
+    let n = 0;
+    for (let x = 0; x < 8; x++)
+      for (let z = 0; z < 8; z++) {
+        const shade = 0.85 + 0.15 * ((n++ * 37) % 10) / 10;
+        if (on.has([x, 0, z].join())) quad(x / 8 + 0.004, z / 8 + 0.004, (x + 1) / 8 - 0.004, (z + 1) / 8 - 0.004, `rgb(${Math.round(205 * shade)},${Math.round(40 * shade)},${Math.round(45 * shade)})`);
+        g.strokeStyle = "rgba(90,70,50,.5)"; g.beginPath(); g.moveTo(...P(x / 8, 0)); g.lineTo(...P(x / 8, 1)); g.stroke();
+      }
+    return cv.toDataURL("image/png");
+  }, [want, corners]);
+  await page.click("#photoBtn");
+  check(await page.isVisible("#photoPanel"), "photo: the photo panel opens");
+  await page.evaluate((u) => window.kuedroTest.photo.load(u), dataUrl);
+  await page.evaluate((c) => window.kuedroTest.photo.corners(c), corners);
+  const got = await page.evaluate(() => window.kuedroTest.photo.filled());
+  check(JSON.stringify(got) === JSON.stringify(want), `photo: the cells with a piece are found (${got.length} of ${want.length})`);
+  // a tap on a cell turns it off, another turns it back on
+  const at = await page.evaluate((q) => {
+    const r = document.getElementById("photoCanvas").getBoundingClientRect(), k = r.width / 820;
+    const u = 6.5 / 8, v = 6.5 / 8; // an empty cell, away from the corner handles
+    const x = (1 - u) * (1 - v) * q[0][0] + u * (1 - v) * q[1][0] + u * v * q[2][0] + (1 - u) * v * q[3][0];
+    const y = (1 - u) * (1 - v) * q[0][1] + u * (1 - v) * q[1][1] + u * v * q[2][1] + (1 - u) * v * q[3][1];
+    return { x: r.left + x * k, y: r.top + y * k };
+  }, corners);
+  await page.mouse.click(at.x, at.y);
+  const plus = await page.evaluate(() => window.kuedroTest.photo.filled().length);
+  await page.mouse.click(at.x, at.y);
+  const back = await page.evaluate(() => window.kuedroTest.photo.filled().length);
+  check(plus === want.length + 1 && back === want.length, `photo: a tap on a cell corrects it (${want.length} → ${plus} → ${back})`);
+  await page.click("#photoBuild");
+  await page.waitForFunction(() => ["yes", "no", "unknown", "cells"].includes(window.kuedroTest.photo.verdict()), null, { timeout: 30000 });
+  const verdict = await page.evaluate(() => window.kuedroTest.photo.verdict());
+  const placed = await page.evaluate(() => window.kuedroTest.photo.placed());
+  check(verdict === "yes", "photo: «Controlla» finds a whole solution that keeps the pieces of the photo (" + verdict + ")");
+  check(JSON.stringify(placed) === JSON.stringify(want) && (await page.isVisible("#photoPanel")),
+    `photo: the pieces are laid on exactly the cells of the photo (${placed.length} cells), the answer in the panel`);
+  await page.click("#photoPlay");
+  check(!(await page.isVisible("#photoPanel")) && !(await page.isVisible("#goalPanel")), "photo: «Gioca con questi pezzi» closes the menus and starts the game");
+  check((await page.textContent("#progress")).trim().startsWith("5 "), "photo: 5 pieces on the board: " + (await page.textContent("#progress")).trim());
+  await page.click("#goalBtn");
+  await page.click("#photoBtn");
+  await page.click("#photoSolve");
+  check((await page.textContent("#progress")).trim().startsWith("13 "), "photo: «Mostra la soluzione» completes the figure: " + (await page.textContent("#progress")).trim());
+  // the «Risolto!» box closes and the finished figure stays
+  await page.waitForSelector("#solved:not(.hidden)");
+  await page.click("#solvedClose");
+  check(!(await page.isVisible("#solved")) && (await page.textContent("#progress")).trim().startsWith("13 "),
+    "solved: «Chiudi» hides the box and keeps the solution on the board");
+  // a cell alone: no piece covers it
+  await page.click("#clear");
+  await page.click("#goalBtn");
+  await page.click("#photoBtn");
+  await page.evaluate(() => window.kuedroTest.photo.setFilled(["3,0,3"]));
+  await page.click("#photoBuild");
+  await page.waitForFunction(() => ["yes", "no", "unknown", "cells"].includes(window.kuedroTest.photo.verdict()), null, { timeout: 30000 });
+  check((await page.evaluate(() => window.kuedroTest.photo.verdict())) === "cells", "photo: cells no piece can cover are told apart");
+  await ctx.close();
+});
+
+section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, jolly, conteggio dal database", async () => {
+  let ctx, page;
+  // A challenge: the dialog shows the database's solution to play, its number and the pieces laid; the jolly kept to its form
+  {
+    ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }));
+    // a database of 4 solutions of the cube: the saved one turned by quarter turns around the vertical
+    const cubeGoal = goalsJson.find((g) => g.name === "Cube4x4x4");
+    const turn = (c) => [3 - c[2], c[1], c[0]];
+    const four = [cubeGoal.solution];
+    for (let k = 1; k < 4; k++) four.push(Object.fromEntries(Object.entries(four[k - 1]).map(([n, cs]) => [n, cs.map(turn)])));
+    const asked = [];
+    await page.route(DB, fakeDb([{ ...cubeGoal, stored: four }], { log: asked }));
+    // the same solution whatever the order of the pieces and of their cells
+    const same = (a, b) => !!a && !!b && Object.keys(a).length === Object.keys(b).length
+      && Object.entries(a).every(([n, cs]) => b[n] && cs.map(String).sort().join("|") === b[n].map(String).sort().join("|"));
+    await page.goto(url + "?goal=Cube4x4x4&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    await page.click("#goalBtn");
+    check((await page.textContent("#chInfo")).includes("database"), "challenge: offered in the figures menu, on the database's solutions");
+    await page.click("#chStart");
+    const ready = () => page.waitForFunction(() => window.kuedroTest.preview().open && !window.kuedroTest.preview().busy && window.kuedroTest.preview().solution, null, { timeout: 10000 });
+    await ready();
+    let pv = await page.evaluate(() => window.kuedroTest.preview());
+    check(pv.source === "db" && pv.total === 4 && (await page.textContent("#pvTotal")).includes("di 4"), `challenge: the dialog counts the database's solutions (${pv.total})`);
+    // the solution chosen by its number
+    await page.fill("#pvIndex", "3");
+    await page.press("#pvIndex", "Enter");
+    await page.waitForFunction(() => window.kuedroTest.preview().index === 2 && !window.kuedroTest.preview().busy, null, { timeout: 10000 });
+    pv = await page.evaluate(() => window.kuedroTest.preview());
+    check(same(pv.solution, four[2]) && asked.includes("SELECT * FROM solutions WHERE goal='Cube4x4x4' LIMIT 2,1"), "challenge: solution n. 3 asked to the database and shown");
+    await page.click("#pvNext");
+    await page.waitForFunction(() => window.kuedroTest.preview().index === 3 && !window.kuedroTest.preview().busy, null, { timeout: 10000 });
+    check((await page.inputValue("#pvIndex")) === "4", "challenge: ▶ goes to the next solution");
+    while (+(await page.textContent("#pvCount")) > 10) await page.click("#pvLess");
+    while (+(await page.textContent("#pvCount")) < 10) await page.click("#pvMore");
+    let laid = (await page.evaluate(() => window.kuedroTest.preview().laid));
+    check(laid.length === 10 && !laid.includes("Jolly") && (await page.textContent("#pvInfo")).includes("Da trovare"), `challenge: 10 pieces laid in the preview, 3 to find (${laid.join(",")})`);
+    {
+      const jf = await page.evaluate(() => window.kuedroTest.preview().jollyForm);
+      const info = await page.textContent("#pvJollyInfo");
+      check(jf != null && (await page.isVisible("#pvJollyCard")) && info.includes(`(${jf + 1} di 16)`), `challenge: the dialog shows the jolly form of the solution (${info})`);
+      for (let i = 0; i < 3; i++) await page.click("#pvMore");
+      for (let k = 0; k < 4; k++) {
+        await page.click("#pvLess");
+        const l = await page.evaluate(() => window.kuedroTest.preview().laid);
+        if (l.includes("Jolly")) check(false, `challenge: the jolly laid with only ${l.length} pieces`);
+        await page.click("#pvShuffle");
+        await page.click("#pvMore");
+      }
+      check(+(await page.textContent("#pvCount")) === 13 && (await page.textContent("#pvInfo")).includes("Tutti i 13")
+        && (await page.evaluate(() => window.kuedroTest.preview().laid)).includes("Jolly"), "challenge: up to all 13 pieces laid, the jolly last");
+      for (let i = 0; i < 3; i++) await page.click("#pvLess");
+      laid = await page.evaluate(() => window.kuedroTest.preview().laid); // shuffled above
+    }
+    if (!(await page.evaluate(() => document.getElementById("pvJolly").classList.contains("btn--on")))) await page.click("#pvJolly");
+    await page.click("#pvPlay");
+    await page.waitForFunction(() => window.kuedroTest.challenge().on, null, { timeout: 10000 });
+    const ch = await page.evaluate(() => window.kuedroTest.challenge());
+    const progress = (await page.textContent("#progress")).trim();
+    const onBoard = await page.evaluate(() => ["X", "T", "U", "W", "Z", "V", "N", "F", "Y", "L", "P", "O", "Jolly"].filter((n) => window.kuedroTest.piece(n).onBoard).sort());
+    check(progress.startsWith("10 / 13") && (await page.isHidden("#previewPanel")) && same(ch.solution, four[3]) && JSON.stringify(onBoard) === JSON.stringify(laid),
+      `challenge: the solution of the dialog with the pieces it showed laid (${progress})`);
+    check(JSON.stringify(await page.evaluate(() => window.kuedroTest.locked())) === JSON.stringify(laid), "challenge: the pieces laid are locked");
+    check((await page.evaluate(() => window.kuedroTest.flying())) > 0, "challenge: the pieces laid fly to their places");
+    await page.waitForFunction(() => window.kuedroTest.flying() === 0, null, { timeout: 15000 });
+    check(true, "challenge: the flight ends with every piece in place");
+    {
+      // a locked piece cannot be taken: neither from the board nor from its card
+      const name = laid[0];
+      const at = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+      const under = await page.evaluate(([x, y]) => window.kuedroTest.at(x, y), [at.x, at.y]);
+      check(under !== name, `challenge: a locked piece is not picked on the board (${name}, found ${under})`);
+      const before = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+      const idx = ["X", "T", "U", "W", "Z", "V", "N", "F", "Y", "L", "P", "O", "Jolly"].indexOf(name);
+      await (await page.$$("#tray .card"))[idx].click();
+      check(await page.isHidden("#controls") && (await page.textContent("#toast")).includes("fisso")
+        && JSON.stringify(await page.evaluate((n) => window.kuedroTest.piece(n), name)) === JSON.stringify(before), "challenge: its card says it is fixed and leaves it");
+    }
+    check(ch.where.includes("n. 4 di 4 del database"), `challenge: told which solution of the database (${ch.where})`);
+    check(Array.isArray(ch.allowed) && ch.allowed.length === 1 && ch.allowed[0] === ch.jollyForm, `challenge: the jolly keeps only the form of the solution (${JSON.stringify(ch.allowed)})`);
+    await page.waitForFunction(() => /Soluzioni nel database: 1$/.test(document.getElementById("solCount").textContent), null, { timeout: 10000 });
+    check(asked.some((q) => q.startsWith("SELECT COUNT(*) AS n FROM solutions WHERE goal='Cube4x4x4' AND hash_")), "challenge: the database counts the solutions with the pieces laid: 1");
+    await solveWithHints(page);
+    check(await page.isVisible("#solved"), "challenge: solved with the hints");
+    if (await page.isVisible("#solved")) await page.click("#solvedClose");
+    await page.click("#goalBtn");
+    await page.click("#chStart");
+    await page.click("#pvJolly");
+    check((await page.evaluate(() => window.kuedroTest.challenge().allowed)) === null, "challenge: the jolly option off gives back every form");
+    await page.click("#pvClose");
+    await page.click("#clear");
+    check(!(await page.evaluate(() => window.kuedroTest.challenge().on)), "challenge: «Svuota» ends it");
+    // the server answering nothing of use: the solution saved with the game
+    await page.unroute(DB);
+    await page.route(DB, (route) => route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: "not now" }));
+    await page.click("#goalBtn");
+    await page.click("#chStart");
+    await page.click("#pvRandom"); // the solution shown came from the database before: another one asked
+    await page.waitForFunction(() => window.kuedroTest.preview().source === "saved" && !window.kuedroTest.preview().busy, null, { timeout: 15000 });
+    check((await page.textContent("#pvInfo")).includes("non raggiungibile"), "challenge: with no database the dialog says so");
+    await page.click("#pvPlay");
+    await page.waitForFunction(() => window.kuedroTest.challenge().on, null, { timeout: 15000 });
+    const ch3 = await page.evaluate(() => window.kuedroTest.challenge());
+    check(ch3.where.includes("salvata") && JSON.stringify(ch3.solution) === JSON.stringify(cubeGoal.solution), `challenge: with no database, the saved solution (${ch3.where})`);
+    await page.waitForFunction(() => /non raggiungibile/.test(document.getElementById("solCount").textContent), null, { timeout: 15000 });
+    check(true, "challenge: with no database the count says so: " + (await page.textContent("#solCount")));
+    await ctx.close();
+  }
+});
+
+section("profili", "Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al centro, admin e profili (profile=)", async () => {
+  let ctx, page;
+  ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0"));
+  if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+  // «Intelligente»: the zoom buttons go once the wheel zooms
+  check(await page.isVisible("#zoomIn"), "screen: the zoom buttons show at first («Intelligente»)");
+  await page.mouse.move(550, 380);
+  await page.mouse.wheel(0, 200);
+  await page.waitForFunction(() => document.body.classList.contains("nozoom"), null, { timeout: 3000 }).catch(() => {});
+  check(!(await page.isVisible("#zoomIn")) && (await page.isVisible("#viewReset")), "screen: after the wheel the zoom buttons hide (⌂ stays)");
+  const seg = (id, v) => page.click(`#${id} [data-v="${v}"]`);
+  await page.click("#settingsBtn");
+  await seg("setZoomBtns", "show");
+  await page.click("#settingsClose");
+  check(await page.isVisible("#zoomIn"), "screen: «Mostra» brings the zoom buttons back");
+  await page.click("#settingsBtn");
+  await page.click("#setClearBtn");
+  await page.click("#setProgress");
+  check(!(await page.isVisible("#clear")) && !(await page.isVisible("#progress")), "screen: «Svuota» and «0 / 13» hidden from the settings");
+  await page.click("#setClearBtn");
+  await page.click("#setProgress");
+  // the empty cells of the figure
+  await page.evaluate(() => window.kuedroTest.layStored(["T", "X"]));
+  await seg("setEmptyCells", "cubes");
+  let b = await page.evaluate(() => window.kuedroTest.board());
+  check(b.cubes > 0 && b.cubes < 64 && b.ghost, `empty cells: «Tutti i cubi» draws each cube still missing (${b.cubes})`);
+  await seg("setEmptyCells", "outline");
+  b = await page.evaluate(() => window.kuedroTest.board());
+  check(!b.ghost && !b.grid && b.cubes === 0, "empty cells: «Solo contorno» leaves only the outline");
+  await seg("setEmptyCells", "ghost");
+  b = await page.evaluate(() => window.kuedroTest.board());
+  check(b.ghost && b.grid && b.cubes === 0, "empty cells: «Come ora» as before");
+  await page.click("#settingsClose");
+  // the figure picker: in the middle of the screen
+  await page.click("#goalBtn");
+  const gb = await page.$eval("#goalPanel", (e) => { const r = e.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width }; });
+  check(Math.abs(gb.cx - 550) < 4 && Math.abs(gb.cy - 380) < 4 && gb.w > 700, `goal picker: centred and bigger (${Math.round(gb.cx)}, ${Math.round(gb.cy)}, ${Math.round(gb.w)} wide)`);
+  const sc = await page.$eval("#solCount", (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; });
+  check(Math.abs(sc - 550) < 4, `solutions: the count in the middle at the top (${Math.round(sc)})`);
+  await page.click("#goalClose");
+  await ctx.close();
+
+  // a small phone: the picker fits the screen, «Gioca» and «Sfida» can be pressed
+  ({ ctx, page } = await open({ viewport: { width: 360, height: 480 }, isMobile: true, hasTouch: true }, "?fresh"));
+  await page.waitForSelector("#goalPanel", { state: "visible", timeout: 5000 }).catch(() => {});
+  const fits = await page.evaluate(() => ["goalPlay", "chStart", "goalClose"].map((id) => document.getElementById(id).getBoundingClientRect())
+    .every((r) => r.top >= 0 && r.bottom <= innerHeight && r.height > 0));
+  check(fits, "goal picker: on a small phone «Gioca», «Sfida» and ✕ are on the screen");
+  await ctx.close();
+
+  // the solution to play: «▶ Gioca questa soluzione» on the screen, on a low desktop window and on a phone
+  for (const vp of [{ viewport: { width: 1280, height: 650 } }, { viewport: { width: 390, height: 640 }, isMobile: true, hasTouch: true }]) {
+    ({ ctx, page } = await open(vp, "?fresh"));
+    await page.waitForSelector("#chStart", { state: "visible", timeout: 5000 }).catch(() => {});
+    await page.click("#chStart");
+    await page.waitForSelector("#pvPlay", { state: "visible", timeout: 10000 }).catch(() => {});
+    const ok = await page.evaluate(() => ["pvPlay", "pvBack", "pvClose", "pvMore"].map((id) => document.getElementById(id).getBoundingClientRect())
+      .every((r) => r.top >= 0 && r.bottom <= innerHeight && r.height > 0));
+    check(ok, `solution to play: «Gioca questa soluzione» and the counts on the screen (${vp.viewport.width}×${vp.viewport.height})`);
+    await ctx.close();
+  }
+
+  // admin: a profile saved with the rows ticked, then its link opens the reduced panel
+  ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0&admin=1"));
+  if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+  await page.click("#settingsBtn");
+  check(await page.isVisible("#adminBox") && (await page.$$(".admin__pick")).length > 15, "admin: the profiles box and a tick on every setting");
+  await page.waitForFunction(() => [...document.querySelectorAll("#adProfiles option")].some((o) => o.value === "semplice"), null, { timeout: 5000 }).catch(() => {});
+  check(await page.$$eval("#adProfiles option", (os) => os.some((o) => o.value === "semplice")), "admin: the shared profiles (data/profiles.json) are listed");
+  await page.click('#setHints [data-level="3"]');
+  await page.click("#setClearBtn"); // «Svuota» off in the profile
+  for (const k of ["color", "bg", "controls", "help", "hints"]) await page.uncheck(`.setrow[data-set="${k}"] .admin__pick`);
+  await page.check('.setrow[data-set="sens"] .admin__pick');
+  await page.fill("#adName", "prova");
+  await page.click("#adSave");
+  check((await page.textContent("#adStatus")).includes("prova"), "admin: the profile saved in this browser");
+  await page.click("#adLink");
+  await page.waitForFunction(() => document.getElementById("adStatus").dataset.link, null, { timeout: 5000 }).catch(() => {});
+  const link = await page.$eval("#adStatus", (e) => e.dataset.link);
+  check(/profile=~/.test(link || ""), `admin: the link carries the profile (${(link || "").slice(0, 60)}…)`);
+  await ctx.close();
+  ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0&" + new URL(link).search.slice(1)));
+  if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+  const pr = await page.evaluate(() => window.kuedroTest.profile());
+  check(pr.reduced && pr.name === "prova" && JSON.stringify(pr.panel) === JSON.stringify(["sens"]), `profile: the link opens with the profile (${JSON.stringify(pr)})`);
+  check(!(await page.isVisible("#clear")), "profile: its settings are the base («Svuota» off)");
+  await page.click("#settingsBtn");
+  const rows = await page.$$eval("#settingsPanel .setrow[data-set]", (rs) => rs.filter((r) => r.offsetParent).map((r) => r.dataset.set));
+  check(JSON.stringify(rows) === JSON.stringify(["sens", "reset"]) && (await page.isVisible("#profileBar")), `profile: the reduced panel shows only its rows (${rows})`);
+  await page.click("#settingsClose");
+  await ctx.close();
+  // the pieces are kept for the session: back after a reload (not with ?fresh)
+  ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0"));
+  if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+  await page.evaluate(() => window.kuedroTest.layStored(["T", "X"]));
+  const before = await page.evaluate(() => window.kuedroTest.onBoard());
+  await page.reload();
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  const after = await page.evaluate(() => window.kuedroTest.onBoard());
+  check(before.length > 0 && before === after && !(await page.isVisible("#goalPanel")), `session: the pieces are back after a reload (${after.split("|").length} on the board)`);
+  await ctx.close();
+  // a shared profile by its name
+  ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0&profile=semplice"));
+  const ps = await page.evaluate(() => window.kuedroTest.profile());
+  check(ps.reduced && ps.name === "semplice", "profile: profile=semplice from data/profiles.json");
+  await ctx.close();
+});
+
+section("vuoti", "Posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione tra i pezzi", async () => {
+  let ctx, page;
+  // Empty places walled in by the pieces: told and shown; the groove between pieces is an option
+  {
+    ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }));
+    await page.goto(url + "?goal=Pyramid2&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    await page.evaluate(() => window.kuedroTest.layStored(["O"]));
+    await page.waitForTimeout(200);
+    const holes = await page.evaluate(() => window.kuedroTest.holes());
+    check(holes.length === 1 && (await page.isVisible("#holes")) && (await page.textContent("#holes")).includes("1 posto vuoto nascosto"), `holes: an empty place no one can see is told (${holes})`);
+    // one piece at a time: another one on the board only after «Fatto»; «Aiuto» is for the piece selected
+    {
+      const card = async (n) => (await page.$$("#tray .card"))[["X", "T", "U", "W", "Z", "V", "N", "F", "Y", "L", "P", "O", "Jolly"].indexOf(n)].click();
+      await card("T");
+      check((await page.textContent("#pieceName")).includes("T"), "select: a piece on the board taken from its card");
+      await card("U");
+      check((await page.textContent("#pieceName")).includes("T") && (await page.textContent("#toast")).includes("Fatto"), "select: another piece on the board refused while one is held");
+      await page.click("#done");
+      await card("U");
+      check((await page.textContent("#pieceName")).includes("U"), "select: after «Fatto» the other piece is taken");
+      const h = await hint(page);
+      check(h && h.piece === "U", `hint: for the piece selected (${h && h.piece})`);
+      await page.click("#done");
+    }
+    await page.evaluate(() => window.kuedroTest.layStored([]));
+    await page.waitForTimeout(200);
+    check(await page.isHidden("#holes"), "holes: none once the figure is full");
+    // three grooves: the pieces put down, the one held, the ones the challenge laid (a slider each)
+    const slide = async (id, v) => page.evaluate(([i, x]) => { const el = document.getElementById(i); el.value = x; el.dispatchEvent(new Event("input")); }, [id, v]);
+    const gap = (n) => page.evaluate((x) => window.kuedroTest.gapOf(x), n);
+    const withGap = await page.evaluate(() => window.kuedroTest.geometryGap("X"));
+    await page.click("#settingsBtn");
+    await slide("setGapFixed", 0);
+    const noGap = await page.evaluate(() => window.kuedroTest.geometryGap("X"));
+    check(noGap[0] > withGap[0] + 0.05 && (await page.textContent("#setGapFixedOut")) === "0%", `gap: «fissati» at 0, the pieces put down fill their cells (${withGap[0].toFixed(2)} -> ${noGap[0].toFixed(2)})`);
+    await slide("setGapMove", 12);
+    await page.click("#settingsClose");
+    await page.evaluate(() => window.kuedroTest.layStored(["O"])); // not solved: a piece can be taken
+    if (await page.isVisible("#solvedClose")) await page.click("#solvedClose");
+    await (await page.$$("#tray .card"))[1].click(); // T, on the board: held
+    // the groove changes with the next frame drawn: wait for it (frames are few on a busy machine)
+    await page.waitForFunction(() => Math.abs(window.kuedroTest.gapOf("T") - 0.12) < 1e-6, null, { timeout: 10000 }).catch(() => {});
+    check(Math.abs((await gap("T")) - 0.12) < 1e-6 && Math.abs((await gap("X")) - 0) < 1e-6, `gap: the piece held has the «mobile» groove, the others the «fissati» one (${await gap("T")}, ${await gap("X")})`);
+    await page.click("#done");
+    await page.waitForFunction(() => Math.abs(window.kuedroTest.gapOf("T")) < 1e-6, null, { timeout: 10000 }).catch(() => {});
+    check(Math.abs(await gap("T")) < 1e-6, "gap: put down, back to the «fissati» groove");
+    await page.click("#settingsBtn");
+    await slide("setGapFixed", 3);
+    await slide("setGapMove", 3);
+    // the rounded edges: one slider for the pieces, one for those put down (T, put down above)
+    const bevel = (n) => page.evaluate((x) => window.kuedroTest.bevelOf(x), n);
+    const bevelStart = await bevel("T");
+    await slide("setBevelFixed", 30);
+    await slide("setBevel", 5);
+    await page.waitForFunction(() => Math.abs(window.kuedroTest.bevelOf("T") - 0.3) < 1e-6, null, { timeout: 10000 }).catch(() => {});
+    const bevelOut = await page.textContent("#setBevelFixedOut");
+    check(Math.abs(bevelStart - 0.14) < 1e-6 && Math.abs((await bevel("T")) - 0.3) < 1e-6 && bevelOut === "30%", `bevel: «Smussatura: fissati» rounds the pieces put down, not «Smussatura dei pezzi» (${bevelStart} -> ${await bevel("T")}, ${bevelOut})`);
+    await slide("setBevelFixed", 14);
+    await slide("setBevel", 14);
+    // the round profile: a toggle, on every piece at once
+    await page.click("#setBevelRound");
+    check((await page.evaluate(() => window.kuedroTest.roundOf("T"))) === 1 && (await page.textContent("#setBevelRound")) === "Sì", "bevel: «Smussatura tonda» on, the pieces rounder");
+    await page.click("#setBevelRound");
+    check((await page.evaluate(() => window.kuedroTest.roundOf("T"))) === 0, "bevel: «Smussatura tonda» off, the classic one back");
+    await page.click("#settingsClose");
+    await ctx.close();
+  }
+  {
+    // a piece put down where no solution is left glows; moved away, it stops
+    let ctx, page;
+    ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }, "?goal=Cube4x4x4&shadows=0"));
+    await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"]));
+    await (await page.$$("#tray .card"))[1].click(); // T from the tray
+    await page.evaluate(() => window.kuedroTest.put("T", [1, 2, 0], 1));
+    await page.click("#done");
+    const dead = await page.waitForFunction(() => window.kuedroTest.dead(), null, { timeout: 20000 }).then((h) => h.jsonValue(), () => null);
+    check(dead === "T" && (await page.textContent("#toast")).includes("nessuna soluzione"), `dead end: the piece put down glows when no solution is left (${dead})`);
+    await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"]));
+    await page.waitForTimeout(100);
+    check((await page.evaluate(() => window.kuedroTest.dead())) === null, "dead end: the board changed, no more glow");
+    await ctx.close();
+  }
+});
+
+section("foto-livelli", "Foto 3/4 di una figura su più livelli (3 foto)", async () => {
+  let ctx, page;
+  // A figure on more levels from photos at an angle: the scene itself, drawn from 3 corners with pieces of the
+  // stored solution in, is the photo; then the board is emptied and the figure rebuilt from the 3 photos
+  {
+    const cubeSol = goalsJson.find((g) => g.name === "Cube4x4x4").solution;
+    const real = ["X", "T", "U", "W"].flatMap((n2) => cubeSol[n2]).map((c) => c.join()).sort();
+    ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 } }));
+    await page.goto(url + "?goal=Cube4x4x4&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    await page.evaluate((cells) => window.kuedroTest.photo.setFilled(cells), real);
+    await page.evaluate(() => window.kuedroTest.photo.check());
+    await page.waitForFunction(() => window.kuedroTest.photo.verdict() === "yes", null, { timeout: 60000 });
+    const shots = [];
+    for (const k of [0, 2, 4]) {
+      await page.evaluate((k2) => window.kuedroTest.view(k2), k);
+      await page.waitForTimeout(1500);
+      shots.push(await page.evaluate(() => window.kuedroTest.snapshot()));
+    }
+    await page.click("#clear");
+    await page.click("#goalBtn");
+    await page.click("#photoBtn");
+    check(/tre quarti/.test(await page.textContent("#photoHelp")) && (await page.textContent("#photoPick")).includes("3/4"),
+      "photo 3/4: a figure on more levels asks for photos at an angle");
+    for (const [i, s2] of shots.entries()) {
+      await page.evaluate((u) => window.kuedroTest.photo.addView(u), s2.url);
+      await page.evaluate(([i2, c]) => window.kuedroTest.photo.viewCorners(i2, c), [i, s2.corners]);
+    }
+    const sure = await page.evaluate(() => window.kuedroTest.photo.filled());
+    const maybe = await page.evaluate(() => window.kuedroTest.photo.maybe());
+    check((await page.$$("#photoViews .btn")).length === 3 && await page.isVisible("#photoFocal"), "photo 3/4: a tab for each photo, with the perspective slider");
+    check(sure.length >= 8 && sure.every((k) => real.includes(k)) && real.every((k) => sure.includes(k) || maybe.includes(k)),
+      `photo 3/4: the cubes seen for sure are all real, and every real one is sure or hidden (${sure.length} sure, ${maybe.length} hidden, ${real.length} real)`);
+    // a tap on a cube's dot corrects it: with a piece -> hidden, and back by two more taps
+    const dot = await page.evaluate(() => window.kuedroTest.photo.filled().map((k) => window.kuedroTest.photo.dotOf(k)).find(Boolean));
+    if (dot) {
+      await page.mouse.click(dot.x, dot.y);
+      const after = await page.evaluate(() => window.kuedroTest.photo.filled().length);
+      await page.mouse.click(dot.x, dot.y); await page.mouse.click(dot.x, dot.y);
+      const again = await page.evaluate(() => window.kuedroTest.photo.filled().length);
+      check(after === sure.length - 1 && again === sure.length, `photo 3/4: a tap on a dot corrects its cube (${sure.length} → ${after} → ${again})`);
+    } else check(false, "photo 3/4: a dot to tap");
+    await page.click("#photoBuild");
+    await page.waitForFunction(() => ["yes", "no", "unknown", "cells"].includes(window.kuedroTest.photo.verdict()), null, { timeout: 60000 });
+    const v3 = await page.evaluate(() => window.kuedroTest.photo.verdict());
+    const placed3 = await page.evaluate(() => window.kuedroTest.photo.placed());
+    check(v3 === "yes" && sure.every((k) => placed3.includes(k)), `photo 3/4: «Controlla» finds a solution keeping the cubes seen (${v3}, ${placed3.length} cells laid)`);
+    await ctx.close();
+  }
+});
+
+section("foto-angoli", "Foto 3/4: angoli trovati da soli", async () => {
+  let ctx, page;
+  // The corners found by themselves: the whole cube built (with the hints), photographed from two corners
+  {
+    ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }));
+    await page.goto(url + "?goal=Cube4x4x4&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    await solveWithHints(page);
+    await page.click("#solvedClose");
+    const shots = [];
+    for (const k of [2, 4]) {
+      await page.evaluate((k2) => window.kuedroTest.view(k2), k);
+      await page.waitForTimeout(1500);
+      shots.push(await page.evaluate(() => window.kuedroTest.snapshot()));
+    }
+    await page.click("#clear");
+    await page.click("#goalBtn");
+    await page.click("#photoBtn");
+    const off = [];
+    for (const [i, s2] of shots.entries()) {
+      await page.evaluate((u) => window.kuedroTest.photo.addView(u), s2.url);
+      const info = await page.evaluate((i2) => window.kuedroTest.photo.viewInfo(i2), i);
+      // the cube is the same from any side: the corners in any turn
+      off.push(Math.min(...[0, 1, 2, 3].map((sh) => Math.max(...info.corners.map((c, j) => Math.hypot(c[0] - s2.corners[(j + sh) % 4][0], c[1] - s2.corners[(j + sh) % 4][1]))))));
+    }
+    const kept = (await page.evaluate(() => window.kuedroTest.photo.filled().length + window.kuedroTest.photo.maybe().length));
+    check(off.every((d) => d < 40) && kept === 64, `photo 3/4: the corners are found by themselves (off by ${off.map(Math.round).join(", ")} px, ${kept} of 64 cubes kept)`);
+    await ctx.close();
+  }
+});
+
+section("foto-strati", "Foto a strati: griglie segnate a mano sul cubo", async () => {
+  let ctx, page;
+  // A figure with layers: the grids of the layers marked by hand; the cube with pieces of its stored solution
+  const cube = goalsJson.find((g) => g.name === "Cube4x4x4").solution;
+  const built = ["X", "T", "U"].flatMap((n2) => cube[n2]).map((c) => c.join());
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+  await page.goto(url + "?goal=Cube4x4x4");
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  await page.click("#goalBtn");
+  await page.click("#photoBtn");
+  check(!(await page.isVisible("#photoLayers")) && !(await page.isVisible("#photoInvert")) && /tre quarti/.test(await page.textContent("#photoHelp")),
+    "photo: a figure on more levels has no layer photos, only photos at an angle");
+  await page.evaluate((b) => window.kuedroTest.photo.setFilled(b), built);
+  await page.click("#photoBuild");
+  await page.waitForFunction(() => ["yes", "no", "unknown", "cells"].includes(window.kuedroTest.photo.verdict()), null, { timeout: 60000 });
+  const v2 = await page.evaluate(() => window.kuedroTest.photo.verdict());
+  const placed2 = await page.evaluate(() => window.kuedroTest.photo.placed());
+  check(v2 === "yes" && JSON.stringify(placed2) === JSON.stringify(built.slice().sort()), `photo: on the cube too a whole solution keeps what was built (${v2}, ${placed2.length} cells)`);
+  await ctx.close();
+});
+
+section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
+
+  // The 3D viewer (viewer.html): a solution chosen by figure and ID, from the database (answered here,
+  // with the stored solution of the pyramid three times)
+  {
+    const pyr = allGoals.find((g) => g.name === "Pyramid2");
+    const asked = [];
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 720 } });
+    const page = await ctx.newPage();
+    trackErrors(page);
+    await page.route(DB, fakeDb([{ ...pyr, stored: [pyr.solution, pyr.solution, pyr.solution] }], { log: asked }));
+    const viewer = url.replace(/index\.html$/, "viewer.html");
+    await page.goto(viewer + "?goal=Pyramid2&id=2");
+    await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+    const got = await page.evaluate(() => window.kuedroViewer.loaded);
+    check(got.where === "database" && got.pieces.length === 13 && got.cells === 64 && asked.includes("SELECT * FROM solutions WHERE goal='Pyramid2' LIMIT 2,1"),
+      `viewer: the pyramid's solution ID 2 asked to the database, with its key, and shown (${got.pieces.length} pieces, ${got.cells} cells)`);
+    const vlogos = await page.evaluate(() => window.kuedroViewer.logos());
+    check(JSON.stringify(vlogos) === '["O"]', `viewer: the Kuedro logo on the square piece (${vlogos})`);
+    await page.fill("#solId", "3");
+    await page.click("#show");
+    await page.waitForFunction(() => document.getElementById("status").classList.contains("err"));
+    check(/da 0 a 2/.test(await page.textContent("#status")), "viewer: an ID past the database's solutions is told");
+    await page.goto(viewer + "?goal=Square8x8&id=0&db=off");
+    await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+    check((await page.evaluate(() => window.kuedroViewer.loaded.where)) === "saved", "viewer: without the database the solution saved with the game");
+    // every option in the address, kept there, and the embed panel's link, iframe and script with them
+    await page.goto(viewer + "?goal=Pyramid2&id=0&db=off&explode=30&hide=X,T&yaw=40&pitch=20&zoom=1.3&color=2050c0");
+    await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+    const q = new URL(page.url()).searchParams;
+    check(q.get("explode") === "30" && q.get("hide") === "X,T" && q.get("yaw") === "40" && q.get("pitch") === "20" && q.get("zoom") === "1.3" && q.get("color") === "2050c0" && q.get("db") === "off"
+      && (await page.$$("#pieces .chip.off")).length === 2 && (await page.inputValue("#explode")) === "30", `viewer: the options in the address are used and kept (${q})`);
+    // a quick drag let go while moving: the figure goes on turning by itself, then stops
+    // (the gesture is made inside the page, so its timing does not depend on how busy the test machine is)
+    const y0 = await page.evaluate(async () => {
+      const c = document.getElementById("view"), ev = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: 420, bubbles: true }));
+      ev("pointerdown", 500);
+      for (let i = 1; i <= 6; i++) { await new Promise((r) => setTimeout(r, 12)); ev("pointermove", 500 + i * 25); }
+      ev("pointerup", 650);
+      return window.kuedroViewer.view.yaw;
+    });
+    await page.waitForTimeout(250);
+    const y1 = await page.evaluate(() => window.kuedroViewer.view.yaw);
+    await page.waitForFunction(() => !window.kuedroViewer.flinging(), null, { timeout: 20000 });
+    check(y1 < y0 - 0.02, `viewer: a quick drag keeps the figure turning after it is let go (${(y0 - y1).toFixed(3)} rad)`);
+    await page.click("#embedBtn");
+    const frame = await page.inputValue("#embFrame"), script = await page.inputValue("#embScript");
+    check(frame.startsWith("<iframe src=") && frame.includes("ui=0") && frame.includes("hide=X%2CT") && script.includes('data-kuedro="viewer"') && script.includes('data-explode="30"') && script.includes("js/embed.js"),
+      "viewer: «Incorpora» gives the iframe and the script with every option");
+    // the zoom fixed or within limits, and the live preview at the chosen size
+    await page.fill("#embZMin", "0.8"); await page.fill("#embZMax", "1.5"); await page.dispatchEvent("#embZMax", "change");
+    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("zoommin") === "0.8" && p.get("zoommax") === "1.5"; }, null, { timeout: 3000 })
+      .then(() => check(true, "viewer: zoom limits from «Incorpora», in the address"), () => check(false, `viewer: zoom limits from «Incorpora», in the address (${page.url()})`));
+    await page.check("#embZLock"); await page.dispatchEvent("#embZLock", "change");
+    const zBefore = await page.evaluate(() => window.kuedroViewer.view.dist);
+    await page.mouse.move(150, 650); // outside the panel, over the 3D view
+    await page.mouse.wheel(0, -600);
+    await page.waitForTimeout(300);
+    check((await page.evaluate(() => window.kuedroViewer.view.dist)) === zBefore && (await page.inputValue("#embFrame")).includes("zoomlock=1"), "viewer: a fixed zoom does not change with the wheel, and goes in the iframe");
+    await page.fill("#embW", "420"); await page.fill("#embH", "300");
+    await page.waitForFunction(() => (document.getElementById("embPrevFrame").getAttribute("src") || "").includes("ui=0"), null, { timeout: 5000 }).catch(() => {});
+    const pv = await page.evaluate(() => { const b = document.getElementById("embPrev"); return [b.offsetWidth, b.offsetHeight, document.getElementById("embPrevFrame").getAttribute("src") || ""]; });
+    check(pv[0] === 420 && pv[1] === 300 && pv[2].includes("zoomlock=1") && pv[2].includes("ui=0"), `viewer: the preview at the size chosen, with the options (${pv[0]}×${pv[1]})`);
+    await page.uncheck("#embZLock"); await page.dispatchEvent("#embZLock", "change");
+    // the script in another page: an iframe with the page alone, no panels
+    const host = url.replace(/index\.html$/, "");
+    await page.route(host + "host.html", (r) => r.fulfill({ contentType: "text/html", body: `<!DOCTYPE html><body><div data-kuedro="pezzi" data-piece="O" data-width="400" data-height="300"></div><script src="${host}js/embed.js"></script></body>` }));
+    await page.goto(host + "host.html");
+    const fr = await (await page.waitForSelector("iframe")).contentFrame();
+    await fr.waitForFunction(() => window.kuedroPieces?.shown, null, { timeout: 15000 });
+    check((await fr.evaluate(() => window.kuedroPieces.shown.current)) === "O" && (await fr.evaluate(() => document.body.classList.contains("bare"))),
+      "embed.js: the pieces page in an iframe, the piece of data-piece, without panels");
+
+    // The pieces in 3D (pezzi.html): one at a time, the jolly's forms, all together, a tap opens one
+    await page.goto(url.replace(/index\.html$/, "pezzi.html") + "?piece=jolly-W3D1");
+    await page.waitForFunction(() => window.kuedroPieces?.shown, null, { timeout: 15000 });
+    const items = await page.evaluate(() => window.kuedroPieces.items);
+    let sh = await page.evaluate(() => window.kuedroPieces.shown);
+    check(items.length === 28 && sh.current === "jolly-W3D1" && sh.cubes === 5 && (await page.$$("#jolly button")).length === 16,
+      `pieces: 12 pieces and 16 jolly forms, the one in the address shown (${sh.current})`);
+    await page.click("#all");
+    sh = await page.evaluate(() => window.kuedroPieces.shown);
+    check(sh.current === "tutti" && sh.pieces.length === 28, `pieces: all together (${sh.pieces.length})`);
+    const plogos = await page.evaluate(() => window.kuedroPieces.logos());
+    check(JSON.stringify(plogos) === '["O"]', `pieces: the Kuedro logo on the square piece only (${plogos})`);
+    // background and shadows: the picker and «Ombre», kept in the address
+    await page.evaluate(() => { const i = document.getElementById("bgPick"); i.value = "#203040"; i.dispatchEvent(new Event("input")); });
+    await page.click("#shadowsBtn");
+    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("bg") === "203040" && p.get("shadows") === "0"; }, null, { timeout: 3000 })
+      .then(() => check(true, "pieces: background colour and shadows off, in the address"), () => check(false, `pieces: background colour and shadows off, in the address (${page.url()})`));
+    check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === "rgb(32, 48, 64)" && !(await page.evaluate(() => document.getElementById("shadowsBtn").classList.contains("on"))), "pieces: the background shows, «Ombre» off");
+    await page.click("#shadowsBtn");
+    // «Trasparente» and «Fessure»: bg=none and gap=0, the pieces built again without the groove
+    await page.click("#clearBtn");
+    await page.fill("#gapRange", "0");
+    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("bg") === "none" && p.get("gap") === "0"; }, null, { timeout: 3000 })
+      .then(() => check(true, "pieces: transparent background and no gaps, in the address"), () => check(false, `pieces: transparent background and no gaps, in the address (${page.url()})`));
+    check((await page.evaluate(() => window.kuedroPieces.shown.pieces.length)) === 28 && (await page.isDisabled("#bgPick")), "pieces: rebuilt without gaps, the colour picker off while transparent");
+    await page.click("#clearBtn");
+    await page.fill("#gapRange", "80");
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("gap") === "80", null, { timeout: 3000 })
+      .then(() => check(true, "pieces: the «Fessure» slider, gap=80 in the address"), () => check(false, `pieces: the «Fessure» slider, gap=80 in the address (${page.url()})`));
+    await page.fill("#gapRange", "50");
+    // «Smussatura»: bevel=0..100 in the address (sharp edges at 0)
+    await page.fill("#bevelRange", "0");
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("bevel") === "0", null, { timeout: 3000 })
+      .then(() => check(true, "pieces: the «Smussatura» slider, bevel=0 in the address"), () => check(false, `pieces: the «Smussatura» slider, bevel=0 in the address (${page.url()})`));
+    await page.fill("#bevelRange", "50");
+    await page.click("#roundBtn");
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("round") === "1", null, { timeout: 3000 })
+      .then(() => check(true, "pieces: «Tonda», round=1 in the address"), () => check(false, `pieces: «Tonda», round=1 in the address (${page.url()})`));
+    await page.click("#roundBtn");
+    // the buttons work once each (each click toggles, no handler added twice)
+    await page.click("#spin"); await page.click("#spin");
+    check(!(await page.evaluate(() => document.getElementById("spin").classList.contains("on"))), "pieces: «Gira» on and off again");
+    // inertia is an option: «Inerzia» turns it off, and the address says so
+    check(await page.evaluate(() => document.getElementById("inertiaBtn").classList.contains("on")), "pieces: inertia on by default");
+    await page.click("#inertiaBtn");
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("inertia") === "0", null, { timeout: 3000 }).then(() => check(true, "pieces: «Inerzia» off, inertia=0 in the address"), () => check(false, "pieces: «Inerzia» off, inertia=0 in the address"));
+    await page.click("#inertiaBtn");
+    // one colour for all: the picker shows only then, and its colour goes to the pieces and the buttons
+    check(!(await page.isVisible("#colorPick")), "pieces: no colour picker while the pieces have their own colours");
+    await page.click("#colors");
+    check(await page.isVisible("#colorPick"), "pieces: the colour picker shows with one colour");
+    await page.evaluate(() => { const i = document.getElementById("colorPick"); i.value = "#2050c0"; i.dispatchEvent(new Event("input")); });
+    const sw = await page.evaluate(() => getComputedStyle(document.querySelector("#pieces button i")).backgroundColor);
+    check(sw === "rgb(32, 80, 192)", `pieces: the chosen colour on the pieces (${sw})`);
+    await page.click("#colors");
+    const at = await page.evaluate(() => window.kuedroPieces.at("F"));
+    await page.mouse.click(at.x, at.y);
+    sh = await page.evaluate(() => window.kuedroPieces.shown);
+    check(sh.current === "F" && sh.pieces.length === 1, `pieces: a tap on one shows it alone (${sh.current})`);
+    await ctx.close();
+  }
+});
+
+async function run() {
+  const args = process.argv.slice(2);
+  if (args.includes("--list")) {
+    for (const s of sections) console.log(s.name.padEnd(16) + s.what);
+    return;
+  }
+  const picked = args.length ? sections.filter((s) => args.some((a) => s.name === a || s.name.startsWith(a + "-") || s.name.startsWith(a))) : sections;
+  if (!picked.length) {
+    console.error(`No section matches ${args.join(" ")}. Sections: ${sections.map((s) => s.name).join(", ")}`);
+    process.exit(2);
+  }
+  const server = await startServer({ dir, port: 0, quiet: true });
+  url = `http://localhost:${server.address().port}/index.html`;
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  const jobs = Math.max(1, Number(process.env.E2E_JOBS) || 3);
+  const queue = picked.slice();
+  let failed = false;
+  const t0 = Date.now();
+  const worker = async () => {
+    for (let s; (s = queue.shift()); ) {
+      const st = { lines: [], errors: [], failed: false, t0: Date.now() };
+      const t = Date.now();
+      try {
+        await current.run(st, s.fn);
+      } catch (e) {
+        st.failed = true;
+        st.lines.push("FAIL " + (e.stack || e));
+      }
+      current.run(st, () => check(st.errors.length === 0, "no page errors" + (st.errors.length ? ":\n  " + st.errors.join("\n  ") : "")));
+      console.log(`\n== ${s.name} (${((Date.now() - t) / 1000).toFixed(1)} s) ${st.failed ? "FAIL" : "ok"}\n` + st.lines.join("\n"));
+      if (st.failed) failed = true;
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(jobs, picked.length) }, worker));
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  console.log(`\n${picked.length} sections in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${failed ? "FAILED" : "all ok"}`);
+  process.exit(failed ? 1 : 0);
+}
+
+await run();

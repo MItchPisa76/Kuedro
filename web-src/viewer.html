@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — soluzioni in 3D</title>
+  <link rel="icon" href="textures/kuedro_logo.png">
+  <link rel="stylesheet" href="css/viewer.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Soluzione in 3D"></canvas>
+
+  <div id="controls" class="panel">
+    <h1>KUEDRO</h1>
+    <label>Forma <select id="goal"></select></label>
+    <label>ID <input id="solId" type="number" min="0" step="1" value="0"></label>
+    <button id="show" class="primary">Mostra</button>
+    <button id="prev" title="ID precedente">◀</button>
+    <button id="next" title="ID seguente">▶</button>
+    <button id="random" title="Un ID a caso">A caso</button>
+    <a class="nav" href="pezzi.html">I pezzi →</a>
+    <div id="status" role="status"></div>
+  </div>
+
+  <div id="side" class="panel">
+    <div id="pieces" aria-label="Pezzi: tocca per nascondere o mostrare"></div>
+    <label>Esplodi <input id="explode" type="range" min="0" max="100" value="0"></label>
+    <button id="spin" title="Gira da sola">Gira</button>
+    <button id="inertiaBtn" title="Trascinando veloce e lasciando, la figura continua a girare e rallenta">Inerzia</button>
+    <button id="colors" title="Pezzi colorati o tutti di un colore">Colori</button>
+    <input id="colorPick" type="color" title="Il colore dei pezzi" aria-label="Il colore dei pezzi" hidden>
+    <label title="Il colore dello sfondo">Sfondo <input id="bgPick" type="color"></label>
+    <button id="clearBtn" title="Sfondo trasparente: in un'altra pagina si vede quello che c'è sotto">Trasparente</button>
+    <button id="shadowsBtn" title="Le ombre sul piano e tra i pezzi">Ombre</button>
+    <label title="La fessura tra un pezzo e l'altro: a sinistra i pezzi si toccano">Fessure <input id="gapRange" type="range" min="0" max="100" value="50"></label>
+    <label title="Gli spigoli arrotondati dei pezzi: a sinistra spigoli vivi">Smussatura <input id="bevelRange" type="range" min="0" max="100" value="50"></label>
+    <button id="roundBtn" title="Spigoli arrotondati come un quarto di cerchio (spento: smussatura classica)">Tonda</button>
+    <button id="reset" title="Vista iniziale">⌂ Vista</button>
+    <button id="embedBtn" title="Link, iframe o script per mettere questa vista in un'altra pagina">Incorpora</button>
+  </div>
+
+  <script type="module" src="js/viewer.js"></script>
+</body>
+</html>

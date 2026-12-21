@@ -1,0 +1,118 @@
+# Checks the three.js web game in web-src/ (a sub project with its own package.json):
+# unit tests, build and a browser test. The built game is kept as a downloadable artifact.
+#
+# Deploy: on a push to main (or "Run workflow" on main) the built game is copied into web/ on main,
+# which GitHub Pages serves at https://mitchpisa76.github.io/Kuedro/web/
+# A push to any other branch (or "Run workflow" on it) publishes into web_test/ on main instead, to try
+# a change before it is merged: https://mitchpisa76.github.io/Kuedro/web_test/ (the last one wins).
+# It uses the workflow's own token: a commit pushed with it does not start another run.
+# Only web/ or web_test/ is changed; the Unity build in this repository is left alone.
+
+name: Web game
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - 'web-src/**'
+      - '.github/workflows/web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web-src
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # only web-src/: the Unity build and the published copies are not needed here
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web-src
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-src/package-lock.json
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kuedro-web
+          path: web-src/dist
+          include-hidden-files: true
+
+  deploy:
+    name: Publish to web/ or web_test/
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-web
+      cancel-in-progress: false
+    env:
+      # main publishes the game, other branches the test copy
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'web' || 'web_test' }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: kuedro-web
+          path: dist
+
+      # always main: GitHub Pages serves main, also for the test copy of another branch
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - name: Copy the game into web/ or web_test/
+        run: |
+          # replace the old copy; nothing outside site/$TARGET is touched
+          rm -rf "site/$TARGET"
+          mkdir -p "site/$TARGET"
+          cp -a dist/. "site/$TARGET/"
+
+      - name: Commit and push
+        working-directory: site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$TARGET"
+          if git diff --cached --quiet; then
+            echo "Web game unchanged, nothing to publish."
+            exit 0
+          fi
+          git commit -m "Web game ($TARGET) from ${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
+          # main may have moved meanwhile (a merge): replay the commit on top and retry
+          for i in 1 2 3 4; do
+            git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+            git pull --rebase origin main
+          done
+          exit 1

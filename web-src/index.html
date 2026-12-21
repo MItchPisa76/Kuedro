@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5dc">
+  <title>Kuedro — prototipo three.js</title>
+  <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
+  <link rel="icon" href="textures/kuedro_logo.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Puzzle 3D"></canvas>
+
+  <div id="ui">
+    <header class="topbar">
+      <button id="goalBtn" class="brand" title="Scegli la figura"><small>KUEDRO</small><span id="goalName">Cubo</span><b>▾</b></button>
+      <div id="progress" class="chip">0 / 13</div>
+      <div class="grow"></div>
+      <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
+      <button id="clear" class="btn btn--small" title="Togli tutti i pezzi">Svuota</button>
+      <button id="settingsBtn" class="btn btn--small btn--icon" title="Impostazioni" aria-label="Impostazioni">⚙</button>
+    </header>
+
+    <div class="cambar">
+      <button id="zoomIn" class="btn btn--round" aria-label="Avvicina">+</button>
+      <button id="zoomOut" class="btn btn--round" aria-label="Allontana">−</button>
+      <button id="viewReset" class="btn btn--round" aria-label="Vista iniziale">⌂</button>
+    </div>
+
+    <div id="solCount" class="chip solcount" title="Soluzioni del database (o calcolate sul dispositivo, nelle impostazioni) con i pezzi messi giusti"></div>
+    <div id="holes" class="chip solcount solcount--none holes hidden" title="Posti della figura chiusi da ogni lato dai pezzi: non si vedono (in rosso attraverso i pezzi)"></div>
+    <div id="toast" class="toast hidden"></div>
+
+    <div id="solved" class="solved hidden">
+      <div class="solved__box">
+        <div class="solved__title">Risolto!</div>
+        <div id="solvedInfo" class="solved__info"></div>
+        <div class="solved__buttons">
+          <button id="solvedClose" class="btn" title="Chiudi e guarda la figura finita">Chiudi</button>
+          <button id="again" class="btn btn--accent">Gioca ancora</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <section id="goalPanel" class="panel goal hidden" aria-label="Figure da comporre">
+      <div class="row">
+        <div class="title">Scegli la figura</div>
+        <div class="grow"></div>
+        <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="goalGrid" class="jolly__grid"></div>
+      <div class="row goal__steps">
+        <span class="goal__step" id="goalStep">1 · Figura: <b id="goalChosen"></b></span>
+        <div class="grow"></div>
+        <button id="photoBtn" class="btn btn--small" title="Fotografa il gioco vero, anche a metà: i pezzi già messi passano sullo schermo">📷 Importa i pezzi dalle foto</button>
+        <button id="goalPlay" class="btn btn--small btn--accent" title="Chiudi il menu e gioca">▶ Gioca</button>
+      </div>
+      <div id="goalImported" class="goal__imported hidden"></div>
+      <div class="goal__challenge">
+        <div class="row goal__steps">
+          <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
+          <div class="grow"></div>
+          <button id="chStart" class="btn btn--small btn--accent" title="Scegli la soluzione del database da giocare e quanti pezzi trovare già messi">🧩 Sfida</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="previewPanel" class="panel goal preview hidden" aria-label="Anteprima della soluzione">
+      <div class="row">
+        <div class="title">Soluzione da giocare · <span id="pvGoal"></span></div>
+        <div class="grow"></div>
+        <button id="pvClose" class="btn btn--round" aria-label="Chiudi" title="Chiudi e gioca libero">✕</button>
+      </div>
+      <div id="pvView" class="preview__view" title="Trascina per girare la figura"></div>
+      <div id="pvInfo" class="goal__imported preview__info"></div>
+      <div id="pvJollyRow" class="row goal__steps preview__jolly hidden">
+        <div id="pvJollyCard" class="card card--jolly"><span class="card__label"></span></div>
+        <span id="pvJollyInfo" class="goal__step"></span>
+      </div>
+      <div class="row goal__steps">
+        <span class="goal__step">Soluzione n.</span>
+        <button id="pvPrev" class="btn btn--small" aria-label="Soluzione precedente">◀</button>
+        <input id="pvIndex" class="preview__index" type="number" min="1" step="1" inputmode="numeric" aria-label="Numero della soluzione">
+        <button id="pvNext" class="btn btn--small" aria-label="Soluzione seguente">▶</button>
+        <span class="goal__step" id="pvTotal"></span>
+        <button id="pvRandom" class="btn btn--small" title="Una soluzione a caso">🎲</button>
+      </div>
+      <div class="row goal__steps">
+        <span class="goal__step">Pezzi già messi</span>
+        <button id="pvLess" class="btn btn--small" aria-label="Meno pezzi già messi">−</button>
+        <b id="pvCount" class="goal__count">9</b>
+        <button id="pvMore" class="btn btn--small" aria-label="Più pezzi già messi">+</button>
+        <button id="pvShuffle" class="btn btn--small" title="Lo stesso numero di pezzi, ma altri">🔀 Altri pezzi</button>
+        <button id="pvJolly" class="btn btn--small" title="Il jolly può prendere solo la forma che ha nella soluzione">Jolly: solo la forma della soluzione</button>
+      </div>
+      <div class="row goal__steps">
+        <button id="pvBack" class="btn btn--small" title="Torna alle figure, per esempio per importare i pezzi da una foto">← Figure e foto</button>
+        <div class="grow"></div>
+        <button id="pvPlay" class="btn btn--small btn--accent" title="Questa soluzione sul tavolo, tranne i pezzi da trovare">▶ Gioca questa soluzione</button>
+      </div>
+    </section>
+
+    <section id="photoPanel" class="panel photo hidden" aria-label="Da una foto">
+      <div class="row">
+        <div class="title">Da una foto · <span id="photoGoal"></span></div>
+        <div class="grow"></div>
+        <button id="photoChangeGoal" class="btn btn--small" title="Scegli prima la figura che stai costruendo">Cambia figura</button>
+        <button id="photoClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <p class="photo__help" id="photoHelp">Costruisci la figura con il gioco vero, anche a metà, e fotografala dall'alto. Porta i 4 pallini sugli angoli: le caselle con un pezzo diventano verdi; tocca una casella per correggerla (o segnale a mano, senza foto). Figure su più livelli: foto di tre quarti. Poi «Controlla» dice se c'è una soluzione e «▶ Gioca con questi pezzi» li mette sul tavolo per continuare la partita.</p>
+      <div id="photoViews" class="row photo__bar hidden"></div>
+      <div id="photoLayers" class="row photo__bar hidden"></div>
+      <div class="photo__view"><canvas id="photoCanvas"></canvas></div>
+      <div id="photoFocalRow" class="setrow hidden"><span>Prospettiva</span><input id="photoFocal" type="range" min="0.6" max="1.6" step="0.02" value="1"></div>
+      <div class="row photo__bar">
+        <button id="photoPick" class="btn btn--small">Scegli foto</button>
+        <input id="photoFile" type="file" accept="image/*" hidden>
+        <button id="photoTurn" class="btn btn--small" title="La foto è girata: gira la griglia di un quarto">Ruota griglia</button>
+        <button id="photoInvert" class="btn btn--small" title="Scambia caselle piene e vuote">Inverti</button>
+        <button id="photoDetect" class="btn btn--small" title="Togli le correzioni e rileva di nuovo">Rileva</button>
+        <button id="photoReset" class="btn btn--small" title="Togli la foto e le caselle segnate">Pulisci</button>
+        <div class="grow"></div>
+        <button id="photoBuild" class="btn btn--small btn--accent" title="C'è una soluzione con i pezzi messi così?">Controlla</button>
+        <button id="photoNext" class="btn btn--small hidden" title="Gli stessi spazi coperti con altri pezzi">Altra disposizione</button>
+        <button id="photoSolve" class="btn btn--small hidden">Mostra la soluzione</button>
+        <button id="photoPlay" class="btn btn--small btn--accent" title="Metti sul tavolo i pezzi delle foto e gioca">▶ Gioca con questi pezzi</button>
+      </div>
+      <div id="photoStatus" class="photo__status"></div>
+    </section>
+
+    <section id="settingsPanel" class="panel settings hidden" aria-label="Impostazioni">
+      <div class="row">
+        <div class="title">Impostazioni</div>
+        <div class="grow"></div>
+        <button id="settingsClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="settings__body">
+        <div id="profileBar" class="profile hidden"></div>
+        <div id="adminBox" class="admin hidden">
+          <h3>Profili (admin)</h3>
+          <div class="setrow"><span>Profilo</span><select id="adProfiles" aria-label="Profili salvati"></select>
+            <button id="adLoad" class="btn btn--small" title="Metti queste impostazioni nel pannello">Carica</button>
+            <button id="adDelete" class="btn btn--small" title="Elimina il profilo salvato in questo browser">Elimina</button></div>
+          <div class="setrow"><span>Nome</span><input id="adName" class="admin__name" type="text" placeholder="es. scuola" aria-label="Nome del profilo">
+            <button id="adSave" class="btn btn--small btn--accent" title="Salva le impostazioni di ora e le righe spuntate come profilo">Salva profilo</button></div>
+          <div class="setrow"><span>Condividi</span>
+            <button id="adLink" class="btn btn--small" title="Copia il link del gioco con questo profilo">Copia link</button>
+            <button id="adExport" class="btn btn--small" title="Scarica tutti i profili: messo in web-src/data/profiles.json vale per tutti">Scarica profiles.json</button></div>
+          <div id="adStatus" class="admin__help">Spunta ☑ le righe che i giocatori con il profilo possono ancora cambiare; le altre restano come le hai messe.</div>
+        </div>
+        <h3>Aspetto</h3>
+        <div class="setrow" data-set="shadows"><span>Ombre</span><button id="setShadows" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="color"><span>Colore dei pezzi</span>
+          <input id="colorPick" type="color" value="#e01c29" aria-label="Colore dei pezzi">
+          <button id="colorMulti" class="btn btn--small" title="Ogni pezzo con il suo colore">Multicolore</button></div>
+        <div class="setrow" data-set="bg"><span>Sfondo</span>
+          <input id="bgPick" type="color" value="#ece0c8" aria-label="Colore dello sfondo">
+          <button id="bgDefault" class="btn btn--small">Predefinito</button></div>
+        <div class="setrow" data-set="bg"><span></span><span class="swatches" id="bgSwatches">
+          <button class="swatch" data-bg="#ece0c8" title="Beige" style="background:#ece0c8"></button>
+          <button class="swatch" data-bg="#e3d3b3" title="Sabbia" style="background:#e3d3b3"></button>
+          <button class="swatch" data-bg="#f5f0e1" title="Crema" style="background:#f5f0e1"></button>
+          <button class="swatch" data-bg="#f6f5f1" title="Bianco carta" style="background:#f6f5f1"></button>
+          <button class="swatch" data-bg="#cfd6d2" title="Grigio verde" style="background:#cfd6d2"></button>
+          <button class="swatch" data-bg="#c9d4e0" title="Azzurro" style="background:#c9d4e0"></button>
+          <button class="swatch" data-bg="#3b342b" title="Scuro" style="background:#3b342b"></button>
+        </span></div>
+
+        <div class="setrow" data-set="gapStart"><span>Distanza tra i pezzi: iniziali</span><input id="setGapStart" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi iniziali"><output id="setGapStartOut">3%</output></div>
+        <div class="setrow" data-set="gapMove"><span>Distanza tra i pezzi: mobile</span><input id="setGapMove" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza del pezzo che si muove"><output id="setGapMoveOut">3%</output></div>
+        <div class="setrow" data-set="gapFixed"><span>Distanza tra i pezzi: fissati</span><input id="setGapFixed" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi fissati"><output id="setGapFixedOut">3%</output></div>
+        <div class="setrow" data-set="bevel"><span>Smussatura dei pezzi</span><input id="setBevel" type="range" min="0" max="40" step="1" value="14" aria-label="Smussatura degli spigoli dei pezzi"><output id="setBevelOut">14%</output></div>
+        <div class="setrow" data-set="bevelFixed"><span>Smussatura: fissati</span><input id="setBevelFixed" type="range" min="0" max="40" step="1" value="14" aria-label="Smussatura dei pezzi fissati"><output id="setBevelFixedOut">14%</output></div>
+        <div class="setrow" data-set="bevelRound"><span>Smussatura tonda (no: classica)</span><button id="setBevelRound" class="btn btn--small btn--toggle">No</button></div>
+
+        <h3>Schermo</h3>
+        <div class="setrow" data-set="zoomBtns"><span>Bottoni dello zoom</span>
+          <span class="seg" id="setZoomBtns">
+            <button class="btn btn--small" data-v="auto" title="Spariscono appena usi la rotella o le due dita">Intelligente</button>
+            <button class="btn btn--small" data-v="show">Mostra</button>
+            <button class="btn btn--small" data-v="hide">Nascondi</button>
+          </span></div>
+        <div class="setrow" data-set="clearBtn"><span>Bottone «Svuota»</span><button id="setClearBtn" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="progress"><span>Pezzi messi (0 / 13)</span><button id="setProgress" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="emptyCells"><span>Caselle vuote della figura</span>
+          <span class="seg" id="setEmptyCells">
+            <button class="btn btn--small" data-v="outline" title="Solo il contorno della figura">Solo contorno</button>
+            <button class="btn btn--small" data-v="ghost" title="Il contorno, la figura in trasparenza e la griglia sul piano">Come ora</button>
+            <button class="btn btn--small" data-v="cubes" title="Ogni cubo che manca ancora, uno per uno">Tutti i cubi</button>
+          </span></div>
+
+        <h3>Comandi</h3>
+        <div class="setrow" data-set="controls"><span>Muovere i pezzi</span>
+          <button id="ctlButtons" class="btn btn--small" title="Muovi e ruota con i bottoni">Bottoni</button>
+          <button id="ctlGestures" class="btn btn--small" title="Muovi e ruota con il mouse">Gesti</button></div>
+        <div class="setrow" data-set="help"><span>Istruzioni dei gesti sul pezzo</span><button id="setHelp" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="zones"><span>Zone sposta / ruota</span><button id="setZones" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="arrows"><span>Frecce dei gesti</span><button id="setArrows" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="outToTray"><span>Lontano dalla scatola torna nel vassoio</span><button id="setOutToTray" class="btn btn--small btn--toggle">Sì</button></div>
+
+        <h3>Sensibilità</h3>
+        <div class="setrow" data-set="sens"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
+        <div class="setrow" data-set="viewSpeed"><span>Rotazione della vista</span><input id="setViewSpeed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setViewSpeedOut">1×</output></div>
+
+        <h3>Aiuti</h3>
+        <div class="setrow" data-set="hints"><span>Livello</span>
+          <span class="seg" id="setHints">
+            <button class="btn btn--small" data-level="0" title="Nessun aiuto: il bottone Aiuto sparisce">Nessuno</button>
+            <button class="btn btn--small" data-level="1" title="Dice quale pezzo provare">Pezzo</button>
+            <button class="btn btn--small" data-level="2" title="Mostra una posizione con una sagoma">Posizione</button>
+            <button class="btn btn--small" data-level="3" title="Mette il pezzo al suo posto">Metti</button>
+          </span></div>
+        <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
+        <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
+      </div>
+    </section>
+
+    <section id="jollyPanel" class="jolly hidden" aria-label="Forme del jolly">
+      <div class="row">
+        <div class="title">Jolly: scegli la forma</div>
+        <div class="grow"></div>
+        <button id="jollyClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="jollyGrid" class="jolly__grid"></div>
+    </section>
+
+    <section class="dock">
+      <div id="controls" class="controls hidden">
+        <div class="row controls__head">
+          <div id="pieceName" class="title">-</div>
+          <div id="pieceStatus" class="chip"></div>
+          <div class="grow"></div>
+          <button id="jollyForms" class="btn btn--jolly hidden">Forma</button>
+          <button id="toTray" class="btn" title="Rimetti nel vassoio (Backspace)">Vassoio</button>
+          <button id="done" class="btn btn--accent" title="Fatto (Esc)">Fatto</button>
+        </div>
+        <div class="pads">
+          <div class="pad">
+            <div class="pad__label">MUOVI</div>
+            <div class="row">
+              <button class="btn key key--small" data-move="away" title="Lontano (PagSu)">Lontano</button>
+              <button class="btn key" data-move="up" aria-label="Su">▲</button>
+              <button class="btn key key--small" data-move="near" title="Vicino (PagGiù)">Vicino</button>
+            </div>
+            <div class="row">
+              <button class="btn key" data-move="left" aria-label="Sinistra">◀</button>
+              <button class="btn key" data-move="down" aria-label="Giù">▼</button>
+              <button class="btn key" data-move="right" aria-label="Destra">▶</button>
+            </div>
+          </div>
+          <div class="pad">
+            <div class="pad__label">RUOTA</div>
+            <div class="row">
+              <button class="btn key key--rot" data-rot="spinL" title="Gira a sinistra (Q)"><span>↺</span><small>gira</small></button>
+              <button class="btn key key--rot" data-rot="tiltUp" title="Inclina su (R)"><span>⤒</span><small>inclina</small></button>
+              <button class="btn key key--rot" data-rot="spinR" title="Gira a destra (E)"><span>↻</span><small>gira</small></button>
+            </div>
+            <div class="row">
+              <button class="btn key key--rot" data-rot="turnL" title="Volta a sinistra (A)"><span>⟲</span><small>volta</small></button>
+              <button class="btn key key--rot" data-rot="tiltDown" title="Inclina giù (F)"><span>⤓</span><small>inclina</small></button>
+              <button class="btn key key--rot" data-rot="turnR" title="Volta a destra (D)"><span>⟳</span><small>volta</small></button>
+            </div>
+          </div>
+        </div>
+        <div class="gesturehelp">
+          <span><b>Dal centro</b>: sposta lungo le frecce</span>
+          <span><b>Un gesto per volta</b>: finché tieni premuto, solo avanti e indietro</span>
+          <span><b>Dal bordo</b>: ruota di 90° lungo un arco</span>
+          <span><b>Maiusc + trascina</b>: avanti e indietro</span>
+          <span><b>Tasto destro in cerchio</b>: ruota attorno all'asse della vista</span>
+          <span><b>3 passi fuori dalla scatola</b> o fuori vista: torna nel vassoio</span>
+        </div>
+      </div>
+
+      <div id="tray" class="tray" aria-label="Pezzi"></div>
+    </section>
+  </div>
+
+  <noscript>Serve JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
