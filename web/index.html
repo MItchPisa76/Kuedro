@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=e99a4d124a">
+  <link rel="stylesheet" href="css/style.css?v=0b6a7d0cfb">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -18,7 +18,6 @@
       <div id="progress" class="chip">0 / 13</div>
       <div class="grow"></div>
       <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
-      <button id="clear" class="btn btn--small" title="Togli tutti i pezzi">Svuota</button>
       <button id="settingsBtn" class="btn btn--small btn--icon" title="Impostazioni" aria-label="Impostazioni">⚙</button>
     </header>
 
@@ -35,6 +34,7 @@
     <div id="solved" class="solved hidden">
       <div class="solved__box">
         <div class="solved__title">Risolto!</div>
+        <div id="solvedCheer" class="solved__cheer"></div>
         <div id="solvedInfo" class="solved__info"></div>
         <div class="solved__buttons">
           <button id="solvedClose" class="btn" title="Chiudi e guarda la figura finita">Chiudi</button>
@@ -183,7 +183,6 @@
             <button class="btn btn--small" data-v="show">Mostra</button>
             <button class="btn btn--small" data-v="hide">Nascondi</button>
           </span></div>
-        <div class="setrow" data-set="clearBtn"><span>Bottone «Svuota»</span><button id="setClearBtn" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="progress"><span>Pezzi messi (0 / 13)</span><button id="setProgress" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="emptyCells"><span>Caselle vuote della figura</span>
           <span class="seg" id="setEmptyCells">
@@ -281,6 +280,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=e99a4d124a"></script>
+  <script type="module" src="js/app.js?v=0b6a7d0cfb"></script>
 </body>
 </html>
