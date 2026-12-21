@@ -1,10 +1,57 @@
 // Kuedro game logic: grid, pieces, 24 orientations, placement checks.
 // No rendering here, so it can be tested with Node.
 
+/** A cell of the grid or a step between cells: [x, y, z] (whole numbers). */
+export type Cell = number[];
+/** A 3x3 integer rotation matrix, row-major (9 numbers). */
+export type Matrix = number[];
+/** A colour as [r, g, b], each 0..1. */
+export type RGB = number[];
+
+/** One of the forms the jolly can take. */
+export interface JollyForm { name: string; color: RGB; cells: Cell[] }
+/** A piece as the level describes it. */
+export interface PieceDef {
+  name: string;
+  pretty?: string;
+  id: number;
+  color: RGB;
+  cells: Cell[];
+  isJolly?: boolean;
+  forms?: JollyForm[];
+}
+/** The pieces of the game (Unity scene or database). */
+export interface Level { name: string; dims: number[]; pieces: PieceDef[]; jollyForms?: JollyForm[] }
+/** A solution: the cells of each piece by name ("J" for the jolly). */
+export type Solution = Record<string, Cell[]>;
+/** A target figure with its stored solution(s). */
+export interface Goal {
+  name: string;
+  level: number;
+  /** how many solutions the figure has (from the database) */
+  solutions: number;
+  cells: Cell[];
+  /** the database's id of each cell, same order as cells */
+  ids?: number[];
+  solution: Solution | null;
+  stored?: (Solution | null)[];
+  [extra: string]: unknown;
+}
+/** Where a piece is: in the tray, placed right, partly out of the figure, or on another piece. */
+export type PieceState = "tray" | "ok" | "outside" | "overlap";
+/** A position and a rotation (index into ROTATIONS). */
+export interface Placement { pos: Cell; rot: number }
+/** A piece put somewhere (a step of a solution or a hint); formIndex is the jolly's form, else null. */
+export interface Step extends Placement { piece: Piece; formIndex: number | null }
+/** Exact-cover rows: each the list of column ids it covers. */
+export type CoverRows = number[][];
+/** What countCovers finds. */
+export interface CoverCount { count: number; complete: boolean; first?: number[] | null }
+
 /** All 24 proper rotations of the cube, as integer 3x3 matrices (row-major). */
 export const ROTATIONS = (() => {
-  const mul = (a, b) => {
-    const r = new Array(9).fill(0);
+  const mul = (a: Matrix, b: Matrix): Matrix => {
+    const r: number[] = new Array(9).fill(0);
     for (let i = 0; i < 3; i++)
       for (let j = 0; j < 3; j++)
         for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
@@ -17,7 +64,7 @@ export const ROTATIONS = (() => {
   const seen = new Map([[id.join(), id]]);
   const queue = [id];
   while (queue.length) {
-    const m = queue.shift();
+    const m = queue.shift()!;
     for (const g of [rx, ry, rz]) {
       const n = mul(g, m);
       const k = n.join();
@@ -29,7 +76,7 @@ export const ROTATIONS = (() => {
 
 const ROT_INDEX = new Map(ROTATIONS.map((m, i) => [m.join(), i]));
 
-export function applyRot(m, c) {
+export function applyRot(m: Matrix, c: Cell): Cell {
   return [
     m[0] * c[0] + m[1] * c[1] + m[2] * c[2],
     m[3] * c[0] + m[4] * c[1] + m[5] * c[2],
@@ -38,7 +85,7 @@ export function applyRot(m, c) {
 }
 
 /** Rotation index after turning by +90 degrees around a unit axis ([1,0,0], [0,-1,0], ...). */
-export function rotateIndex(rotIndex, axis) {
+export function rotateIndex(rotIndex: number, axis: Cell): number {
   const [x, y, z] = axis;
   const s = x + y + z; // +1 or -1
   let g;
@@ -46,30 +93,30 @@ export function rotateIndex(rotIndex, axis) {
   else if (y) g = [0, 0, s, 0, 1, 0, -s, 0, 0];
   else g = [0, -s, 0, s, 0, 0, 0, 0, 1];
   const m = ROTATIONS[rotIndex];
-  const r = new Array(9).fill(0);
+  const r: number[] = new Array(9).fill(0);
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++)
       for (let k = 0; k < 3; k++) r[i * 3 + j] += g[i * 3 + k] * m[k * 3 + j];
-  return ROT_INDEX.get(r.join());
+  return ROT_INDEX.get(r.join())!;
 }
 
-const key = (c) => c[0] + "," + c[1] + "," + c[2];
+export const key = (c: Cell): string => c[0] + "," + c[1] + "," + c[2];
 
 /** Shape key that is the same for every rotation and position of a set of cells. */
-export function shapeKey(cells) {
-  let best = null;
+export function shapeKey(cells: Cell[]): string {
+  let best: string | null = null;
   for (const m of ROTATIONS) {
     const rc = cells.map((c) => applyRot(m, c));
     const mn = [0, 1, 2].map((i) => Math.min(...rc.map((c) => c[i])));
     const k = rc.map((c) => c.map((v, i) => v - mn[i]).join()).sort().join("|");
     if (best === null || k < best) best = k;
   }
-  return best;
+  return best!;
 }
 
 /** All the cells of a box, for levels without a target figure. */
-export function boxCells(dims) {
-  const cells = [];
+export function boxCells(dims: number[]): Cell[] {
+  const cells: Cell[] = [];
   for (let y = 0; y < dims[1]; y++)
     for (let z = 0; z < dims[2]; z++)
       for (let x = 0; x < dims[0]; x++) cells.push([x, y, z]);
@@ -77,7 +124,25 @@ export function boxCells(dims) {
 }
 
 export class Piece {
-  constructor(def, index) {
+  index: number;
+  name: string;
+  pretty: string;
+  id: number;
+  color: RGB;
+  isJolly: boolean;
+  /** jolly only: the forms it can take */
+  forms: JollyForm[] | null;
+  formIndex: number;
+  /** jolly only: the forms it may take (null: all) */
+  allowed: Set<number> | null;
+  cells!: Cell[];
+  pivot!: Cell;
+  onBoard: boolean;
+  pos: Cell;
+  rot: number;
+  state: PieceState;
+
+  constructor(def: PieceDef, index: number) {
     this.index = index;
     this.name = def.name;
     this.pretty = def.pretty || def.name;
@@ -94,7 +159,7 @@ export class Piece {
     this.state = "tray"; // tray | ok | outside | overlap
   }
 
-  setCells(cells) {
+  setCells(cells: Cell[]) {
     this.cells = cells.map((c) => c.slice());
     // Pivot: the cell closest to the centroid (keeps rotations in place, like Unity's centerCube).
     const n = this.cells.length;
@@ -108,13 +173,13 @@ export class Piece {
   }
 
   /** The forms the jolly may take (indices), all unless some are switched off. */
-  formIndices() {
+  formIndices(): number[] {
     if (!this.forms) return [];
     return this.forms.map((_, i) => i).filter((i) => !this.allowed || this.allowed.has(i));
   }
 
   /** Grid cells occupied with the current (or given) position and rotation. */
-  worldCells(pos = this.pos, rot = this.rot) {
+  worldCells(pos: Cell = this.pos, rot: number = this.rot): Cell[] {
     const m = ROTATIONS[rot];
     return this.cells.map((c) => {
       const r = applyRot(m, [c[0] - this.pivot[0], c[1] - this.pivot[1], c[2] - this.pivot[2]]);
@@ -127,11 +192,21 @@ export class Piece {
 export const PARK_MAX = 3;
 
 export class Game {
+  goal: Goal | null;
+  /** the cells of the figure, moved so the lowest corner is at 0,0,0 */
+  targetCells: Cell[];
+  dims: number[];
+  target: Set<string>;
+  pieces: Piece[];
+  jolly: Piece | null;
+  cellCount: number;
+  listeners: Set<(game: Game) => void>;
+
   /**
    * @param level pieces and jolly forms
    * @param goal optional target figure {name, cells, solution}; without it the target is the level's box
    */
-  constructor(level, goal = null) {
+  constructor(level: Level, goal: Goal | null = null) {
     this.goal = goal;
     const cells = goal ? goal.cells : boxCells(level.dims);
     const mn = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
@@ -152,29 +227,29 @@ export class Game {
     this.listeners = new Set();
   }
 
-  onChange(fn) { this.listeners.add(fn); }
+  onChange(fn: (game: Game) => void) { this.listeners.add(fn); }
   emit() { this.evaluate(); for (const fn of this.listeners) fn(this); }
 
   /** True when the cell is part of the target figure. */
-  inside(c) {
+  inside(c: Cell): boolean {
     return this.target.has(key(c));
   }
 
   /** Map of occupied grid cells -> list of pieces, ignoring `except`. */
-  occupancy(except = null) {
-    const occ = new Map();
+  occupancy(except: Piece | null = null): Map<string, Piece[]> {
+    const occ = new Map<string, Piece[]>();
     for (const p of this.pieces) {
       if (!p.onBoard || p === except) continue;
       for (const c of p.worldCells()) {
         const k = key(c);
         if (!occ.has(k)) occ.set(k, []);
-        occ.get(k).push(p);
+        occ.get(k)!.push(p);
       }
     }
     return occ;
   }
 
-  fits(piece, pos, rot, occ) {
+  fits(piece: Piece, pos: Cell, rot: number, occ: Map<string, unknown>): boolean {
     for (const c of piece.worldCells(pos, rot)) {
       if (!this.inside(c) || occ.has(key(c))) return false;
     }
@@ -187,7 +262,7 @@ export class Game {
    * solutions still possible are searched as if it were not there.
    */
   evaluate() {
-    const occ = new Map();
+    const occ = new Map<string, number>();
     for (const p of this.pieces) {
       if (!p.onBoard) { p.state = "tray"; continue; }
       const cells = p.worldCells();
@@ -196,7 +271,7 @@ export class Game {
       for (const c of cells) occ.set(key(c), (occ.get(key(c)) || 0) + 1);
     }
     for (const p of this.pieces)
-      if (p.state === "ok" && p.worldCells().some((c) => occ.get(key(c)) > 1)) p.state = "overlap";
+      if (p.state === "ok" && p.worldCells().some((c) => occ.get(key(c))! > 1)) p.state = "overlap";
   }
 
   get placedCount() { return this.pieces.filter((p) => p.onBoard && p.state === "ok").length; }
@@ -216,7 +291,7 @@ export class Game {
    * then moves it in. `score(cells)` (optional, lower is better) lets the page prefer the spots
    * nearest the viewer.
    */
-  placeFromTray(piece, score = null) {
+  placeFromTray(piece: Piece, score: ((cells: Cell[]) => number) | null = null) {
     if (piece.onBoard) return;
     const spot = this.parkSpot(piece, this.occupancy(piece), score);
     if (spot) { piece.pos = spot.pos; piece.rot = spot.rot; }
@@ -230,7 +305,7 @@ export class Game {
   }
 
   /** Takes a piece from the tray and puts it on the first free spot in the figure (Unity: FINDNEWPLACE). */
-  placeInFigure(piece) {
+  placeInFigure(piece: Piece) {
     if (piece.onBoard) return;
     const spot = this.findSpot(piece, this.occupancy(piece));
     if (!spot) return this.placeFromTray(piece);
@@ -240,7 +315,7 @@ export class Game {
   }
 
   /** Steps from the box (its bounding box) to a cell: 0 inside, 1 right next to it, and so on. */
-  boxDistance(c) {
+  boxDistance(c: Cell): number {
     return Math.max(...c.map((v, i) => (v < 0 ? -v : v >= this.dims[i] ? v - this.dims[i] + 1 : 0)));
   }
 
@@ -248,15 +323,15 @@ export class Game {
    * A free spot around the box for the piece: every cell out of the box by 1 to PARK_MAX steps, lying
    * as flat as it can on the table, apart from the other pieces. Null when there is no room.
    */
-  parkSpot(piece, occ, score = null) {
+  parkSpot(piece: Piece, occ: Map<string, unknown>, score: ((cells: Cell[]) => number) | null = null): (Placement & { s: number }) | null {
     const taken = new Set(occ.keys());
-    const near = (c) => {
+    const near = (c: Cell) => {
       for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]])
         if (taken.has(key([c[0] + d[0], c[1] + d[1], c[2] + d[2]]))) return true;
       return false;
     };
     const [X, Y, Z] = this.dims;
-    let best = null;
+    let best: (Placement & { s: number }) | null = null;
     for (let r = 0; r < ROTATIONS.length; r++) {
       const base = piece.worldCells([0, 0, 0], r);
       const mn = [0, 1, 2].map((i) => Math.min(...base.map((c) => c[i])));
@@ -279,7 +354,7 @@ export class Game {
     return best;
   }
 
-  findSpot(piece, occ) {
+  findSpot(piece: Piece, occ: Map<string, unknown>): Placement | null {
     // the pivot is one of the piece's cells, so it must land on a target cell
     for (const pos of this.targetCells)
       for (let r = 0; r < ROTATIONS.length; r++) {
@@ -289,7 +364,7 @@ export class Game {
   }
 
   /** Position and rotation that put the piece exactly on these cells, or null. */
-  placementFor(piece, cells) {
+  placementFor(piece: Piece, cells: Cell[]): Placement | null {
     const want = cells.map(key).sort().join("|");
     for (const pos of cells)
       for (let r = 0; r < ROTATIONS.length; r++) {
@@ -299,13 +374,13 @@ export class Game {
   }
 
   /** Index of the jolly form with the same shape as these cells, or -1. */
-  jollyFormFor(cells) {
-    if (!this.jolly) return -1;
+  jollyFormFor(cells: Cell[]): number {
+    if (!this.jolly?.forms) return -1;
     const k = shapeKey(cells);
     return this.jolly.forms.findIndex((f) => shapeKey(f.cells) === k);
   }
 
-  toTray(piece) {
+  toTray(piece: Piece) {
     piece.onBoard = false;
     this.emit();
   }
@@ -316,7 +391,7 @@ export class Game {
   }
 
   /** Moves by one cell; refuses to leave the play area by more than a few cells. */
-  move(piece, axis) {
+  move(piece: Piece, axis: Cell): boolean {
     const np = [piece.pos[0] + axis[0], piece.pos[1] + axis[1], piece.pos[2] + axis[2]];
     const lim = 10; // room to take a piece well out of the box (it then goes back to the tray)
     const cells = piece.worldCells(np);
@@ -328,16 +403,16 @@ export class Game {
     return true;
   }
 
-  rotate(piece, axis) {
+  rotate(piece: Piece, axis: Cell): boolean {
     piece.rot = rotateIndex(piece.rot, axis);
     this.emit();
     return true;
   }
 
   /** Jolly: switch to another form, keeping position and rotation. */
-  setJollyForm(formIndex) {
+  setJollyForm(formIndex: number) {
     const j = this.jolly;
-    if (!j) return;
+    if (!j?.forms) return;
     j.formIndex = formIndex;
     j.setCells(j.forms[formIndex].cells);
     this.emit();
@@ -349,12 +424,12 @@ export class Game {
  * tries every jolly form if the jolly is not on the board yet.
  * Returns [{piece, pos, rot, formIndex}] for the missing pieces, or null.
  */
-export function solve(game, maxNodes = 300000) {
+export function solve(game: Game, maxNodes = 300000): Step[] | null {
   const cellIndex = new Map(game.targetCells.map((c, i) => [key(c), i]));
   const N = cellIndex.size;
-  const idx = (c) => cellIndex.get(key(c));
+  const idx = (c: Cell) => cellIndex.get(key(c))!;
   const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok");
-  const taken = new Set();
+  const taken = new Set<number>();
   for (const p of fixed) for (const c of p.worldCells()) taken.add(idx(c));
   const free = game.pieces.filter((p) => !fixed.includes(p));
 
@@ -364,10 +439,10 @@ export function solve(game, maxNodes = 300000) {
 
   try {
     for (const form of formsToTry) {
-      if (jolly && free.includes(jolly)) jolly.setCells(jolly.forms[form].cells);
-      const rows = [];
+      if (jolly?.forms && free.includes(jolly)) jolly.setCells(jolly.forms[form].cells);
+      const rows: { pi: number; pos: Cell; rot: number; cols: number[] }[] = [];
       free.forEach((p, pi) => {
-        const seen = new Set();
+        const seen = new Set<string>();
         for (let r = 0; r < ROTATIONS.length; r++) {
           // the pivot is one of the piece's cells, so only target cells can hold it
           for (const pos of game.targetCells) {
@@ -383,14 +458,14 @@ export function solve(game, maxNodes = 300000) {
         }
       });
       const ncol = N + free.length;
-      const colRows = Array.from({ length: ncol }, () => []);
+      const colRows: number[][] = Array.from({ length: ncol }, () => []);
       rows.forEach((row, i) => row.cols.forEach((c) => colRows[c].push(i)));
       const active = new Uint8Array(rows.length).fill(1);
       const covered = new Uint8Array(ncol);
       for (const t of taken) covered[t] = 1;
-      const sol = [];
+      const sol: number[] = [];
       let nodes = 0;
-      const rec = () => {
+      const rec = (): boolean => {
         if (++nodes > maxNodes) return false;
         let best = -1, bc = Infinity;
         for (let c = 0; c < ncol; c++) {
@@ -402,7 +477,7 @@ export function solve(game, maxNodes = 300000) {
         if (best < 0) return true;
         for (const r of colRows[best]) {
           if (!active[r]) continue;
-          const removed = [];
+          const removed: number[] = [];
           for (const c of rows[r].cols) {
             covered[c] = 1;
             for (const r2 of colRows[c]) if (active[r2]) { active[r2] = 0; removed.push(r2); }
@@ -424,7 +499,7 @@ export function solve(game, maxNodes = 300000) {
     }
     return null;
   } finally {
-    if (jolly) jolly.setCells(jolly.forms[savedForm].cells);
+    if (jolly?.forms) jolly.setCells(jolly.forms[savedForm].cells);
   }
 }
 
@@ -434,24 +509,24 @@ export function solve(game, maxNodes = 300000) {
  * map is h x u x v of 0/1 (Mino.reloadFromFSDATA: coords = (u, h, v)); info may hold {color:[r,g,b]}.
  * Unity's z is flipped for three.js. Pieces with index 13 are jolly forms.
  */
-export function levelFromUnityBlocks(rows, dims) {
-  const pieces = [], jollyForms = [];
+export function levelFromUnityBlocks(rows: unknown[][], dims: number[]): Level {
+  const pieces: PieceDef[] = [], jollyForms: JollyForm[] = [];
   for (const row of rows) {
     const [name, index, pretty, v, u, h] = row;
-    const map = typeof row[6] === "string" ? JSON.parse(row[6]) : row[6];
-    let info = row[7];
+    const map: number[][][] = typeof row[6] === "string" ? JSON.parse(row[6]) : row[6];
+    let info = row[7] as { color?: unknown } | string | null;
     if (typeof info === "string") { try { info = JSON.parse(info); } catch { info = null; } }
-    const cells = [];
-    for (let hh = 0; hh < +h; hh++)
-      for (let uu = 0; uu < +u; uu++)
-        for (let vv = 0; vv < +v; vv++)
+    const cells: Cell[] = [];
+    for (let hh = 0; hh < Number(h); hh++)
+      for (let uu = 0; uu < Number(u); uu++)
+        for (let vv = 0; vv < Number(v); vv++)
           if (+map[hh][uu][vv] === 1) cells.push([uu, hh, -vv]);
-    const color = info && Array.isArray(info.color)
+    const color: RGB = info && typeof info === "object" && Array.isArray(info.color)
       ? info.color.slice(0, 3)
       : [0.2 + Math.random() * 0.8, 0.2 + Math.random() * 0.8, 0.2 + Math.random() * 0.8];
-    const id = +index;
-    if (id === 13) jollyForms.push({ name, color, cells });
-    else pieces.push({ name, pretty, id, color, cells });
+    const id = Number(index);
+    if (id === 13) jollyForms.push({ name: String(name), color, cells });
+    else pieces.push({ name: String(name), pretty: String(pretty), id, color, cells });
   }
   pieces.sort((a, b) => a.id - b.id);
   return { name: "server", dims, pieces, jollyForms };
@@ -462,12 +537,12 @@ export function levelFromUnityBlocks(rows, dims) {
  * placed right all agree with it. Returns [{piece, pos, rot, formIndex}] for the missing pieces, or null
  * when the board has gone a different way (then use solve()).
  */
-export function hintFromSolution(game) {
+export function hintFromSolution(game: Game): Step[] | null {
   const sol = game.goal && game.goal.solution;
   if (!sol) return null;
-  const cellsOf = (p) => sol[p.isJolly ? "J" : p.name];
-  const same = (a, b) => a.map(key).sort().join("|") === b.map(key).sort().join("|");
-  const steps = [];
+  const cellsOf = (p: Piece) => sol[p.isJolly ? "J" : p.name];
+  const same = (a: Cell[], b: Cell[]) => a.map(key).sort().join("|") === b.map(key).sort().join("|");
+  const steps: { piece: Piece; cells: Cell[]; formIndex: number | null }[] = [];
   for (const p of game.pieces) {
     const cells = cellsOf(p);
     if (!cells) return null;
@@ -475,7 +550,7 @@ export function hintFromSolution(game) {
       if (!same(p.worldCells(), cells)) return null;
       continue;
     }
-    let formIndex = null;
+    let formIndex: number | null = null;
     if (p.isJolly) {
       formIndex = game.jollyFormFor(cells);
       if (formIndex < 0) return null;
@@ -485,12 +560,12 @@ export function hintFromSolution(game) {
   // turn each missing piece into a position and rotation (the jolly takes the form the solution uses)
   return steps.map((s) => {
     const p = s.piece;
-    const saved = p.isJolly ? p.formIndex : null;
-    if (p.isJolly) p.setCells(p.forms[s.formIndex].cells);
+    const saved = p.formIndex;
+    if (p.forms && s.formIndex !== null) p.setCells(p.forms[s.formIndex].cells);
     const at = game.placementFor(p, s.cells);
-    if (p.isJolly) p.setCells(p.forms[saved].cells);
+    if (p.forms && p.isJolly) p.setCells(p.forms[saved].cells);
     return at && { piece: p, pos: at.pos, rot: at.rot, formIndex: s.formIndex };
-  }).filter(Boolean);
+  }).filter((s): s is Step => !!s);
 }
 
 /**
@@ -509,32 +584,32 @@ export function hintFromSolution(game) {
  * A row of the database's solutions table (hash_X ... hash_J: the cell ids of each piece, two digits
  * each, "00" for padding) as {name: cells}, with the goal's cell ids. Null if a piece is missing.
  */
-export function solutionFromRow(goal, row) {
-  const at = new Map(goal.ids.map((id, i) => [id, goal.cells[i]]));
-  const sol = {};
+export function solutionFromRow(goal: Pick<Goal, "ids" | "cells">, row: Record<string, unknown>): Solution | null {
+  const at = new Map((goal.ids ?? []).map((id, i) => [id, goal.cells[i]]));
+  const sol: Solution = {};
   for (const [k, v] of Object.entries(row)) {
     if (!k.startsWith("hash_") || !v) continue;
     // a hash read as a number loses its leading zero (cell ids under 10): "010203040500" -> 10203040500
     let h = String(v).replace(/\D/g, "");
     if (h.length % 2) h = "0" + h;
     const cells = (h.match(/\d\d/g) || []).map(Number).filter((n) => n > 0).map((n) => at.get(n));
-    if (cells.length && cells.every(Boolean)) sol[k.slice(5)] = cells;
+    if (cells.length && cells.every(Boolean)) sol[k.slice(5)] = cells as Cell[];
   }
   return Object.keys(sol).length ? sol : null;
 }
 
-export function goalsFromUnity(goalRows, solutionRows = []) {
+export function goalsFromUnity(goalRows: Record<string, any>[], solutionRows: Record<string, any>[] = []): Goal[] {
   // a goal may have many stored solutions (rows of the solutions table): all kept, the first is the hint's
-  const byGoal = new Map();
-  for (const r of solutionRows) { if (!byGoal.has(r.goal)) byGoal.set(r.goal, []); byGoal.get(r.goal).push(r); }
+  const byGoal = new Map<string, Record<string, any>[]>();
+  for (const r of solutionRows) { if (!byGoal.has(r.goal)) byGoal.set(r.goal, []); byGoal.get(r.goal)!.push(r); }
   return goalRows.map((g) => {
-    const seeds = typeof g.hashSeeds === "string" ? JSON.parse(g.hashSeeds.replace(/\s+/g, " ")) : g.hashSeeds;
+    const seeds: unknown[][][] = typeof g.hashSeeds === "string" ? JSON.parse(g.hashSeeds.replace(/\s+/g, " ")) : g.hashSeeds;
     const P = seeds.length;
-    const ids = new Map();
+    const ids = new Map<number, Cell>();
     seeds.forEach((plane, p) =>
       plane.forEach((row, r) =>
-        row.forEach((v, c) => { if (+v > 0) ids.set(+v, [c, P - 1 - p, r]); })));
-    const goal = {
+        row.forEach((v, c) => { if (Number(v) > 0) ids.set(Number(v), [c, P - 1 - p, r]); })));
+    const goal: Goal = {
       name: g.name,
       level: +g.level || 0,
       solutions: +(g["count(goal)"] ?? g.count ?? 0) || 0,
@@ -554,26 +629,26 @@ export function goalsFromUnity(goalRows, solutionRows = []) {
  * one row per way a free piece fits. Pieces placed right stay where they are; a free jolly may take
  * any of its forms. Used to count the solutions still possible.
  */
-export function coverProblem(game, extra = null) {
+export function coverProblem(game: Game, extra: { piece: Piece; cells: Cell[] } | null = null): { rows: CoverRows; ncol: number } {
   const fixed = game.pieces.filter((p) => p.onBoard && p.state === "ok" && (!extra || p !== extra.piece));
-  const taken = new Set();
+  const taken = new Set<string>();
   for (const p of fixed) for (const c of p.worldCells()) taken.add(key(c));
   // extra: {piece, cells}, a piece taken as already placed on those cells (to test a hint)
   if (extra) { fixed.push(extra.piece); for (const c of extra.cells) taken.add(key(c)); }
   const free = game.pieces.filter((p) => !fixed.includes(p));
-  const cellIndex = new Map();
+  const cellIndex = new Map<string, number>();
   for (const c of game.targetCells) if (!taken.has(key(c))) cellIndex.set(key(c), cellIndex.size);
   const N = cellIndex.size;
-  const rows = [];
+  const rows: CoverRows = [];
   free.forEach((p, pi) => {
-    const seen = new Set();
+    const seen = new Set<string>();
     const saved = p.cells;
-    const shapes = p.isJolly ? p.formIndices().map((i) => p.forms[i].cells) : [p.cells];
+    const shapes = p.forms ? p.formIndices().map((i) => p.forms![i].cells) : [p.cells];
     for (const cells of shapes) {
       p.setCells(cells);
       for (let r = 0; r < ROTATIONS.length; r++)
         for (const pos of game.targetCells) {
-          const ids = [];
+          const ids: number[] = [];
           for (const c of p.worldCells(pos, r)) {
             const i = cellIndex.get(key(c));
             if (i === undefined) break;
@@ -597,7 +672,12 @@ export function coverProblem(game, extra = null) {
  * Stops after maxNodes search steps: then complete is false and count is only a lower bound.
  * onProgress(count) is called every progressEvery steps.
  */
-export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false } = {}) {
+export function countCovers(
+  rows: CoverRows,
+  ncol: number,
+  { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false }:
+    { maxNodes?: number; limit?: number; onProgress?: ((count: number) => void) | null; progressEvery?: number; keep?: boolean } = {},
+): CoverCount {
   if (ncol === 0) return keep ? { count: 1, complete: true, first: [] } : { count: 1, complete: true };
   const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
   const L = new Int32Array(n), R = new Int32Array(n), U = new Int32Array(n), D = new Int32Array(n), C = new Int32Array(n);
@@ -616,18 +696,18 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity,
       k++;
     }
   }
-  const cover = (c) => {
+  const cover = (c: number) => {
     L[R[c]] = L[c]; R[L[c]] = R[c];
     for (let i = D[c]; i !== c; i = D[i])
       for (let j = R[i]; j !== i; j = R[j]) { U[D[j]] = U[j]; D[U[j]] = D[j]; S[C[j]]--; }
   };
-  const uncover = (c) => {
+  const uncover = (c: number) => {
     for (let i = U[c]; i !== c; i = U[i])
       for (let j = L[i]; j !== i; j = L[j]) { S[C[j]]++; U[D[j]] = j; D[U[j]] = j; }
     L[R[c]] = c; R[L[c]] = c;
   };
-  let count = 0, nodes = 0, stopped = false, first = null;
-  const path = [];
+  let count = 0, nodes = 0, stopped = false, first: number[] | null = null;
+  const path: number[] = [];
   const rec = () => {
     if (R[0] === 0) { if (keep && !first) first = path.slice(); if (++count >= limit) stopped = true; return; }
     if (++nodes > maxNodes) { stopped = true; return; }
@@ -646,7 +726,7 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity,
     uncover(best);
   };
   rec();
-  const res = { count, complete: !stopped || count >= limit };
+  const res: CoverCount = { count, complete: !stopped || count >= limit };
   if (keep) res.first = first;
   return res;
 }
@@ -657,17 +737,20 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity,
  * the jolly has now, then the others. Whether a place still leads to a solution is checked apart
  * (coverProblem with extra + countCovers with limit 1).
  */
-export function hintCandidates(game, piece) {
-  const taken = new Set();
+/** A place for a piece found by hintCandidates (k: its cells as a key). */
+export interface Candidate extends Placement { formIndex: number | null; cells: Cell[]; k: string }
+
+export function hintCandidates(game: Game, piece: Piece): Candidate[] {
+  const taken = new Set<string>();
   for (const p of game.pieces) if (p !== piece && p.onBoard && p.state === "ok") for (const c of p.worldCells()) taken.add(key(c));
   const target = new Set(game.targetCells.map(key));
-  const forms = piece.isJolly ? piece.formIndices() : [null];
-  if (piece.isJolly) forms.sort((a, b) => (b === piece.formIndex) - (a === piece.formIndex));
+  const forms: (number | null)[] = piece.isJolly ? piece.formIndices() : [null];
+  if (piece.isJolly) forms.sort((a, b) => Number(b === piece.formIndex) - Number(a === piece.formIndex));
   const saved = piece.cells;
-  const out = [], seen = new Set();
+  const out: Candidate[] = [], seen = new Set<string>();
   try {
     for (const formIndex of forms) {
-      if (formIndex !== null) piece.setCells(piece.forms[formIndex].cells);
+      if (formIndex !== null && piece.forms) piece.setCells(piece.forms[formIndex].cells);
       for (let rot = 0; rot < ROTATIONS.length; rot++)
         for (const pos of game.targetCells) {
           const cells = piece.worldCells(pos, rot);
@@ -684,7 +767,7 @@ export function hintCandidates(game, piece) {
   const step = (hintFromSolution(game) || []).find((s) => s.piece === piece);
   if (step) {
     const saved2 = piece.cells;
-    if (step.formIndex != null) piece.setCells(piece.forms[step.formIndex].cells);
+    if (step.formIndex != null && piece.forms) piece.setCells(piece.forms[step.formIndex].cells);
     const k = piece.worldCells(step.pos, step.rot).map(key).sort().join("|");
     piece.setCells(saved2);
     const i = out.findIndex((c) => c.k === k);
@@ -698,20 +781,21 @@ export function hintCandidates(game, piece) {
  * Any subset of the pieces may be used; the jolly takes any of its forms. Returns up to `limit`
  * layouts, each [{piece, pos, rot, formIndex}], and whether the search went through all of them.
  */
-export function findLayouts(game, cells, { limit = 50, maxNodes = 400000 } = {}) {
+export function findLayouts(game: Game, cells: Cell[], { limit = 50, maxNodes = 400000 } = {}): { layouts: Step[][]; complete: boolean } {
   const want = new Set(cells.map(key));
   const order = [...want].sort((a, b) => {
     const p = a.split(",").map(Number), q = b.split(",").map(Number);
     return p[1] - q[1] || p[2] - q[2] || p[0] - q[0];
   });
   // every way each piece fits inside the cells: [{piece, pos, rot, formIndex, keys}]
-  const fits = new Map(order.map((k) => [k, []]));
+  type Fit = Step & { keys: string[] };
+  const fits = new Map<string, Fit[]>(order.map((k) => [k, []]));
   for (const p of game.pieces) {
     const saved = p.cells, savedPivot = p.pivot;
-    const forms = p.isJolly ? p.forms.map((f, i) => [f.cells, i]) : [[p.cells, null]];
+    const forms: [Cell[], number | null][] = p.forms ? p.forms.map((f, i) => [f.cells, i]) : [[p.cells, null]];
     for (const [shape, formIndex] of forms) {
       p.setCells(shape);
-      const seen = new Set();
+      const seen = new Set<string>();
       for (const k of order) {
         const pos = k.split(",").map(Number);
         for (let r = 0; r < ROTATIONS.length; r++) {
@@ -720,24 +804,24 @@ export function findLayouts(game, cells, { limit = 50, maxNodes = 400000 } = {})
           const id = ks.slice().sort().join("|");
           if (seen.has(id)) continue;
           seen.add(id);
-          const pl = { piece: p, pos, rot: r, formIndex, keys: ks };
+          const pl: Fit = { piece: p, pos, rot: r, formIndex, keys: ks };
           // filed under its first cell in the search order
           const first = order.find((x) => ks.includes(x));
-          fits.get(first).push(pl);
+          fits.get(first!)!.push(pl);
         }
       }
     }
     p.setCells(saved);
     p.pivot = savedPivot;
   }
-  const layouts = [], used = new Set(), covered = new Set(), stack = [];
+  const layouts: Step[][] = [], used = new Set<Piece>(), covered = new Set<string>(), stack: Fit[] = [];
   let nodes = 0, complete = true;
-  const go = () => {
+  const go = (): void => {
     if (layouts.length >= limit) return;
     if (++nodes > maxNodes) { complete = false; return; }
     const next = order.find((k) => !covered.has(k));
     if (!next) { layouts.push(stack.map(({ piece, pos, rot, formIndex }) => ({ piece, pos: pos.slice(), rot, formIndex }))); return; }
-    for (const pl of fits.get(next)) {
+    for (const pl of fits.get(next)!) {
       if (used.has(pl.piece) || pl.keys.some((x) => covered.has(x))) continue;
       used.add(pl.piece);
       for (const x of pl.keys) covered.add(x);
@@ -759,18 +843,21 @@ export function findLayouts(game, cells, { limit = 50, maxNodes = 400000 } = {})
  * the pieces on the filled cells are a layout of what the player built, and the others finish it.
  * Returns the cover problem and, per row, the placement it stands for.
  */
-export function partialProblem(game, filled, maybe = []) {
+/** What a row of partialProblem stands for: piece index, place, form, and whether it is on built cells. */
+export interface PartialRow { pi: number; pos: Cell; rot: number; formIndex: number | null; built: boolean }
+
+export function partialProblem(game: Game, filled: Cell[], maybe: Cell[] = []): { rows: CoverRows; ncol: number; meta: PartialRow[] } {
   const want = new Set(filled.map(key));
   // cells hidden in the photos: a piece may lie on them as built, or they may still be empty
   const could = new Set([...want, ...maybe.map(key)]);
-  const cellIndex = new Map();
+  const cellIndex = new Map<string, number>();
   for (const c of game.targetCells) cellIndex.set(key(c), cellIndex.size);
   const N = cellIndex.size;
-  const rows = [], meta = [];
+  const rows: CoverRows = [], meta: PartialRow[] = [];
   game.pieces.forEach((p, pi) => {
     const saved = p.cells;
-    const forms = p.isJolly ? p.forms.map((f, i) => [f.cells, i]) : [[p.cells, null]];
-    const seen = new Set();
+    const forms: [Cell[], number | null][] = p.forms ? p.forms.map((f, i) => [f.cells, i]) : [[p.cells, null]];
+    const seen = new Set<string>();
     for (const [shape, formIndex] of forms) {
       p.setCells(shape);
       for (let r = 0; r < ROTATIONS.length; r++)
@@ -781,10 +868,10 @@ export function partialProblem(game, filled, maybe = []) {
           const inside = ks.filter((k) => want.has(k)).length;
           // touching what was built: all on cells that could be built; else on no built cell
           if (inside && !ks.every((k) => could.has(k))) continue;
-          const id = formIndex + ":" + ids.slice().sort((a, b) => a - b).join();
+          const id = formIndex + ":" + (ids as number[]).slice().sort((a, b) => a - b).join();
           if (seen.has(id)) continue;
           seen.add(id);
-          rows.push([N + pi, ...ids]);
+          rows.push([N + pi, ...(ids as number[])]);
           meta.push({ pi, pos: pos.slice(), rot: r, formIndex, built: inside > 0 });
         }
     }
@@ -798,20 +885,21 @@ export function partialProblem(game, filled, maybe = []) {
  * them, picked at random, left in the tray. Returns {placed: [{piece, pos, rot, formIndex}], missing:
  * [pieces], jollyForm} (jollyForm: the form the jolly has in the solution), or null.
  */
-export function challengeFrom(game, solution, missing, rng = Math.random) {
-  const steps = [];
-  let jollyForm = null;
+export function challengeFrom(game: Game, solution: Solution, missing: number, rng: () => number = Math.random):
+  { placed: Step[]; missing: Piece[]; jollyForm: number | null } | null {
+  const steps: Step[] = [];
+  let jollyForm: number | null = null;
   for (const p of game.pieces) {
     const cells = solution[p.isJolly ? "J" : p.name];
     if (!cells) return null;
-    let formIndex = null;
+    let formIndex: number | null = null;
     if (p.isJolly) {
       formIndex = game.jollyFormFor(cells);
       if (formIndex < 0) return null;
       jollyForm = formIndex;
     }
     const saved = p.cells;
-    if (p.isJolly) p.setCells(p.forms[formIndex].cells);
+    if (p.forms && formIndex !== null) p.setCells(p.forms[formIndex].cells);
     const at = game.placementFor(p, cells);
     p.setCells(saved);
     if (!at) return null;
@@ -829,23 +917,24 @@ export function challengeFrom(game, solution, missing, rng = Math.random) {
  * cells, 2 digits each, from the lowest; a piece of 4 cubes ends with "00". null if a cell is not
  * in the figure.
  */
-export function cellsHash(game, cells) {
+export function cellsHash(game: Game, cells: Cell[]): string | null {
   const goal = game.goal;
-  if (!goal || !goal.ids) return null;
-  const idOf = new Map(game.targetCells.map((c, i) => [key(c), goal.ids[i]]));
+  const goalIds = goal?.ids;
+  if (!goalIds) return null;
+  const idOf = new Map(game.targetCells.map((c, i) => [key(c), goalIds[i]]));
   const ids = cells.map((c) => idOf.get(key(c)));
   if (ids.some((id) => id === undefined)) return null;
-  const s = ids.sort((a, b) => a - b).map((id) => String(id).padStart(2, "0")).join("");
+  const s = (ids as number[]).sort((a, b) => a - b).map((id) => String(id).padStart(2, "0")).join("");
   return cells.length === 4 ? s + "00" : s;
 }
 /** The database column of a piece: hash_<name>, hash_J for the jolly. */
-export const hashColumn = (p) => "hash_" + (p.isJolly ? "J" : p.name);
+export const hashColumn = (p: Piece): string => "hash_" + (p.isJolly ? "J" : p.name);
 /**
  * The pieces placed right as conditions on the database's solutions ([column, hash] pairs): the
  * solutions that hold every one of them where it lies now (Unity RequestTargetSolutionPreviewGhost).
  */
-export function placedHashes(game) {
-  const out = [];
+export function placedHashes(game: Game): [string, string][] {
+  const out: [string, string][] = [];
   for (const p of game.pieces) {
     if (!p.onBoard || p.state !== "ok") continue;
     const h = cellsHash(game, p.worldCells());
@@ -854,7 +943,7 @@ export function placedHashes(game) {
   return out;
 }
 /** The SQL that counts the database's solutions of the figure holding these [column, hash] pairs. */
-export function countSql(goalName, hashes = []) {
+export function countSql(goalName: string, hashes: [string, string][] = []): string {
   const name = String(goalName).replace(/'/g, "''");
   const cond = hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
   return `SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'${cond}`;
@@ -864,11 +953,11 @@ export function countSql(goalName, hashes = []) {
  * The empty cells of the figure that cannot be seen from outside: looking along each of the 6 axis
  * directions, a filled cell is always in the way. filled: keys ("x,y,z") of the cells pieces take.
  */
-export function hiddenEmptyCells(targetCells, filled) {
+export function hiddenEmptyCells(targetCells: Cell[], filled: Set<string>): Cell[] {
   const lo = [0, 1, 2].map((i) => Math.min(...targetCells.map((c) => c[i])));
   const hi = [0, 1, 2].map((i) => Math.max(...targetCells.map((c) => c[i])));
   const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-  const seen = (c, d) => {
+  const seen = (c: Cell, d: Cell) => {
     const q = c.slice();
     for (;;) {
       q[0] += d[0]; q[1] += d[1]; q[2] += d[2];
@@ -879,8 +968,8 @@ export function hiddenEmptyCells(targetCells, filled) {
   return targetCells.filter((c) => !filled.has(key(c)) && !dirs.some((d) => seen(c, d)));
 }
 /** The hidden empty cells of the board now (any piece on the board is in the way). */
-export function hiddenEmpty(game) {
-  const filled = new Set();
+export function hiddenEmpty(game: Game): Cell[] {
+  const filled = new Set<string>();
   for (const p of game.pieces) if (p.onBoard) for (const c of p.worldCells()) filled.add(key(c));
   return hiddenEmptyCells(game.targetCells, filled);
 }

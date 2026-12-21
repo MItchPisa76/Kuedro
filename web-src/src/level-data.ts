@@ -2,8 +2,10 @@
 // cells: cube coordinates of each piece, Unity z flipped for the right-handed three.js space.
 // color: the baked Unity colour (gamma space). id 13 = jolly forms.
 // Every form of the jolly has the same colour (it is one piece): the yellow of the Unity form L3D1.
-export const JOLLY_COLOR = [0.9028, 0.8841, 0.2878];
-export const LEVEL = {
+import type { Level, RGB } from "./game.js";
+
+export const JOLLY_COLOR: RGB = [0.9028, 0.8841, 0.2878];
+export const LEVEL: Level = {
   name: "TestNewE",
   dims: [4, 4, 4],
   pieces: [
