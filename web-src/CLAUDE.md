@@ -1,0 +1,127 @@
+# Kuedro web: mappa per modifiche rapide
+
+Il sorgente del gioco è solo `web-src/` (i percorsi qui sotto partono da lì). `web/` e `web_test/` sono le copie pubblicate dalla CI:
+non si modificano a mano. La parte Unity del repository (Build/, TemplateData/, Data/, StreamingAssets/) si ignora sempre.
+Rispondi in italiano; testi del gioco e commit in italiano, commenti nel codice in inglese.
+
+## Come indicare una modifica (per chi chiede)
+
+Basta nominare una di queste cose, e si va dritti al punto:
+- il **testo che vedi** (es. «Soluzione da giocare», «Pezzi già messi», «Aiuto», «Controlla»), oppure l'**id** dell'elemento qui sotto;
+- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `embed.js` (widget per altre pagine);
+- la **sezione** di `app.js` (tabella sotto) o la **sezione dei test** (es. «sfida»).
+
+Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuffle` deve…».
+
+## File
+
+| File | Cosa contiene |
+|---|---|
+| `index.html` | Tutta l'interfaccia del gioco (barra, menu figure, dialogo sfida, foto, impostazioni, vassoio) |
+| `js/app.js` | Il gioco nel browser: scena three.js, UI, sfida, foto, conteggi, aiuti, gesti. Sezioni sotto |
+| `js/game.js` | Logica pura (Node, testata in `tests/game.test.mjs`): pezzi, 24 rotazioni, `Game`, `solve`, `countCovers`, `hintCandidates`, `findLayouts`, `partialProblem`, `challengeFrom`, hash e `countSql` per il database |
+| `js/photo.js` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
+| `js/material.js` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) |
+| `js/level-data.js` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
+| `js/profiles.js` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
+| `js/db.js` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
+| `js/count-worker.js` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
+| `js/view3d.js` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
+| `js/viewer.js` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
+| `js/pezzi.js` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
+| `js/embed.js` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
+| `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
+| `data/goals.json` | Le 6 figure con soluzione salvata e numero di soluzioni (riserva se il database non risponde) |
+| `scripts/` | `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
+| `tests/` | `game.test.mjs`, `material.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
+
+## Sezioni di `js/app.js`
+
+Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep -n "^// --" js/app.js`.
+
+| Sezione (testo del marcatore) | Cosa c'è |
+|---|---|
+| `level` | Livello, figure (`loadGoals`), nomi delle figure (`GOAL_NAMES`), impostazioni (`SETTINGS`) |
+| `renderer` | Renderer, luci, ombre, texture |
+| `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O) |
+| `thumbnails scene` / `camera orbit` | Miniature delle carte, vista orbitale e inquadratura |
+| `UI refs` | `select`, `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
+| `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `dbTotal`, `dbSolutionAt`; comandi (Bottoni/Gesti), colore |
+| `settings panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
+| `profiles` | Pannello ridotto (`reduced`, righe `data-set`) e versione admin (`ADMIN`, `currentProfile`, `adSave`…); `BASE_SETTINGS` = default + profilo |
+| `photos of a real board` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
+| `solutions still possible` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
+| `screen options` | Bottoni zoom (`zoomGestureUsed`), «Svuota», «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
+| `moves (screen relative)` | Spostamenti e rotazioni dai bottoni, `refresh()` (stato, progresso, «Risolto!») è appena sopra |
+| `hints` | **Aiuto**: `nextHint`, `showHint`, worker degli aiuti |
+| `test hooks` | `window.kuedroTest` (usato solo dai test) |
+| `keyboard and menus` | Tastiera, chiusura menu |
+| `canvas gestures` / `mouse gestures` | Tocco e mouse: zone, frecce, trascinamenti, rotazioni a cerchio |
+| `pieces kept for the session` | `saveSession` / `restoreSession` (`sessionStorage` per figura, `?fresh`) |
+| `frame loop` | `resize`, `frame`, miniature |
+
+## Interfaccia: testo visibile → id
+
+| Dove | Testo / cosa | id |
+|---|---|---|
+| Barra in alto | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
+| | «0 / 13» pezzi messi | `progress` |
+| | «Aiuto», «Svuota», ⚙ | `hint`, `clear`, `settingsBtn` |
+| | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
+| | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
+| Fine partita | «Risolto!», info, Chiudi, «Gioca ancora» | `solved`, `solvedInfo`, `solvedClose`, `again` |
+| Menu figure | griglia figure, ✕, «▶ Gioca», «📷 Importa…», «🧩 Sfida» | `goalPanel`, `goalGrid`, `goalClose`, `goalPlay`, `photoBtn`, `chStart`, `chInfo` |
+| Dialogo **Soluzione da giocare** | pannello, vista 3D, info | `previewPanel` (centrato, la vista 3D si stringe per primi: CSS `#previewPanel`), `pvView`, `pvInfo`, `pvGoal` |
+| | ◀ numero ▶ / totale, 🎲 | `pvPrev`, `pvIndex`, `pvNext`, `pvTotal`, `pvRandom` |
+| | **Pezzi già messi** − N + | `pvLess`, `pvCount`, `pvMore` |
+| | «🔀 Altri pezzi», «Jolly: solo la forma…» | `pvShuffle`, `pvJolly`, `pvJollyRow` |
+| | «← Figure e foto», «▶ Gioca questa soluzione», ✕ | `pvBack`, `pvPlay`, `pvClose` |
+| **Da una foto** | pannello, foto, aiuto, stato | `photoPanel`, `photoCanvas`, `photoHelp`, `photoStatus` |
+| | Scegli foto, Ruota griglia, Inverti, Rileva, Pulisci | `photoPick`, `photoTurn`, `photoInvert`, `photoDetect`, `photoReset` |
+| | Controlla, Altra disposizione, Mostra la soluzione, «▶ Gioca con questi pezzi» | `photoBuild`, `photoNext`, `photoSolve`, `photoPlay` |
+| **Impostazioni ⚙** | Ombre, colore, Multicolore, sfondo | `setShadows`, `colorPick`, `colorMulti`, `bgPick`, `bgSwatches`, `bgDefault` |
+| | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
+| | istruzioni, zone, frecce, fuori → vassoio | `setHelp`, `setZones`, `setArrows`, `setOutToTray` |
+| | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
+| | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
+| | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
+| | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
+| | bottoni zoom, «Svuota», «0 / 13», caselle vuote | `setZoomBtns`, `setClearBtn`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
+| | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
+| | conteggio soluzioni, calcolo locale, Ripristina | `setSolCount`, `setSolLocal`, `setReset` |
+| Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
+| Jolly | scelta forma | `jollyPanel`, `jollyGrid`, `jollyClose` |
+| In basso | vassoio dei pezzi | `tray` |
+
+## Test: lancia solo quelli che servono
+
+```bash
+cd web
+npm test                                   # logica (Node), ~2 s
+npm run build                              # i test browser usano dist/ se c'è: rifarlo dopo ogni modifica!
+npm run test:e2e -- --list                 # le sezioni
+npm run test:e2e -- sfida                  # una sezione (~30 s invece di ~3 min)
+npm run test:e2e -- foto viewer            # "foto" = foto, foto-livelli, foto-angoli, foto-strati
+E2E_TIME=1 npm run test:e2e -- mouse       # con i tempi di ogni controllo
+```
+
+In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`; in CI 2, il runner ha 2 core).
+
+| Sezione e2e | Cosa copre | Tempo (da sola) |
+|---|---|---|
+| `telefono-gesti`, `telefono` | apertura su telefono, Bottoni, pezzo fuori, Aiuto, risolvi | ~40 s |
+| `quadrato` | scelta figura, dialogo sfida, conteggi database/locale | ~45 s |
+| `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
+| `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
+| `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
+| `profili` | Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
+| `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione | ~10 s |
+| `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
+| `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
+
+Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.js`/`photo.js`); la suite completa la fa la CI sul push.
+
+## Pubblicazione
+
+Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
