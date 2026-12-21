@@ -1,12 +1,12 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=0b6a7d0cfb";
-import { LEVEL } from "./level-data.js?v=0b6a7d0cfb";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=0b6a7d0cfb";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=0b6a7d0cfb";
-import { dbQuery, firstNumber } from "./db.js?v=0b6a7d0cfb";
-import { celebrate } from "./celebrate.js?v=0b6a7d0cfb";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js?v=0b6a7d0cfb";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=0b6a7d0cfb";
+import * as THREE from "../vendor/three.module.min.js?v=e25637ce7b";
+import { LEVEL } from "./level-data.js?v=e25637ce7b";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=e25637ce7b";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=e25637ce7b";
+import { dbQuery, firstNumber } from "./db.js?v=e25637ce7b";
+import { celebrate } from "./celebrate.js?v=e25637ce7b";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js?v=e25637ce7b";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=e25637ce7b";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -99,7 +99,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=0b6a7d0cfb");
+    const data = await get(q.get("goals") || "data/goals.json?v=e25637ce7b");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -138,7 +138,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", progress: true, emptyCells: "ghost", bg: "" };
+  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 // the choices of the settings made of a few words
 const CHOICES = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"] };
 // the base: the defaults, then the profile's (only known keys of the right type)
@@ -1768,7 +1768,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=0b6a7d0cfb", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1864,7 +1864,7 @@ function countLocal(note = "") {
       else showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=0b6a7d0cfb", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -2179,7 +2179,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=0b6a7d0cfb", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -2212,7 +2212,7 @@ function checkPutDown(p) {
   };
   try {
     deadWorker?.terminate();
-    deadWorker = new Worker(new URL("./count-worker.js?v=0b6a7d0cfb", import.meta.url), { type: "module" });
+    deadWorker = new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
     deadWorker.onerror = () => { deadWorker = null; };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
