@@ -55,6 +55,35 @@ test("a piece moved out of the box is reported as outside", () => {
   assert.equal(p.state, "outside");
 });
 
+test("a piece out of the figure does not make the pieces it crosses overlap", () => {
+  const g = new Game(LEVEL);
+  const [a, b] = g.pieces;
+  g.placeFromTray(a);
+  // b on a's cells but one cell lower than the box: out of it, and over a
+  g.placeFromTray(b);
+  const target = a.worldCells();
+  let put = false;
+  for (let r = 0; r < 24 && !put; r++)
+    for (const pos of target) {
+      const cells = b.worldCells(pos, r), keys = new Set(target.map(String));
+      if (cells.some((c) => keys.has(String(c))) && cells.some((c) => !g.inside(c))) { b.pos = pos; b.rot = r; put = true; break; }
+    }
+  assert.ok(put);
+  g.emit();
+  assert.equal(b.state, "outside");
+  assert.equal(a.state, "ok");
+});
+
+test("two pieces in the figure on the same cell overlap", () => {
+  const g = new Game(LEVEL);
+  const [a, b] = g.pieces;
+  g.placeFromTray(a);
+  g.placeFromTray(b);
+  b.pos = a.pos.slice(); b.rot = a.rot;
+  g.emit();
+  if (b.worldCells().every((c) => g.inside(c))) { assert.equal(a.state, "overlap"); assert.equal(b.state, "overlap"); }
+});
+
 test("the solver solves the empty box", () => {
   const g = new Game(LEVEL);
   const steps = solve(g);
