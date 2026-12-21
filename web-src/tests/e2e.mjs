@@ -1170,7 +1170,9 @@ async function run() {
   url = `http://localhost:${server.address().port}/index.html`;
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    // webts: a browser with no GPU at all (the 2D canvas drawn by the CPU, as where WebGL is missing);
+    // a 2D canvas "accelerated" by SwiftShader would be far slower than that
+    args: WEBTS ? ["--disable-gpu", "--disable-accelerated-2d-canvas"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   if (WEBTS) {
     // every page of every test without WebGL

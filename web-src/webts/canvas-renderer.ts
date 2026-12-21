@@ -41,6 +41,7 @@ interface Lights {
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 const viewProj = new THREE.Matrix4();
 const INV_PI = 1 / Math.PI;
+const MAX_PIXEL_RATIO = 1.5;
 const prepCache = new WeakMap<THREE.BufferGeometry, { version: string; prep: Prepared }>();
 
 /** The average colour of a texture's image (wood grain: the polygons are flat, the grain is not drawn). */
@@ -118,6 +119,8 @@ export class CanvasRenderer {
   private shadowLayer: HTMLCanvasElement | null = null;
   private clipBuf: number[] = [];
   private depth = new DepthBuffer(2);
+  // the opaque faces of this render, written in the depth buffer only if a line needs it
+  private depthJobs: { pts: number[]; ws: number[] }[] = [];
 
   constructor({ canvas, alpha = false }: { canvas?: HTMLCanvasElement; alpha?: boolean; [k: string]: unknown } = {}) {
     this.domElement = canvas || document.createElement("canvas");
@@ -133,8 +136,9 @@ export class CanvasRenderer {
   // ---------------------------------------------------------------- the WebGLRenderer calls the game uses
   getContext() { return this.ctx; }
   getPixelRatio() { return this.pixelRatio; }
+  /** At most 1.5: every pixel is painted by the CPU (a phone's 3x screen would cost 4 times as much). */
   setPixelRatio(r: number) {
-    this.pixelRatio = r;
+    this.pixelRatio = Math.min(r, MAX_PIXEL_RATIO);
     this.setSize(this.width, this.height, false);
   }
   getSize(target: THREE.Vector2) { return target.set(this.width, this.height); }
@@ -213,8 +217,7 @@ export class CanvasRenderer {
     const pr = this.pixelRatio, vp = this.viewport;
     const box = { x: vp.x * pr, y: (this.height - vp.y - vp.w) * pr, w: vp.z * pr, h: vp.w * pr };
 
-    this.depth.resize(this.domElement.width, this.domElement.height);
-    this.depth.clear(box.x, box.y, box.w, box.h);
+    this.depthJobs.length = 0;
     const lights = this.collectLights(scene);
     const items: Item[] = [];
     const casters: THREE.Mesh[] = [];
@@ -239,6 +242,13 @@ export class CanvasRenderer {
     // in each layer the faces far to near, then the lines (they are cut where the faces hide them)
     const lineLast = (it: Item) => (it.kind === "line" && it.ws ? 1 : 0);
     items.sort((a, b) => a.layer - b.layer || lineLast(a) - lineLast(b) || b.z - a.z || a.seq - b.seq);
+    if (this.depthJobs.length && items.some((it) => it.kind === "line" && it.ws)) {
+      // one depth pixel per 2 x 2 page pixels, whatever the pixel ratio
+      this.depth.scale = 2 * pr;
+      this.depth.resize(this.domElement.width, this.domElement.height);
+      this.depth.clear(box.x, box.y, box.w, box.h);
+      for (const j of this.depthJobs) this.depth.fill(j.pts, j.ws);
+    }
     this.info.render.frame++;
     this.info.render.triangles = items.length;
 
@@ -262,8 +272,18 @@ export class CanvasRenderer {
     if (it.kind === "shadow") {
       // every shadow polygon in black on a layer of its own, then the layer once at the shadow's strength
       const layer = this.layer(), g = layer.getContext("2d")!;
+      // only the box round the shadows, inside the viewport
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const poly of it.shadow!.polys)
+        for (let i = 0; i < poly.length; i += 2) {
+          x0 = Math.min(x0, poly[i]); x1 = Math.max(x1, poly[i]);
+          y0 = Math.min(y0, poly[i + 1]); y1 = Math.max(y1, poly[i + 1]);
+        }
+      x0 = Math.max(box.x, Math.floor(x0) - 2); y0 = Math.max(box.y, Math.floor(y0) - 2);
+      x1 = Math.min(box.x + box.w, Math.ceil(x1) + 2); y1 = Math.min(box.y + box.h, Math.ceil(y1) + 2);
+      if (x1 <= x0 || y1 <= y0) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(box.x, box.y, box.w, box.h);
+      g.clearRect(x0, y0, x1 - x0, y1 - y0);
       g.fillStyle = "#000";
       // one path: the faces' shadows join without seams (all turn the same way, seen from the same side)
       g.beginPath();
@@ -273,7 +293,7 @@ export class CanvasRenderer {
         g.closePath();
       }
       g.fill("nonzero");
-      ctx.drawImage(layer, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
+      ctx.drawImage(layer, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
       return;
     }
     if (it.kind === "tex") {
@@ -510,7 +530,7 @@ export class CanvasRenderer {
       for (const v of vs) clip.push(C[v * 4], C[v * 4 + 1], C[v * 4 + 2], C[v * 4 + 3]);
       const s = this.toScreen(clip, vs.length, box, []);
       if (!s || s.pts.length < 6) continue;
-      if (writeDepth) this.depth.fill(s.pts, s.ws);
+      if (writeDepth) this.depthJobs.push({ pts: s.pts, ws: s.ws });
       if (!draw) continue;
       let c = faceColor.get(prep.face[pi]);
       if (!c) faceColor.set(prep.face[pi], (c = this.outColor(this.shade(mat, n, ctr, eye, L, textured))));
