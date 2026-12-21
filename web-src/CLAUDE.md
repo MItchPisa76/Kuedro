@@ -26,6 +26,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `js/level-data.js` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `js/profiles.js` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `js/db.js` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
+| `js/webgl-check.js` | Importato per primo da `app.js`, `viewer.js`, `pezzi.js`: senza WebGL copre la pagina con l'errore «Kuedro non può partire» (`webglError`) e ferma lo script; `?nowebgl=1` lo mostra apposta |
 | `js/count-worker.js` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
 | `js/view3d.js` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
 | `js/viewer.js` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |

@@ -1,4 +1,5 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
+import "./webgl-check.js"; // first: stops here with a message if there is no WebGL
 import * as THREE from "../vendor/three.module.min.js";
 import { LEVEL } from "./level-data.js";
 import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";

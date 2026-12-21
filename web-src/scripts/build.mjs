@@ -28,6 +28,7 @@ for (const f of await readdir(out + "js"))
     await rewrite("js/" + f, (s) =>
       s
         .replace(/(from\s+")(\.\.?\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
+        .replace(/(^import\s+")(\.\.?\/[^"?]+\.js)"/gm, `$1$2?v=${v}"`)
         .replace(/(new URL\(")(\.\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
         .replace(/"data\/goals\.json"/g, `"data/goals.json?v=${v}"`));
 console.log(`Built dist/ with: ${FILES.join(", ")} (version ${v})`);
