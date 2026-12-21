@@ -1079,11 +1079,11 @@ $("setReset").addEventListener("click", () => {
 });
 // ---- profiles: the reduced panel (?profile=) and the admin version (?admin=1), see js/profiles.js
 const setRows = [...document.querySelectorAll("#settingsPanel .setrow[data-set]")];
-/** Hides the section titles with no row left under them. */
+/** Hides the section titles with no row left under them («Ripristina» alone does not keep one). */
 function tidySections() {
   for (const h of document.querySelectorAll("#settingsPanel .settings__body > h3")) {
     let n = h.nextElementSibling, any = false;
-    for (; n && n.tagName !== "H3"; n = n.nextElementSibling) if (n.matches(".setrow[data-set]") && !n.classList.contains("hidden")) any = true;
+    for (; n && n.tagName !== "H3"; n = n.nextElementSibling) if (n.matches(".setrow[data-set]:not([data-set=reset])") && !n.classList.contains("hidden")) any = true;
     h.classList.toggle("hidden", !any);
   }
 }
