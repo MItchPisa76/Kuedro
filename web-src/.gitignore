@@ -3,3 +3,5 @@ dist/
 test-results/
 # compiled from src/ (npm run compile)
 js/
+dist-webts/
+webts-js/

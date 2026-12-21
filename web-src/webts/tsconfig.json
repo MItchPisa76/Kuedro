@@ -1,0 +1,17 @@
+{
+  // The renderer of the version without WebGL (/webTS), compiled by scripts/compile.mjs into webts-js/.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "rootDir": ".",
+    "outDir": "../webts-js",
+    "strict": true,
+    "skipLibCheck": true,
+    "removeComments": false,
+    "newLine": "lf",
+    "types": []
+  },
+  "include": ["*.ts"]
+}

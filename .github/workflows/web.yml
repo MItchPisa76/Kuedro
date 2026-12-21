@@ -3,6 +3,9 @@
 #
 # Deploy: on a push to main (or "Run workflow" on main) the built game is copied into web/ on main,
 # which GitHub Pages serves at https://mitchpisa76.github.io/Kuedro/web/
+# The same push to main also publishes the version without WebGL (dist-webts/, the 2D canvas renderer in
+# web-src/webts/) into webTS/: https://mitchpisa76.github.io/Kuedro/webTS/ (where /web sends a browser
+# that has no WebGL).
 # A push to any other branch (or "Run workflow" on it) publishes into web_test/ on main instead, to try
 # a change before it is merged: https://mitchpisa76.github.io/Kuedro/web_test/ (the last one wins).
 # It uses the workflow's own token: a commit pushed with it does not start another run.
@@ -56,10 +59,17 @@ jobs:
       - name: Browser tests
         run: npm run test:e2e
 
+      - name: Browser tests without WebGL (webTS)
+        run: npm run test:e2e
+        env:
+          E2E_TARGET: webts
+
       - uses: actions/upload-artifact@v4
         with:
           name: kuedro-web
-          path: web-src/dist
+          path: |
+            web-src/dist
+            web-src/dist-webts
           include-hidden-files: true
 
   deploy:
@@ -82,7 +92,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: kuedro-web
-          path: dist
+          path: build
 
       # always main: GitHub Pages serves main, also for the test copy of another branch
       - name: Checkout main
@@ -91,12 +101,17 @@ jobs:
           ref: main
           path: site
 
-      - name: Copy the game into web/ or web_test/
+      - name: Copy the game into web/ or web_test/ (and webTS/ from main)
         run: |
-          # replace the old copy; nothing outside site/$TARGET is touched
+          # replace the old copy; nothing outside site/$TARGET (and site/webTS) is touched
           rm -rf "site/$TARGET"
           mkdir -p "site/$TARGET"
-          cp -a dist/. "site/$TARGET/"
+          cp -a build/dist/. "site/$TARGET/"
+          if [ "$TARGET" = web ]; then
+            rm -rf site/webTS
+            mkdir -p site/webTS
+            cp -a build/dist-webts/. site/webTS/
+          fi
 
       - name: Commit and push
         working-directory: site
@@ -104,6 +119,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A "$TARGET"
+          if [ "$TARGET" = web ]; then git add -A webTS; fi
           if git diff --cached --quiet; then
             echo "Web game unchanged, nothing to publish."
             exit 0

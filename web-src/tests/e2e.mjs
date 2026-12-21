@@ -6,6 +6,8 @@
 //   node tests/e2e.mjs sfida viewer       only these sections (a name or the start of one: "foto" = all foto-*)
 //   node tests/e2e.mjs --list             the sections and what they cover
 // Optional: CHROMIUM_PATH=/path/to/chromium to use a browser already on the machine.
+// E2E_TARGET=webts: the same tests on the version without WebGL (dist-webts/, published at /webTS), in a
+// browser where WebGL is switched off.
 import { createRequire } from "node:module";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
@@ -15,7 +17,16 @@ import { fakeDb } from "./fake-db.mjs";
 
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const here = fileURLToPath(new URL("..", import.meta.url));
-const dir = existsSync(here + "dist/index.html") ? here + "dist" : here.replace(/\/$/, "");
+const WEBTS = process.env.E2E_TARGET === "webts";
+const dir = WEBTS ? here + "dist-webts" : existsSync(here + "dist/index.html") ? here + "dist" : here.replace(/\/$/, "");
+if (WEBTS && !existsSync(dir + "/index.html")) throw new Error("dist-webts/ is missing: run npm run build first");
+/** Makes a page with no WebGL: canvas.getContext("webgl...") gives null, as in a browser without it. */
+const noWebGL = () => {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    return /webgl/i.test(type) ? null : get.call(this, type, ...rest);
+  };
+};
 
 // sections: registered by section(), run by run() at the end of the file
 const sections = [];
@@ -1122,20 +1133,23 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     check(sh.current === "F" && sh.pieces.length === 1, `pieces: a tap on one shows it alone (${sh.current})`);
     await ctx.close();
   }
-  // A browser without WebGL: the game, the viewer and the pieces page say so instead of a blank page
+  // A browser without WebGL: /web goes to /webTS (same page, same parameters), and /webTS plays there
   {
     const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
-    await ctx.addInitScript(() => {
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-        return /webgl/i.test(type) ? null : get.call(this, type, ...rest);
-      };
-    });
+    await ctx.addInitScript(noWebGL);
+    await ctx.route("**/webTS/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>webTS</title>" }));
     const page = await ctx.newPage();
-    for (const p of ["index.html", "viewer.html?goal=Pyramid2&id=0&db=off", "pezzi.html"]) {
+    for (const p of ["index.html?goal=Pyramid2", "viewer.html?goal=Pyramid2&id=0&db=off", "pezzi.html?piece=F"]) {
       await page.goto(url.replace(/index\.html$/, p));
-      const shown = await page.waitForSelector("#webglError", { timeout: 5000 }).then(() => page.isVisible("#webglError"), () => false);
-      check(shown && /non supporta WebGL/.test(await page.textContent("body")), `no WebGL: ${p.split("?")[0]} shows the error message`);
+      if (WEBTS) {
+        // this is /webTS: it draws with the 2D canvas, no message and no redirect
+        const ok = await page.waitForFunction(() => (document.querySelector("#tray .card") || window.kuedroViewer || window.kuedroPieces) && !document.getElementById("webglError"), null, { timeout: 10000 }).then(() => true, () => false);
+        check(ok && !page.url().includes("/webTS/"), `no WebGL: ${p.split("?")[0]} works without WebGL`);
+      } else {
+        await page.waitForURL("**/webTS/**", { timeout: 5000 }).catch(() => {});
+        const to = new URL(page.url()), want = p.split("?")[0];
+        check(to.pathname.endsWith("/webTS/" + want) && to.search === "?" + p.split("?")[1], `no WebGL: ${want} goes to /webTS with its parameters (${to.pathname}${to.search})`);
+      }
     }
     await ctx.close();
   }
@@ -1156,8 +1170,15 @@ async function run() {
   url = `http://localhost:${server.address().port}/index.html`;
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    // webts: a browser with no GPU at all (the 2D canvas drawn by the CPU, as where WebGL is missing);
+    // a 2D canvas "accelerated" by SwiftShader would be far slower than that
+    args: WEBTS ? ["--disable-gpu", "--disable-accelerated-2d-canvas"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
+  if (WEBTS) {
+    // every page of every test without WebGL
+    const newContext = browser.newContext.bind(browser);
+    browser.newContext = async (...a) => { const ctx = await newContext(...a); await ctx.addInitScript(noWebGL); return ctx; };
+  }
   const jobs = Math.max(1, Number(process.env.E2E_JOBS) || 3);
   const queue = picked.slice();
   let failed = false;
