@@ -178,18 +178,22 @@ export class Game {
     return true;
   }
 
-  /** Updates every piece's state (ok / outside / overlap). */
+  /**
+   * Updates every piece's state (ok / outside / overlap). A piece with a cell out of the figure is
+   * "outside" and does not count for the others: it makes no piece placed right "overlap", so the
+   * solutions still possible are searched as if it were not there.
+   */
   evaluate() {
-    const occ = this.occupancy();
+    const occ = new Map();
     for (const p of this.pieces) {
       if (!p.onBoard) { p.state = "tray"; continue; }
-      let st = "ok";
-      for (const c of p.worldCells()) {
-        if (!this.inside(c)) { st = "outside"; break; }
-        if (occ.get(key(c)).length > 1) st = "overlap";
-      }
-      p.state = st;
+      const cells = p.worldCells();
+      if (cells.some((c) => !this.inside(c))) { p.state = "outside"; continue; }
+      p.state = "ok";
+      for (const c of cells) occ.set(key(c), (occ.get(key(c)) || 0) + 1);
     }
+    for (const p of this.pieces)
+      if (p.state === "ok" && p.worldCells().some((c) => occ.get(key(c)) > 1)) p.state = "overlap";
   }
 
   get placedCount() { return this.pieces.filter((p) => p.onBoard && p.state === "ok").length; }

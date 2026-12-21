@@ -143,8 +143,10 @@ section("quadrato", "Telefono: scelta del Quadrato, anteprima, conteggio soluzio
   await page.waitForSelector("#tray .card", { state: "attached" });
   check(!(await page.isVisible("#goalPanel")), "phone: with a figure in the address the picker stays closed");
   for (let i = 0; i < 4; i++) { await hint(page); await page.evaluate(() => window.kuedroTest.placeHint()); await page.waitForTimeout(150); }
-  // the hints may lay a piece where no solution of the stand-in database has it: then "Nessuna soluzione"
-  await page.waitForFunction(() => /Soluzioni nel database: \d|Nessuna soluzione nel database/.test(document.getElementById("solCount").textContent), null, { timeout: 10000 });
+  // the hints may lay a piece where no solution of the stand-in database has it: then it counts on the
+  // device ("nessuna nel database"), never «Nessuna soluzione» for a board that still has some
+  await page.waitForFunction(() => /Soluzioni nel database: \d|Soluzioni possibili: (più di )?\d.*nessuna nel database/.test(document.getElementById("solCount").textContent), null, { timeout: 30000 });
+  check(!/Nessuna soluzione/.test(await page.textContent("#solCount")), "phone: pieces laid by the hints never give «Nessuna soluzione»");
   check(true, "phone: the database's count for the pieces placed shows: " + (await page.textContent("#solCount")));
   // counted on the device only when asked in the settings
   await page.tap("#settingsBtn");
@@ -345,6 +347,32 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
     check(JSON.stringify(m3.pos) === JSON.stringify(m0.pos), `desktop: in the same press, dragging back moves it back (${m3.pos})`);
   }
   check(!same(idx(ax.fwd)) && same(idx(ax.right)) && same(idx(ax.up)), "desktop: Shift + drag moves the piece in depth only: " + c.pos + " -> " + d.pos);
+  {
+    // the piece stays active while the cursor is inside its rotation circle, also off the piece itself
+    await settle(page);
+    const off = await page.evaluate((n) => {
+      const t = window.kuedroTest, c = t.screen(n), z = t.zone(n, c.x, c.y);
+      for (let r = z.r * 0.9; r > z.r * 0.5; r -= 3)
+        for (let k = 0; k < 48; k++) {
+          const x = c.x + r * Math.cos((k * Math.PI) / 24), y = c.y + r * Math.sin((k * Math.PI) / 24);
+          if (t.at(x, y) === null) return { x, y };
+        }
+      return null;
+    }, name);
+    if (!off) check(false, "desktop: found a point inside the circle but off the piece");
+    else {
+      const s1 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+      await page.mouse.move(s1.x, s1.y);
+      await page.mouse.move(off.x, off.y, { steps: 6 });
+      const zo = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.on && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
+      check(zo.on && zo.active === "edge", "desktop: off the piece but inside its circle the zones stay, on the turn ring");
+      await page.mouse.down();
+      await page.mouse.move(off.x + 12, off.y + 12, { steps: 3 });
+      const zh = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.on && z.held && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
+      await page.mouse.up();
+      check(zh.on && !!zh.held, "desktop: pressed inside the circle off the piece, the piece is taken (not the view)");
+    }
+  }
   await ctx.close();
 });
 

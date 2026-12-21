@@ -1785,15 +1785,23 @@ function countSolutions() {
   if (game.solved) { ui.solCount.classList.add("hidden"); return; }
   // from the database (default): its solutions that hold the pieces placed; on the device only if asked
   if (!settings.solLocal && goal && goal.ids) { countFromDb(); return; }
+  countLocal();
+}
+/**
+ * Counts on the device every solution that keeps the pieces placed right. note: added to the text,
+ * e.g. when the database has none of them (it holds only part of the solutions).
+ */
+function countLocal(note = "") {
   showCount("Soluzioni possibili: conto…", "solcount--busy");
+  const id = ++countId;
   countTimer = setTimeout(() => {
+    if (id !== countId) return;
     const { rows, ncol } = coverProblem(game);
-    const id = ++countId;
     const done = (count, complete) => {
       if (id !== countId) return;
-      if (!complete) showCount(`Soluzioni possibili: più di ${fmt(count)}`);
+      if (!complete) showCount(`Soluzioni possibili: più di ${fmt(count)}${note}`);
       else if (count === 0) showCount("Nessuna soluzione: togli un pezzo", "solcount--none");
-      else showCount(`Soluzioni possibili: ${fmt(count)}`, count === 1 ? "solcount--one" : "");
+      else showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
     };
     try {
       counter = new Worker(new URL("./count-worker.js", import.meta.url), { type: "module" });
@@ -1821,7 +1829,8 @@ function countFromDb() {
   const id = ++countId;
   const show = (n) => {
     if (id !== countId) return;
-    if (n === 0) showCount("Nessuna soluzione nel database con questi pezzi", "solcount--none");
+    // the database holds only part of the solutions: none there does not mean none at all
+    if (n === 0) countLocal(" (nessuna nel database)");
     else showCount(`Soluzioni nel database: ${fmt(n)}`, n === 1 ? "solcount--one" : "");
   };
   const down = () => { if (id === countId) showCount("Soluzioni nel database: non raggiungibile", "solcount--busy"); };
@@ -2700,21 +2709,53 @@ function startGesture(e) {
     showRing(c.x, c.y, Math.max(40, Math.hypot(e.clientX - c.x, e.clientY - c.y)));
     return true;
   }
-  if (e.button !== 0 || !hit) return false;
-  const piece = hit.object.userData.view.piece;
+  if (e.button !== 0) return false;
+  const piece = activePiece(e.clientX, e.clientY, hit);
+  if (!piece) return false;
   if (selected !== piece && !select(piece)) return false; // another piece is held: the drag turns the view
+  // pressed on another piece inside the active one's circle: a drag takes the active one, a click the other
+  const hitPieceNow = hit && hit.object.userData.view.piece;
+  const other = hitPieceNow && hitPieceNow !== piece ? hitPieceNow : null;
+  const point = hit && !other ? hit.point.clone() : pointNear(piece, e.clientX, e.clientY);
   const z = grabZone(piece, e.clientX, e.clientY);
-  const grabLocal = viewOf(piece).mesh.worldToLocal(hit.point.clone());
+  const grabLocal = viewOf(piece).mesh.worldToLocal(point.clone());
   if (z.edge && !e.shiftKey) {
     // taken by the edge: the drag turns it, one quarter turn per drag
-    const options = turnOptions(piece, hit.point.clone());
+    const options = turnOptions(piece, point);
     drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, done: false, options, grabLocal, px: e.clientX, py: e.clientY };
     drawTurnGuide(options);
-    return true;
+  } else {
+    beginMove(e.pointerId, piece, e.clientX, e.clientY, e.shiftKey);
+    drag.grabLocal = grabLocal;
   }
-  beginMove(e.pointerId, piece, e.clientX, e.clientY, e.shiftKey);
-  drag.grabLocal = grabLocal;
+  drag.other = other;
+  drag.sx = e.clientX; drag.sy = e.clientY;
   return true;
+}
+
+/** Is (x, y) inside the piece's rotation circle (the outer ring of its zones)? */
+function inCircle(piece, x, y) {
+  if (!piece || !piece.onBoard || isLocked(piece)) return false;
+  const z = grabZone(piece, x, y);
+  return Math.hypot(x - z.c.x, y - z.c.y) <= z.r;
+}
+/**
+ * The piece the mouse works on: the selected one (else the one under the cursor so far) stays active
+ * as long as the cursor is inside its rotation circle, even off the piece or over another one; out of
+ * the circle, the piece under the cursor.
+ */
+function activePiece(x, y, hit) {
+  if (inCircle(selected, x, y)) return selected;
+  if (inCircle(hoverPiece, x, y)) return hoverPiece;
+  return hit ? hit.object.userData.view.piece : null;
+}
+/** A point of the piece's middle plane (facing the camera) under the cursor: where it is held off the piece. */
+function pointNear(piece, x, y) {
+  const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const c = centreOf(piece);
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), c);
+  return raycaster.ray.intersectPlane(plane, new THREE.Vector3()) || c;
 }
 
 // Middle or edge: a piece taken near its middle moves, taken by its edge it turns.
@@ -2736,10 +2777,10 @@ function grabZone(piece, x, y) {
 // the cursor tells which: move in the middle, turn on the edge
 canvas.addEventListener("pointermove", (e) => {
   if (!gestures() || drag || e.buttons || menuOpen()) { if (menuOpen()) hoverPiece = null; return; }
-  const hit = hitPiece(e.clientX, e.clientY);
-  const zone = hit ? (grabZone(hit.object.userData.view.piece, e.clientX, e.clientY).edge ? "edge" : "middle") : "";
+  const piece = activePiece(e.clientX, e.clientY, hitPiece(e.clientX, e.clientY));
+  const zone = piece ? (grabZone(piece, e.clientX, e.clientY).edge ? "edge" : "middle") : "";
   canvas.dataset.zone = zone;
-  hoverPiece = hit ? hit.object.userData.view.piece : null;
+  hoverPiece = piece;
   hoverZone = zone;
 });
 window.addEventListener("pointermove", (e) => {
@@ -2801,8 +2842,11 @@ window.addEventListener("pointerup", (e) => {
   if (!((drag && e.pointerId === drag.id) || (pendingCard && e.pointerId === pendingCard.id))) return;
   // a piece let go right out of the box goes back to the tray
   const out = settings.outToTray && drag && drag.kind === "move" && farOut(drag.piece) ? drag.piece : null;
+  // a click (no move, no turn) on another piece inside the active one's circle selects that one
+  const other = drag && drag.other && !drag.lock && !drag.done && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 10 ? drag.other : null;
   endDrag();
   if (out) backToTray(out);
+  if (other) select(other);
 });
 window.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("contextmenu", (e) => { if (gestures()) e.preventDefault(); });
