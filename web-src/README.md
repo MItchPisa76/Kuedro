@@ -111,7 +111,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Smussatura dei pezzi / fissati | `bevel`, `bevelFixed` | Quanto sono arrotondati gli spigoli, 0–40% di mezza cella (14% di base con l'aspetto legno): il primo per tutti i pezzi, il secondo per i pezzi lasciati sul tavolo. 0: spigoli vivi |
 | Smussatura tonda | `bevelRound` | Sì: gli spigoli hanno il profilo di un quarto di cerchio, più tondo e senza la riga di luce sullo spigolo. No (di base): la smussatura classica |
 | Bottoni dello zoom | `zoomBtns` | `auto` Intelligente (di base: spariscono appena la rotella o due dita hanno zoomato, e restano nascosti), `show` Mostra, `hide` Nascondi. ⌂ resta sempre |
-| Pezzi messi (0 / 13) | `progress` | Mostra o nasconde l'etichetta dei pezzi messi |
+| Pezzi messi (0 / 13) | `progress` | Mostra o nasconde l'etichetta dei pezzi messi («13 / 13 · 64/64»). Nascosta di base (`?progress=1` la mostra) |
 | Caselle vuote della figura | `emptyCells` | `outline` Solo contorno, `ghost` Come ora (contorno, figura in trasparenza, griglia sul piano; di base), `cubes` Tutti i cubi (ogni cubo che manca, uno per uno) |
 | Calcolate sul dispositivo | `solLocal` | No (di base): le conta il database, fra le sue soluzioni con i pezzi messi. Sì: le calcola il browser, tutte |
 

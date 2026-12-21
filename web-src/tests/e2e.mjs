@@ -688,9 +688,10 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   await seg("setZoomBtns", "show");
   await page.click("#settingsClose");
   check(await page.isVisible("#zoomIn"), "screen: «Mostra» brings the zoom buttons back");
+  check(!(await page.isVisible("#clear")) && !(await page.isVisible("#progress")), "screen: no «Svuota», «0 / 13» hidden at first");
   await page.click("#settingsBtn");
   await page.click("#setProgress");
-  check(!(await page.isVisible("#clear")) && !(await page.isVisible("#progress")), "screen: no «Svuota», «0 / 13» hidden from the settings");
+  check(await page.isVisible("#progress"), "screen: «0 / 13» shown from the settings");
   await page.click("#setProgress");
   // the empty cells of the figure
   await page.evaluate(() => window.kuedroTest.layStored(["T", "X"]));
@@ -741,7 +742,7 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   await page.waitForFunction(() => [...document.querySelectorAll("#adProfiles option")].some((o) => o.value === "semplice"), null, { timeout: 5000 }).catch(() => {});
   check(await page.$$eval("#adProfiles option", (os) => os.some((o) => o.value === "semplice")), "admin: the shared profiles (data/profiles.json) are listed");
   await page.click('#setHints [data-level="3"]');
-  await page.click("#setProgress"); // «0 / 13» off in the profile
+  await page.click("#setProgress"); // «0 / 13» on in the profile
   for (const k of ["color", "bg", "controls", "help", "hints"]) await page.uncheck(`.setrow[data-set="${k}"] .admin__pick`);
   await page.check('.setrow[data-set="sens"] .admin__pick');
   await page.fill("#adName", "prova");
@@ -756,7 +757,7 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
   const pr = await page.evaluate(() => window.kuedroTest.profile());
   check(pr.reduced && pr.name === "prova" && JSON.stringify(pr.panel) === JSON.stringify(["sens"]), `profile: the link opens with the profile (${JSON.stringify(pr)})`);
-  check(!(await page.isVisible("#progress")), "profile: its settings are the base («0 / 13» off)");
+  check(await page.isVisible("#progress"), "profile: its settings are the base («0 / 13» on)");
   await page.click("#settingsBtn");
   const rows = await page.$$eval("#settingsPanel .setrow[data-set]", (rs) => rs.filter((r) => r.offsetParent).map((r) => r.dataset.set));
   check(JSON.stringify(rows) === JSON.stringify(["sens", "reset"]) && (await page.isVisible("#profileBar")), `profile: the reduced panel shows only its rows (${rows})`);
