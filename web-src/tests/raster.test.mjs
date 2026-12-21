@@ -1,20 +1,10 @@
-// The pure parts of the /webTS canvas renderer (webts/raster.ts, prepare.ts, depth.ts), compiled here.
+// The pure parts of the /webTS canvas renderer (webts/raster.ts, prepare.ts, depth.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import ts from "typescript";
-
-const out = mkdtempSync(join(tmpdir(), "kuedro-webts-"));
-for (const f of ["raster", "prepare", "depth"]) {
-  const src = readFileSync(new URL(`../webts/${f}.ts`, import.meta.url), "utf8");
-  const js = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
-  writeFileSync(join(out, f + ".js"), js);
-}
-const { clipNear, mergeTriangles, affineFromTriangles, linearToSrgb } = await import(join(out, "raster.js"));
-const { prepareGeometry } = await import(join(out, "prepare.js"));
-const { DepthBuffer } = await import(join(out, "depth.js"));
+// webts-js/ is made by npm run compile (npm test runs it first)
+const { clipNear, mergeTriangles, affineFromTriangles, linearToSrgb } = await import("../webts-js/raster.js");
+const { prepareGeometry } = await import("../webts-js/prepare.js");
+const { DepthBuffer } = await import("../webts-js/depth.js");
 
 test("clipNear keeps a polygon in front and cuts one across the near plane", () => {
   const front = [0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1];

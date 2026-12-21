@@ -1,9 +1,32 @@
 // Photo of a real board: the four corners the player marks map the picture onto the grid seen from
 // above; each cell is sampled, and the cells split in two groups by colour (pieces / empty).
 
+/** A point: [x, y] in the picture, or [X, Y, Z] in the figure (cube units, Y up). */
+export type Vec = number[];
+/** A colour as [r, g, b], each 0..1. */
+export type Colour = number[];
+/** A 3x3 projective map, row-major (9 numbers). */
+export type Homography = number[];
+/** The pixels of a picture, as ImageData holds them (RGBA bytes). */
+export interface Pixels { width: number; height: number; data: ArrayLike<number> }
+/** From the figure to the picture: the pixel of a point, or null when it is behind the camera. */
+export type Projector = (p: Vec) => Vec | null;
+/** A ray through a pixel, in figure units. */
+export type RayFn = (x: number, y: number) => { from: Vec; dir: Vec };
+/** A camera's pose: focal length, the figure's axes (A: X, B: Z, U: Y up) and the shift, in camera space. */
+export interface Pose { f: number; A: Vec; B: Vec; U: Vec; T: Vec }
+/** Where the pieces are in a photo, on a coarse grid of step pixels (1: pieces). */
+export interface Mask { mask: Uint8Array; w: number; h: number; step: number }
+/** A photo for carve / analyse: its pixels and its camera. */
+export interface View { img: Pixels; project: Projector; ray?: RayFn; mask?: Mask | null }
+/** A cube of the figure: its key and its lower corner. */
+export interface Cube { key: string; at: Vec }
+/** A camera around the figure (orbitCamera). */
+export interface OrbitCamera { f: number; eye: Vec; vp: (d: Vec) => Vec; project: Projector }
+
 /** The 3x3 projective map taking the 4 points src to dst ([[x,y] x 4]), as a flat array of 9. */
-export function homography(src, dst) {
-  const A = [], b = [];
+export function homography(src: Vec[], dst: Vec[]): Homography | null {
+  const A: number[][] = [], b: number[] = [];
   for (let i = 0; i < 4; i++) {
     const [x, y] = src[i], [u, v] = dst[i];
     A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
@@ -25,13 +48,13 @@ export function homography(src, dst) {
   }
   return [...b.map((v, i) => v / A[i][i]), 1];
 }
-export function project(H, [x, y]) {
+export function project(H: Homography, [x, y]: Vec): Vec {
   const w = H[6] * x + H[7] * y + H[8];
   return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w];
 }
 
 /** Mean colour (0..1) of the middle of a grid cell (col, row of cols x rows) in the picture. */
-export function sampleCell(img, H, col, row, cols, rows) {
+export function sampleCell(img: Pixels, H: Homography, col: number, row: number, cols: number, rows: number): Colour {
   let r = 0, g = 0, bl = 0, n = 0;
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 5; j++) {
@@ -44,24 +67,24 @@ export function sampleCell(img, H, col, row, cols, rows) {
   return n ? [r / n / 255, g / n / 255, bl / n / 255] : [0, 0, 0];
 }
 
-const hue = ([r, g, b]) => {
+const hue = ([r, g, b]: Colour) => {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
   if (!d) return 0;
   const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
 };
-const hueGap = (a, b) => { const d = Math.abs(hue(a) - hue(b)); return Math.min(d, 360 - d); };
-const sat = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
+const hueGap = (a: Colour, b: Colour) => { const d = Math.abs(hue(a) - hue(b)); return Math.min(d, 360 - d); };
+const sat = ([r, g, b]: Colour) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
 /**
  * Splits colours in two groups (2-means). The group taken as "pieces" is the more saturated one
  * (coloured wood against the paler box); returns a boolean per colour.
  */
-const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+const d2 = (a: Vec, b: Vec) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 /** Two groups of colours (2-means), seeded with the palest and the most saturated: { g, m }. */
-function twoMeans(cols) {
+function twoMeans(cols: Colour[]): { g: boolean[]; m: Colour[] } {
   const bySat = cols.map((c, i) => [sat(c), i]).sort((a, b) => a[0] - b[0]);
   let m = [cols[bySat[0][1]].slice(), cols[bySat[bySat.length - 1][1]].slice()];
-  let g = [];
+  let g: boolean[] = [];
   for (let it = 0; it < 20; it++) {
     g = cols.map((c) => d2(c, m[1]) < d2(c, m[0]));
     const next = [0, 1].map((k) => {
@@ -72,7 +95,7 @@ function twoMeans(cols) {
   }
   return { g, m };
 }
-export function splitColours(cols) {
+export function splitColours(cols: Colour[]): boolean[] {
   if (cols.length < 2) return cols.map(() => false);
   const { g, m } = twoMeans(cols);
   // two groups too alike: all one kind (an empty board or a full one), told by saturation
@@ -91,13 +114,14 @@ export function splitColours(cols) {
  * focal length by hand. Returns project([X, Y, Z]) -> [x, y] in the picture, Y going up from the
  * table toward the camera, or null when the corners give no camera.
  */
-export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4], quick = false) {
+export function cameraFromBase(H: Homography, width: number, height: number, fScale = 1, size: number[] = [4, 4], quick = false):
+  { f: number; project: Projector; ray: RayFn; pose: Pose } | null {
   const cx = width / 2, cy = height / 2;
   // move the optical centre to the origin
   const h = [H[0] - cx * H[6], H[1] - cx * H[7], H[2] - cx * H[8], H[3] - cy * H[6], H[4] - cy * H[7], H[5] - cy * H[8], H[6], H[7], H[8]];
   const [a1, a2, a3, b1, b2, b3, c1, c2, c3] = h;
   // columns of h: (a1, b1, c1) for X, (a2, b2, c2) for Z
-  const cands = [];
+  const cands: number[] = [];
   if (Math.abs(c1 * c2) > 1e-12) cands.push(-(a1 * a2 + b1 * b2) / (c1 * c2));
   if (Math.abs(c1 * c1 - c2 * c2) > 1e-12) cands.push((a2 * a2 + b2 * b2 - a1 * a1 - b1 * b1) / (c1 * c1 - c2 * c2));
   const good = cands.filter((v) => v > 0 && Number.isFinite(v));
@@ -105,8 +129,8 @@ export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4], quic
   // a focal length far off (corners almost square on to the camera) is not to be trusted
   if (!(f > 0.3 * Math.max(width, height) && f < 8 * Math.max(width, height))) f = 1.2 * Math.max(width, height);
   f *= fScale;
-  const col = (i) => [h[i] / f, h[3 + i] / f, h[6 + i]];
-  const n = (v) => Math.hypot(...v);
+  const col = (i: number) => [h[i] / f, h[3 + i] / f, h[6 + i]];
+  const n = (v: Vec) => Math.hypot(...v);
   const r1 = col(0), r2 = col(1), t0 = col(2);
   const lam = 2 / (n(r1) + n(r2));
   const R1 = r1.map((v) => v * lam), R2 = r2.map((v) => v * lam), t = t0.map((v) => v * lam);
@@ -122,7 +146,7 @@ export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4], quic
   // one tilted the other (like a Necker cube), and a small error in the marks gives the wrong one,
   // with "up" pointing down the picture. Photos are taken from above, so up must go up: if not,
   // the camera is fitted again to the corners with that rule.
-  const upOf = (A, B, U, T) => {
+  const upOf = (A: Vec, B: Vec, U: Vec, T: Vec) => {
     const m = [size[0] / 2, size[1] / 2];
     const a = [0, 1, 2].map((i) => m[0] * A[i] + m[1] * B[i] + T[i]), b = a.map((v, i) => v + U[i]);
     return b[1] / b[2] < a[1] / a[2];
@@ -132,7 +156,7 @@ export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4], quic
     const fit = fitCamera(H, cx, cy, size, fScale === 1 ? null : f * 4);
     if (fit) ({ f, A, B, U, T } = fit);
   }
-  const project = ([X, Y, Z]) => {
+  const project = ([X, Y, Z]: Vec): Vec | null => {
     const p = [0, 1, 2].map((i) => X * A[i] + Z * B[i] + Y * U[i] + T[i]);
     if (p[2] <= 1e-9) return null;
     return [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]];
@@ -140,19 +164,19 @@ export function cameraFromBase(H, width, height, fScale = 1, size = [4, 4], quic
   // back from the picture: the ray through a pixel, in figure units (inverse of [A B U])
   const m = [A, B, U];
   const det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[1][0] * (m[0][1] * m[2][2] - m[0][2] * m[2][1]) + m[2][0] * (m[0][1] * m[1][2] - m[0][2] * m[1][1]);
-  const solve3 = (v) => {
+  const solve3 = (v: Vec) => {
     // Cramer: v = a*A + b*B + c*U
-    const d = (c0, c1, c2) => c0[0] * (c1[1] * c2[2] - c1[2] * c2[1]) - c1[0] * (c0[1] * c2[2] - c0[2] * c2[1]) + c2[0] * (c0[1] * c1[2] - c0[2] * c1[1]);
+    const d = (c0: Vec, c1: Vec, c2: Vec) => c0[0] * (c1[1] * c2[2] - c1[2] * c2[1]) - c1[0] * (c0[1] * c2[2] - c0[2] * c2[1]) + c2[0] * (c0[1] * c1[2] - c0[2] * c1[1]);
     return [d(v, B, U) / det, d(A, v, U) / det, d(A, B, v) / det];
   };
-  const toFig = ([a, b, c]) => [a, c, b]; // (X, Z, Y) -> [X, Y, Z]
+  const toFig = ([a, b, c]: Vec) => [a, c, b]; // (X, Z, Y) -> [X, Y, Z]
   const eye = toFig(solve3(T.map((v) => -v)));
-  const ray = (x, y) => ({ from: eye, dir: toFig(solve3([(x - cx) / f, (y - cy) / f, 1])) });
+  const ray = (x: number, y: number) => ({ from: eye, dir: toFig(solve3([(x - cx) / f, (y - cy) / f, 1])) });
   return { f, project, ray, pose: { f, A, B, U, T } };
 }
 
 /** Rotation matrix (rows) from a rotation vector. */
-function rotation([a, b, g]) {
+function rotation([a, b, g]: Vec): number[][] {
   const t = Math.hypot(a, b, g) || 1e-12, k = [a / t, b / t, g / t], C = Math.cos(t), S = Math.sin(t), V = 1 - C;
   return [
     [C + k[0] * k[0] * V, k[0] * k[1] * V - k[2] * S, k[0] * k[2] * V + k[1] * S],
@@ -162,7 +186,7 @@ function rotation([a, b, g]) {
 }
 
 /** Downhill simplex (Nelder-Mead) minimum of f from x0. */
-function simplex(f, x0, steps, iters) {
+function simplex(f: (x: number[]) => number, x0: number[], steps: number[], iters: number): { x: number[]; cost: number } {
   const n = x0.length;
   let s = [x0];
   for (let i = 0; i < n; i++) { const x = x0.slice(); x[i] += steps[i]; s.push(x); }
@@ -172,7 +196,7 @@ function simplex(f, x0, steps, iters) {
     s = o.map((i) => s[i]); v = o.map((i) => v[i]);
     const m = new Array(n).fill(0);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) m[j] += s[i][j] / n;
-    const at = (t) => m.map((x, j) => x + t * (s[n][j] - x));
+    const at = (t: number) => m.map((x, j) => x + t * (s[n][j] - x));
     const r = at(-1), fr = f(r);
     if (fr < v[0]) { const e = at(-2), fe = f(e); if (fe < fr) { s[n] = e; v[n] = fe; } else { s[n] = r; v[n] = fr; } }
     else if (fr < v[n - 1]) { s[n] = r; v[n] = fr; }
@@ -190,18 +214,18 @@ function simplex(f, x0, steps, iters) {
  * The camera fitted to the base corners (as H gives them) by search, keeping the camera above the
  * table: up from the base goes up the picture. fixedF keeps the focal length given.
  */
-function fitCamera(H, cx, cy, size, fixedF) {
+function fitCamera(H: Homography, cx: number, cy: number, size: number[], fixedF: number | null): Pose | null {
   const corners = [[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]];
   const seen = corners.map((c) => project(H, c));
   const scale = Math.max(...seen.map((p) => Math.hypot(p[0] - seen[0][0], p[1] - seen[0][1]))) || 1;
-  const parts = (x) => {
+  const parts = (x: number[]): Pose => {
     const R = rotation(x.slice(0, 3)), T = x.slice(3, 6), f = Math.exp(x[6]);
     return { f, A: [R[0][0], R[1][0], R[2][0]], U: [R[0][1], R[1][1], R[2][1]], B: [R[0][2], R[1][2], R[2][2]], T };
   };
-  const cost = (x) => {
+  const cost = (x: number[]) => {
     const { f, A, B, U, T } = parts(x);
     let e = 0;
-    const at = (X, Y, Z) => {
+    const at = (X: number, Y: number, Z: number) => {
       const q = [0, 1, 2].map((i) => X * A[i] + Y * U[i] + Z * B[i] + T[i]);
       return q[2] > 0.05 ? [cx + (f * q[0]) / q[2], cy + (f * q[1]) / q[2]] : null;
     };
@@ -215,7 +239,7 @@ function fitCamera(H, cx, cy, size, fixedF) {
     return e;
   };
   // the focal length is not searched with the rest (it runs off to a flat camera): a few are tried
-  let best = null;
+  let best: { cost: number; x: number[] } | null = null;
   const d = 3 * Math.max(...size);
   for (const fk of fixedF ? [fixedF] : [1.5, 3, 6, 12, 30].map((k) => k * scale)) {
     for (let k = 0; k < 8; k++) {
@@ -232,17 +256,17 @@ function fitCamera(H, cx, cy, size, fixedF) {
  * A camera above the table fitted to points of the figure ([X, Y, Z], Y up) seen at pixels: its
  * project() and the fit's error (rms, as a share of the points' spread), or null.
  */
-function fitPoints(P3, P2, cx, cy) {
+function fitPoints(P3: Vec[], P2: Vec[], cx: number, cy: number): { project: Projector; rms: number } | null {
   const spread = Math.max(...P2.map((p) => Math.hypot(p[0] - P2[0][0], p[1] - P2[0][1]))) || 1;
   const size = Math.max(...P3.flat()) || 1;
-  const make = (x) => {
+  const make = (x: number[]): Projector => {
     const R = rotation(x.slice(0, 3)), T = x.slice(3, 6), f = Math.exp(x[6]);
     return ([X, Y, Z]) => {
       const q = [0, 1, 2].map((i) => R[i][0] * X + R[i][1] * Y + R[i][2] * Z + T[i]);
       return q[2] > 0.05 ? [cx + (f * q[0]) / q[2], cy + (f * q[1]) / q[2]] : null;
     };
   };
-  const cost = (x) => {
+  const cost = (x: number[]) => {
     const pr = make(x);
     let e = 0;
     for (let i = 0; i < P3.length; i++) {
@@ -254,7 +278,7 @@ function fitPoints(P3, P2, cx, cy) {
     if (!a || !b || b[1] >= a[1]) e += 1e3;
     return e;
   };
-  let best = null;
+  let best: { cost: number; x: number[] } | null = null;
   for (const fk of [1.5, 3, 6, 12]) {
     const lf = Math.log(fk * spread);
     for (let k = 0; k < 8; k++) {
@@ -264,6 +288,7 @@ function fitPoints(P3, P2, cx, cy) {
     }
   }
   // then the focal length free too, from the best
+  if (!best) return null;
   const r = simplex(cost, best.x, [0.05, 0.05, 0.05, 0.3, 0.3, best.x[5] / 10, 0.2], 1500);
   if (r.cost < best.cost) best = r;
   if (best.cost >= 1e3) return null;
@@ -271,7 +296,7 @@ function fitPoints(P3, P2, cx, cy) {
 }
 
 /** Mean colour of the 3 x 3 pixels around (x, y), or null outside the picture. */
-function pixel(img, x, y) {
+function pixel(img: Pixels, x: number, y: number): Colour | null {
   const px = Math.round(x), py = Math.round(y);
   if (px < 1 || py < 1 || px >= img.width - 1 || py >= img.height - 1) return null;
   let r = 0, g = 0, b = 0;
@@ -290,7 +315,7 @@ function pixel(img, x, y) {
  * on the pieces' colour: what one photo cannot tell (a cube hidden behind a piece) another one can.
  * views: [{img: ImageData, project}]; cubes: [{key, at: [X, Y, Z]}] (the cube's lower corner).
  */
-export function carve(views, cubes) {
+export function carve(views: View[], cubes: Cube[]): string[] {
   return analyse(views, cubes).hull;
 }
 /**
@@ -298,11 +323,11 @@ export function carve(views, cubes) {
  * crosses no other cube kept (nothing else could make that pixel). The others may be empty or not.
  * Returns {hull, sure} (keys).
  */
-export function analyse(views, cubes) {
+export function analyse(views: View[], cubes: Cube[]): { hull: string[]; sure: string[] } {
   const inner = [[0.5, 0.5, 0.5], [0.22, 0.5, 0.5], [0.78, 0.5, 0.5], [0.5, 0.22, 0.5], [0.5, 0.78, 0.5], [0.5, 0.5, 0.22], [0.5, 0.5, 0.78]];
   const kept = cubes.map(() => true);
   for (const v of views) {
-    const cols = [], owner = [];
+    const cols: (Colour | number)[] = [], owner: number[] = [];
     cubes.forEach((c, ci) => {
       for (const o of inner) {
         const q = v.project([c.at[0] + o[0], c.at[1] + o[1], c.at[2] + o[2]]);
@@ -312,7 +337,7 @@ export function analyse(views, cubes) {
     });
     if (!cols.length) continue;
     // where the photo has a mask of the figure, it says; else the pieces' colour
-    const on = v.mask ? cols.map((x) => x === 1) : splitColours(cols);
+    const on = v.mask ? cols.map((x) => x === 1) : splitColours(cols as Colour[]);
     const n = new Array(cubes.length).fill(0), hit = new Array(cubes.length).fill(0);
     owner.forEach((ci, k) => { n[ci]++; if (on[k]) hit[ci]++; });
     cubes.forEach((_, ci) => { if (n[ci] >= 3 && hit[ci] / n[ci] < 0.5) kept[ci] = false; });
@@ -322,23 +347,24 @@ export function analyse(views, cubes) {
   // first cube of the hull would be seen through one face; where the picture shows another face's
   // shade that cube is empty (what is seen is further on). The shade of each face is learnt from the
   // lines of sight that meet one cube only. Repeated while cubes go.
+  interface Look { c: Cube; Q: Vec; col: Colour; dir: Vec; m: boolean | null }
   const looks = views.filter((v) => v.ray).map((v) => {
-    const pts = [];
+    const pts: Look[] = [];
     hull.forEach((c) => {
       for (const o of inner) {
         const Q = [c.at[0] + o[0], c.at[1] + o[1], c.at[2] + o[2]];
         const q = v.project(Q);
         const col = q && pixel(v.img, q[0], q[1]);
-        if (col) { const { dir } = v.ray(q[0], q[1]); const l = Math.hypot(...dir) || 1; pts.push({ c, Q, col, dir: dir.map((d) => d / l), m: v.mask ? inMask(v.mask, q[0], q[1]) : null }); }
+        if (col) { const { dir } = v.ray!(q[0], q[1]); const l = Math.hypot(...dir) || 1; pts.push({ c, Q, col, dir: dir.map((d) => d / l), m: v.mask ? inMask(v.mask, q[0], q[1]) : null }); }
       }
     });
-    const on = !pts.length ? [] : v.mask ? pts.map((p) => p.m) : splitColours(pts.map((p) => p.col));
+    const on: (boolean | null)[] = !pts.length ? [] : v.mask ? pts.map((p) => p.m) : splitColours(pts.map((p) => p.col));
     return pts.filter((_, k) => on[k]);
   });
   /** The cubes of the hull along a line of sight, nearest the camera first, with the face it enters by. */
-  const along = (at, Q, dir) => {
-    const out = [];
-    let prev = null;
+  const along = (at: Map<string, Cube>, Q: Vec, dir: Vec) => {
+    const out: { key: string; face: number }[] = [];
+    let prev: { key: string; cell: Vec } | null = null;
     for (let tt = -16; tt <= 16; tt += 0.05) {
       const P = Q.map((p, i) => p + dir[i] * tt), cell = P.map(Math.floor), key = cell.join();
       if (prev && key !== prev.key && at.has(key) && !out.some((x) => x.key === key)) {
@@ -350,45 +376,43 @@ export function analyse(views, cubes) {
     }
     return out;
   };
-  let sure = new Set();
+  let sure = new Set<string>();
   for (let round = 0; round < 6; round++) {
     const at = new Map(hull.map((c) => [c.at.join(), c]));
-    const seen = [];
+    const seen: { vi: number; p: Look; hits: { key: string; face: number }[] }[] = [];
     looks.forEach((pts, vi) => pts.forEach((p) => { if (at.has(p.c.at.join())) seen.push({ vi, p, hits: along(at, p.Q, p.dir) }); }));
     // sure: a line of sight with one cube only, at least twice
-    const once = new Map();
+    const once = new Map<string, number>();
     for (const s of seen) if (s.hits.length === 1) once.set(s.hits[0].key, (once.get(s.hits[0].key) || 0) + 1);
-    sure = new Set([...once].filter(([, n]) => n >= 2).map(([k]) => at.get(k).key));
+    sure = new Set([...once].filter(([, n]) => n >= 2).map(([k]) => at.get(k)!.key));
     // the shade of each face, per photo: the median colour of the lines of sight entering the first
     // cube by that face (most of the first cubes are full, so the median holds)
-    const byFace = new Map();
+    const byFace = new Map<string, Colour[]>();
     for (const s of seen) if (s.hits.length) {
       const id = s.vi + ":" + s.hits[0].face;
       if (!byFace.has(id)) byFace.set(id, []);
-      byFace.get(id).push(s.p.col);
+      byFace.get(id)!.push(s.p.col);
     }
-    const med = (xs) => { const v = xs.slice().sort((a, b) => a - b); return v[v.length >> 1]; };
+    const med = (xs: number[]) => { const v = xs.slice().sort((a, b) => a - b); return v[v.length >> 1]; };
     const mean = new Map([...byFace].filter(([, cs]) => cs.length >= 8).map(([id, cs]) => [id, [0, 1, 2].map((i) => med(cs.map((c) => c[i])))]));
-    const shade = byFace;
-    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-    const empty = new Map(), full = new Map(), emptyIn = new Map();
+    const empty = new Map<string, number>(), full = new Map<string, number>(), emptyIn = new Map<string, Set<number>>();
     for (const s of seen) {
       if (s.hits.length < 2) continue;
       const first = s.hits[0], own = mean.get(s.vi + ":" + first.face);
       if (!own) continue;
-      let best = null, bd = Infinity;
+      let best: string | null = null, bd = Infinity;
       for (const [id, m] of mean) if (id.startsWith(s.vi + ":")) { const d = d2(m, s.p.col); if (d < bd) { bd = d; best = id; } }
       const dOwn = d2(own, s.p.col);
       if (best !== s.vi + ":" + first.face && dOwn > 2.5 * bd + 0.002) {
         empty.set(first.key, (empty.get(first.key) || 0) + 1);
         if (!emptyIn.has(first.key)) emptyIn.set(first.key, new Set());
-        emptyIn.get(first.key).add(s.vi);
+        emptyIn.get(first.key)!.add(s.vi);
       }
       else full.set(first.key, (full.get(first.key) || 0) + 1);
     }
     // only with two photos at least: one photo alone may be fooled by its light
     if (looks.length < 2) break;
-    const gone = new Set([...empty].filter(([k, n]) => n >= 3 && n > 1.5 * (full.get(k) || 0) && !sure.has(at.get(k).key)).map(([k]) => k));
+    const gone = new Set([...empty].filter(([k, n]) => n >= 3 && n > 1.5 * (full.get(k) || 0) && !sure.has(at.get(k)!.key)).map(([k]) => k));
     if (!gone.size) break;
     hull = hull.filter((c) => !gone.has(c.at.join()));
   }
@@ -401,13 +425,13 @@ export function analyse(views, cubes) {
  * blocks vary, or differ from their neighbours). The edges between faces and pieces are bridged,
  * the patch largest and nearest the middle kept, its holes filled. Returns { mask, w, h, step } or null.
  */
-export function pieceMask(img, size = 200) {
+export function pieceMask(img: Pixels, size = 200): Mask | null {
   const step = Math.max(2, Math.round(Math.max(img.width, img.height) / size));
   const w = Math.floor(img.width / step), h = Math.floor(img.height / step);
   const mean = new Float32Array(w * h * 3), dev = new Float32Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const cs = [];
+      const cs: Colour[] = [];
       for (let j = 0; j < 4; j++)
         for (let i = 0; i < 4; i++) {
           const px = x * step + Math.floor(((i + 0.5) * step) / 4), py = y * step + Math.floor(((j + 0.5) * step) / 4);
@@ -419,8 +443,8 @@ export function pieceMask(img, size = 200) {
       mean.set(m, p * 3);
       dev[p] = Math.sqrt(cs.reduce((t, c) => t + d2(c, m), 0) / cs.length);
     }
-  const col = (p) => [mean[p * 3], mean[p * 3 + 1], mean[p * 3 + 2]];
-  const near = (p, q) => Math.sqrt(d2(col(p), col(q)));
+  const col = (p: number) => [mean[p * 3], mean[p * 3 + 1], mean[p * 3 + 2]];
+  const near = (p: number, q: number) => Math.sqrt(d2(col(p), col(q)));
   let on = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p++) {
     if (dev[p] > 0.06 || sat(col(p)) < 0.3) continue;
@@ -435,7 +459,7 @@ export function pieceMask(img, size = 200) {
       }
     if (alike >= 0.4 * all) on[p] = 1;
   }
-  const morph = (m, r, grow) => {
+  const morph = (m: Uint8Array, r: number, grow: boolean) => {
     const o = new Uint8Array(w * h);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
@@ -460,7 +484,7 @@ export function pieceMask(img, size = 200) {
     lab[s0] = id;
     let n = 0, cx = 0, cy = 0;
     while (st.length) {
-      const p = st.pop(), x = p % w, y = (p - x) / w;
+      const p = st.pop()!, x = p % w, y = (p - x) / w;
       n++; cx += x; cy += y;
       for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1])
         if (q >= 0 && on[q] && lab[q] < 0) { lab[q] = id; st.push(q); }
@@ -479,14 +503,14 @@ export function pieceMask(img, size = 200) {
   let nb = 0;
   for (let p = 0; p < w * h; p++) if (mask[p]) { bins[Math.floor(hue(col(p)) / 10) % 36]++; nb++; }
   const main = bins.map((v, i) => (v >= 0.1 * nb ? i * 10 + 5 : -1)).filter((v) => v >= 0);
-  const hueOk = (c) => main.some((m) => { const d = Math.abs(hue(c) - m); return Math.min(d, 360 - d) < 15; });
+  const hueOk = (c: Colour) => main.some((m) => { const d = Math.abs(hue(c) - m); return Math.min(d, 360 - d) < 15; });
   // blocks of a strong colour of another hue go (a printed motif bridged in)
   for (let p = 0; p < w * h; p++) if (mask[p] && sat(col(p)) >= 0.3 && !hueOk(col(p))) mask[p] = 0;
-  const grow = [];
+  const grow: number[] = [];
   for (let p = 0; p < w * h; p++) if (mask[p]) grow.push(p);
-  const fits = (p, q) => dev[q] < 0.25 && sat(col(q)) >= 0.3 && (near(p, q) < 0.1 || hueGap(col(p), col(q)) < 8) && hueOk(col(q));
+  const fits = (p: number, q: number) => dev[q] < 0.25 && sat(col(q)) >= 0.3 && (near(p, q) < 0.1 || hueGap(col(p), col(q)) < 8) && hueOk(col(q));
   while (grow.length) {
-    const p = grow.pop(), x = p % w, y = (p - x) / w;
+    const p = grow.pop()!, x = p % w, y = (p - x) / w;
     // a step to a neighbour, or a jump over a thin line (a bevel's light, a groove) of up to 2 blocks
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
       for (let k = 1; k <= 3; k++) {
@@ -502,12 +526,12 @@ export function pieceMask(img, size = 200) {
   }
   mask = morph(morph(mask, 3, true), 3, false);
   // holes filled: what the outside cannot reach
-  const out = new Uint8Array(w * h), st = [];
-  const seed = (p) => { if (!mask[p] && !out[p]) { out[p] = 1; st.push(p); } };
+  const out = new Uint8Array(w * h), st: number[] = [];
+  const seed = (p: number) => { if (!mask[p] && !out[p]) { out[p] = 1; st.push(p); } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
   for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
   while (st.length) {
-    const p = st.pop(), x = p % w, y = (p - x) / w;
+    const p = st.pop()!, x = p % w, y = (p - x) / w;
     for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0) seed(q);
   }
   let n = 0;
@@ -517,19 +541,19 @@ export function pieceMask(img, size = 200) {
 }
 
 /** Whether the point (x, y) of the photo is in the mask. */
-export const inMask = (m, x, y) => { const i = Math.floor(x / m.step), j = Math.floor(y / m.step); return i >= 0 && j >= 0 && i < m.w && j < m.h && m.mask[j * m.w + i] === 1; };
+export const inMask = (m: Mask, x: number, y: number): boolean => { const i = Math.floor(x / m.step), j = Math.floor(y / m.step); return i >= 0 && j >= 0 && i < m.w && j < m.h && m.mask[j * m.w + i] === 1; };
 
 /** Convex hull (monotone chain) of points [x, y]. */
-function hull(pts) {
+function hull(pts: Vec[]): Vec[] {
   const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], up = [];
+  const cr = (o: Vec, a: Vec, b: Vec) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: Vec[] = [], up: Vec[] = [];
   for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
   for (const q of p.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 /** The polygon cut down to n corners, dropping each time the corner whose loss takes the least area. */
-function fewer(P, n) {
+function fewer(P: Vec[], n: number): Vec[] {
   const p = P.slice();
   while (p.length > n) {
     let bi = 0, bs = Infinity;
@@ -541,7 +565,7 @@ function fewer(P, n) {
   }
   return p;
 }
-const area = (q) => Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - a[1] * b[0]; }, 0)) / 2;
+const area = (q: Vec[]) => Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - a[1] * b[0]; }, 0)) / 2;
 
 /**
  * The 4 corners of the figure in a photo, found by themselves (to be checked by hand):
@@ -552,11 +576,11 @@ const area = (q) => Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % q.len
  * and the back corner hidden behind, as a parallelogram; in the order back, right, front, left.
  * Returns corners in the photo's pixels, or null.
  */
-export function findCorners(img, kind = "top", full = true, box = null, all = false) {
+export function findCorners(img: Pixels, kind: "top" | "angle" = "top", full = true, box: number[] | null = null, all = false): Vec[] | Vec[][] | null {
   const m = pieceMask(img);
   if (!m) return null;
   const { mask, w, step } = m;
-  const edge = [];
+  const edge: Vec[] = [];
   for (let p = 0; p < mask.length; p++) {
     if (!mask[p]) continue;
     const x = p % w, y = (p - x) / w;
@@ -564,7 +588,7 @@ export function findCorners(img, kind = "top", full = true, box = null, all = fa
   }
   let H = hull(edge);
   if (H.length < 3) return null;
-  const px = (q) => q.map(([x, y]) => [x * step, y * step]);
+  const px = (q: Vec[]) => q.map(([x, y]) => [x * step, y * step]);
   if (kind === "angle") {
     // the outline of a box seen from above at an angle is a hexagon: its lowest corner is the front
     // corner of the base, the two next to it the left and right ones
@@ -577,12 +601,12 @@ export function findCorners(img, kind = "top", full = true, box = null, all = fa
     // outline (3 on the table, 3 on top) and the back corner comes from it; if the outline is not a
     // box's (a pyramid's top is smaller) the fit is poor and the parallelogram is kept
     if (box && P.length === 6) {
-      const at = (q) => P.indexOf(q), n6 = (i) => P[(i + 6) % 6];
+      const at = (q: Vec) => P.indexOf(q), n6 = (i: number) => P[(i + 6) % 6];
       const li = at(left), ri = at(right);
       const tl = n6(li + (n6(li + 1) === front ? -1 : 1)), tr = n6(ri + (n6(ri + 1) === front ? -1 : 1));
-      const tb = P.find((q) => ![front, left, right, tl, tr].includes(q));
+      const tb = P.find((q) => ![front, left, right, tl, tr].includes(q))!;
       const [BW, BD, BH] = box;
-      const S = (q) => [q[0] * step, q[1] * step];
+      const S = (q: Vec) => [q[0] * step, q[1] * step];
       const fit = fitPoints(
         [[0, 0, BD], [BW, 0, BD], [BW, 0, 0], [0, BH, BD], [BW, BH, 0], [0, BH, 0]],
         [left, front, right, tl, tr, tb].map(S), img.width / 2, img.height / 2);
@@ -592,7 +616,7 @@ export function findCorners(img, kind = "top", full = true, box = null, all = fa
         const par = px([back, right, front, left]), bx = px([[b[0] / step, b[1] / step], right, front, left]);
         return area([back, right, front, left]) < 0.02 * mask.length ? null : [bx, par];
       }
-      if (b && fit.rms < 0.04) back = [b[0] / step, b[1] / step];
+      if (b && fit!.rms < 0.04) back = [b[0] / step, b[1] / step];
     }
     if (area([back, right, front, left]) < 0.02 * mask.length) return null;
     return all ? [px([back, right, front, left])] : px([back, right, front, left]);
@@ -600,25 +624,25 @@ export function findCorners(img, kind = "top", full = true, box = null, all = fa
   // fewer points for the search: the hull thinned to about 40
   if (H.length > 40) { const k = H.length / 40; H = Array.from({ length: 40 }, (_, i) => H[Math.floor(i * k)]); }
   const n = H.length;
-  let best = null;
+  let best: { q?: Vec[]; t?: Vec[]; s?: number } | null = null;
   if (full) {
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
       const q = [H[a], H[b], H[c], H[d]], s = area(q);
-      if (!best || s > best.s) best = { q, s };
+      if (!best || s > best.s!) best = { q, s };
     }
   } else {
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) {
       const t = [H[a], H[b], H[c]], s = area(t);
-      if (!best || s > best.s) best = { t, s };
+      if (!best || s > best.s!) best = { t, s };
     }
     // the corner nearest a right angle is the one across from the missing corner
-    const { t } = best;
-    const cosAt = (i) => { const o = t[i], u = t[(i + 1) % 3], v = t[(i + 2) % 3]; const a1 = [u[0] - o[0], u[1] - o[1]], a2 = [v[0] - o[0], v[1] - o[1]]; return Math.abs(a1[0] * a2[0] + a1[1] * a2[1]) / (Math.hypot(...a1) * Math.hypot(...a2)); };
+    const t = best!.t!;
+    const cosAt = (i: number) => { const o = t[i], u = t[(i + 1) % 3], v = t[(i + 2) % 3]; const a1 = [u[0] - o[0], u[1] - o[1]], a2 = [v[0] - o[0], v[1] - o[1]]; return Math.abs(a1[0] * a2[0] + a1[1] * a2[1]) / (Math.hypot(...a1) * Math.hypot(...a2)); };
     const r = [0, 1, 2].reduce((a, b) => (cosAt(b) < cosAt(a) ? b : a));
     const o = t[r], u = t[(r + 1) % 3], v = t[(r + 2) % 3];
     best = { q: [o, u, [u[0] + v[0] - o[0], u[1] + v[1] - o[1]], v] };
   }
-  if (!best || area(best.q) < 0.02 * mask.length) return null;
+  if (!best?.q || area(best.q) < 0.02 * mask.length) return null;
   // clockwise on the picture (y down), from the top left
   let q = best.q;
   const cx = q.reduce((s, p) => s + p[0], 0) / 4, cy = q.reduce((s, p) => s + p[1], 0) / 4;
@@ -628,7 +652,7 @@ export function findCorners(img, kind = "top", full = true, box = null, all = fa
 }
 
 /** Cells of a coarse grid (w x h, cells of step pixels) inside a convex polygon (in pixels) set to 1. */
-function fillConvex(g, w, h, step, poly) {
+function fillConvex(g: Uint8Array, w: number, h: number, step: number, poly: Vec[]) {
   const P = poly.map(([x, y]) => [x / step - 0.5, y / step - 0.5]);
   const ys = P.map((p) => p[1]);
   const y0 = Math.max(0, Math.ceil(Math.min(...ys))), y1 = Math.min(h - 1, Math.floor(Math.max(...ys)));
@@ -647,7 +671,7 @@ function fillConvex(g, w, h, step, poly) {
 }
 
 /** How well polygons (the figure drawn on the photo) cover the pieces' patch: intersection over union. */
-export function overlap(m, polys) {
+export function overlap(m: Mask, polys: Vec[][]): number {
   const g = new Uint8Array(m.w * m.h);
   for (const p of polys) fillConvex(g, m.w, m.h, m.step, p);
   let i = 0, u = 0;
@@ -656,21 +680,21 @@ export function overlap(m, polys) {
 }
 
 /** The outline of a cube's 8 corners as seen: their convex hull. */
-export const outline = (pts) => hull(pts);
+export const outline = (pts: Vec[]): Vec[] => hull(pts);
 
 /**
  * Corners moved until the figure they draw covers the pieces' patch best: polysOf(x) gives the
  * figure's polygons for the parameters x (null when they make no sense). Returns { x, score }.
  */
-export function refineFit(m, polysOf, x0, steps, iters = 300) {
-  const score = (x) => { const p = polysOf(x); return p ? -overlap(m, p) : 1; };
+export function refineFit(m: Mask, polysOf: (x: number[]) => Vec[][] | null, x0: number[], steps: number[], iters = 300): { x: number[]; score: number } {
+  const score = (x: number[]) => { const p = polysOf(x); return p ? -overlap(m, p) : 1; };
   const r = simplex(score, x0, steps, iters);
   return { x: r.x, score: -r.cost };
 }
 
 /** A camera moved from a pose by small changes x: [rotation (3), shift (3), log of the focal scale]. */
-export function poseCamera(pose, x, width, height) {
-  const R = rotation(x.slice(0, 3)), rot = (v) => [0, 1, 2].map((i) => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
+export function poseCamera(pose: Pose, x: number[], width: number, height: number): Projector {
+  const R = rotation(x.slice(0, 3)), rot = (v: Vec) => [0, 1, 2].map((i) => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
   const A = rot(pose.A), B = rot(pose.B), U = rot(pose.U), s = Math.hypot(...pose.T);
   const T = pose.T.map((t, i) => t + x[3 + i] * s), f = pose.f * Math.exp(x[6]), cx = width / 2, cy = height / 2;
   return ([X, Y, Z]) => {
@@ -680,8 +704,8 @@ export function poseCamera(pose, x, width, height) {
 }
 
 /** How much the colour varies inside a cell (the wood's grain; a plain box bottom has little). */
-function cellGrain(img, H, col, row, cols, rows) {
-  const cs = [];
+function cellGrain(img: Pixels, H: Homography, col: number, row: number, cols: number, rows: number): number {
+  const cs: Colour[] = [];
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 5; j++) {
       const [x, y] = project(H, [(col + 0.25 + i * 0.125) / cols, (row + 0.25 + j * 0.125) / rows]);
@@ -692,7 +716,7 @@ function cellGrain(img, H, col, row, cols, rows) {
   const m = [0, 1, 2].map((k) => cs.reduce((t, c) => t + c[k], 0) / cs.length);
   return Math.sqrt(cs.reduce((t, c) => t + d2(c, m), 0) / cs.length);
 }
-const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+const lum = (c: Colour) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 
 /**
  * Which cells of a figure seen from above hold a piece. Usually by colour (splitColours): the pieces'
@@ -703,8 +727,8 @@ const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
  * their shade) is the bottom. inFig(a, b) says which cells of the qw x qh grid are the figure's.
  * Returns { cells: [[a, b]...], on: [bool...] }.
  */
-export function detectCells(img, H, qw, qh, inFig) {
-  const cells = [], cols = [];
+export function detectCells(img: Pixels, H: Homography, qw: number, qh: number, inFig: (a: number, b: number) => boolean): { cells: Vec[]; on: boolean[] } {
+  const cells: Vec[] = [], cols: Colour[] = [];
   for (let a = 0; a < qw; a++) for (let b = 0; b < qh; b++) if (inFig(a, b)) { cells.push([a, b]); cols.push(sampleCell(img, H, a, b, qw, qh)); }
   const on = splitColours(cols);
   if (cells.length < 2) return { cells, on };
@@ -713,7 +737,7 @@ export function detectCells(img, H, qw, qh, inFig) {
   const { g, m } = twoMeans(cols);
   if (sat(m[0]) > 0.4 && sat(m[1]) > 0.4 && hueGap(m[0], m[1]) > 15 && g.some(Boolean) && !g.every(Boolean)) {
     const devs = cells.map(([a, b]) => cellGrain(img, H, a, b, qw, qh));
-    const md = (k) => { const v = devs.filter((_, i) => g[i] === k).sort((x, y) => x - y); return v[Math.floor(v.length * 0.3)]; }; // low: cells half on a wall are not plain
+    const md = (k: boolean) => { const v = devs.filter((_, i) => g[i] === k).sort((x, y) => x - y); return v[Math.floor(v.length * 0.3)]; }; // low: cells half on a wall are not plain
     const d0 = md(false), d1 = md(true);
     if (Math.min(d0, d1) < 0.65 * Math.max(d0, d1)) {
       const boxIs = d1 < d0; // the plainer group is the box
@@ -724,26 +748,26 @@ export function detectCells(img, H, qw, qh, inFig) {
   const ref = cols.reduce((s, c) => s.map((v, i) => v + c[i] / cols.length), [0, 0, 0]);
   const oneRed = cols.filter((c) => sat(c) > 0.4 && hueGap(c, ref) < 25).length >= 0.9 * cols.length;
   if (!oneRed) return { cells, on };
-  const L = (u, v) => { const [x, y] = project(H, [u / qw, v / qh]); const c = pixel(img, x, y); return c ? lum(c) : null; };
+  const L = (u: number, v: number) => { const [x, y] = project(H, [u / qw, v / qh]); const c = pixel(img, x, y); return c ? lum(c) : null; };
   // the brightness across a line, near it: its spread (an edge, a groove or a bevel makes one)
-  const across = (u, v, du, dv) => {
-    const p = [];
+  const across = (u: number, v: number, du: number, dv: number) => {
+    const p: number[] = [];
     for (let k = -3; k <= 3; k++) { const l = L(u + (k * du) / 10, v + (k * dv) / 10); if (l != null) p.push(l); }
     return p.length < 3 ? 0 : Math.max(...p) - Math.min(...p);
   };
-  const med = (xs) => { const s = xs.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+  const med = (xs: number[]) => { const s = xs.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
   // along a border, the middle of five spreads (one line crossing it by chance does not count)
-  const border = (a, b, vertical) => med([0.2, 0.35, 0.5, 0.65, 0.8].map((t) => (vertical ? across(a + 1, b + t, 1, 0) : across(a + t, b + 1, 0, 1))));
+  const border = (a: number, b: number, vertical: boolean) => med([0.2, 0.35, 0.5, 0.65, 0.8].map((t) => (vertical ? across(a + 1, b + t, 1, 0) : across(a + t, b + 1, 0, 1))));
   // the same through the middle of each cell: what a border with no edge looks like
   const noise = med(cells.flatMap(([a, b]) => [across(a + 0.5, b + 0.5, 1, 0), across(a + 0.5, b + 0.5, 0, 1)]));
   const edgeMin = Math.max(0.05, 2.5 * noise);
   const at = new Map(cells.map(([a, b], i) => [a + "," + b, i]));
   const parent = cells.map((_, i) => i);
-  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  const links = [];
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const links: number[][] = [];
   let edges = 0, borders = 0;
   cells.forEach(([a, b], i) => {
-    for (const [da, db, vertical] of [[1, 0, true], [0, 1, false]]) {
+    for (const [da, db, vertical] of [[1, 0, true], [0, 1, false]] as [number, number, boolean][]) {
       const j = at.get(a + da + "," + (b + db));
       if (j == null) continue;
       borders++;
@@ -754,21 +778,21 @@ export function detectCells(img, H, qw, qh, inFig) {
   // hardly an edge anywhere: one even surface, the box with nothing in it
   if (edges < 0.08 * borders) return { cells, on: cells.map(() => false) };
   // each patch's brightness, against the patches it borders
-  const sum = new Map(), cnt = new Map();
+  const sum = new Map<number, number>(), cnt = new Map<number, number>();
   cells.forEach((_, i) => { const r = find(i); sum.set(r, (sum.get(r) || 0) + lum(cols[i])); cnt.set(r, (cnt.get(r) || 0) + 1); });
-  const pl = (r) => sum.get(r) / cnt.get(r);
-  const near = new Map();
+  const pl = (r: number) => sum.get(r)! / cnt.get(r)!;
+  const near = new Map<number, Set<number>>();
   for (const [i, j] of links) {
     const ri = find(i), rj = find(j);
     if (ri === rj) continue;
     if (!near.has(ri)) near.set(ri, new Set()); if (!near.has(rj)) near.set(rj, new Set());
-    near.get(ri).add(rj); near.get(rj).add(ri);
+    near.get(ri)!.add(rj); near.get(rj)!.add(ri);
   }
-  const bottom = new Set();
+  const bottom = new Set<number>();
   for (const r of sum.keys()) {
     const ns = [...(near.get(r) || [])];
     if (!ns.length) continue;
-    const around = ns.reduce((s, n) => s + pl(n) * cnt.get(n), 0) / ns.reduce((s, n) => s + cnt.get(n), 0);
+    const around = ns.reduce((s, n) => s + pl(n) * cnt.get(n)!, 0) / ns.reduce((s, n) => s + cnt.get(n)!, 0);
     if (pl(r) < 0.82 * around) bottom.add(r);
   }
   return { cells, on: cells.map((_, i) => !bottom.has(find(i))) };
@@ -781,16 +805,16 @@ export function detectCells(img, H, qw, qh, inFig) {
  * edges of the pieces, which all run along the three directions of the figure (two across the table
  * and up): the camera that sends them toward their vanishing points is the right tilt and lens.
  */
-const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit3 = (v) => { const l = Math.hypot(...v) || 1; return v.map((t) => t / l); };
+const dot3 = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: Vec, b: Vec) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (v: Vec) => { const l = Math.hypot(...v) || 1; return v.map((t) => t / l); };
 
 /**
  * A camera around the figure (size [W, H, D] in cubes, Y up): x = [turn around, height angle, log of
  * the distance, roll, where the figure's centre is in the picture (2, pixels from the middle), log of
  * the focal length]. The optical centre is the middle of the picture, as cameraFromBase takes it.
  */
-export function orbitCamera(x, width, height, size) {
+export function orbitCamera(x: number[], width: number, height: number, size: number[]): OrbitCamera {
   const [az, el, ld, roll, u, v, lf] = x;
   const f = 0.8 * Math.max(width, height) * Math.exp(lf), d = Math.hypot(...size) * Math.exp(ld);
   const C = size.map((t) => t / 2), cx = width / 2, cy = height / 2;
@@ -809,12 +833,12 @@ export function orbitCamera(x, width, height, size) {
       [k[1] * k[0] * V + k[2] * s, co + k[1] * k[1] * V, k[1] * k[2] * V - k[0] * s],
       [k[2] * k[0] * V - k[1] * s, k[2] * k[1] * V + k[0] * s, co + k[2] * k[2] * V]];
   }
-  const toCam = (q) => { const p = [dot3(q, rt), dot3(q, dn), dot3(q, fw)]; return R.map((row) => dot3(row, p)); };
+  const toCam = (q: Vec) => { const p = [dot3(q, rt), dot3(q, dn), dot3(q, fw)]; return R.map((row) => dot3(row, p)); };
   return {
     f, eye,
     /** Where lines along the direction D meet in the picture: [x, y, w] (w 0: they stay parallel). */
-    vp: (D) => toCam(D),
-    project: (X) => {
+    vp: (D: Vec) => toCam(D),
+    project: (X: Vec) => {
       const p = toCam(X.map((t, i) => t - eye[i]));
       return p[2] > 1e-6 ? [cx + (f * p[0]) / p[2], cy + (f * p[1]) / p[2]] : null;
     },
@@ -822,7 +846,7 @@ export function orbitCamera(x, width, height, size) {
 }
 
 /** Strong brightness edges on the pieces' patch and just around it: [x, y, dx, dy] (along the edge). */
-export function edgels(img, m, share = 0.08) {
+export function edgels(img: Pixels, m: Mask, share = 0.08): number[][] {
   const s = 2, W = Math.floor(img.width / s), H = Math.floor(img.height / s), G = new Float32Array(W * H), d = img.data;
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
@@ -830,12 +854,12 @@ export function edgels(img, m, share = 0.08) {
       for (let b = 0; b < s; b++) for (let a = 0; a < s; a++) { const o = ((j * s + b) * img.width + i * s + a) * 4; t += 0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2]; }
       G[j * W + i] = t / (s * s);
     }
-  const r = 1.2 * m.step, out = [];
+  const r = 1.2 * m.step, out: number[][] = [];
   for (let j = 1; j < H - 1; j++)
     for (let i = 1; i < W - 1; i++) {
       const X = (i + 0.5) * s, Y = (j + 0.5) * s;
       if (!inMask(m, X, Y) && !inMask(m, X - r, Y) && !inMask(m, X + r, Y) && !inMask(m, X, Y - r) && !inMask(m, X, Y + r)) continue;
-      const g = (a, b) => G[(j + b) * W + i + a];
+      const g = (a: number, b: number) => G[(j + b) * W + i + a];
       const gx = g(1, -1) + 2 * g(1, 0) + g(1, 1) - g(-1, -1) - 2 * g(-1, 0) - g(-1, 1);
       const gy = g(-1, 1) + 2 * g(0, 1) + g(1, 1) - g(-1, -1) - 2 * g(0, -1) - g(1, -1);
       const mag = Math.hypot(gx, gy);
@@ -849,7 +873,7 @@ export function edgels(img, m, share = 0.08) {
 }
 
 /** How many of the edges run toward one of the figure's three vanishing points (0..1). */
-export function edgeFit(cam, es, width, height) {
+export function edgeFit(cam: OrbitCamera, es: number[][], width: number, height: number): number {
   const vps = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(cam.vp), cx = width / 2, cy = height / 2;
   // within about 3 degrees: the sine of the angle between the edge and the way to the point, squared
   const s2 = (3 * Math.PI / 180) ** 2 * 2;
@@ -869,7 +893,7 @@ export function edgeFit(cam, es, width, height) {
 }
 
 /** The rows of a convex polygon on the mask's grid: calls cell(k) for each cell inside. */
-function eachCell(m, poly, cell) {
+function eachCell(m: Mask, poly: Vec[], cell: (k: number) => void) {
   const P = poly.map(([x, y]) => [x / m.step - 0.5, y / m.step - 0.5]);
   const ys = P.map((p) => p[1]);
   const y0 = Math.max(0, Math.ceil(Math.min(...ys))), y1 = Math.min(m.h - 1, Math.floor(Math.max(...ys)));
@@ -892,7 +916,7 @@ function eachCell(m, poly, cell) {
  * it, less for each cube missing on the table and each kept one with an empty place under it.
  * polys: the outline of each cube; at: each cube's [x, y, z] in the figure (y 0 on the table).
  */
-export function keptFit(m, polys, at, share = 0.8, pb = 0.02, pf = 0.01) {
+export function keptFit(m: Mask, polys: Vec[][], at: Vec[], share = 0.8, pb = 0.02, pf = 0.01): { score: number; kept: boolean[] } {
   const g = new Uint8Array(m.w * m.h), kept = polys.map(() => false);
   polys.forEach((p, ci) => {
     let n = 0, on = 0;
@@ -916,16 +940,19 @@ export function keptFit(m, polys, at, share = 0.8, pb = 0.02, pf = 0.01) {
  * then the best few moved. at: the cubes of the figure ([x, y, z], y up), size: [W, H, D].
  * Returns { x, camera, score } or null.
  */
-export function fitOrbit(img, m, at, size, opts = {}) {
+/** Options of fitOrbit: keptFit's share / pb / pf, the weight of the edges, how many starts are moved. */
+export interface OrbitOptions { share?: number; pb?: number; pf?: number; edges?: number; tries?: number }
+
+export function fitOrbit(img: Pixels, m: Mask, at: Vec[], size: number[], opts: OrbitOptions = {}): { x: number[]; camera: OrbitCamera; score: number } | null {
   const W = img.width, H = img.height, es = edgels(img, m);
   const corners = at.map((c) => [0, 1].flatMap((dx) => [0, 1].flatMap((dy) => [0, 1].map((dz) => [c[0] + dx, c[1] + dy, c[2] + dz]))));
-  const score = (x) => {
+  const score = (x: number[]) => {
     if (x[1] < 0.1 || x[1] > 1.45 || Math.abs(x[3]) > 0.6) return null; // from above, the phone upright
-    const cam = orbitCamera(x, W, H, size), polys = [];
+    const cam = orbitCamera(x, W, H, size), polys: Vec[][] = [];
     for (const cs of corners) {
       const q = cs.map(cam.project);
       if (q.some((p) => !p)) return null;
-      polys.push(hull(q));
+      polys.push(hull(q as Vec[]));
     }
     return keptFit(m, polys, at, opts.share, opts.pb, opts.pf).score + ew * edgeFit(cam, es, W, H) - 0.02 * Math.abs(x[6]);
   };
@@ -941,7 +968,7 @@ export function fitOrbit(img, m, at, size, opts = {}) {
       }
   if (!n) return null;
   const F0 = 0.8 * Math.max(W, H), ld0 = Math.log((F0 * 0.85) / Math.max(x1 - x0, y1 - y0));
-  const starts = [];
+  const starts: { x: number[]; s: number }[] = [];
   for (let a = 0; a < 360; a += 15)
     for (const e of [20, 35, 50, 65, 80]) {
       const x = [(a * Math.PI) / 180, (e * Math.PI) / 180, ld0, 0, sx / n - W / 2, sy / n - H / 2, 0];
@@ -949,8 +976,8 @@ export function fitOrbit(img, m, at, size, opts = {}) {
       if (s !== null) starts.push({ x, s });
     }
   starts.sort((a, b) => b.s - a.s);
-  const cost = (x) => { const s = score(x); return s === null ? 9 : -s; };
-  let best = null;
+  const cost = (x: number[]) => { const s = score(x); return s === null ? 9 : -s; };
+  let best: { x: number[]; cost: number } | null = null;
   for (const st of starts.slice(0, opts.tries || 6)) {
     let r = simplex(cost, st.x, [0.15, 0.15, 0.1, 0.05, 20, 20, 0.15], 300);
     r = simplex(cost, r.x, [0.05, 0.05, 0.04, 0.02, 6, 6, 0.06], 250);

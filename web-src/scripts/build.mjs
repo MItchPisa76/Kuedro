@@ -1,12 +1,11 @@
 // Copies (and overwrites) the files the game needs into dist/, ready for any static hosting (GitHub Pages, Netlify, ...).
-// Also builds dist-webts/: the same game without WebGL (published at /webTS): the TypeScript in webts/ is
-// compiled in, its 2D canvas renderer takes the place of three.js's WebGLRenderer (see webts/three.ts).
+// Also builds dist-webts/: the same game without WebGL (published at /webTS): webts/ (compiled into
+// webts-js/ by npm run compile) is added, its 2D canvas renderer in place of three.js's WebGLRenderer.
 // Every link to a script, the style sheet and the data gets ?v=<hash of the files>, so a browser never mixes
 // a new page with old scripts it kept in its cache (GitHub Pages lets browsers keep files for 10 minutes).
 import { cp, mkdir, writeFile, readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 const FILES = ["index.html", "viewer.html", "pezzi.html", "css", "js", "vendor", "textures", "data"];
@@ -19,7 +18,8 @@ await build("dist-webts/", true);
 async function build(dir, canvas) {
 const out = here + dir;
 await mkdir(out, { recursive: true });
-for (const f of FILES) await cp(here + f, out + f, { recursive: true });
+// type declarations (vendor/*.d.ts) are only for the TypeScript compiler
+for (const f of FILES) await cp(here + f, out + f, { recursive: true, filter: (src) => !src.endsWith(".d.ts") });
 await writeFile(out + ".nojekyll", "");
 if (canvas) await addCanvasRenderer(out);
 
@@ -48,7 +48,7 @@ console.log(`Built ${dir} with: ${FILES.join(", ")} (version ${v}, ${label})`);
 }
 
 /**
- * The TypeScript of webts/ compiled into a copy of the game: the real three.js moves to
+ * webts/ (compiled in webts-js/) put into a copy of the game: the real three.js moves to
  * vendor/three-full.module.min.js, webts/three.ts takes its place (three.js with the canvas renderer as
  * WebGLRenderer), the renderer goes into js/, and webts/webgl-check.ts replaces js/webgl-check.js.
  */
@@ -59,8 +59,7 @@ async function addCanvasRenderer(out) {
   const files = (await readdir(here + "webts")).filter((f) => f.endsWith(".ts"));
   const target = (f) => place[f] || "js/" + f.replace(/\.ts$/, ".js");
   for (const f of files) {
-    const src = await readFile(here + "webts/" + f, "utf8");
-    const { outputText } = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 }, fileName: f });
+    const outputText = await readFile(here + "webts-js/" + f.replace(/\.ts$/, ".js"), "utf8");
     const at = target(f);
     // a path from this file's folder (js/ or vendor/) to another file of the copy
     const rel = (dest) => (dest.split("/")[0] === at.split("/")[0] ? "./" + dest.split("/")[1] : "../" + dest);

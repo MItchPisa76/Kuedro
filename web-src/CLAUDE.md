@@ -4,12 +4,14 @@ Il sorgente del gioco è solo `web-src/` (i percorsi qui sotto partono da lì). 
 non si modificano a mano. La parte Unity del repository (Build/, TemplateData/, Data/, StreamingAssets/) si ignora sempre.
 Rispondi in italiano; testi del gioco e commit in italiano, commenti nel codice in inglese.
 
+Il codice è **TypeScript** in `src/*.ts` (strict, `tsconfig.json`). `npm run compile` lo traduce in `js/` (generata, ignorata da git: non modificarla); dev, test e build compilano da soli. `npm run typecheck` controlla solo i tipi. I test e le pagine importano i file compilati (`js/…js`). Tipi di three.js da `@types/three` (stessa versione di `vendor/`), helper DOM tipati in `src/dom.ts` (`$`, `find`, `kids`).
+
 ## Come indicare una modifica (per chi chiede)
 
 Basta nominare una di queste cose, e si va dritti al punto:
 - il **testo che vedi** (es. «Soluzione da giocare», «Pezzi già messi», «Aiuto», «Controlla»), oppure l'**id** dell'elemento qui sotto;
 - la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `embed.js` (widget per altre pagine);
-- la **sezione** di `app.js` (tabella sotto) o la **sezione dei test** (es. «sfida»).
+- la **sezione** di `app.ts` (tabella sotto) o la **sezione dei test** (es. «sfida»).
 
 Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuffle` deve…».
 
@@ -18,29 +20,29 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | File | Cosa contiene |
 |---|---|
 | `index.html` | Tutta l'interfaccia del gioco (barra, menu figure, dialogo sfida, foto, impostazioni, vassoio) |
-| `js/app.js` | Il gioco nel browser: scena three.js, UI, sfida, foto, conteggi, aiuti, gesti. Sezioni sotto |
-| `js/game.js` | Logica pura (Node, testata in `tests/game.test.mjs`): pezzi, 24 rotazioni, `Game`, `solve`, `countCovers`, `hintCandidates`, `findLayouts`, `partialProblem`, `challengeFrom`, hash e `countSql` per il database |
-| `js/photo.js` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
-| `js/material.js` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) |
-| `js/celebrate.js` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app.js`, sezione `celebration`) |
-| `js/level-data.js` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
-| `js/profiles.js` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
-| `js/db.js` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
-| `js/webgl-check.js` | Importato per primo da `app.js`, `viewer.js`, `pezzi.js`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
-| `webts/` | **Versione senza WebGL** (`/webTS`), in TypeScript: `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run build` le compila in `dist-webts/`: il resto del gioco è lo stesso codice di `js/` |
-| `js/count-worker.js` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
-| `js/view3d.js` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
-| `js/viewer.js` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
-| `js/pezzi.js` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
-| `js/embed.js` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
+| `src/app.ts` | Il gioco nel browser: scena three.js, UI, sfida, foto, conteggi, aiuti, gesti. Sezioni sotto |
+| `src/game.ts` | Logica pura (Node, testata in `tests/game.test.mjs`): pezzi, 24 rotazioni, `Game`, `solve`, `countCovers`, `hintCandidates`, `findLayouts`, `partialProblem`, `challengeFrom`, hash e `countSql` per il database |
+| `src/photo.ts` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
+| `src/material.ts` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) |
+| `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app.ts`, sezione `celebration`) |
+| `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
+| `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
+| `src/db.ts` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
+| `src/webgl-check.ts` | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
+| `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
+| `src/count-worker.ts` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
+| `src/view3d.ts` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
+| `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
+| `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
+| `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
 | `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
 | `data/goals.json` | Le 6 figure con soluzione salvata e numero di soluzioni (riserva se il database non risponde) |
-| `scripts/` | `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
-| `tests/` | `game.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node; `npm test` controlla anche i tipi di `webts/`), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
+| `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
+| `tests/` | `game.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
 
-## Sezioni di `js/app.js`
+## Sezioni di `src/app.ts`
 
-Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep -n "^// --" js/app.js`.
+Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep -n "^// --" src/app.ts`.
 
 | Sezione (testo del marcatore) | Cosa c'è |
 |---|---|
@@ -125,7 +127,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
-Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.js`/`photo.js`); la suite completa la fa la CI sul push.
+Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.ts`/`photo.ts`); la suite completa la fa la CI sul push.
 
 ## Pubblicazione
 

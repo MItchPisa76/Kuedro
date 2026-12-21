@@ -82,7 +82,10 @@ html, body {
   background: none; border: 0; padding: 2px 4px; margin-right: 4px; cursor: pointer;
   position: relative; padding-right: 16px; white-space: nowrap;
 }
-.brand small { font-size: 10px; letter-spacing: 3px; opacity: .7; }
+/* Kuedro logo with the version written small under it (the version is set by scripts/build.mjs) */
+.logo { display: flex; flex-direction: column; align-items: center; margin-right: 6px; line-height: 1; }
+.logo img { width: 34px; height: 34px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.logo small { font-size: 9px; color: #3a3226; opacity: .65; margin-top: 2px; white-space: nowrap; }
 .brand b { position: absolute; right: 2px; bottom: 2px; font-size: 12px; opacity: .7; }
 .topbar .chip { color: #fff; background: rgba(40, 34, 24, 0.55); }
 
@@ -318,7 +321,9 @@ body.gestures.dragging canvas { cursor: grabbing; }
 /* ---------- the solution to play, before the game (after a figure is chosen) ---------- */
 .preview__view {
   height: min(38vh, 300px); margin-top: 6px; border-radius: 14px; touch-action: none; cursor: grab;
-  background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255, 255, 255, 0.45);
+  /* lit up through the panel's dark veil, like the figure cards */
+  backdrop-filter: brightness(1.8); -webkit-backdrop-filter: brightness(1.8);
 }
 .preview__info { min-height: 1.2em; }
 .preview__index {
@@ -351,6 +356,10 @@ body.gestures.dragging canvas { cursor: grabbing; }
 #goalPanel .jolly__grid { max-height: none; flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
 #goalPanel > .row, #goalPanel .goal__steps, #goalPanel .goal__challenge, #goalPanel .goal__imported { flex: 0 0 auto; }
 #goalPanel .jolly__grid .card { --card: clamp(96px, 17vw, 150px); }
+/* The panel's dark veil lies over the canvas, so the figures and their background are lit back up
+   (the backdrop is the WebGL canvas plus the panel); the chosen figure is lit the most. */
+#goalPanel .card--goal { backdrop-filter: brightness(1.55); -webkit-backdrop-filter: brightness(1.55); background: rgba(255, 255, 255, 0.14); }
+#goalPanel .card--goal.card--selected { backdrop-filter: brightness(2); -webkit-backdrop-filter: brightness(2); background: rgba(200, 230, 255, 0.28); }
 #goalPanel .title { font-size: 18px; }
 @media (max-width: 600px) {
   /* a phone: three figures a row, as small as the screen's height asks */

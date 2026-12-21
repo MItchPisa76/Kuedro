@@ -3,21 +3,25 @@
 // when something changes.
 import * as THREE from "../vendor/three.module.min.js";
 import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
+import type { Cell, RGB } from "./game.js";
+
+/** A mesh's material (three.js allows a list; the viewers use one). */
+const materialOf = (o: THREE.Object3D) => (o as THREE.Mesh).material as THREE.Material | undefined;
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
 export const S = 3, GAP = 0.03 * S; // cell size and groove, as in the game ("legno" look)
-export const RED = [0.88, 0.11, 0.16]; // the red of the real set
+export const RED: RGB = [0.88, 0.11, 0.16]; // the red of the real set
 
 /**
  * The stage on a canvas. Returns { THREE, scene, view, render, frame, piece, resetView }.
  * extraZoom(): a factor on the camera distance (the solution viewer's explosion makes the figure larger).
  */
-export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => {} } = {}) {
+export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, onViewChange = () => {} }: { extraZoom?: () => number; onViewChange?: () => void } = {}) {
   const q = new URLSearchParams(location.search);
-  const num = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
+  const num = (k: string, d: number) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
   // ?ui=0: only the 3D view, no panels (for a page put inside another one)
-  if (["0", "no", "false"].includes(q.get("ui"))) document.body.classList.add("bare");
+  if (["0", "no", "false"].includes(q.get("ui") ?? "")) document.body.classList.add("bare");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -30,17 +34,18 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const BEVEL_DEFAULT = 50;
   let bevel = Math.min(100, Math.max(0, Math.round(num("bevel", BEVEL_DEFAULT))));
   // ?round=1: the round profile of the edges (as the game's «Smussatura tonda»)
-  let round = ["1", "yes", "true"].includes(q.get("round"));
+  let round = ["1", "yes", "true"].includes(q.get("round") ?? "");
   // ?shadows=0: no shadows (on the floor and between the pieces)
-  let shadows = !["0", "no", "false"].includes(q.get("shadows"));
+  let shadows = !["0", "no", "false"].includes(q.get("shadows") ?? "");
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // ?bg=rrggbb the background, ?bg=none see-through (over the host page)
   const BG = "ece0c8";
-  let bg = q.get("bg") === "none" ? "none" : parseColor(q.get("bg") || "") ? colorHex(parseColor(q.get("bg"))).slice(1) : BG;
+  const bgAsked = parseColor(q.get("bg"));
+  let bg = q.get("bg") === "none" ? "none" : bgAsked ? colorHex(bgAsked).slice(1) : BG;
   function applyBackground() {
     if (bg === "none") renderer.setClearColor(0x000000, 0);
-    else renderer.setClearColor(new THREE.Color(...parseColor(bg)), 1);
+    else { const c = parseColor(bg)!; renderer.setClearColor(new THREE.Color(c[0], c[1], c[2]), 1); }
     for (const el of [document.documentElement, document.body]) el.style.background = bg === "none" ? "transparent" : "#" + bg;
   }
   applyBackground();
@@ -65,20 +70,24 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const thinEdgeMat = new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.1 }); // only a hint of the pieces
 
   /** A wooden piece on these cells (cell coordinates, pivot at 0): { group, mat }; logo: the square piece's engraving. */
-  function piece(cells, color, seed = 0, logo = false) {
+  function piece(cells: Cell[], color: RGB, seed = 0, logo = false): { group: THREE.Group; mat: THREE.MeshStandardMaterial } {
     // the rounding and the groove are independent: rounded pieces can touch (gap=0)
     const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32, round });
     const g = GAP * gap / GAP_DEFAULT;
     const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
-    if (logo) mesh.add(...logoDecals(cells, [0, 0, 0], S, g));
+    if (logo) for (const d of logoDecals(cells, [0, 0, 0], S, g)) mesh.add(d);
     mesh.castShadow = mesh.receiveShadow = true;
     const group = new THREE.Group();
     group.add(mesh, new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, g), gap ? edgeMat : thinEdgeMat));
     return { group, mat };
   }
   /** Frees the geometries and materials of these groups (the shared edge material stays). */
-  function dispose(groups) {
-    for (const g of groups) g.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== edgeMat && o.material !== thinEdgeMat && !o.material.userData.shared) o.material.dispose(); });
+  function dispose(groups: THREE.Object3D[]) {
+    for (const g of groups) g.traverse((o) => {
+      (o as THREE.Mesh).geometry?.dispose();
+      const m = materialOf(o);
+      if (m && m !== edgeMat && m !== thinEdgeMat && !m.userData.shared) m.dispose();
+    });
   }
 
   // ---------------------------------------------------------------- orbit view
@@ -86,25 +95,25 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   const HOME = { yaw: -0.6, pitch: 0.55 };
   // ?zoommin= and ?zoommax= limit the zoom (as ?zoom=), ?zoomlock=1 keeps it fixed at ?zoom=
   const ZMIN = 0.25, ZMAX = 2.85;
-  const zr = { min: ZMIN, max: ZMAX, lock: ["1", "si", "sì", "true"].includes(q.get("zoomlock")) };
-  const setRange = (min, max) => {
+  const zr = { min: ZMIN, max: ZMAX, lock: ["1", "si", "sì", "true"].includes(q.get("zoomlock") ?? "") };
+  const setRange = (min: number | string, max: number | string) => {
     zr.min = Math.min(ZMAX, Math.max(ZMIN, Number(min) || ZMIN));
     zr.max = Math.min(ZMAX, Math.max(zr.min, Number(max) || ZMAX));
   };
   setRange(num("zoommin", ZMIN), num("zoommax", ZMAX));
-  const clampDist = (d) => (zr.lock ? d : Math.min(1 / zr.min, Math.max(1 / zr.max, d)));
+  const clampDist = (d: number) => (zr.lock ? d : Math.min(1 / zr.min, Math.max(1 / zr.max, d)));
   const deg = THREE.MathUtils.degToRad;
   const view = {
     yaw: deg(num("yaw", THREE.MathUtils.radToDeg(HOME.yaw))),
     pitch: Math.min(1.5, Math.max(-1.5, deg(num("pitch", THREE.MathUtils.radToDeg(HOME.pitch))))),
     dist: Math.min(1 / ZMIN, Math.max(1 / ZMAX, 1 / (num("zoom", 1) || 1))),
-    target: new THREE.Vector3(), spin: ["1", "si", "sì", "true"].includes(q.get("spin")), radius: 10,
+    target: new THREE.Vector3(), spin: ["1", "si", "sì", "true"].includes(q.get("spin") ?? ""), radius: 10,
   };
   view.dist = clampDist(view.dist);
   const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; if (!zr.lock) view.dist = clampDist(1); render(); changed(); };
   /** The view as URL parameters. */
-  const viewParams = () => {
-    const r = (v, k = 1) => String(Math.round(v * k) / k);
+  const viewParams = (): Record<string, string> => {
+    const r = (v: number, k = 1) => String(Math.round(v * k) / k);
     const yaw = ((THREE.MathUtils.radToDeg(view.yaw) % 360) + 540) % 360 - 180;
     return {
       yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0",
@@ -112,10 +121,10 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
       ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap !== GAP_DEFAULT ? { gap: String(gap) } : {}), ...(bevel !== BEVEL_DEFAULT ? { bevel: String(bevel) } : {}), ...(round ? { round: "1" } : {}),
     };
   };
-  let changeTimer = 0;
+  let changeTimer: ReturnType<typeof setTimeout> | undefined;
   const changed = () => { clearTimeout(changeTimer); changeTimer = setTimeout(onViewChange, 250); };
   /** What to look at: a sphere of this radius whose centre is at this height. */
-  function frame(radius, height) {
+  function frame(radius: number, height: number) {
     view.radius = radius;
     view.target.set(0, height, 0);
     const sc = key.shadow.camera;
@@ -126,7 +135,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     render();
   }
 
-  const pointers = new Map();
+  const pointers = new Map<number, { x: number; y: number }>();
   let pinch = 0;
   // Inertia: a drag let go while moving keeps the figure turning, slower and slower.
   // ?inertia=0 none, 1 normal, 2 twice as long (how long the turn lasts).
@@ -165,7 +174,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     }
     render();
   });
-  const up = (e) => {
+  const up = (e: PointerEvent) => {
     const one = pointers.size === 1;
     if (!pointers.delete(e.pointerId)) return;
     pinch = 0;
@@ -177,9 +186,9 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
-  function zoom(f) { if (zr.lock) return; view.dist = clampDist(view.dist * f); render(); changed(); }
+  function zoom(f: number) { if (zr.lock) return; view.dist = clampDist(view.dist * f); render(); changed(); }
   window.addEventListener("keydown", (e) => {
-    if (e.target.closest("input, select, textarea")) return;
+    if ((e.target as Element | null)?.closest?.("input, select, textarea")) return;
     const step = 0.12;
     if (e.key === "ArrowLeft") view.yaw += step;
     else if (e.key === "ArrowRight") view.yaw -= step;
@@ -216,7 +225,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     queued = true;
     requestAnimationFrame(draw);
   }
-  function draw(now) {
+  function draw(now: number) {
     queued = false;
     const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
     if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) renderer.setSize(w, h, false);
@@ -243,33 +252,33 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
 
   /** The first of these objects under a point of the canvas (client coordinates), or null. */
   const ray = new THREE.Raycaster();
-  function pick(x, y, objects) {
+  function pick(x: number, y: number, objects: THREE.Object3D[]): THREE.Object3D | null {
     const r = canvas.getBoundingClientRect();
     placeCamera();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(objects, true).find((h) => h.object.isMesh);
+    const hit = ray.intersectObjects(objects, true).find((h) => (h.object as THREE.Mesh).isMesh);
     return hit ? hit.object : null;
   }
 
   /** Where a point of the scene is on the page (client coordinates). */
-  function toScreen(v) {
+  function toScreen(v: THREE.Vector3) {
     const r = canvas.getBoundingClientRect();
     placeCamera();
     const q = v.clone().project(camera);
     return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
-  const setSpin = (on) => { view.spin = on; render(); changed(); };
+  const setSpin = (on: boolean) => { view.spin = on; render(); changed(); };
 
   const isFlinging = () => fling.on;
   /** The background: "rrggbb" or "none". */
   const getBackground = () => bg;
-  const setBackground = (v) => { bg = v === "none" ? "none" : (parseColor(v) ? colorHex(parseColor(v)).slice(1) : BG); applyBackground(); render(); changed(); };
+  const setBackground = (v: string) => { const c = parseColor(v); bg = v === "none" ? "none" : (c ? colorHex(c).slice(1) : BG); applyBackground(); render(); changed(); };
   const hasShadows = () => shadows;
   const getGap = () => gap;
   /** The zoom limits: { min, max, lock, now } (zoom 1 = all in view). */
   const getZoomRange = () => ({ ...zr, now: 1 / view.dist, MIN: ZMIN, MAX: ZMAX });
-  const setZoomRange = ({ min = zr.min, max = zr.max, lock = zr.lock } = {}) => {
+  const setZoomRange = ({ min = zr.min, max = zr.max, lock = zr.lock }: { min?: number | string; max?: number | string; lock?: boolean } = {}) => {
     setRange(min, max);
     zr.lock = !!lock;
     view.dist = clampDist(view.dist);
@@ -277,23 +286,23 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     changed();
   };
   /** The groove, 0..100; the page builds its pieces again (rebuild). */
-  const setGap = (v, rebuild) => { gap = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
+  const setGap = (v: number, rebuild: () => void) => { gap = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
   const getBevel = () => bevel;
   const isRound = () => round;
   /** The round or the classic profile, on every piece at once. */
-  const setRound = (on) => { round = on; scene.traverse((o) => { if (o.material?.userData.round) o.material.userData.round.value = on ? 1 : 0; }); render(); changed(); };
+  const setRound = (on: boolean) => { round = on; scene.traverse((o) => { const m = materialOf(o); if (m?.userData.round) m.userData.round.value = on ? 1 : 0; }); render(); changed(); };
   /** The rounded edges, 0..100; the page builds its pieces again (rebuild). */
-  const setBevel = (v, rebuild) => { bevel = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
-  function setShadows(on) {
+  const setBevel = (v: number, rebuild: () => void) => { bevel = Math.min(100, Math.max(0, Math.round(v))); rebuild(); render(); changed(); };
+  function setShadows(on: boolean) {
     shadows = on;
     renderer.shadowMap.enabled = on;
-    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); // the shaders change with the shadows
+    scene.traverse((o) => { const m = materialOf(o); if (m) m.needsUpdate = true; }); // the shaders change with the shadows
     render();
     changed();
   }
   /** Inertia on (the strength from the address, or 1) or off. */
   const startInertia = inertia || 1;
-  const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
+  const setInertia = (on: boolean) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
   const hasInertia = () => inertia > 0;
 
   return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
@@ -304,13 +313,16 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
  * ?color=multi | rosso | rrggbb for this visit; the last choice is kept (shared by the two viewers).
  * onChange(color) gets the one colour ([r, g, b]) or null for the pieces' own. Returns get().
  */
-export function colorChoice(button, picker, onChange) {
+/** The colour chosen: one colour, or null for the pieces' own; param() as the address writes it. */
+export type ColorGetter = (() => RGB | null) & { param: () => string };
+
+export function colorChoice(button: HTMLElement, picker: HTMLInputElement, onChange: (color: RGB | null) => void): ColorGetter {
   const KEY = "kuedro.viewer.color";
-  const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* not kept */ } } };
+  const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* not kept */ } } };
   // in the address it wins and is not kept (a page inside another one must not change the visitor's choice)
   const fromUrl = new URLSearchParams(location.search).get("color");
   const asked = fromUrl ?? store.get();
-  let mono = asked === "rosso" ? RED : asked === "multi" || asked == null ? null : parseColor(asked);
+  let mono: RGB | null = asked === "rosso" ? RED : asked === "multi" || asked == null ? null : parseColor(asked);
   let last = mono || parseColor(store.get() === "multi" ? "" : store.get()) || RED; // the colour the picker comes back with
   const show = () => {
     button.classList.toggle("on", !mono);
@@ -329,7 +341,7 @@ export function colorChoice(button, picker, onChange) {
     onChange(mono);
   });
   show();
-  const get = () => mono;
+  const get = (() => mono) as ColorGetter;
   get.param = () => (mono ? colorHex(mono).slice(1) : "multi");
   return get;
 }
@@ -338,7 +350,21 @@ export function colorChoice(button, picker, onChange) {
  * The look options of a page, the same in the two viewers: the background picker, «Trasparente»,
  * «Ombre», the «Fessure» and «Smussatura» sliders (rebuild: the page builds its pieces again).
  */
-export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, rebuild }) {
+/** The stage createStage makes. */
+export type Stage = ReturnType<typeof createStage>;
+
+/** The controls of lookOptions (bevel and round only where the page has them). */
+export interface LookControls {
+  picker: HTMLInputElement;
+  clear: HTMLElement;
+  shadows: HTMLElement;
+  gap: HTMLInputElement;
+  bevel?: HTMLInputElement | null;
+  round?: HTMLElement | null;
+  rebuild: () => void;
+}
+
+export function lookOptions(stage: Stage, { picker, clear, shadows, gap, bevel, round, rebuild }: LookControls) {
   let lastColor = stage.getBackground() === "none" ? "ece0c8" : stage.getBackground();
   const show = () => {
     const b = stage.getBackground();
@@ -346,8 +372,8 @@ export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, 
     picker.disabled = b === "none";
     clear.classList.toggle("on", b === "none");
     shadows.classList.toggle("on", stage.hasShadows());
-    gap.value = stage.getGap();
-    if (bevel) bevel.value = stage.getBevel();
+    gap.value = String(stage.getGap());
+    if (bevel) bevel.value = String(stage.getBevel());
     round?.classList.toggle("on", stage.isRound());
   };
   picker.addEventListener("input", () => { stage.setBackground(picker.value); show(); });
@@ -365,7 +391,7 @@ export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, 
   bevel?.addEventListener("input", () => {
     if (bevelPending) return;
     bevelPending = true;
-    requestAnimationFrame(() => { bevelPending = false; stage.setBevel(Number(bevel.value), rebuild); });
+    requestAnimationFrame(() => { bevelPending = false; stage.setBevel(Number(bevel!.value), rebuild); });
   });
   show();
 }
@@ -376,20 +402,21 @@ const PASSED = ["db", "dbkey", "ui"];
  * Writes the page's options in its address (so a reload or a copied link shows the same), with the
  * view, the colour and the options passed in. Returns the options.
  */
-export function syncUrl(own, stage, color) {
+export function syncUrl(own: Record<string, string | number | null | undefined>, stage: Stage, color: ColorGetter): Record<string, string> {
   const start = new URLSearchParams(location.search);
-  const out = { ...own, color: color.param(), ...stage.viewParams() };
+  const out: Record<string, string | number | null | undefined> = { ...own, color: color.param(), ...stage.viewParams() };
   for (const k of PASSED) if (start.has(k)) out[k] = start.get(k);
   for (const [k, v] of Object.entries(out)) if (v === "" || v == null) delete out[k];
-  history.replaceState(null, "", "?" + new URLSearchParams(out));
-  return out;
+  const clean = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, String(v)]));
+  history.replaceState(null, "", "?" + new URLSearchParams(clean));
+  return clean;
 }
 
 /**
  * The page's address with every option (link), the page alone inside an iframe, or the script that
  * puts it in any HTML page (embed.js). params(): the current options. button opens the panel.
  */
-export function embedPanel(button, params, stage) {
+export function embedPanel(button: HTMLElement, params: () => Record<string, string>, stage: Stage): { refresh: () => void } {
   const base = new URL(".", location.href).href; // the folder of the pages
   const page = location.pathname.split("/").pop() || "index.html";
   const box = document.createElement("div");
@@ -408,25 +435,26 @@ export function embedPanel(button, params, stage) {
     <div id="embPrev"><iframe id="embPrevFrame" title="Anteprima" loading="lazy"></iframe></div></div>
     <div class="row"><button id="embCopyLink">Copia link</button><button id="embCopyFrame">Copia iframe</button><button id="embCopyScript">Copia script</button><button id="embClose">Chiudi</button></div>`;
   document.body.append(box);
-  const $ = (id) => box.querySelector("#" + id);
-  const esc = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  // the panel's inputs and text areas by id (all have value, select(), disabled)
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => box.querySelector<T>("#" + id)!;
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   // the zoom limits of the view (they are also in its address)
   function showZoom() {
     const z = stage.getZoomRange();
     $("embZLock").checked = z.lock;
-    $("embZMin").value = z.min; $("embZMax").value = z.max;
+    $("embZMin").value = String(z.min); $("embZMax").value = String(z.max);
     $("embZMin").disabled = $("embZMax").disabled = z.lock;
   }
   const zoomInput = () => { stage.setZoomRange({ min: $("embZMin").value, max: $("embZMax").value, lock: $("embZLock").checked }); showZoom(); fill(); };
   for (const id of ["embZLock", "embZMin", "embZMax"]) $(id).addEventListener("change", zoomInput);
   // the preview: the widget as it will be, at its size; dragging its corner changes the size
-  const prev = $("embPrev"), frame = $("embPrevFrame");
-  let sizing = false, srcTimer = 0;
-  function sizePreview(w, h) { sizing = true; prev.style.width = w + "px"; prev.style.height = h + "px"; requestAnimationFrame(() => { sizing = false; }); }
+  const prev = $<HTMLDivElement>("embPrev"), frame = $<HTMLIFrameElement>("embPrevFrame");
+  let sizing = false, srcTimer: ReturnType<typeof setTimeout> | undefined;
+  function sizePreview(w: number, h: number) { sizing = true; prev.style.width = w + "px"; prev.style.height = h + "px"; requestAnimationFrame(() => { sizing = false; }); }
   new ResizeObserver(() => {
     if (sizing || box.hidden) return;
-    $("embW").value = Math.round(prev.offsetWidth / 10) * 10;
-    $("embH").value = Math.round(prev.offsetHeight / 10) * 10;
+    $("embW").value = String(Math.round(prev.offsetWidth / 10) * 10);
+    $("embH").value = String(Math.round(prev.offsetHeight / 10) * 10);
     fill(false);
   }).observe(prev);
   function fill(resize = true) {
@@ -444,14 +472,13 @@ export function embedPanel(button, params, stage) {
     srcTimer = setTimeout(() => { if (!box.hidden && frame.getAttribute("src") !== src) frame.setAttribute("src", src); }, 400);
   }
   for (const id of ["embBare", "embW", "embH"]) $(id).addEventListener("input", () => fill());
-  const copy = (id, b) => {
+  const copy = (id: string, b: HTMLElement) => {
     $(id).select();
     const done = () => { const t = b.textContent; b.textContent = "Copiato"; setTimeout(() => (b.textContent = t), 1200); };
     (navigator.clipboard?.writeText($(id).value) || Promise.reject()).then(done, () => { document.execCommand?.("copy"); done(); });
   };
-  $("embCopyLink").addEventListener("click", (e) => copy("embLink", e.target));
-  $("embCopyFrame").addEventListener("click", (e) => copy("embFrame", e.target));
-  $("embCopyScript").addEventListener("click", (e) => copy("embScript", e.target));
+  for (const [btn, id] of [["embCopyLink", "embLink"], ["embCopyFrame", "embFrame"], ["embCopyScript", "embScript"]])
+    $(btn).addEventListener("click", (e) => copy(id, e.currentTarget as HTMLElement));
   $("embClose").addEventListener("click", () => { box.hidden = true; });
   button.addEventListener("click", () => { box.hidden = !box.hidden; if (!box.hidden) { showZoom(); fill(); } });
   return { refresh: () => { if (!box.hidden) { showZoom(); fill(); } } };

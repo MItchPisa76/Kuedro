@@ -7,14 +7,15 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=59af36a063">
+  <link rel="stylesheet" href="css/style.css?v=cb2d6cda09">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
 
   <div id="ui">
     <header class="topbar">
-      <button id="goalBtn" class="brand" title="Scegli la figura"><small>KUEDRO</small><span id="goalName">Cubo</span><b>▾</b></button>
+      <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.1.0 · 2026-12-21</small></div>
+      <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
       <div id="progress" class="chip">0 / 13</div>
       <div class="grow"></div>
       <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
@@ -280,6 +281,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=59af36a063"></script>
+  <script type="module" src="js/app.js?v=cb2d6cda09"></script>
 </body>
 </html>
