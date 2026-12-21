@@ -1,17 +1,19 @@
-# Kuedro — prototipo in JavaScript (three.js)
+# Kuedro — prototipo in TypeScript (three.js)
 
-Versione web del puzzle, senza Unity: HTML, CSS e JavaScript a moduli, nessuna compilazione necessaria.
+Versione web del puzzle, senza Unity: HTML, CSS e TypeScript a moduli. Il sorgente è in `src/*.ts`; `npm run compile` lo traduce in JavaScript in `js/` (cartella generata, non nel repository), che è quello che le pagine caricano.
 Usa i pezzi, i colori, i materiali e le luci del progetto Unity (scena `TestNewE`).
 
 ## Sotto-progetto
 
 Il sorgente è in `web-src/` del repository pubblico **MItchPisa76/Kuedro**: ha il suo `package.json`, i suoi test e il suo workflow (`.github/workflows/web.yml`).
 Le cartelle `web/` e `web_test/` del repository sono la versione pubblicata (costruita dalla CI): non si modificano a mano.
-Il gioco non ha dipendenze: three.js è già in `vendor/`. Node (20 o più) serve solo per gli strumenti.
+Il gioco non ha dipendenze: three.js è già in `vendor/`. Node (20 o più) serve per gli strumenti e per compilare il TypeScript.
 
 ```bash
 cd web-src
-npm install          # solo per il test nel browser (Playwright)
+npm install          # TypeScript, tipi di three.js e Playwright
+npm run compile      # src/*.ts -> js/ (lo fanno da soli dev, test e build)
+npm run typecheck    # solo il controllo dei tipi
 npm run dev          # server locale su http://localhost:8000 (stampa anche l'indirizzo per il telefono)
 npm test             # test della logica, senza browser
 npm run build        # copia il gioco in dist/, pronto per un hosting statico
@@ -22,7 +24,7 @@ npm run check        # tutto insieme
 
 Al primo uso del test nel browser serve anche `npx playwright install chromium`.
 I test nel browser sono divisi in sezioni (telefono, mouse, impostazioni, sfida, foto, viewer, ...) che girano 3 alla volta (`E2E_JOBS`); la mappa del codice e delle sezioni è in [CLAUDE.md](CLAUDE.md).
-Senza Node va bene qualsiasi server web, per esempio `python3 -m http.server 8000` dentro `web-src/` (i moduli JavaScript non partono da `file://`).
+Dopo `npm run compile` va bene qualsiasi server web, per esempio `python3 -m http.server 8000` dentro `web-src/` (i moduli JavaScript non partono da `file://`).
 
 `npm run build` sovrascrive i file in `dist/` ma non cancella quelli vecchi: se togli un file dal gioco, svuota `dist/` a mano.
 Su GitHub, ogni push che tocca `web-src/` esegue i test e allega `dist/` alla run come artefatto `kuedro-web`.
@@ -68,24 +70,24 @@ Tutto parte dal menu delle figure, in tre passi:
 2. «📷 Importa i pezzi dalle foto»: foto, «Controlla», poi «▶ Gioca con questi pezzi» mette sul tavolo i pezzi del gioco vero (gli altri restano nella scatola);
 3. «▶ Gioca» chiude il menu e si continua la partita (anche senza foto, da zero).
 
-1. **Una foto dall'alto**, anche a metà partita (sul telefono anche la fotocamera). Si portano i 4 pallini sugli angoli: la foto viene raddrizzata sulla griglia (una omografia, `js/photo.js`), ogni casella campionata al centro, i colori divisi in due gruppi; il più saturo (il legno colorato) conta come «pezzo». Le caselle con un pezzo diventano verdi.
+1. **Una foto dall'alto**, anche a metà partita (sul telefono anche la fotocamera). Si portano i 4 pallini sugli angoli: la foto viene raddrizzata sulla griglia (una omografia, `src/photo.ts`), ogni casella campionata al centro, i colori divisi in due gruppi; il più saturo (il legno colorato) conta come «pezzo». Le caselle con un pezzo diventano verdi.
    Anche dall'alto gli angoli si mettono da soli (il quadrilatero più grande nel contorno dei pezzi; per il triangolo, il triangolo più grande completato a parallelogramma, con il verso della griglia che combacia meglio).
 2. **Correggere**: un tocco su una casella la cambia; «Inverti» scambia piene e vuote; «Ruota griglia» gira la griglia di un quarto (la riga gialla è la prima riga); «Rileva» rifà il riconoscimento; «Pulisci» toglie foto e caselle. Senza foto la griglia è vuota e le caselle si segnano a mano.
 3. **Figure su più livelli** (cubo, piramide, prisma, tre cubi): foto **di tre quarti**, da 2 o 3 angoli diversi («Aggiungi foto 3/4», una scheda per foto). In ogni foto si portano i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto (con «Ruota griglia» se l'angolo 1 non è quello giusto).
-   - **La fotocamera**: dai 4 angoli della base, con i pixel quadrati e il centro ottico in mezzo alla foto, si ricavano la lunghezza focale e la posizione della fotocamera (`cameraFromBase` in `js/photo.js`), quindi anche le altezze. Il riquadro giallo della figura deve coincidere con quella vera; «Prospettiva» regola a mano la lunghezza focale.
-   - **Angoli trovati da soli**, per ogni figura: appena caricata la foto, i pezzi vengono separati dallo sfondo per colore (le ombre grigie no) e se ne prende il contorno (`findCorners` in `js/photo.js`): una prima stima (di tre quarti: l'esagono del contorno, con l'angolo dietro nascosto da parallelogramma o dalla fotocamera adattata ai 6 vertici). Poi, per ogni verso della base, gli 8 numeri degli angoli si muovono (simplesso) finché la figura disegnata con la fotocamera che danno, cubetto per cubetto, copre al meglio la sagoma dei pezzi (`refineFit`, intersezione su unione); si tiene il verso migliore. Dall'alto lo stesso con le caselle della figura. Questo funziona solo con la figura **completa**.
-   - **Figura costruita a metà** (di tre quarti): la sagoma non è più una scatola, e una scatola troppo grande la «spiega» quasi altrettanto bene. Allora si cerca direttamente la fotocamera intorno alla figura (`fitOrbit` in `js/photo.js`: da che lato, quanto in alto, a che distanza, la rotazione del telefono, dove sta il centro, la lunghezza focale). Ogni fotocamera è giudicata da due cose insieme:
+   - **La fotocamera**: dai 4 angoli della base, con i pixel quadrati e il centro ottico in mezzo alla foto, si ricavano la lunghezza focale e la posizione della fotocamera (`cameraFromBase` in `src/photo.ts`), quindi anche le altezze. Il riquadro giallo della figura deve coincidere con quella vera; «Prospettiva» regola a mano la lunghezza focale.
+   - **Angoli trovati da soli**, per ogni figura: appena caricata la foto, i pezzi vengono separati dallo sfondo per colore (le ombre grigie no) e se ne prende il contorno (`findCorners` in `src/photo.ts`): una prima stima (di tre quarti: l'esagono del contorno, con l'angolo dietro nascosto da parallelogramma o dalla fotocamera adattata ai 6 vertici). Poi, per ogni verso della base, gli 8 numeri degli angoli si muovono (simplesso) finché la figura disegnata con la fotocamera che danno, cubetto per cubetto, copre al meglio la sagoma dei pezzi (`refineFit`, intersezione su unione); si tiene il verso migliore. Dall'alto lo stesso con le caselle della figura. Questo funziona solo con la figura **completa**.
+   - **Figura costruita a metà** (di tre quarti): la sagoma non è più una scatola, e una scatola troppo grande la «spiega» quasi altrettanto bene. Allora si cerca direttamente la fotocamera intorno alla figura (`fitOrbit` in `src/photo.ts`: da che lato, quanto in alto, a che distanza, la rotazione del telefono, dove sta il centro, la lunghezza focale). Ogni fotocamera è giudicata da due cose insieme:
      - la sagoma: i cubetti che quasi tutti cadono sui pezzi (gli altri sono vuoti) devono coprirla, con i cubetti sul tavolo tutti presenti e nessuno sospeso nel vuoto (`keptFit`);
      - gli spigoli dei pezzi: corrono tutti lungo le tre direzioni della figura (due sul tavolo e la verticale), quindi verso i loro tre punti di fuga (`edgels`, `edgeFit`). Sono loro a fissare l'inclinazione e l'obiettivo.
      Si provano tutti i lati e 5 altezze, poi le 6 migliori si rifiniscono (simplesso). Se poi l'intera scatola copre la sagoma (figura completa), si rifinisce come sopra. Una figura uguale ruotata di un quarto di giro non si distingue da una foto sola: dalla seconda foto in poi si sceglie il verso in cui le foto si accordano meglio. Nelle prove con cubi costruiti a metà l'errore tipico sugli angoli è sceso da circa 150 a circa 30 pixel (su 1000).
    - **Foto da lontano**: quasi senza prospettiva, gli angoli segnati a mano non distinguono una base inclinata in un verso da una inclinata nell'altro (come il cubo di Necker) e l'alto può venire verso il basso. Le foto si fanno dall'alto, quindi in quel caso la fotocamera viene cercata di nuovo (`fitCamera`, simplesso) con la regola che l'alto della figura vada verso l'alto della foto.
    - **Dove sono i pezzi** (`pieceMask`): zone lisce di colore pieno (il legno, e la scatola in cui sta), non il tavolo intorno, chiaro o stampato (una tovaglia a motivi non è liscia: i suoi blocchi variano o non somigliano ai vicini). I bordi tra facce e pezzi vengono uniti, si tiene la zona più grande e più al centro, cresciuta nei vicini dello stesso colore (facce in ombra) e con i buchi riempiti. Nelle foto 3/4 dice quali cubetti cadono sulla figura.
    - **Pezzi colorati in una scatola d'altro colore** (legno arancione nella scatola rossa): due colori pieni diversi; il fondo della scatola è liscio, il legno ha le venature: è fondo il gruppo più liscio.
-   - **Tutto rosso** (la scatola rossa del gioco): il fondo vuoto ha lo stesso colore dei pezzi, quindi decidono i bordi (`detectCells` in `js/photo.js`). Tra due pezzi, o tra un pezzo e il fondo, c'è sempre un bordo (scanalatura, smusso, gradino); dentro il fondo vuoto no. Le caselle si uniscono in zone attraverso i lati senza bordo; una zona chiaramente più scura delle zone intorno (più in basso, in ombra) è il fondo. Senza quasi bordi è la scatola vuota. Le foto ritagliate (sfondo trasparente) stanno su bianco.
+   - **Tutto rosso** (la scatola rossa del gioco): il fondo vuoto ha lo stesso colore dei pezzi, quindi decidono i bordi (`detectCells` in `src/photo.ts`). Tra due pezzi, o tra un pezzo e il fondo, c'è sempre un bordo (scanalatura, smusso, gradino); dentro il fondo vuoto no. Le caselle si uniscono in zone attraverso i lati senza bordo; una zona chiaramente più scura delle zone intorno (più in basso, in ombra) è il fondo. Senza quasi bordi è la scatola vuota. Le foto ritagliate (sfondo trasparente) stanno su bianco.
    - **La figura** (`analyse`): ogni cubetto della figura viene guardato in ogni foto in alcuni punti al suo interno, e i colori di ogni foto si dividono in pezzi / il resto. Un cubetto resta solo se in tutte le foto cade sul colore dei pezzi. Poi le facce: il sopra e i lati hanno sfumature diverse; dove la foto mostra un'altra faccia rispetto a quella da cui il primo cubetto lungo la linea di vista verrebbe visto, quel cubetto è vuoto (solo con 2 foto o più). Un cubetto è **sicuro** (verde) se una linea di vista sul colore dei pezzi non incontra altri cubetti; gli altri restano **nascosti** (gialli): dietro o sotto un pezzo, dello stesso colore, possono essere pieni o vuoti.
    - **Correggere**: niente foto per strato; un tocco su un pallino della foto cambia il suo cubetto (il più vicino alla fotocamera): vuoto → con un pezzo → nascosto → vuoto.
    - Nelle prove con la scena stessa fotografata da 3 angoli (cubo, piramide, prisma, tre cubi) nessun cubetto sicuro è risultato sbagliato e nessun cubetto vero è andato perso; una foto sola lascia quasi tutto nascosto.
-4. **«Controlla»**: una sola ricerca su tutta la figura (`partialProblem` in `js/game.js`, nel worker): una soluzione completa in cui ogni pezzo che tocca le caselle costruite sta tutto su caselle costruite o nascoste, e gli altri non toccano le caselle costruite. Con caselle nascoste il «Sì» vuol dire «sì, se quelle nascoste sono come nella soluzione»; il «No» resta un no. Le risposte: **Sì** (i pezzi vengono messi come nella foto; «Mostra la soluzione» mette anche gli altri), **No** (così non si completa), **Le caselle segnate non si coprono con i pezzi** (da correggere), **Non lo so** (ricerca troppo lunga). Il «Sì» vale per qualsiasi modo in cui i pezzi possono stare sulle caselle viste: nel gioco vero sono tutti dello stesso colore e la foto non dice quale pezzo è quale. «Altra disposizione» mostra gli altri modi, ognuno con il suo «si può completare».
+4. **«Controlla»**: una sola ricerca su tutta la figura (`partialProblem` in `src/game.ts`, nel worker): una soluzione completa in cui ogni pezzo che tocca le caselle costruite sta tutto su caselle costruite o nascoste, e gli altri non toccano le caselle costruite. Con caselle nascoste il «Sì» vuol dire «sì, se quelle nascoste sono come nella soluzione»; il «No» resta un no. Le risposte: **Sì** (i pezzi vengono messi come nella foto; «Mostra la soluzione» mette anche gli altri), **No** (così non si completa), **Le caselle segnate non si coprono con i pezzi** (da correggere), **Non lo so** (ricerca troppo lunga). Il «Sì» vale per qualsiasi modo in cui i pezzi possono stare sulle caselle viste: nel gioco vero sono tutti dello stesso colore e la foto non dice quale pezzo è quale. «Altra disposizione» mostra gli altri modi, ognuno con il suo «si può completare».
 
 Nessuna foto lascia il browser.
 
@@ -119,11 +121,11 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 
 I pezzi sul tavolo restano in memoria per ogni figura finché la scheda è aperta (`sessionStorage`, chiave `kuedro.session.<figura>`): ricaricando la pagina, o passando a un'altra figura e tornando, si ritrovano dove erano, anche in una sfida (la sua soluzione e i pezzi fissi). `?fresh` riparte dal tavolo vuoto.
 
-Se il browser non supporta WebGL, il gioco, `viewer.html` e `pezzi.html` mostrano «Kuedro non può partire» con un consiglio, invece di una pagina vuota (`js/webgl-check.js`; `?nowebgl=1` mostra il messaggio apposta).
+Se il browser non supporta WebGL, il gioco, `viewer.html` e `pezzi.html` mostrano «Kuedro non può partire» con un consiglio, invece di una pagina vuota (`src/webgl-check.ts`; `?nowebgl=1` mostra il messaggio apposta).
 
 ### Profili: versione admin e pannello ridotto
 
-- **Semplice, avanzata, admin**: il gioco aperto senza parametri è quello **semplice** (il profilo `semplice` di `data/profiles.json`: in ⚙ solo colore dei pezzi e istruzioni dei gesti, più «Ripristina», `DEFAULT_PROFILE` in `js/profiles.js`). `index.html?advanced=1` è la versione **avanzata**: il gioco completo, con tutte le impostazioni in ⚙. `?profile=nome` sceglie un altro profilo.
+- **Semplice, avanzata, admin**: il gioco aperto senza parametri è quello **semplice** (il profilo `semplice` di `data/profiles.json`: in ⚙ solo colore dei pezzi e istruzioni dei gesti, più «Ripristina», `DEFAULT_PROFILE` in `src/profiles.ts`). `index.html?advanced=1` è la versione **avanzata**: il gioco completo, con tutte le impostazioni in ⚙. `?profile=nome` sceglie un altro profilo.
 - **Admin**: `index.html?admin=1`. In ⚙ compare «Profili (admin)»: si regolano le impostazioni, si spuntano ☑ le righe che i giocatori potranno ancora cambiare, si dà un nome e «Salva profilo» (resta in questo browser). «Carica» rimette un profilo nel pannello, «Elimina» lo toglie da questo browser, «Copia link» dà il link del gioco con il profilo, «Scarica profiles.json» scarica tutti i profili.
 - **Giocare con un profilo**: `index.html?profile=nome`. Le impostazioni del profilo sono la base e ⚙ mostra solo le righe spuntate (più «Ripristina», che torna al profilo). Le scelte del giocatore restano a parte (`kuedro.settings@nome`). Il profilo si cerca nell'indirizzo stesso (`profile=~…`, il link di «Copia link»: funziona ovunque), poi in questo browser, poi in `data/profiles.json`.
 - **Profili per tutti**: il file scaricato va messo in `web-src/data/profiles.json` (c'è già l'esempio `semplice`). Un profilo è `{ name, settings, color, controls, panel }`; `panel` sono le righe di ⚙ (`data-set` in `index.html`). Senza `panel`: colore, sfondo, comandi, istruzioni, aiuti.
@@ -132,7 +134,7 @@ Se il browser non supporta WebGL, il gioco, `viewer.html` e `pezzi.html` mostran
 
 Una pagina a parte mostra in 3D una soluzione scelta per **forma** e **ID**: `viewer.html?goal=Cube4x4x4&id=123`.
 L'ID è quello del gioco Unity (`SolutionId`): la posizione della soluzione tra quelle della forma nel database, 0 è la prima (`SELECT * FROM solutions WHERE goal='...' LIMIT id,1`, dopo un `COUNT(*)` per sapere fin dove si arriva).
-Il server e la chiave sono quelli del gioco (`js/db.js`, condiviso con `app.js`); `?db=URL` usa un altro server, `?db=off` solo le soluzioni salvate con il gioco in `data/goals.json` (di solito solo l'ID 0).
+Il server e la chiave sono quelli del gioco (`src/db.ts`, condiviso con `app.ts`); `?db=URL` usa un altro server, `?db=off` solo le soluzioni salvate con il gioco in `data/goals.json` (di solito solo l'ID 0).
 
 - Trascinare gira la vista, rotella o due dita fanno lo zoom; anche le frecce e + / −.
 - ◀ ▶ passano all'ID vicino, «A caso» ne prende uno a caso. L'indirizzo segue la scelta, quindi si può condividere.
@@ -141,8 +143,8 @@ Il server e la chiave sono quelli del gioco (`js/db.js`, condiviso con `app.js`)
 
 ## I pezzi in 3D (`pezzi.html`)
 
-I 12 pezzi e le 16 forme del jolly (`js/level-data.js`), uno alla volta o tutti insieme: `pezzi.html?piece=X`, `?piece=jolly-L3D1`, `?piece=tutti`.
-La vista si gira come nel visualizzatore delle soluzioni (la scena è in `js/view3d.js`, comune alle due pagine, lo stile in `css/viewer.css`). In «Tutti» un tocco su un pezzo lo apre da solo; «Colori» passa al rosso del gioco vero.
+I 12 pezzi e le 16 forme del jolly (`src/level-data.ts`), uno alla volta o tutti insieme: `pezzi.html?piece=X`, `?piece=jolly-L3D1`, `?piece=tutti`.
+La vista si gira come nel visualizzatore delle soluzioni (la scena è in `src/view3d.ts`, comune alle due pagine, lo stile in `css/viewer.css`). In «Tutti» un tocco su un pezzo lo apre da solo; «Colori» passa al rosso del gioco vero.
 
 ## Opzioni nell'indirizzo e widget da incorporare (`viewer.html`, `pezzi.html`)
 
@@ -175,22 +177,23 @@ Un colore dato nell'indirizzo vale per quella visita e non cambia la scelta salv
 <script src="https://mitchpisa76.github.io/Kuedro/web/js/embed.js" defer></script>
 ```
 
-`js/embed.js` mette al posto di ogni `data-kuedro` (`viewer` o `pezzi`) un iframe con la pagina; ogni altro `data-…` è un parametro della tabella (di base `ui=0`).
+`src/embed.ts` mette al posto di ogni `data-kuedro` (`viewer` o `pezzi`) un iframe con la pagina; ogni altro `data-…` è un parametro della tabella (di base `ui=0`).
 
-Il jolly ha un solo colore per tutte le sue forme (`JOLLY_COLOR` in `js/level-data.js`), nel gioco e nelle due pagine.
+Il jolly ha un solo colore per tutte le sue forme (`JOLLY_COLOR` in `src/level-data.ts`), nel gioco e nelle due pagine.
 
 ## File
 
 | File | Contenuto |
 |---|---|
 | `index.html`, `css/style.css` | Interfaccia: la stessa disposizione della UI per telefono fatta in Unity |
-| `js/level-data.js` | Il livello esportato dalla scena Unity: 12 pezzi più 16 forme del jolly |
-| `js/game.js` | Logica senza grafica: figura da comporre, 24 rotazioni, controlli di posizione, aiuti dalla soluzione salvata e risolutore, lettura delle righe del database |
+| `src/level-data.ts` | Il livello esportato dalla scena Unity: 12 pezzi più 16 forme del jolly |
+| `src/game.ts` | Logica senza grafica: figura da comporre, 24 rotazioni, controlli di posizione, aiuti dalla soluzione salvata e risolutore, lettura delle righe del database |
 | `data/goals.json` | Le 6 figure del database Unity, con il numero di soluzioni e una soluzione salvata ciascuna |
-| `js/photo.js` | Foto di una partita vera: omografia dai 4 angoli, campionatura delle caselle, divisione dei colori |
-| `js/app.js` | Scena three.js, luci, anteprime nelle carte, gesti e controlli, scelta del colore |
-| `js/material.js` | Aspetto del gioco in legno: geometria dei pezzi con la fessura tra un pezzo e l'altro, venatura di faggio generata (diffusa e normal map), materiale con spigoli arrotondati |
-| `package.json`, `scripts/` | Comandi del progetto: server locale (`serve.mjs`), build (`build.mjs`) e importazione delle figure (`import-goals.mjs`), senza dipendenze |
+| `src/photo.ts` | Foto di una partita vera: omografia dai 4 angoli, campionatura delle caselle, divisione dei colori |
+| `src/app.ts` | Scena three.js, luci, anteprime nelle carte, gesti e controlli, scelta del colore |
+| `src/material.ts` | Aspetto del gioco in legno: geometria dei pezzi con la fessura tra un pezzo e l'altro, venatura di faggio generata (diffusa e normal map), materiale con spigoli arrotondati |
+| `package.json`, `scripts/` | Comandi del progetto: compilazione (`compile.mjs`), server locale (`serve.mjs`), build (`build.mjs`) e importazione delle figure (`import-goals.mjs`) |
+| `tsconfig.json` | Opzioni di TypeScript (strict): `src/` → `js/` |
 | `tests/` | `game.test.mjs` (logica) e `material.test.mjs` (geometria e colori), con `node --test`, e `e2e.mjs` (prova nel browser con Playwright) |
 | `vendor/three.module.min.js` | three.js 0.187 (licenza MIT, vedi `three.LICENSE.txt`) |
 | `textures/` | Logo Kuedro (icona e incisione dorata sul pezzo quadrato); legno `rosewood_veneer1` (diffusa e normal map, 1024 px) per l'aspetto `unity` |
@@ -202,7 +205,7 @@ Di base i pezzi imitano la scatola vera: faggio tinto e verniciato satinato, spi
 - **Colore**: nelle Impostazioni ⚙, «Colore dei pezzi» sceglie la tinta di tutti i pezzi (rosso Kuedro `#e01c29` di base); «Multicolore» dà a ogni pezzo il suo colore di Unity. La scelta resta nel browser.
 - `?color=1e5aa8` (esadecimale, anche a 3 cifre) impone il colore dall'indirizzo; `?color=multi` i colori di Unity.
 - `?look=unity` torna all'aspetto del progetto Unity (pezzi colorati e luminosi, legno `rosewood_veneer1`).
-- I valori dell'aspetto (luci, ruvidità, fessura, smusso, ombre) sono in `LOOKS` all'inizio di `js/app.js`.
+- I valori dell'aspetto (luci, ruvidità, fessura, smusso, ombre) sono in `LOOKS` all'inizio di `src/app.ts`.
 
 ## Corrispondenza con Unity
 
@@ -220,7 +223,7 @@ Di base i pezzi imitano la scatola vera: faggio tinto e verniciato satinato, spi
 | Sfondo `Color.beige`, FOV 60, cubetto `BaseCube` × 3 | Stessi valori |
 | Coordinate a mano sinistra | Asse z invertito: i pezzi si vedono identici |
 
-Differenze volute, tutte nell'oggetto `LOOK` in cima a `js/app.js`:
+Differenze volute, tutte nell'oggetto `LOOK` in cima a `src/app.ts`:
 - **Emissione:** in Unity è al 100% e rende i pezzi quasi piatti. Qui è al 55%, così si vedono il legno e la luce. Mettila a `1` per l'aspetto originale.
 - **Spot:** in Unity ha portata 10 e quasi non raggiunge il cubo. Qui non ha limite di portata.
 - **Ambiente:** il cielo di Unity schiarisce più del semplice gradiente, quindi l'ambiente ha un fattore 2.2.
@@ -243,18 +246,18 @@ Le figure vengono dal database del gioco Unity, tabelle `goals`, `counts` e `sol
   Lo crea `node scripts/import-goals.mjs GoalsA.json GoalsB.json` dalla cache del database che il gioco Unity pubblica in `Data/` (repository MItchPisa76/Kuedro).
 - **Un pezzo alla volta**: con un pezzo selezionato, un altro già sul tavolo si prende solo dopo averlo lasciato con «Fatto» (o Esc); toccarlo dice di farlo. Un pezzo del vassoio si può sempre prendere.
 - **Aiuto** non sposta niente: mostra con una sagoma trasparente una posizione consigliata, e il pezzo lo mette il giocatore. Vale sempre per il pezzo selezionato; se nessuno è selezionato, per il prossimo pezzo della soluzione salvata (la sua carta nel vassoio lampeggia). Messo dove diceva l'aiuto, il pezzo viene lasciato e il prossimo «Aiuto» passa al pezzo dopo. Ogni nuovo tocco mostra un'altra posizione dello stesso pezzo, se c'è; finite le posizioni ricomincia dalla prima. Sono consigliate solo le posizioni da cui si arriva ancora a una soluzione con i pezzi messi giusti (la ricerca gira nel worker); la prima è quella della soluzione salvata, quando i pezzi messi la seguono. Per il jolly la sagoma può avere un'altra forma: il jolly la prende.
-- **Soluzioni nel database** (sotto il nome della figura, di base): quante soluzioni del database hanno i pezzi messi giusti proprio dove sono. È la stessa domanda del gioco Unity (`RequestTargetSolutionPreviewGhost`): `SELECT COUNT(*) AS n FROM solutions WHERE goal='…' AND hash_T='…' AND …`, una condizione per pezzo. L'hash di un pezzo è quello di `Mino.getHash`: i numeri delle sue celle (`ids`), 2 cifre ciascuno dal più basso, con «00» in fondo per la O di 4 cubi; il jolly è la colonna `hash_J` (`placedHashes` e `countSql` in `game.js`, verificati sulle righe di `GoalsB.json`). Ogni risposta resta in memoria; se il server non risponde il chip lo dice e riprova dopo 30 secondi.
-- **Soluzioni possibili** (con «Calcolate sul dispositivo» nelle impostazioni) conta, mentre si gioca, le soluzioni ancora possibili con i pezzi messi giusti, con il jolly in qualsiasi forma. Il conto gira in un worker (`js/count-worker.js`) e si ferma dopo 2,5 milioni di passi: allora dice «più di N». Con il tavolo vuoto o con uno o due pezzi si ferma quasi sempre lì; da tre o quattro pezzi in poi il numero è esatto e arriva subito. «Nessuna soluzione» vuol dire che un pezzo va tolto.
+- **Soluzioni nel database** (sotto il nome della figura, di base): quante soluzioni del database hanno i pezzi messi giusti proprio dove sono. È la stessa domanda del gioco Unity (`RequestTargetSolutionPreviewGhost`): `SELECT COUNT(*) AS n FROM solutions WHERE goal='…' AND hash_T='…' AND …`, una condizione per pezzo. L'hash di un pezzo è quello di `Mino.getHash`: i numeri delle sue celle (`ids`), 2 cifre ciascuno dal più basso, con «00» in fondo per la O di 4 cubi; il jolly è la colonna `hash_J` (`placedHashes` e `countSql` in `game.ts`, verificati sulle righe di `GoalsB.json`). Ogni risposta resta in memoria; se il server non risponde il chip lo dice e riprova dopo 30 secondi.
+- **Soluzioni possibili** (con «Calcolate sul dispositivo» nelle impostazioni) conta, mentre si gioca, le soluzioni ancora possibili con i pezzi messi giusti, con il jolly in qualsiasi forma. Il conto gira in un worker (`src/count-worker.ts`) e si ferma dopo 2,5 milioni di passi: allora dice «più di N». Con il tavolo vuoto o con uno o due pezzi si ferma quasi sempre lì; da tre o quattro pezzi in poi il numero è esatto e arriva subito. «Nessuna soluzione» vuol dire che un pezzo va tolto.
 - **Pezzo senza via d'uscita**: quando un pezzo viene lasciato sul tavolo («Fatto», un altro pezzo preso dal vassoio) si cerca una soluzione con tutti i pezzi messi così. Se di sicuro non ce n'è nessuna, il pezzo brilla (bordo giallo che pulsa) e un messaggio lo dice, finché il tavolo non cambia.
-- **Posti vuoti nascosti**: se un posto vuoto della figura è chiuso da pezzi in tutte e 6 le direzioni (non si vede da nessuna parte), un avviso rosso lo dice e il posto si vede in azzurro attraverso i pezzi (`hiddenEmpty` in `game.js`).
+- **Posti vuoti nascosti**: se un posto vuoto della figura è chiuso da pezzi in tutte e 6 le direzioni (non si vede da nessuna parte), un avviso rosso lo dice e il posto si vede in azzurro attraverso i pezzi (`hiddenEmpty` in `game.ts`).
 - **Il numero nel pannello delle figure** è quello della tabella `counts`: le soluzioni salvate nel database Unity. Non sono tutte: per il prisma 6×6×2 il database ne ha 696, il conto completo ne trova 9784 (sommando le 16 forme del jolly).
-- **Risolto!** ripete il numero di soluzioni nel database. E si fa festa (`js/celebrate.js`): fuochi d'artificio e coriandoli per 6 secondi, una frase a sorpresa e, a caso, una sorpresa dei pezzi: tutti i colori dell'arcobaleno, un salto a onda o un giro della vista attorno alla figura. Con «riduci movimento» del sistema solo un po' di coriandoli.
+- **Risolto!** ripete il numero di soluzioni nel database. E si fa festa (`src/celebrate.ts`): fuochi d'artificio e coriandoli per 6 secondi, una frase a sorpresa e, a caso, una sorpresa dei pezzi: tutti i colori dell'arcobaleno, un salto a onda o un giro della vista attorno alla figura. Con «riduci movimento» del sistema solo un po' di coriandoli.
 - **Soluzione da giocare** (si apre da sola dopo aver scelto una figura, o con «🧩 Sfida» nel pannello delle figure): l'anteprima 3D della soluzione che sarà giocata, da girare trascinando. I pezzi già messi hanno il loro colore, quelli da trovare sono in trasparenza.
   - **Soluzione n.** (◀ ▶, il numero si può scrivere, 🎲 a caso): l'indice della soluzione nella tabella `solutions` (`LIMIT n-1,1`), «di N nel database» è il `COUNT(*)` di adesso. Se il server non risponde si usano le soluzioni salvate in `data/goals.json` e il dialog lo dice.
   - **Pezzi già messi** (− / +, da 0 a 13): quanti pezzi della soluzione sono sul tavolo all'inizio; gli altri restano nel vassoio. Quali sono è scelto a caso, «🔀 Altri pezzi» ne sceglie altri; il jolly è sempre l'ultimo, sul tavolo solo con 13. Con 0 il tavolo è vuoto e l'aiuto segue quella soluzione; con 13 la figura è già completa.
   - **Jolly usato**: la forma del jolly in quella soluzione, con nome e miniatura; nell'anteprima il jolly è sempre giallo.
   - «▶ Gioca questa soluzione» la mette sul tavolo: i pezzi già messi scendono al loro posto uno dopo l'altro e restano **fissi** (🔒 sulla carta: non si prendono, non si spostano, non si ruotano; toccarli gira la vista) fino a «Gioca ancora» (o a un'altra figura); ✕ chiude e lascia il gioco libero; «← Figure e foto» torna al pannello delle figure (per esempio per importare le foto). `import-goals.mjs` accetta altri file di righe di `solutions` (stesse colonne): quelle soluzioni restano disponibili anche senza server.
-  - **Jolly: solo la forma della soluzione** (attiva di norma): il jolly può prendere solo la forma che ha in quella soluzione. Le altre forme sono grigie nel pannello del jolly, e anche aiuti e conto delle soluzioni le escludono (`allowed` e `formIndices()` in `game.js`). Si può spegnere anche a sfida iniziata.
+  - **Jolly: solo la forma della soluzione** (attiva di norma): il jolly può prendere solo la forma che ha in quella soluzione. Le altre forme sono grigie nel pannello del jolly, e anche aiuti e conto delle soluzioni le escludono (`allowed` e `formIndices()` in `game.ts`). Si può spegnere anche a sfida iniziata.
   - **Aiuto** segue la soluzione della sfida. «Gioca ancora» la chiude e torna al gioco libero (il jolly riprende tutte le forme).
   - `data/goals.json` ha anche gli `ids` delle celle, i numeri con cui il database scrive le soluzioni (`solutionFromRow`).
 - Senza `?goal=` nell'indirizzo la pagina si apre sul pannello delle figure, per sceglierne una (dietro c'è l'ultima giocata). `?goal=Square8x8` apre subito una figura.
@@ -266,8 +269,8 @@ Le figure vengono dal database del gioco Unity, tabelle `goals`, `counts` e `sol
 `SELECT * FROM goals INNER JOIN counts ON goals.name = counts.goal` (con `?solutions=URL` per le soluzioni salvate, colonne `hash_X` … `hash_J`).
 
 `index.html?level=URL` carica i pezzi in JSON da un indirizzo:
-- nello stesso formato di `level-data.js` (`dims`, `pieces`, `jollyForms`);
-- oppure come le righe della tabella dei blocchi del database Unity (`[name, index, pretty, v, u, h, map, info]`), con `levelFromUnityBlocks` in `game.js`.
+- nello stesso formato di `level-data.ts` (`dims`, `pieces`, `jollyForms`);
+- oppure come le righe della tabella dei blocchi del database Unity (`[name, index, pretty, v, u, h, map, info]`), con `levelFromUnityBlocks` in `game.ts`.
 
 **Il server del database Unity** è `https://kuedro.myqnapcloud.com:3004` (`SQLite_Server_Address` in `Assets/Mtc/KuedroSQLiteDatabase.cs`):
 - **letture**: `POST /query?` con corpo JSON `{"query": "<SQL in base64>"}`; la risposta è la lista delle righe in JSON, codificata in base64 (fra virgolette);

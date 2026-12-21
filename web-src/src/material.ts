@@ -1,6 +1,10 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
 import * as THREE from "../vendor/three.module.min.js";
+import type { Cell, RGB } from "./game.js";
+
+/** A point or direction in 3D: [x, y, z]. */
+type V3 = number[];
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
@@ -11,8 +15,8 @@ const FACES = [
   { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
   { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
 ];
-const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /**
  * One geometry per piece with only its outer faces (like the merged Unity cubes).
@@ -20,10 +24,10 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * Extra attributes for the material: edge (position in the face, -1..1), emask / cmask (convex / concave
  * edges of the face: -u, +u, -v, +v), fu / fv (face directions).
  */
-export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
+export function pieceGeometry(cells: Cell[], pivot: Cell, size: number, gap = 0, seed = 0): THREE.BufferGeometry {
   const set = new Set(cells.map((c) => c.join()));
-  const has = (c) => set.has(c.join());
-  const pos = [], nor = [], uv = [], edge = [], emask = [], cmask = [], fu = [], fv = [], idx = [];
+  const has = (c: V3) => set.has(c.join());
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], edge: number[] = [], emask: number[] = [], cmask: number[] = [], fu: number[] = [], fv: number[] = [], idx: number[] = [];
   const half = size / 2;
   const inner = Math.max(half - gap, half * 0.1);
   const ou = (seed * 0.37) % 1, ov = (seed * 0.61) % 1; // each piece gets its own part of the grain
@@ -33,10 +37,10 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
       if (has(add(c, f.n))) continue;
       // each side of the face: flat (the face goes on), convex (the piece turns away) or concave (a wall rises)
       // (two cubes touching only along an edge count as convex: the groove separates them there)
-      const kind = (d) => (!has(add(c, d)) ? 1 : has(add(add(c, d), f.n)) ? 2 : 0);
+      const kind = (d: V3) => (!has(add(c, d)) ? 1 : has(add(add(c, d), f.n)) ? 2 : 0);
       const sides = [kind(f.u.map((x) => -x)), kind(f.u), kind(f.v.map((x) => -x)), kind(f.v)];
       const em = sides.map((k) => (k === 1 ? 1 : 0)), cm = sides.map((k) => (k === 2 ? 1 : 0));
-      const vert = (x, y) => {
+      const vert = (x: number, y: number) => {
         for (let i = 0; i < 3; i++) pos.push(o[i] + f.n[i] * (half - gap) + f.u[i] * x + f.v[i] * y);
         nor.push(...f.n);
         // grain continues across the cells of a face
@@ -59,18 +63,18 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
       // covered by the cubes of this layer but not by the layer above. The plane is cut into 5 x 5 cells
       // at the cube borders +- gap: each is wholly in or out. A cell is drawn by the face whose column holds
       // it, or, over a covered column, by the smallest exposed neighbour within reach (so it is drawn once).
-      const cell = (i, j, l = 0) => add(add(add(c, f.u, i), f.v, j), f.n, l);
-      const col = (t) => Math.floor((t + half) / size);
-      const covered = (l, x, y) => {
+      const cell = (i: number, j: number, l = 0) => add(add(add(c, f.u, i), f.v, j), f.n, l);
+      const col = (t: number) => Math.floor((t + half) / size);
+      const covered = (l: number, x: number, y: number) => {
         for (let i = col(x - gap); i <= col(x + gap); i++)
           for (let j = col(y - gap); j <= col(y + gap); j++) if (!has(cell(i, j, l))) return false;
         return true;
       };
-      const exposed = (i, j) => has(cell(i, j)) && !has(cell(i, j, 1));
-      const ownedHere = (x, y) => {
+      const exposed = (i: number, j: number) => has(cell(i, j)) && !has(cell(i, j, 1));
+      const ownedHere = (x: number, y: number) => {
         const i = col(x), j = col(y);
         if (exposed(i, j)) return i === 0 && j === 0;
-        let best = null;
+        let best: [string, number, number] | null = null;
         for (let a = i - 1; a <= i + 1; a++)
           for (let b = j - 1; b <= j + 1; b++) {
             if (!exposed(a, b)) continue;
@@ -110,22 +114,22 @@ export function pieceGeometry(cells, pivot, size, gap = 0, seed = 0) {
   g.setAttribute("fu", new THREE.Float32BufferAttribute(fu, 3));
   g.setAttribute("fv", new THREE.Float32BufferAttribute(fv, 3));
   g.setIndex(idx);
-  g.computeTangents?.();
+  g.computeTangents();
   g.computeBoundingSphere();
   return g;
 }
 
 // ------------------------------------------------------------------ procedural beech texture
 /** Tileable value noise on a lattice of `period` cells. */
-function makeNoise(period, seed) {
+function makeNoise(period: number, seed: number): (x: number, y: number) => number {
   let s = seed >>> 0;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const lat = new Float32Array(period * period).map(rnd);
-  const fade = (t) => t * t * (3 - 2 * t);
-  return (x, y) => {
+  const fade = (t: number) => t * t * (3 - 2 * t);
+  return (x: number, y: number) => {
     const xi = Math.floor(x), yi = Math.floor(y);
     const fx = fade(x - xi), fy = fade(y - yi);
-    const at = (i, j) => lat[(((j % period) + period) % period) * period + (((i % period) + period) % period)];
+    const at = (i: number, j: number) => lat[(((j % period) + period) % period) * period + (((i % period) + period) % period)];
     const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   };
@@ -135,7 +139,7 @@ function makeNoise(period, seed) {
  * Beech grain made in a canvas: a light albedo (multiplied by the stain colour) and a matching normal map.
  * Grain runs along u. Returns {map, normalMap}.
  */
-export function beechTextures(N = 512) {
+export function beechTextures(N = 512): { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture } {
   const n1 = makeNoise(4, 7), n2 = makeNoise(16, 11), n3 = makeNoise(64, 3), n4 = makeNoise(8, 5);
   const h = new Float32Array(N * N);
   for (let y = 0; y < N; y++)
@@ -155,9 +159,9 @@ export function beechTextures(N = 512) {
   const albedo = document.createElement("canvas");
   const normal = document.createElement("canvas");
   albedo.width = albedo.height = normal.width = normal.height = N;
-  const ca = albedo.getContext("2d"), cn = normal.getContext("2d");
+  const ca = albedo.getContext("2d")!, cn = normal.getContext("2d")!;
   const ia = ca.createImageData(N, N), inm = cn.createImageData(N, N);
-  const H = (x, y) => h[((y + N) % N) * N + ((x + N) % N)];
+  const H = (x: number, y: number) => h[((y + N) % N) * N + ((x + N) % N)];
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const i = (y * N + x) * 4, k = h[y * N + x];
@@ -169,7 +173,7 @@ export function beechTextures(N = 512) {
     }
   ca.putImageData(ia, 0, 0);
   cn.putImageData(inm, 0, 0);
-  const tex = (cv) => {
+  const tex = (cv: HTMLCanvasElement) => {
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -188,7 +192,22 @@ export function beechTextures(N = 512) {
  * true = round (a quarter circle shared with the next face: 45 degrees at the edge, no seam). Both change
  * live through m.userData.bevel / m.userData.round.
  */
-export function woodMaterial({ color, map, normalMap, normalScale = 1, roughness = 0.5, metalness = 0, emissive = 0, bevel = 0.2, cavity = 0.3, round = false, clearcoat = null }) {
+/** The options of woodMaterial. */
+export interface WoodOptions {
+  color: RGB;
+  map?: THREE.Texture | null;
+  normalMap?: THREE.Texture | null;
+  normalScale?: number;
+  roughness?: number;
+  metalness?: number;
+  emissive?: number;
+  bevel?: number;
+  cavity?: number;
+  round?: boolean;
+  clearcoat?: { amount: number; roughness: number } | null;
+}
+
+export function woodMaterial({ color, map, normalMap, normalScale = 1, roughness = 0.5, metalness = 0, emissive = 0, bevel = 0.2, cavity = 0.3, round = false, clearcoat = null }: WoodOptions): THREE.MeshStandardMaterial {
   const c = new THREE.Color(color[0], color[1], color[2]);
   const Mat = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const m = new Mat({
@@ -250,8 +269,8 @@ float kTurn(float x) {
 // ------------------------------------------------------------------ logo
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
-let logoMat = null;
-export function logoMaterial() {
+let logoMat: THREE.MeshStandardMaterial | null = null;
+export function logoMaterial(): THREE.MeshStandardMaterial {
   if (logoMat) return logoMat;
   const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
   tex.colorSpace = THREE.NoColorSpace;
@@ -269,7 +288,7 @@ export function logoMaterial() {
  * Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes.
  * size: cell size; gap: how far the faces are pulled in (as pieceGeometry).
  */
-export function logoDecals(cells, pivot, size, gap = 0) {
+export function logoDecals(cells: Cell[], pivot: Cell, size: number, gap = 0): THREE.Mesh[] {
   const lo = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
   const hi = [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])));
   const ext = hi.map((h, i) => h - lo[i] + 1);
@@ -280,7 +299,7 @@ export function logoDecals(cells, pivot, size, gap = 0) {
   return [1, -1].map((sgn) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(side, side), logoMaterial());
     const n = new THREE.Vector3().setComponent(thin, sgn);
-    m.position.set(...ctr).addScaledVector(n, size / 2 - gap + 0.004);
+    m.position.set(ctr[0], ctr[1], ctr[2]).addScaledVector(n, size / 2 - gap + 0.004);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     // keep the writing upright when the face is the top or the bottom (as the default camera sees it)
     if (thin === 1) m.rotateZ(sgn > 0 ? Math.PI : 0);
@@ -295,7 +314,7 @@ export function logoDecals(cells, pivot, size, gap = 0) {
  * are sorted with it by distance: it must draw first and write no depth, or a piece that goes below
  * the floor loses the part under it whenever the floor's middle is farther from the camera.
  */
-export function shadowFloor(size, y, opacity) {
+export function shadowFloor(size: number, y: number, opacity: number): THREE.Mesh {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShadowMaterial({ opacity, depthWrite: false }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = y;
@@ -304,7 +323,7 @@ export function shadowFloor(size, y, opacity) {
   return floor;
 }
 
-export function parseColor(s) {
+export function parseColor(s: string | null | undefined): RGB | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((s || "").trim());
   if (!m) return null;
   const c = new THREE.Color("#" + m[1]);
@@ -312,7 +331,7 @@ export function parseColor(s) {
 }
 
 /** [r, g, b] 0..1 -> "#rrggbb". */
-export function colorHex(c) {
+export function colorHex(c: RGB): string {
   return "#" + new THREE.Color(c[0], c[1], c[2]).getHexString();
 }
 
@@ -324,12 +343,12 @@ export function colorHex(c) {
  * kept only if the solid around its middle is not a single flat face: the 8 points just around it,
  * one per octant, are tested against the solid (the cubes pulled in by gap, as pieceGeometry draws them).
  */
-export function pieceEdges(cells, pivot, size, gap = 0) {
+export function pieceEdges(cells: Cell[], pivot: Cell, size: number, gap = 0): THREE.BufferGeometry {
   const set = new Set(cells.map((c) => c.join()));
   const half = size / 2;
-  const cellOf = (t, i) => Math.floor((t + half) / size + pivot[i]);
+  const cellOf = (t: number, i: number) => Math.floor((t + half) / size + pivot[i]);
   // inside the piece as drawn: the box of radius gap around p fits in the cubes
-  const inside = (p) => {
+  const inside = (p: V3) => {
     const lo = p.map((t, i) => cellOf(t - gap, i)), hi = p.map((t, i) => cellOf(t + gap, i));
     for (let x = lo[0]; x <= hi[0]; x++)
       for (let y = lo[1]; y <= hi[1]; y++)
@@ -337,8 +356,8 @@ export function pieceEdges(cells, pivot, size, gap = 0) {
     return true;
   };
   const eps = (gap > 0 ? Math.min(gap, size) : size) * 0.2;
-  const real = (m) => {
-    const bits = [];
+  const real = (m: V3) => {
+    const bits: boolean[] = [];
     for (let k = 0; k < 8; k++) bits.push(inside([m[0] + (k & 1 ? eps : -eps), m[1] + (k & 2 ? eps : -eps), m[2] + (k & 4 ? eps : -eps)]));
     // flat: the octants split in two halves along one axis, or all on one side
     for (let axis = 0; axis < 3; axis++) {
@@ -353,21 +372,22 @@ export function pieceEdges(cells, pivot, size, gap = 0) {
   geo.dispose();
   // the faces on both sides of an edge cut it at different points, so it comes out twice in pieces:
   // gather the pieces on each line and draw their union once
-  const p = edges.getAttribute("position").array, lines = new Map();
-  const r = (v) => Math.round(v * 1e4) / 1e4;
+  const p = edges.getAttribute("position").array;
+  const lines = new Map<string, { axis: number; at: V3; spans: number[][] }>();
+  const r = (v: number) => Math.round(v * 1e4) / 1e4;
   for (let i = 0; i < p.length; i += 6) {
     const a = [p[i], p[i + 1], p[i + 2]], b = [p[i + 3], p[i + 4], p[i + 5]];
     if (!real(a.map((v, j) => (v + b[j]) / 2))) continue;
     const axis = [0, 1, 2].reduce((m, j) => (Math.abs(a[j] - b[j]) > Math.abs(a[m] - b[m]) ? j : m), 0);
     const key = axis + ":" + [0, 1, 2].filter((j) => j !== axis).map((j) => r(a[j])).join();
     if (!lines.has(key)) lines.set(key, { axis, at: a, spans: [] });
-    lines.get(key).spans.push([Math.min(a[axis], b[axis]), Math.max(a[axis], b[axis])]);
+    lines.get(key)!.spans.push([Math.min(a[axis], b[axis]), Math.max(a[axis], b[axis])]);
   }
   edges.dispose();
-  const out = [];
+  const out: number[] = [];
   for (const { axis, at, spans } of lines.values()) {
     spans.sort((x, y) => x[0] - y[0]);
-    const merged = [];
+    const merged: number[][] = [];
     for (const sp of spans) {
       const last = merged[merged.length - 1];
       if (last && sp[0] <= last[1] + 1e-4) last[1] = Math.max(last[1], sp[1]);

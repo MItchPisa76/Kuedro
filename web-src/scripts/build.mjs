@@ -10,7 +10,8 @@ const out = here + "dist/";
 const FILES = ["index.html", "viewer.html", "pezzi.html", "css", "js", "vendor", "textures", "data"];
 
 await mkdir(out, { recursive: true });
-for (const f of FILES) await cp(here + f, out + f, { recursive: true });
+// type declarations (vendor/*.d.ts) are only for the TypeScript compiler
+for (const f of FILES) await cp(here + f, out + f, { recursive: true, filter: (src) => !src.endsWith(".d.ts") });
 await writeFile(out + ".nojekyll", "");
 
 // version: hash of the page, styles, scripts and data
