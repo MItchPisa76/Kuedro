@@ -4,6 +4,7 @@ import { LEVEL } from "./level-data.js";
 import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { dbQuery, firstNumber } from "./db.js";
+import { celebrate } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
 
@@ -137,7 +138,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", clearBtn: true, progress: true, emptyCells: "ghost", bg: "" };
+  zoomBtns: "auto", progress: true, emptyCells: "ghost", bg: "" };
 // the choices of the settings made of a few words
 const CHOICES = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"] };
 // the base: the defaults, then the profile's (only known keys of the right type)
@@ -415,6 +416,7 @@ class PieceView {
       this.snapNext = false;
     }
     if (this.slow && this.group.position.distanceTo(this.targetPos) < S * 0.02) this.slow = false;
+    if (this.hopY) { this.group.position.y -= this.hopY; this.hopY = 0; } // the party's hop, undone before moving on
     const k = 1 - Math.exp(-dt * (this.slow ? 5 : 14));
     this.group.position.lerp(this.targetPos, k);
     this.group.quaternion.slerp(this.targetQuat, k);
@@ -426,6 +428,7 @@ class PieceView {
     const dead = deadPiece === p;
     if (dead) em += 0.35 + 0.3 * Math.sin(performance.now() / 140);
     if (solved) em += LOOK.solvedPulse * (1 + Math.sin(performance.now() / 180));
+    this.partyLook();
     this.material.emissiveIntensity = em;
     this.material.opacity = bad ? 0.72 : 1;
     this.material.depthWrite = !bad;
@@ -433,9 +436,53 @@ class PieceView {
     this.edgeMat.opacity = bad ? 0.95 : dead ? 0.6 + 0.4 * Math.sin(performance.now() / 140) : selected ? 0.9 : 0;
     this.edges.visible = this.edgeMat.opacity > 0;
   }
+
+  /** The surprise of the party (see «celebration»): a hop in a wave, or every colour of the rainbow. */
+  partyLook() {
+    const s = partyTime(), i = this.piece.index;
+    if (s === null) {
+      if (this.partyColored) { this.partyColored = false; this.setColor(pieceColor(this.piece)); }
+      return;
+    }
+    if (party.surprise === "hop") {
+      const ph = s * 7 - i * 0.6;
+      if (ph > 0 && ph < Math.PI * 4) {
+        this.hopY = S * 0.9 * Math.abs(Math.sin(ph)) * (1 - ph / (Math.PI * 4));
+        this.group.position.y += this.hopY;
+      }
+    } else if (party.surprise === "rainbow") {
+      const c = new THREE.Color().setHSL((s * 0.35 + i / 13) % 1, 0.85, 0.55);
+      this.material.color.copy(c);
+      this.material.emissive.copy(c);
+      this.partyColored = true;
+    }
+  }
 }
 
-/** The pieces laid by the challenge: not to be moved or turned until «Svuota». */
+// ---- celebration: the figure finished (js/celebrate.js draws the fireworks, the pieces do the surprise)
+/** The party going on: { surprise, start, seconds }, or null. */
+let party = null;
+let partyReady = false; // no party for a figure already finished when the page opens
+/** Seconds since the party started, or null when there is none. */
+function partyTime() {
+  if (!party) return null;
+  const s = (performance.now() - party.start) / 1000;
+  if (s < party.seconds) return s;
+  party = null;
+  return null;
+}
+function startParty() {
+  const c = celebrate(document.body, 6);
+  party = { surprise: c.surprise, start: performance.now(), seconds: c.seconds, stop: c.stop };
+  ui.solvedCheer.textContent = c.message;
+}
+function stopParty() {
+  if (party) party.stop();
+  party = null;
+  ui.solvedCheer.textContent = "";
+}
+
+/** The pieces laid by the challenge: not to be moved or turned until a new game. */
 const lockedPieces = new Set();
 /** The piece put down last when, with it there, no solution is left (it glows); null otherwise. */
 let deadPiece = null, deadKey = "";
@@ -532,7 +579,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   tray: $("tray"), controls: $("controls"), pieceName: $("pieceName"), pieceStatus: $("pieceStatus"),
   jollyForms: $("jollyForms"), jollyPanel: $("jollyPanel"), jollyGrid: $("jollyGrid"),
-  progress: $("progress"), solved: $("solved"), toast: $("toast"),
+  progress: $("progress"), solved: $("solved"), solvedCheer: $("solvedCheer"), toast: $("toast"),
   solCount: $("solCount"),
   holes: $("holes"),
   goalBtn: $("goalBtn"), goalName: $("goalName"), goalPanel: $("goalPanel"), goalGrid: $("goalGrid"), solvedInfo: $("solvedInfo"),
@@ -549,6 +596,19 @@ function canSelect(p) {
   if (selected && p.onBoard) { toast(`Prima lascia ${pieceLabel(selected)} con «Fatto», poi prendi ${pieceLabel(p)}.`, 3200); return false; }
   return true;
 }
+/**
+ * Where a piece taken from the tray is laid round the figure (game.parkSpot; lower is better): in
+ * sight, away from the edges of the screen and from the controls at the bottom, nearest the viewer.
+ */
+function parkScore(cells) {
+  const c = new THREE.Vector3(), w = new THREE.Vector3();
+  for (const cell of cells) c.add(cellToWorld(cell, w));
+  c.divideScalar(cells.length);
+  const q = c.clone().project(camera);
+  const off = Math.abs(q.x) > 0.8 || Math.abs(q.y) > 0.7;
+  const low = q.y < -0.3; // under the piece controls and the tray
+  return (off ? 300 : 0) + (low ? 150 : 0) + (c.distanceTo(camera.position) / S) * 10;
+}
 /** Selects p (null: none). False when it may not be taken now (see canSelect). */
 function select(p) {
   if (!canSelect(p)) return false;
@@ -556,7 +616,7 @@ function select(p) {
   selected = p;
   // a piece put down (let go on the board, in place): is there still a solution with it there?
   if (prev && prev !== p && prev.onBoard && prev.state === "ok" && !isLocked(prev)) checkPutDown(prev);
-  if (p && !p.onBoard) game.placeFromTray(p);
+  if (p && !p.onBoard) game.placeFromTray(p, parkScore);
   if (!p || !p.isJolly) setJollyPanel(false);
   if (p) setGoalPanel(false);
   refresh();
@@ -597,7 +657,7 @@ const formCards = formThumbs.map((ft, i) => {
     if (!game.jolly.formIndices().includes(i)) { toast("Questa forma del jolly non è nella soluzione della sfida."); return; }
     game.setJollyForm(i);
     viewOf(game.jolly).rebuild();
-    if (!game.jolly.onBoard) game.placeFromTray(game.jolly);
+    if (!game.jolly.onBoard) game.placeFromTray(game.jolly, parkScore);
     select(game.jolly);
   });
   ui.jollyGrid.appendChild(el);
@@ -959,7 +1019,7 @@ function applyHints() {
 }
 function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
-  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setClearBtn", "clearBtn"], ["setProgress", "progress"]]) {
+  for (const [id, k] of [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]]) {
     $(id).textContent = settings[k] ? "Sì" : "No";
     $(id).classList.toggle("btn--on", settings[k]);
   }
@@ -978,7 +1038,7 @@ function showSettings() {
 const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
-const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setBevelRound: "bevelRound", setClearBtn: "clearBtn", setProgress: "progress" };
+const toggles = { setShadows: "shadows", setHelp: "help", setZones: "zones", setArrows: "arrows", setOutToTray: "outToTray", setSolCount: "solCount", setSolLocal: "solLocal", setBevelRound: "bevelRound", setProgress: "progress" };
 for (const [id, k] of Object.entries(toggles))
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -1866,6 +1926,7 @@ function onTap(el, fn) {
 const STATE_TEXT = { ok: ["al suo posto", "chip--good"], outside: ["fuori", "chip--bad"], overlap: ["sovrapposto", "chip--bad"], tray: ["nel vassoio", ""] };
 
 let solvedClosed = false; // the «Risolto!» box closed by hand, the figure kept
+let wasSolved = false; // solved at the last refresh: the party starts when the figure is just finished
 function refresh() {
   if (game.solved && selected) { selected = null; setJollyPanel(false); }
   const placed = game.placedCount, total = game.pieces.length;
@@ -1890,6 +1951,9 @@ function refresh() {
     ui.pieceStatus.className = "chip " + cls;
     ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
   }
+  if (game.solved && !wasSolved && partyReady) startParty();
+  if (!game.solved && wasSolved) stopParty();
+  wasSolved = game.solved;
   if (!game.solved) solvedClosed = false;
   ui.solved.classList.toggle("hidden", !game.solved || solvedClosed);
   countSolutions();
@@ -1927,7 +1991,7 @@ game.onChange(showHoles);
 
 // ------------------------------------------------------------------ screen options (Settings «Schermo»)
 // Zoom buttons: shown, hidden, or «Intelligente» (hidden once the wheel or two fingers have zoomed,
-// remembered); «Svuota» and the «0 / 13» chip can go; the empty cells of the figure are drawn as only
+// remembered); the «0 / 13» chip can go; the empty cells of the figure are drawn as only
 // the outline, as before (outline, see-through figure, floor grid) or as every cube still missing.
 let zoomUsed = store.get("kuedro.zoomUsed") === "1";
 /** The wheel or a pinch zoomed: with «Intelligente» the buttons are not needed any more. */
@@ -1975,7 +2039,6 @@ game.onChange(showEmptyCubes);
 function applyScreen() {
   const hideZoom = settings.zoomBtns === "hide" || (settings.zoomBtns === "auto" && zoomUsed);
   document.body.classList.toggle("nozoom", hideZoom);
-  document.body.classList.toggle("noclear", !settings.clearBtn);
   document.body.classList.toggle("noprogress", !settings.progress);
   for (const n of ["targetGhost", "floorGrid"]) { const o = scene.getObjectByName(n); if (o) o.visible = settings.emptyCells !== "outline"; }
   showEmptyCubes();
@@ -2047,10 +2110,12 @@ $("toTray").addEventListener("click", () => { if (selected) { game.toTray(select
 $("done").addEventListener("click", () => select(null));
 $("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.classList.contains("hidden")));
 $("jollyClose").addEventListener("click", () => setJollyPanel(false));
-$("clear").addEventListener("click", () => { endChallenge(); game.clear(); select(null); });
-$("again").addEventListener("click", () => { endChallenge(); game.clear(); select(null); });
+/** Every piece back to the tray, the challenge over: a new game on the same figure. */
+function restart() { endChallenge(); game.clear(); select(null); }
+$("again").addEventListener("click", restart);
 // closed, the finished figure stays on the board to be looked at; it shows again when solved anew
-$("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); });
+// (and the party ends: the figure stands still, in its own colours, to be looked at)
+$("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); stopParty(); });
 holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
 holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
 $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
@@ -2242,6 +2307,10 @@ $("hint").addEventListener("click", () => nextHint());
 // ------------------------------------------------------------------ test hooks (tests/e2e.mjs)
 // for the browser test: put the shown piece where the hint says
 window.kuedroTest = {
+  /** A new game on the same figure (what «Gioca ancora» does). */
+  restart: () => restart(),
+  /** Puts a piece on the board in the figure (a piece from the tray goes round it): game.placeInFigure. */
+  inFigure: (name) => { const p = game.pieces.find((q) => q.name === name); game.toTray(p); game.placeInFigure(p); },
   piece: (name) => { const p = game.pieces.find((q) => q.name === name); return { pos: p.pos.slice(), rot: p.rot, onBoard: p.onBoard, state: p.state }; },
   onBoard: () => game.pieces.filter((p) => p.onBoard).map((p) => p.name + ":" + p.pos + ":" + p.rot).join("|"),
   /** Where a piece's middle is on the screen (pixels). */
@@ -2912,6 +2981,7 @@ function frame(now) {
   // (rAF gives the frame's start), and a negative step would throw the camera far off (k < 0 in updateCamera)
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
+  if (partyTime() !== null && party.surprise === "spin") orbit.theta += dt * ((Math.PI * 2) / party.seconds); // one turn round the figure
   updateCamera(dt);
 
   for (const v of views) v.update(dt, v.piece === selected, game.solved);
@@ -3029,6 +3099,7 @@ function restoreSession() {
   return true;
 }
 const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
+partyReady = true;
 game.onChange(saveSession);
 
 let menuAgain = false;
