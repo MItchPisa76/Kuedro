@@ -1,12 +1,12 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import * as THREE from "../vendor/three.module.min.js?v=e25637ce7b";
-import { LEVEL } from "./level-data.js?v=e25637ce7b";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=e25637ce7b";
-import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=e25637ce7b";
-import { dbQuery, firstNumber } from "./db.js?v=e25637ce7b";
-import { celebrate } from "./celebrate.js?v=e25637ce7b";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js?v=e25637ce7b";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=e25637ce7b";
+import * as THREE from "../vendor/three.module.min.js?v=f54cc323a6";
+import { LEVEL } from "./level-data.js?v=f54cc323a6";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=f54cc323a6";
+import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=f54cc323a6";
+import { dbQuery, firstNumber } from "./db.js?v=f54cc323a6";
+import { celebrate } from "./celebrate.js?v=f54cc323a6";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE } from "./profiles.js?v=f54cc323a6";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=f54cc323a6";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -99,7 +99,7 @@ async function loadGoals() {
   const q = new URLSearchParams(location.search);
   const get = async (url) => (await fetch(url)).json();
   try {
-    const data = await get(q.get("goals") || "data/goals.json?v=e25637ce7b");
+    const data = await get(q.get("goals") || "data/goals.json?v=f54cc323a6");
     if (!Array.isArray(data)) return [];
     if (data.length && data[0].hashSeeds !== undefined) {
       const sols = q.get("solutions") ? await get(q.get("solutions")).catch(() => []) : [];
@@ -122,8 +122,11 @@ const DEFAULT_GOAL = "Cube4x4x4";
 
 // The admin version (?admin=1) makes profiles of base settings; ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
-const ADMIN = ["1", "yes", "true"].includes(new URLSearchParams(location.search).get("admin"));
-const profile = await findProfile(new URLSearchParams(location.search).get("profile"));
+// With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
+const yes = (k) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k));
+const ADMIN = yes("admin");
+const ADVANCED = yes("advanced");
+const profile = await findProfile(new URLSearchParams(location.search).get("profile") || (ADMIN || ADVANCED ? null : DEFAULT_PROFILE));
 const reduced = !!profile && !ADMIN;
 
 // localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept.
@@ -1768,7 +1771,7 @@ function checkPhoto() {
   };
   return new Promise((resolve) => {
     try {
-      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" }));
+      const w = (photo.worker = new Worker(new URL("./count-worker.js?v=f54cc323a6", import.meta.url), { type: "module" }));
       w.onmessage = (e) => { if (e.data.done) resolve(done(e.data.count, e.data.complete, e.data.first)); };
       w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
       w.postMessage({ id, rows, ncol, maxNodes: 8000000, limit: 1, keep: true });
@@ -1864,7 +1867,7 @@ function countLocal(note = "") {
       else showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
     };
     try {
-      counter = new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" });
+      counter = new Worker(new URL("./count-worker.js?v=f54cc323a6", import.meta.url), { type: "module" });
       counter.onmessage = (e) => {
         const m = e.data;
         if (m.id !== countId) return;
@@ -2179,7 +2182,7 @@ function placeWorks(piece, cells) {
   const { rows, ncol } = coverProblem(game, { piece, cells });
   const id = ++hintId;
   try {
-    hintWorker ||= new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" });
+    hintWorker ||= new Worker(new URL("./count-worker.js?v=f54cc323a6", import.meta.url), { type: "module" });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     return Promise.resolve(r.count > 0 ? true : r.complete ? false : null);
@@ -2212,7 +2215,7 @@ function checkPutDown(p) {
   };
   try {
     deadWorker?.terminate();
-    deadWorker = new Worker(new URL("./count-worker.js?v=e25637ce7b", import.meta.url), { type: "module" });
+    deadWorker = new Worker(new URL("./count-worker.js?v=f54cc323a6", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
     deadWorker.onerror = () => { deadWorker = null; };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
