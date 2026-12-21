@@ -787,6 +787,12 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "simple"));
   const pd = await page.evaluate(() => window.kuedroTest.profile());
   check(pd.reduced && pd.name === "semplice", `profile: with no parameter the game is «semplice» (${JSON.stringify(pd)})`);
+  await page.click("#settingsBtn");
+  const shown = await page.$$eval("#settingsPanel .setrow[data-set]", (rs) => [...new Set(rs.filter((r) => r.offsetParent).map((r) => r.dataset.set))]);
+  const hidden = ["gapStart", "gapMove", "gapFixed", "bevel", "bevelFixed", "bevelRound", "emptyCells", "hints", "solCount", "solLocal", "bg", "progress"];
+  check(!hidden.some((k) => shown.includes(k)) && !(await page.isVisible("#settingsPanel h3:text-is('Aiuti')")),
+    `profile: «semplice» hides gaps, bevels, empty cells, the help section, background, pieces placed (shown: ${shown})`);
+  await page.click("#settingsClose");
   await page.goto(url + "?advanced=1");
   await page.waitForSelector("#tray .card", { state: "attached" });
   const pa = await page.evaluate(() => window.kuedroTest.profile());
