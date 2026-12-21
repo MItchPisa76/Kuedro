@@ -2,221 +2,250 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=61814c663f"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=61814c663f";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=61814c663f";
-import { dbQuery, firstNumber } from "./db.js?v=61814c663f";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=61814c663f";
-
-const $ = (id) => document.getElementById(id);
+import "./webgl-check.js?v=cb2d6cda09"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=cb2d6cda09";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=cb2d6cda09";
+import { dbQuery, firstNumber } from "./db.js?v=cb2d6cda09";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=cb2d6cda09";
+import { $ } from "./dom.js?v=cb2d6cda09";
+/** The page's inputs. */
+const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
 const GOAL_NAMES = {
-  Square8x8: "Quadrato 8×8", Triangle: "Triangolo", Cube4x4x4: "Cubo 4×4×4",
-  Pyramid2: "Piramide", Prism3D6x6x2: "Prisma 6×6×2", ThreeCubes: "Tre cubi",
+    Square8x8: "Quadrato 8×8", Triangle: "Triangolo", Cube4x4x4: "Cubo 4×4×4",
+    Pyramid2: "Piramide", Prism3D6x6x2: "Prisma 6×6×2", ThreeCubes: "Tre cubi",
 };
 const fmt = (n) => Number(n).toLocaleString("it-IT");
-
 // ------------------------------------------------------------------ database (db.js, as the game)
 const counts = new Map(); // goal name -> solutions in the database
 async function dbCount(goal) {
-  if (counts.has(goal.name)) return counts.get(goal.name);
-  const n = firstNumber(await dbQuery(countSql(goal.name)));
-  if (!(n >= 0)) throw new Error("bad count");
-  counts.set(goal.name, n);
-  return n;
+    if (counts.has(goal.name))
+        return counts.get(goal.name);
+    const n = firstNumber(await dbQuery(countSql(goal.name)));
+    if (!(n >= 0))
+        throw new Error("bad count");
+    counts.set(goal.name, n);
+    return n;
 }
 /** Solution `id` of the goal: from the database, else from the solutions saved with the game. */
 async function fetchSolution(goal, id) {
-  let failure = "non si usa per questa forma";
-  if (goal.ids) {
-    try {
-      const total = await dbCount(goal);
-      if (id >= total) return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
-      const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
-      const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
-      if (sol) return { sol, total, where: "database", row: rows[0] };
-      return { error: "Il database ha risposto, ma questa riga non si legge.", total };
-    } catch (e) {
-      failure = e.name === "AbortError" ? "non ha risposto in 60 secondi" : e.message === "no database" ? "è spento (?db=off)" : `non risponde (${e.message || e})`;
+    let failure = "non si usa per questa forma";
+    if (goal.ids) {
+        try {
+            const total = await dbCount(goal);
+            if (id >= total)
+                return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
+            const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
+            const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
+            if (sol)
+                return { sol, total, where: "database", row: rows[0] };
+            return { error: "Il database ha risposto, ma questa riga non si legge.", total };
+        }
+        catch (err) {
+            const e = err;
+            failure = e.name === "AbortError" ? "non ha risposto in 60 secondi" : e.message === "no database" ? "è spento (?db=off)" : `non risponde (${e.message || e})`;
+        }
     }
-  }
-  const saved = goal.stored || (goal.solution ? [goal.solution] : []);
-  if (id < saved.length) return { sol: saved[id], total: null, where: "saved", saved: saved.length, failure };
-  return { error: `Il database ${failure}: con il gioco ${saved.length === 1 ? "è salvata solo la soluzione con ID 0" : `sono salvate le soluzioni con ID da 0 a ${saved.length - 1}`}.`, total: null };
+    const saved = goal.stored || (goal.solution ? [goal.solution] : []);
+    if (id < saved.length && saved[id])
+        return { sol: saved[id], total: null, where: "saved", saved: saved.length, failure };
+    return { error: `Il database ${failure}: con il gioco ${saved.length === 1 ? "è salvata solo la soluzione con ID 0" : `sono salvate le soluzioni con ID da 0 a ${saved.length - 1}`}.`, total: null };
 }
-
 // ------------------------------------------------------------------ scene (view3d.js)
-const explodeK = () => $("explode").value / 100 * 1.2;
+const explodeK = () => Number(explodeRange().value) / 100 * 1.2;
 const stage = createStage($("view"), { extraZoom: () => 1 + explodeK() * 0.9, onViewChange: () => sync() }); // an exploded figure is larger
 // ?explode=0..100, ?hide=X,T,J (pieces hidden)
-$("explode").value = Math.min(100, Math.max(0, Number(params.get("explode")) || 0));
+explodeRange().value = String(Math.min(100, Math.max(0, Number(params.get("explode")) || 0)));
 const hidden = new Set((params.get("hide") || "").split(",").map((t) => t.trim()).filter(Boolean));
 const { THREE, view, render } = stage;
 const figure = new THREE.Group();
 stage.scene.add(figure);
-
 let mono = null; // one colour for every piece, or null for their own (colorChoice below)
 const pieceInfo = new Map([...LEVEL.pieces.map((p) => [p.name, p]), ["J", { name: "J", pretty: "Jolly", color: JOLLY_COLOR }]]);
-const jollyByShape = new Map(LEVEL.jollyForms.map((f) => [shapeKey(f.cells), f]));
-let shown = []; // {name, label, color, group, home (THREE.Vector3), dir (explode direction), visible}
-
+const jollyByShape = new Map((LEVEL.jollyForms ?? []).map((f) => [shapeKey(f.cells), f]));
+let shown = [];
 function clearFigure() {
-  stage.dispose(shown.map((p) => p.group));
-  figure.clear();
-  shown = [];
+    stage.dispose(shown.map((p) => p.group));
+    figure.clear();
+    shown = [];
 }
-
 let lastSol = null; // the solution shown, to build it again (with or without the groove)
 function showSolution(sol) {
-  lastSol = sol;
-  clearFigure();
-  const all = Object.values(sol).flat();
-  const lo = [0, 1, 2].map((i) => Math.min(...all.map((c) => c[i])));
-  const hi = [0, 1, 2].map((i) => Math.max(...all.map((c) => c[i])));
-  const mid = lo.map((l, i) => (l + hi[i]) / 2);
-  const radius = Math.hypot(...hi.map((h, i) => (h - lo[i] + 1) * S)) / 2;
-  const order = [...pieceInfo.keys()];
-  const names = Object.keys(sol).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  names.forEach((name, i) => {
-    const cells = sol[name];
-    const info = pieceInfo.get(name) || { name, pretty: name, color: [0.6, 0.6, 0.6] };
-    const jf = name === "J" ? jollyByShape.get(shapeKey(cells)) : null;
-    const color = jf ? jf.color : info.color;
-    const label = jf ? `Jolly ${jf.name}` : info.pretty;
-    const { group, mat } = stage.piece(cells, mono || color, i + 1, name === "O"); // the logo, as on the real set
-    // cells -> world: the figure centred on the origin, standing on the floor (y = 0)
-    const home = new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S);
-    const c = [0, 1, 2].map((k) => cells.reduce((s, q) => s + q[k], 0) / cells.length - mid[k]);
-    const dir = new THREE.Vector3(...c).multiplyScalar(S); // from the figure's centre to the piece's
-    group.position.copy(home);
-    group.userData.piece = name;
-    figure.add(group);
-    const visible = !hidden.has(name);
-    group.visible = visible;
-    shown.push({ name, label, color, mat, group, home, dir, visible });
-  });
-  applyExplode();
-  pieceChips();
-  stage.frame(radius, (hi[1] - lo[1] + 1) * S / 2);
-}
-
-function applyExplode() {
-  const k = explodeK();
-  for (const p of shown) p.group.position.copy(p.home).addScaledVector(p.dir, k);
-  // pieces pushed down would sink in the floor: the whole figure goes up instead
-  const top = Math.max(0, ...shown.map((p) => -p.dir.y * k));
-  for (const p of shown) p.group.position.y += top;
-  render();
-}
-
-function pieceChips() {
-  const box = $("pieces");
-  box.textContent = "";
-  for (const p of shown) {
-    const b = document.createElement("button");
-    b.className = "chip" + (p.visible ? "" : " off");
-    b.title = "Nascondi o mostra il pezzo";
-    b.dataset.piece = p.name;
-    const sw = document.createElement("i");
-    const c = mono || p.color;
-    sw.style.background = `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
-    b.append(sw, p.label);
-    b.addEventListener("click", () => {
-      p.visible = !p.visible;
-      p.group.visible = p.visible;
-      if (p.visible) hidden.delete(p.name); else hidden.add(p.name);
-      b.classList.toggle("off", !p.visible);
-      render();
-      sync();
+    lastSol = sol;
+    clearFigure();
+    const all = Object.values(sol).flat();
+    const lo = [0, 1, 2].map((i) => Math.min(...all.map((c) => c[i])));
+    const hi = [0, 1, 2].map((i) => Math.max(...all.map((c) => c[i])));
+    const mid = lo.map((l, i) => (l + hi[i]) / 2);
+    const radius = Math.hypot(...hi.map((h, i) => (h - lo[i] + 1) * S)) / 2;
+    const order = [...pieceInfo.keys()];
+    const names = Object.keys(sol).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    names.forEach((name, i) => {
+        const cells = sol[name];
+        const info = pieceInfo.get(name) || { name, pretty: name, color: [0.6, 0.6, 0.6] };
+        const jf = name === "J" ? jollyByShape.get(shapeKey(cells)) : null;
+        const color = jf ? jf.color : info.color;
+        const label = jf ? `Jolly ${jf.name}` : info.pretty ?? name;
+        const { group, mat } = stage.piece(cells, mono || color, i + 1, name === "O"); // the logo, as on the real set
+        // cells -> world: the figure centred on the origin, standing on the floor (y = 0)
+        const home = new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S);
+        const c = [0, 1, 2].map((k) => cells.reduce((s, q) => s + q[k], 0) / cells.length - mid[k]);
+        const dir = new THREE.Vector3(c[0], c[1], c[2]).multiplyScalar(S); // from the figure's centre to the piece's
+        group.position.copy(home);
+        group.userData.piece = name;
+        figure.add(group);
+        const visible = !hidden.has(name);
+        group.visible = visible;
+        shown.push({ name, label, color, mat, group, home, dir, visible });
     });
-    box.append(b);
-  }
+    applyExplode();
+    pieceChips();
+    stage.frame(radius, (hi[1] - lo[1] + 1) * S / 2);
 }
-
+function applyExplode() {
+    const k = explodeK();
+    for (const p of shown)
+        p.group.position.copy(p.home).addScaledVector(p.dir, k);
+    // pieces pushed down would sink in the floor: the whole figure goes up instead
+    const top = Math.max(0, ...shown.map((p) => -p.dir.y * k));
+    for (const p of shown)
+        p.group.position.y += top;
+    render();
+}
+function pieceChips() {
+    const box = $("pieces");
+    box.textContent = "";
+    for (const p of shown) {
+        const b = document.createElement("button");
+        b.className = "chip" + (p.visible ? "" : " off");
+        b.title = "Nascondi o mostra il pezzo";
+        b.dataset.piece = p.name;
+        const sw = document.createElement("i");
+        const c = mono || p.color;
+        sw.style.background = `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+        b.append(sw, p.label);
+        b.addEventListener("click", () => {
+            p.visible = !p.visible;
+            p.group.visible = p.visible;
+            if (p.visible)
+                hidden.delete(p.name);
+            else
+                hidden.add(p.name);
+            b.classList.toggle("off", !p.visible);
+            render();
+            sync();
+        });
+        box.append(b);
+    }
+}
 // ------------------------------------------------------------------ UI
 const status = (text, err = false) => { $("status").textContent = text; $("status").classList.toggle("err", err); };
 let goals = [];
-const goalOf = () => goals.find((g) => g.name === $("goal").value);
-const readId = () => Math.max(0, Math.floor(Number($("solId").value) || 0));
+const goalOf = () => goals.find((g) => g.name === goalSelect().value);
+const readId = () => Math.max(0, Math.floor(Number(solId().value) || 0));
 let seq = 0;
-
 async function load() {
-  const goal = goalOf();
-  if (!goal) return;
-  const id = readId();
-  $("solId").value = id;
-  const mine = ++seq;
-  status(`Cerco la soluzione ${fmt(id)} di ${GOAL_NAMES[goal.name] || goal.name}…`);
-  sync();
-  const got = await fetchSolution(goal, id);
-  if (mine !== seq) return; // a newer request came meanwhile
-  if (got.total != null) $("solId").max = Math.max(0, got.total - 1);
-  if (got.error) { status(got.error, true); return; }
-  showSolution(got.sol);
-  const label = GOAL_NAMES[goal.name] || goal.name;
-  status(got.where === "database"
-    ? `${label}, soluzione ID ${fmt(id)} di ${fmt(got.total)} nel database.`
-    : `${label}, soluzione ID ${fmt(id)} (il database ${got.failure}: soluzione salvata con il gioco).`);
-  // a row that does not give the whole figure: say which pieces are missing, the rest is shown
-  const missing = [...pieceInfo.keys()].filter((n) => !got.sol[n]);
-  const cubes = Object.values(got.sol).reduce((n, c) => n + c.length, 0);
-  if (missing.length || cubes !== goal.cells.length)
-    status(`${$("status").textContent} Attenzione: la riga non dà la figura intera (${cubes} cubetti su ${goal.cells.length}${missing.length ? ", mancano " + missing.join(", ") : ""}).`, true);
-  if (got.row) console.info("Riga del database", got.row);
-  window.kuedroViewer.loaded = { goal: goal.name, id, where: got.where, pieces: shown.map((p) => p.name), cells: shown.reduce((s, p) => s + got.sol[p.name].length, 0) };
+    const goal = goalOf();
+    if (!goal)
+        return;
+    const id = readId();
+    solId().value = String(id);
+    const mine = ++seq;
+    status(`Cerco la soluzione ${fmt(id)} di ${GOAL_NAMES[goal.name] || goal.name}…`);
+    sync();
+    const got = await fetchSolution(goal, id);
+    if (mine !== seq)
+        return; // a newer request came meanwhile
+    if (got.total != null)
+        solId().max = String(Math.max(0, got.total - 1));
+    if (got.error || !got.sol) {
+        status(got.error ?? "", true);
+        return;
+    }
+    const sol = got.sol;
+    showSolution(sol);
+    const label = GOAL_NAMES[goal.name] || goal.name;
+    status(got.where === "database"
+        ? `${label}, soluzione ID ${fmt(id)} di ${fmt(got.total ?? 0)} nel database.`
+        : `${label}, soluzione ID ${fmt(id)} (il database ${got.failure}: soluzione salvata con il gioco).`);
+    // a row that does not give the whole figure: say which pieces are missing, the rest is shown
+    const missing = [...pieceInfo.keys()].filter((n) => !sol[n]);
+    const cubes = Object.values(sol).reduce((n, c) => n + c.length, 0);
+    if (missing.length || cubes !== goal.cells.length)
+        status(`${$("status").textContent} Attenzione: la riga non dà la figura intera (${cubes} cubetti su ${goal.cells.length}${missing.length ? ", mancano " + missing.join(", ") : ""}).`, true);
+    if (got.row)
+        console.info("Riga del database", got.row);
+    window.kuedroViewer.loaded = { goal: goal.name, id, where: got.where, pieces: shown.map((p) => p.name), cells: shown.reduce((s, p) => s + sol[p.name].length, 0) };
 }
-
 $("show").addEventListener("click", load);
-$("solId").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
-$("goal").addEventListener("change", () => { $("solId").value = 0; $("solId").removeAttribute("max"); load(); });
-$("prev").addEventListener("click", () => { $("solId").value = Math.max(0, readId() - 1); load(); });
-$("next").addEventListener("click", () => { const m = Number($("solId").max) || Infinity; $("solId").value = Math.min(m, readId() + 1); load(); });
+solId().addEventListener("keydown", (e) => { if (e.key === "Enter")
+    load(); });
+goalSelect().addEventListener("change", () => { solId().value = "0"; solId().removeAttribute("max"); load(); });
+$("prev").addEventListener("click", () => { solId().value = String(Math.max(0, readId() - 1)); load(); });
+$("next").addEventListener("click", () => { const m = Number(solId().max) || Infinity; solId().value = String(Math.min(m, readId() + 1)); load(); });
 $("random").addEventListener("click", async () => {
-  const goal = goalOf();
-  let n = counts.get(goal.name);
-  if (n == null) { try { n = await dbCount(goal); } catch { n = (goal.stored || [goal.solution]).length; } }
-  $("solId").value = Math.floor(Math.random() * Math.max(1, n));
-  load();
+    const goal = goalOf();
+    if (!goal)
+        return;
+    let n = counts.get(goal.name);
+    if (n == null) {
+        try {
+            n = await dbCount(goal);
+        }
+        catch {
+            n = (goal.stored || [goal.solution]).length;
+        }
+    }
+    solId().value = String(Math.floor(Math.random() * Math.max(1, n)));
+    load();
 });
-$("explode").addEventListener("input", () => { applyExplode(); sync(); });
+explodeRange().addEventListener("input", () => { applyExplode(); sync(); });
 $("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin").classList.toggle("on", view.spin); });
 $("spin").classList.toggle("on", view.spin);
 $("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
 $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $("gapRange"), bevel: $("bevelRange"), round: $("roundBtn"), rebuild: () => { if (lastSol) showSolution(lastSol); } });
+lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $("gapRange"), bevel: $("bevelRange"), round: $("roundBtn"), rebuild: () => { if (lastSol)
+        showSolution(lastSol); } });
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
-  mono = one;
-  for (const p of shown) { const c = mono || p.color; p.mat.color.setRGB(...c); p.mat.emissive.setRGB(...c); }
-  pieceChips();
-  render();
-  sync();
+    mono = one;
+    for (const p of shown) {
+        const c = mono || p.color;
+        p.mat.color.setRGB(c[0], c[1], c[2]);
+        p.mat.emissive.setRGB(c[0], c[1], c[2]);
+    }
+    pieceChips();
+    render();
+    sync();
 });
 mono = monoNow();
-
 /** Every option of the page, in its address and in the embed panel. */
 const options = () => ({
-  goal: $("goal").value, id: String(readId()),
-  explode: $("explode").value !== "0" ? $("explode").value : "",
-  hide: [...hidden].join(","),
+    goal: goalSelect().value, id: String(readId()),
+    explode: explodeRange().value !== "0" ? explodeRange().value : "",
+    hide: [...hidden].join(","),
 });
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow), stage);
-function sync() { if (!$("goal").value) return; syncUrl(options(), stage, monoNow); embed.refresh(); }
-
-window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { $("explode").value = v; applyExplode(); } };
-
+function sync() { if (!goalSelect().value)
+    return; syncUrl(options(), stage, monoNow); embed.refresh(); }
+window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
 try {
-  goals = (await (await fetch("data/goals.json?v=61814c663f")).json()).filter((g) => g && Array.isArray(g.cells));
-} catch { goals = []; }
-if (!goals.length) status("Le forme non si caricano (data/goals.json).", true);
+    goals = (await (await fetch("data/goals.json?v=cb2d6cda09")).json()).filter((g) => g && Array.isArray(g.cells));
+}
+catch {
+    goals = [];
+}
+if (!goals.length)
+    status("Le forme non si caricano (data/goals.json).", true);
 for (const g of goals) {
-  const o = document.createElement("option");
-  o.value = g.name;
-  o.textContent = GOAL_NAMES[g.name] || g.name;
-  $("goal").append(o);
+    const o = document.createElement("option");
+    o.value = g.name;
+    o.textContent = GOAL_NAMES[g.name] || g.name;
+    goalSelect().append(o);
 }
 const wanted = params.get("goal");
-$("goal").value = goals.some((g) => g.name === wanted) ? wanted : goals.some((g) => g.name === "Cube4x4x4") ? "Cube4x4x4" : goals[0]?.name;
-$("solId").value = Math.max(0, Math.floor(Number(params.get("id")) || 0));
+goalSelect().value = (goals.some((g) => g.name === wanted) ? wanted : goals.some((g) => g.name === "Cube4x4x4") ? "Cube4x4x4" : goals[0]?.name) ?? "";
+solId().value = String(Math.max(0, Math.floor(Number(params.get("id")) || 0)));
 render();
-if (goals.length) load();
+if (goals.length)
+    load();
