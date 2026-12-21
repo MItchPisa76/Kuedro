@@ -7,6 +7,8 @@
 
 const LOCAL = "kuedro.profiles";
 export const SHARED_URL = "data/profiles.json";
+/** The profile of the game opened with no ?profile=, ?advanced=1 or ?admin=1: the simple game. */
+export const DEFAULT_PROFILE = "semplice";
 /** The rows of ⚙ a player keeps when a profile names none. */
 export const DEFAULT_PANEL = ["color", "bg", "controls", "help", "hints"];
 

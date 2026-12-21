@@ -69,9 +69,14 @@ async function open(options, query = "") {
   await ctx.route(DB, fakeDb(allGoals));
   const page = await ctx.newPage();
   trackErrors(page);
-  await page.goto(url + query);
+  await page.goto(url + full(query));
   await page.waitForSelector("#tray .card", { state: "attached" });
   return { ctx, page };
+}
+/** The tests play the full game (?advanced=1) unless the query says "simple" (the game with no parameter). */
+function full(query) {
+  if (query === "simple") return "";
+  return query ? query.replace(/^\?/, "?advanced=1&") : "?advanced=1";
 }
 const goalsJson = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 
@@ -473,7 +478,7 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   check(st.shadows && st.shadowMap && st.sens === 1 && st.hints === 2 && await page.isVisible("#hint"), "settings: Ripristina brings the defaults back");
   await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
-  await page.goto(url + "?goal=Square8x8&shadows=0&hints=3");
+  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3");
   await page.waitForSelector("#tray .card", { state: "attached" });
   st = await page.evaluate(() => window.kuedroTest.settings());
   check(!st.shadowMap && st.hints === 3, "settings: ?shadows=0&hints=3 in the address win");
@@ -487,7 +492,7 @@ section("foto", "Da una foto: schema piatto, angoli a mano, celle, Controlla, Ri
   const sol = goalsJson.find((g) => g.name === "Square8x8").solution;
   const want = ["X", "T", "U", "W", "V"].flatMap((n) => sol[n]).map((c) => c.join()).sort();
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
-  await page.goto(url + "?goal=Square8x8");
+  await page.goto(url + "?advanced=1&goal=Square8x8");
   await page.waitForSelector("#tray .card", { state: "attached" });
   await page.click("#goalBtn");
   check(await page.isVisible("#photoBtn"), "photo: the figure panel offers «Da una foto»");
@@ -578,7 +583,7 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     // the same solution whatever the order of the pieces and of their cells
     const same = (a, b) => !!a && !!b && Object.keys(a).length === Object.keys(b).length
       && Object.entries(a).every(([n, cs]) => b[n] && cs.map(String).sort().join("|") === b[n].map(String).sort().join("|"));
-    await page.goto(url + "?goal=Cube4x4x4&shadows=0");
+    await page.goto(url + "?advanced=1&goal=Cube4x4x4&shadows=0");
     await page.waitForSelector("#tray .card", { state: "attached" });
     await page.click("#goalBtn");
     check((await page.textContent("#chInfo")).includes("database"), "challenge: offered in the figures menu, on the database's solutions");
@@ -778,6 +783,15 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   const ps = await page.evaluate(() => window.kuedroTest.profile());
   check(ps.reduced && ps.name === "semplice", "profile: profile=semplice from data/profiles.json");
   await ctx.close();
+  // the game with no parameter is the simple one; ?advanced=1 the full one
+  ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "simple"));
+  const pd = await page.evaluate(() => window.kuedroTest.profile());
+  check(pd.reduced && pd.name === "semplice", `profile: with no parameter the game is «semplice» (${JSON.stringify(pd)})`);
+  await page.goto(url + "?advanced=1");
+  await page.waitForSelector("#tray .card", { state: "attached" });
+  const pa = await page.evaluate(() => window.kuedroTest.profile());
+  check(!pa.reduced && !pa.name, `profile: ?advanced=1 is the full game (${JSON.stringify(pa)})`);
+  await ctx.close();
 });
 
 section("vuoti", "Posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione tra i pezzi", async () => {
@@ -785,7 +799,7 @@ section("vuoti", "Posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto d
   // Empty places walled in by the pieces: told and shown; the groove between pieces is an option
   {
     ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }));
-    await page.goto(url + "?goal=Pyramid2&shadows=0");
+    await page.goto(url + "?advanced=1&goal=Pyramid2&shadows=0");
     await page.waitForSelector("#tray .card", { state: "attached" });
     await page.evaluate(() => window.kuedroTest.layStored(["O"]));
     await page.waitForTimeout(200);
@@ -873,7 +887,7 @@ section("foto-livelli", "Foto 3/4 di una figura su più livelli (3 foto)", async
     const cubeSol = goalsJson.find((g) => g.name === "Cube4x4x4").solution;
     const real = ["X", "T", "U", "W"].flatMap((n2) => cubeSol[n2]).map((c) => c.join()).sort();
     ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 } }));
-    await page.goto(url + "?goal=Cube4x4x4&shadows=0");
+    await page.goto(url + "?advanced=1&goal=Cube4x4x4&shadows=0");
     await page.waitForSelector("#tray .card", { state: "attached" });
     await page.evaluate((cells) => window.kuedroTest.photo.setFilled(cells), real);
     await page.evaluate(() => window.kuedroTest.photo.check());
@@ -921,7 +935,7 @@ section("foto-angoli", "Foto 3/4: angoli trovati da soli", async () => {
   // The corners found by themselves: the whole cube built (with the hints), photographed from two corners
   {
     ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }));
-    await page.goto(url + "?goal=Cube4x4x4&shadows=0");
+    await page.goto(url + "?advanced=1&goal=Cube4x4x4&shadows=0");
     await page.waitForSelector("#tray .card", { state: "attached" });
     await solveWithHints(page);
     await page.click("#solvedClose");
@@ -953,7 +967,7 @@ section("foto-strati", "Foto a strati: griglie segnate a mano sul cubo", async (
   const cube = goalsJson.find((g) => g.name === "Cube4x4x4").solution;
   const built = ["X", "T", "U"].flatMap((n2) => cube[n2]).map((c) => c.join());
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
-  await page.goto(url + "?goal=Cube4x4x4");
+  await page.goto(url + "?advanced=1&goal=Cube4x4x4");
   await page.waitForSelector("#tray .card", { state: "attached" });
   await page.click("#goalBtn");
   await page.click("#photoBtn");
