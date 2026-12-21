@@ -67,7 +67,8 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 
 | Dove | Testo / cosa | id |
 |---|---|---|
-| Barra in alto | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
+| Barra in alto | logo Kuedro e versione in piccolo (scritta da `scripts/build.mjs`: versione di `package.json` e data; «sviluppo» senza build) | `brandLogo`, `version` |
+| | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
 | | «0 / 13» pezzi messi | `progress` |
 | | «Aiuto», ⚙ | `hint`, `settingsBtn` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
