@@ -2114,7 +2114,8 @@ $("jollyClose").addEventListener("click", () => setJollyPanel(false));
 function restart() { endChallenge(); game.clear(); select(null); }
 $("again").addEventListener("click", restart);
 // closed, the finished figure stays on the board to be looked at; it shows again when solved anew
-$("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); });
+// (and the party ends: the figure stands still, in its own colours, to be looked at)
+$("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); stopParty(); });
 holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
 holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
 $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
