@@ -21,6 +21,10 @@ for (const f of textFiles.sort()) hash.update(f).update(await readFile(here + f)
 const v = hash.digest("hex").slice(0, 10);
 
 const rewrite = async (file, fn) => writeFile(out + file, fn(await readFile(out + file, "utf8")));
+// version shown small under the logo: package.json version and build date
+const pkg = JSON.parse(await readFile(here + "package.json", "utf8"));
+const label = `v${pkg.version} · ${new Date().toISOString().slice(0, 10)}`;
+await rewrite("index.html", (s) => s.replace(/(<small id="version">)[^<]*(<\/small>)/, `$1${label}$2`));
 for (const page of ["index.html", "viewer.html", "pezzi.html"])
   await rewrite(page, (s) => s.replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="$2?v=${v}"`));
 for (const f of await readdir(out + "js"))
@@ -30,4 +34,4 @@ for (const f of await readdir(out + "js"))
         .replace(/(from\s+")(\.\.?\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
         .replace(/(new URL\(")(\.\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
         .replace(/"data\/goals\.json"/g, `"data/goals.json?v=${v}"`));
-console.log(`Built dist/ with: ${FILES.join(", ")} (version ${v})`);
+console.log(`Built dist/ with: ${FILES.join(", ")} (version ${v}, ${label})`);
