@@ -355,6 +355,18 @@ body.gestures.dragging canvas { cursor: grabbing; }
   #goalPanel .jolly__grid .card { --card: clamp(72px, 22vh, 120px); }
 }
 
+/* ---------- the solution to play: centred too, on the visible screen; the 3D view gives way first,
+   so the counts and «▶ Gioca questa soluzione» always show (no longer under the bars) ---------- */
+#previewPanel {
+  position: fixed; inset: 0; margin: auto; height: fit-content; transform: none; z-index: 20;
+  width: min(94vw, 760px); max-width: none; box-sizing: border-box; padding: 10px 12px;
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#previewPanel.hidden { display: none; }
+#previewPanel > * { flex: 0 0 auto; }
+#previewPanel > .preview__view { flex: 0 1 auto; height: min(42vh, 340px); height: min(42dvh, 340px); min-height: 90px; }
+
 /* ---------- profiles ---------- */
 .profile { margin: 4px 4px 2px; font-size: 13px; opacity: .85; }
 .admin { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .25); }
