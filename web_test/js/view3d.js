@@ -1,8 +1,8 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=4644f9ac18";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals } from "./material.js?v=4644f9ac18";
+import * as THREE from "../vendor/three.module.min.js?v=d6ccb9c928";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=d6ccb9c928";
 
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
 
@@ -57,10 +57,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
   key.shadow.radius = 5;
   camera.add(key); // follows the camera: the light always from the top right, behind
   scene.add(key.target);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.ShadowMaterial({ opacity: 0.3 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.02;
-  floor.receiveShadow = true;
+  const floor = shadowFloor(1000, -0.02, 0.3);
   scene.add(floor);
 
   const { map, normalMap } = beechTextures();

@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=4644f9ac18";
+import * as THREE from "../vendor/three.module.min.js?v=d6ccb9c928";
 
 // ------------------------------------------------------------------ geometry
 const FACES = [
@@ -290,6 +290,20 @@ export function logoDecals(cells, pivot, size, gap = 0) {
 }
 
 /** "#d8202f", "d8202f", "#d22" or "d22" -> [r, g, b] 0..1, or null. */
+/**
+ * The floor that only shows shadows, at height y. The pieces are transparent materials too, so they
+ * are sorted with it by distance: it must draw first and write no depth, or a piece that goes below
+ * the floor loses the part under it whenever the floor's middle is farther from the camera.
+ */
+export function shadowFloor(size, y, opacity) {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShadowMaterial({ opacity, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = y;
+  floor.receiveShadow = true;
+  floor.renderOrder = -1;
+  return floor;
+}
+
 export function parseColor(s) {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((s || "").trim());
   if (!m) return null;
