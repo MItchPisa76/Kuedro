@@ -1122,6 +1122,23 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     check(sh.current === "F" && sh.pieces.length === 1, `pieces: a tap on one shows it alone (${sh.current})`);
     await ctx.close();
   }
+  // A browser without WebGL: the game, the viewer and the pieces page say so instead of a blank page
+  {
+    const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+    await ctx.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return /webgl/i.test(type) ? null : get.call(this, type, ...rest);
+      };
+    });
+    const page = await ctx.newPage();
+    for (const p of ["index.html", "viewer.html?goal=Pyramid2&id=0&db=off", "pezzi.html"]) {
+      await page.goto(url.replace(/index\.html$/, p));
+      const shown = await page.waitForSelector("#webglError", { timeout: 5000 }).then(() => page.isVisible("#webglError"), () => false);
+      check(shown && /non supporta WebGL/.test(await page.textContent("body")), `no WebGL: ${p.split("?")[0]} shows the error message`);
+    }
+    await ctx.close();
+  }
 });
 
 async function run() {

@@ -2,6 +2,7 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
+import "./webgl-check.js"; // first: stops here with a message if there is no WebGL
 import { LEVEL, JOLLY_COLOR } from "./level-data.js";
 import { solutionFromRow, shapeKey, countSql } from "./game.js";
 import { dbQuery, firstNumber } from "./db.js";

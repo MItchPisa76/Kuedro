@@ -119,6 +119,8 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 
 I pezzi sul tavolo restano in memoria per ogni figura finché la scheda è aperta (`sessionStorage`, chiave `kuedro.session.<figura>`): ricaricando la pagina, o passando a un'altra figura e tornando, si ritrovano dove erano, anche in una sfida (la sua soluzione e i pezzi fissi). `?fresh` riparte dal tavolo vuoto.
 
+Se il browser non supporta WebGL, il gioco, `viewer.html` e `pezzi.html` mostrano «Kuedro non può partire» con un consiglio, invece di una pagina vuota (`js/webgl-check.js`; `?nowebgl=1` mostra il messaggio apposta).
+
 ### Profili: versione admin e pannello ridotto
 
 - **Semplice, avanzata, admin**: il gioco aperto senza parametri è quello **semplice** (il profilo `semplice` di `data/profiles.json`: in ⚙ solo colore dei pezzi e istruzioni dei gesti, più «Ripristina», `DEFAULT_PROFILE` in `js/profiles.js`). `index.html?advanced=1` è la versione **avanzata**: il gioco completo, con tutte le impostazioni in ⚙. `?profile=nome` sceglie un altro profilo.
