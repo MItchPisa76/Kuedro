@@ -196,6 +196,14 @@ html, body {
 .solcount--one { background: rgba(56, 140, 88, 0.9); }
 .solcount--none { background: rgba(200, 70, 60, 0.92); }
 .solved__buttons { display: flex; gap: 10px; justify-content: center; }
+.solved__cheer { font-size: 22px; font-weight: 700; color: #fff; margin: -6px 0 8px; animation: cheer 1.2s ease-in-out infinite alternate; }
+.solved__cheer:empty { display: none; }
+@keyframes cheer { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.08) rotate(2deg); } }
+.solved:not(.hidden) .solved__title { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1) both, rainbow 3s linear .6s infinite; }
+@keyframes pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rainbow { 0%, 100% { color: #ffd75a; } 25% { color: #ff7aa2; } 50% { color: #7ee0ff; } 75% { color: #9dff7a; } }
+.party { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+@media (prefers-reduced-motion: reduce) { .solved__cheer, .solved:not(.hidden) .solved__title { animation: none; } }
 .solved__info { font-size: 14px; margin: -4px 0 12px; opacity: .9; }
 
 /* ---------- landscape: controls on the right ---------- */
@@ -326,7 +334,6 @@ body.gestures.dragging canvas { cursor: grabbing; }
 
 /* ---------- screen options (Settings «Schermo») ---------- */
 .nozoom #zoomIn, .nozoom #zoomOut { display: none; }
-.noclear #clear { display: none; }
 .noprogress #progress { display: none; }
 /* the solutions still possible: at the top, in the middle */
 .solcount { left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis; }

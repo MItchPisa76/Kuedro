@@ -123,6 +123,9 @@ export class Piece {
   }
 }
 
+/** How far from the box (in cells) a piece taken from the tray may be laid. */
+export const PARK_MAX = 3;
+
 export class Game {
   /**
    * @param level pieces and jolly forms
@@ -208,11 +211,14 @@ export class Game {
     return this.filledCells === this.cellCount && this.pieces.every((p) => !p.onBoard || p.state === "ok");
   }
 
-  /** Takes a piece from the tray and puts it on the first free spot (Unity: FINDNEWPLACE). */
-  placeFromTray(piece) {
+  /**
+   * Takes a piece from the tray and lays it on the table around the figure, never in it: the player
+   * then moves it in. `score(cells)` (optional, lower is better) lets the page prefer the spots
+   * nearest the viewer.
+   */
+  placeFromTray(piece, score = null) {
     if (piece.onBoard) return;
-    const occ = this.occupancy(piece);
-    const spot = this.findSpot(piece, occ);
+    const spot = this.parkSpot(piece, this.occupancy(piece), score);
     if (spot) { piece.pos = spot.pos; piece.rot = spot.rot; }
     else {
       // No room: park it above the box, the player moves it.
@@ -221,6 +227,56 @@ export class Game {
     }
     piece.onBoard = true;
     this.emit();
+  }
+
+  /** Takes a piece from the tray and puts it on the first free spot in the figure (Unity: FINDNEWPLACE). */
+  placeInFigure(piece) {
+    if (piece.onBoard) return;
+    const spot = this.findSpot(piece, this.occupancy(piece));
+    if (!spot) return this.placeFromTray(piece);
+    piece.pos = spot.pos; piece.rot = spot.rot;
+    piece.onBoard = true;
+    this.emit();
+  }
+
+  /** Steps from the box (its bounding box) to a cell: 0 inside, 1 right next to it, and so on. */
+  boxDistance(c) {
+    return Math.max(...c.map((v, i) => (v < 0 ? -v : v >= this.dims[i] ? v - this.dims[i] + 1 : 0)));
+  }
+
+  /**
+   * A free spot around the box for the piece: every cell out of the box by 1 to PARK_MAX steps, lying
+   * as flat as it can on the table, apart from the other pieces. Null when there is no room.
+   */
+  parkSpot(piece, occ, score = null) {
+    const taken = new Set(occ.keys());
+    const near = (c) => {
+      for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]])
+        if (taken.has(key([c[0] + d[0], c[1] + d[1], c[2] + d[2]]))) return true;
+      return false;
+    };
+    const [X, Y, Z] = this.dims;
+    let best = null;
+    for (let r = 0; r < ROTATIONS.length; r++) {
+      const base = piece.worldCells([0, 0, 0], r);
+      const mn = [0, 1, 2].map((i) => Math.min(...base.map((c) => c[i])));
+      const mx = [0, 1, 2].map((i) => Math.max(...base.map((c) => c[i])));
+      const height = mx[1] - mn[1];
+      for (let y = 0; y < Y; y++)
+        for (let x = -PARK_MAX - mx[0] + mn[0]; x <= X + PARK_MAX; x++)
+          for (let z = -PARK_MAX - mx[2] + mn[2]; z <= Z + PARK_MAX; z++) {
+            const pos = [x - mn[0], y - mn[1], z - mn[2]];
+            const cells = base.map((c) => [c[0] + pos[0], c[1] + pos[1], c[2] + pos[2]]);
+            const dist = cells.map((c) => this.boxDistance(c));
+            if (Math.min(...dist) < 1 || Math.max(...dist) > PARK_MAX) continue;
+            if (cells.some((c) => taken.has(key(c)))) continue;
+            // low and flat first, then off the others, then a groove from the box, then the page's choice
+            let s = y * 1000 + height * 200 + (cells.some(near) ? 400 : 0) + (Math.min(...dist) < 2 ? 50 : 0);
+            if (score) s += score(cells);
+            if (!best || s < best.s) best = { s, pos, rot: r };
+          }
+    }
+    return best;
   }
 
   findSpot(piece, occ) {
