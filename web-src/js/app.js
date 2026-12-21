@@ -5,7 +5,7 @@ import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, leve
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { celebrate } from "./celebrate.js";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL } from "./profiles.js";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
@@ -122,8 +122,11 @@ const DEFAULT_GOAL = "Cube4x4x4";
 
 // The admin version (?admin=1) makes profiles of base settings; ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
-const ADMIN = ["1", "yes", "true"].includes(new URLSearchParams(location.search).get("admin"));
-const profile = await findProfile(new URLSearchParams(location.search).get("profile"));
+// With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
+const yes = (k) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k));
+const ADMIN = yes("admin");
+const ADVANCED = yes("advanced");
+const profile = await findProfile(new URLSearchParams(location.search).get("profile") || (ADMIN || ADVANCED ? null : DEFAULT_PROFILE));
 const reduced = !!profile && !ADMIN;
 
 // localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept.

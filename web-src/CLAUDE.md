@@ -50,7 +50,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `UI refs` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `dbTotal`, `dbSolutionAt`; comandi (Bottoni/Gesti), colore |
 | `settings panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
-| `profiles` | Pannello ridotto (`reduced`, righe `data-set`) e versione admin (`ADMIN`, `currentProfile`, `adSave`…); `BASE_SETTINGS` = default + profilo |
+| `profiles` | Pannello ridotto (`reduced`, righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`ADMIN`, `currentProfile`, `adSave`…); `BASE_SETTINGS` = default + profilo |
 | `photos of a real board` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
 | `solutions still possible` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
 | `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
@@ -107,7 +107,7 @@ npm run test:e2e -- foto viewer            # "foto" = foto, foto-livelli, foto-a
 E2E_TIME=1 npm run test:e2e -- mouse       # con i tempi di ogni controllo
 ```
 
-In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`; in CI 2, il runner ha 2 core).
+In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con `?advanced=1` (il gioco completo): `open(opzioni, "simple")` apre quello senza parametri. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`; in CI 2, il runner ha 2 core).
 
 | Sezione e2e | Cosa copre | Tempo (da sola) |
 |---|---|---|
