@@ -1,3 +1,5 @@
 node_modules/
 dist/
 test-results/
+# compiled from src/ (npm run compile)
+js/
