@@ -1,6 +1,7 @@
-// Stops the page with a clear message when the browser cannot draw in 3D (no WebGL).
-// Imported first by app.js, viewer.js and pezzi.js: the error thrown here stops the rest of the page.
-// ?nowebgl=1 shows the message on purpose (to see it, and for the tests).
+// When the browser cannot draw with WebGL, goes to the same page of /webTS (the version that draws with
+// the 2D canvas, built from webts/), with the same parameters. Imported first by app.js, viewer.js and
+// pezzi.js: the error thrown here stops the rest of the page. ?nowebgl=1 does it on purpose (to try it).
+// showWebGLError() is the message for a page that cannot go there (kept for other uses).
 
 export const WEBGL_MESSAGE = "Questo browser non supporta WebGL, che serve per mostrare Kuedro in 3D.";
 export const WEBGL_HELP = "Prova con un browser aggiornato (Chrome, Firefox, Safari, Edge) "
@@ -40,7 +41,13 @@ export function showWebGLError() {
   document.body.append(box);
 }
 
+/** The same page and parameters in the version without WebGL: ../webTS/ next to this copy (web/, web_test/). */
+export function webTSUrl(loc = location) {
+  const page = loc.pathname.split("/").pop() || "index.html";
+  return new URL("../webTS/" + page + loc.search + loc.hash, loc.href).href;
+}
+
 if (!hasWebGL()) {
-  showWebGLError();
-  throw new Error("WebGL non disponibile: Kuedro non può mostrare il 3D.");
+  location.replace(webTSUrl());
+  throw new Error("WebGL non disponibile: Kuedro passa alla versione senza WebGL (/webTS).");
 }

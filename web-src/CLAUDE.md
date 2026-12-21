@@ -26,7 +26,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `js/level-data.js` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `js/profiles.js` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `js/db.js` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
-| `js/webgl-check.js` | Importato per primo da `app.js`, `viewer.js`, `pezzi.js`: senza WebGL copre la pagina con l'errore «Kuedro non può partire» (`webglError`) e ferma lo script; `?nowebgl=1` lo mostra apposta |
+| `js/webgl-check.js` | Importato per primo da `app.js`, `viewer.js`, `pezzi.js`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
+| `webts/` | **Versione senza WebGL** (`/webTS`), in TypeScript: `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run build` le compila in `dist-webts/`: il resto del gioco è lo stesso codice di `js/` |
 | `js/count-worker.js` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
 | `js/view3d.js` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
 | `js/viewer.js` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
@@ -35,7 +36,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
 | `data/goals.json` | Le 6 figure con soluzione salvata e numero di soluzioni (riserva se il database non risponde) |
 | `scripts/` | `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
-| `tests/` | `game.test.mjs`, `material.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
+| `tests/` | `game.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node; `npm test` controlla anche i tipi di `webts/`), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
 
 ## Sezioni di `js/app.js`
 
@@ -107,6 +108,7 @@ npm run test:e2e -- --list                 # le sezioni
 npm run test:e2e -- sfida                  # una sezione (~30 s invece di ~3 min)
 npm run test:e2e -- foto viewer            # "foto" = foto, foto-livelli, foto-angoli, foto-strati
 E2E_TIME=1 npm run test:e2e -- mouse       # con i tempi di ogni controllo
+E2E_TARGET=webts npm run test:e2e         # gli stessi test su dist-webts/ (/webTS), con WebGL spento
 ```
 
 In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con `?advanced=1` (il gioco completo): `open(opzioni, "simple")` apre quello senza parametri. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`; in CI 2, il runner ha 2 core).
@@ -128,4 +130,4 @@ Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test`
 ## Pubblicazione
 
 Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
-Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).

@@ -119,7 +119,11 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 
 I pezzi sul tavolo restano in memoria per ogni figura finché la scheda è aperta (`sessionStorage`, chiave `kuedro.session.<figura>`): ricaricando la pagina, o passando a un'altra figura e tornando, si ritrovano dove erano, anche in una sfida (la sua soluzione e i pezzi fissi). `?fresh` riparte dal tavolo vuoto.
 
-Se il browser non supporta WebGL, il gioco, `viewer.html` e `pezzi.html` mostrano «Kuedro non può partire» con un consiglio, invece di una pagina vuota (`js/webgl-check.js`; `?nowebgl=1` mostra il messaggio apposta).
+Se il browser non supporta WebGL, il gioco, `viewer.html` e `pezzi.html` passano alla stessa pagina della versione senza WebGL, `/webTS`, con gli stessi parametri (`js/webgl-check.js`; `?nowebgl=1` lo fa apposta).
+
+### Versione senza WebGL (`/webTS`)
+
+https://mitchpisa76.github.io/Kuedro/webTS/ è lo stesso gioco (stesso codice di `js/`, stessi comportamenti) disegnato con il canvas 2D: il renderer in TypeScript di `webts/` prende il posto di `WebGLRenderer` di three.js. Luci e ombre sono più semplici (facce a tinta unita, niente venatura del legno). `npm run build` crea anche `dist-webts/`; `E2E_TARGET=webts npm run test:e2e` lancia tutti i test lì con WebGL spento.
 
 ### Profili: versione admin e pannello ridotto
 
