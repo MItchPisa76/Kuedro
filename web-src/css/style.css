@@ -321,7 +321,9 @@ body.gestures.dragging canvas { cursor: grabbing; }
 /* ---------- the solution to play, before the game (after a figure is chosen) ---------- */
 .preview__view {
   height: min(38vh, 300px); margin-top: 6px; border-radius: 14px; touch-action: none; cursor: grab;
-  background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255, 255, 255, 0.45);
+  /* lit up through the panel's dark veil, like the figure cards */
+  backdrop-filter: brightness(1.8); -webkit-backdrop-filter: brightness(1.8);
 }
 .preview__info { min-height: 1.2em; }
 .preview__index {
@@ -354,6 +356,10 @@ body.gestures.dragging canvas { cursor: grabbing; }
 #goalPanel .jolly__grid { max-height: none; flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
 #goalPanel > .row, #goalPanel .goal__steps, #goalPanel .goal__challenge, #goalPanel .goal__imported { flex: 0 0 auto; }
 #goalPanel .jolly__grid .card { --card: clamp(96px, 17vw, 150px); }
+/* The panel's dark veil lies over the canvas, so the figures and their background are lit back up
+   (the backdrop is the WebGL canvas plus the panel); the chosen figure is lit the most. */
+#goalPanel .card--goal { backdrop-filter: brightness(1.55); -webkit-backdrop-filter: brightness(1.55); background: rgba(255, 255, 255, 0.14); }
+#goalPanel .card--goal.card--selected { backdrop-filter: brightness(2); -webkit-backdrop-filter: brightness(2); background: rgba(200, 230, 255, 0.28); }
 #goalPanel .title { font-size: 18px; }
 @media (max-width: 600px) {
   /* a phone: three figures a row, as small as the screen's height asks */
