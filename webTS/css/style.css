@@ -1,0 +1,392 @@
+/* Kuedro prototype: same layout as the Unity phone UI (MobilePlay.uss). */
+:root {
+  --ink: #f2eee4;
+  --panel: rgba(18, 20, 28, 0.62);
+  --btn: rgba(40, 44, 52, 0.88);
+  --btn-hover: rgba(62, 68, 80, 0.92);
+  --btn-active: rgba(90, 120, 170, 0.95);
+  --accent: rgba(56, 140, 88, 0.95);
+  --jolly: rgba(196, 146, 30, 0.95);
+  --good: #5ac86e;
+  --bad: #e6574a;
+  --busy: #e6b432;
+  --sel: #6ebeff;
+  --card: 104px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #f5f5dc;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none;
+  touch-action: none;
+}
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+#ui {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  pointer-events: none;
+}
+#ui button, .tray, .jolly, .goal, .settings, .panel, .controls { pointer-events: auto; }
+/* a menu scrolls itself: the wheel and touch scrolling stay in it */
+.settings__body, .jolly__grid { overscroll-behavior: contain; }
+
+.hidden { display: none !important; }
+.row { display: flex; align-items: center; }
+.grow, .spacer { flex: 1; }
+
+.title { font-weight: 700; font-size: 17px; margin: 0 6px; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.chip {
+  font-size: 13px; padding: 3px 10px; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35); margin-left: 4px; white-space: nowrap;
+}
+.chip--good { background: rgba(70, 170, 90, 0.9); }
+.chip--bad { background: rgba(200, 70, 60, 0.9); }
+
+/* ---------- buttons ---------- */
+.btn {
+  font: inherit; font-weight: 700; font-size: 15px; color: #faf8f0;
+  min-width: 56px; height: 44px; margin: 3px; padding: 0 12px;
+  border: 0; border-radius: 12px; background: var(--btn);
+  cursor: pointer; touch-action: manipulation;
+  transition: transform .06s, background-color .1s;
+}
+@media (hover: hover) { .btn:hover { background: var(--btn-hover); } }
+.btn:active, .btn.pressed { background: var(--btn-active); transform: scale(.94); }
+.btn--accent { background: var(--accent); }
+.btn--jolly { background: var(--jolly); }
+.btn--small { height: 36px; min-width: 0; font-size: 14px; }
+.btn--round { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 23px; font-size: 22px; }
+
+.key { --kw: clamp(44px, calc((100vw - 64px) / 6), 62px); width: var(--kw); min-width: var(--kw); height: 52px; font-size: 22px; padding: 0; margin: 2px; }
+.key--small { font-size: 12px; }
+.key--rot { background: rgba(54, 46, 72, 0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.key--rot span { font-size: 22px; }
+.key--rot small { font-size: 10px; font-weight: 600; opacity: .75; margin-top: 2px; }
+
+/* ---------- top ---------- */
+.topbar {
+  display: flex; align-items: center; padding: 8px 8px 0 10px;
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+.topbar .btn { pointer-events: auto; }
+.brand {
+  font: inherit; font-weight: 800; font-size: 15px; color: #3a3226;
+  display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05;
+  background: none; border: 0; padding: 2px 4px; margin-right: 4px; cursor: pointer;
+  position: relative; padding-right: 16px; white-space: nowrap;
+}
+/* Kuedro logo with the version written small under it (the version is set by scripts/build.mjs) */
+.logo { display: flex; flex-direction: column; align-items: center; margin-right: 6px; line-height: 1; }
+.logo img { width: 34px; height: 34px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.logo small { font-size: 9px; color: #3a3226; opacity: .65; margin-top: 2px; white-space: nowrap; }
+.brand b { position: absolute; right: 2px; bottom: 2px; font-size: 12px; opacity: .7; }
+.topbar .chip { color: #fff; background: rgba(40, 34, 24, 0.55); }
+
+.cambar { position: absolute; right: 8px; top: 64px; display: flex; flex-direction: column; }
+
+.toast {
+  position: absolute; left: 50%; top: 100px; transform: translateX(-50%);
+  max-width: 86vw; padding: 10px 16px; border-radius: 14px;
+  background: rgba(20, 22, 30, 0.88); font-size: 14px; text-align: center;
+}
+
+.solved {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.solved__box {
+  pointer-events: auto; text-align: center; padding: 18px 28px; border-radius: 22px;
+  background: rgba(0, 0, 0, 0.5);
+}
+.solved__title {
+  font-size: 54px; font-weight: 800; color: #ffd75a;
+  text-shadow: 0 3px 0 rgba(0,0,0,.45); margin-bottom: 10px;
+}
+
+/* ---------- dock ---------- */
+.dock {
+  padding: 6px 6px calc(8px + var(--safe-b)) 6px;
+  background: linear-gradient(to top, rgba(20, 18, 14, 0.38), rgba(20, 18, 14, 0.0));
+}
+
+.controls {
+  margin: 0 auto 6px auto; max-width: 560px;
+  padding: 4px; border-radius: 18px; background: var(--panel);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.controls__head { flex-wrap: nowrap; }
+.controls__head .btn { height: 38px; padding: 0 10px; font-size: 14px; min-width: 0; }
+.controls__head .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; min-width: 0; }
+.pads { display: flex; justify-content: space-around; align-items: flex-start; }
+.pad { display: flex; flex-direction: column; align-items: center; padding: 2px 2px; border-radius: 14px; background: rgba(255,255,255,.05); margin: 2px; }
+.pad__label { font-size: 10px; letter-spacing: 2px; opacity: .6; margin-top: 2px; }
+
+/* ---------- tray ---------- */
+.tray {
+  display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+  padding: 4px 2px; scrollbar-width: none;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+.tray::-webkit-scrollbar { display: none; }
+
+/* The centre of a card is transparent: the WebGL canvas draws the piece behind it. */
+.card {
+  position: relative; flex: 0 0 auto;
+  width: var(--card); height: calc(var(--card) + 8px);
+  border: 3px solid rgba(255, 255, 255, 0.45); border-radius: 16px;
+  background: rgba(255, 255, 255, 0.10);
+  display: flex; align-items: flex-end; justify-content: center;
+  cursor: pointer;
+}
+.card__label {
+  font-size: 12px; font-weight: 700; padding: 1px 8px; margin-bottom: 4px;
+  border-radius: 8px; background: rgba(0, 0, 0, 0.5);
+}
+.card__badge {
+  position: absolute; top: 4px; right: 6px; font-size: 13px; font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0,0,0,.7);
+}
+.card--placed { border-color: var(--good); background: rgba(90, 200, 110, 0.18); }
+.card--bad { border-color: var(--bad); background: rgba(230, 87, 74, 0.2); }
+.card--jolly { border-color: #f0be32; background: rgba(240, 190, 50, 0.16); }
+.card--selected { border-color: var(--sel); border-width: 4px; background: rgba(110, 190, 255, 0.2); }
+
+/* ---------- jolly picker ---------- */
+.jolly {
+  margin: 0 6px 6px 6px; padding: 6px; border-radius: 18px;
+  background: rgba(36, 28, 8, 0.28); border: 2px solid rgba(240, 190, 50, 0.85);
+  max-width: 560px; align-self: center; width: calc(100% - 12px);
+}
+.jolly__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 42vh; overflow-y: auto; }
+.jolly__grid .card { --card: 74px; background: rgba(255, 255, 255, 0.16); }
+
+/* ---------- target figure picker ---------- */
+.goal {
+  margin: 0 6px 6px 6px; padding: 6px; border-radius: 18px;
+  background: rgba(30, 26, 18, 0.62); border: 2px solid rgba(255, 255, 255, 0.6);
+  max-width: 560px; align-self: center; width: calc(100% - 12px);
+}
+.goal .jolly__grid .card { --card: 96px; }
+.goal__steps { margin-top: 8px; flex-wrap: wrap; gap: 6px; }
+.goal__step { font-size: 13px; opacity: .85; }
+.goal__imported { font-size: 12px; margin-top: 4px; opacity: .85; }
+.goal__challenge { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .25); }
+.goal__count { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.card--off { opacity: .35; filter: grayscale(1); }
+.card__info {
+  position: absolute; top: 3px; left: 3px; right: 3px; text-align: center; line-height: 1.05;
+  display: flex; flex-direction: column; align-items: center;
+}
+.card__info b {
+  font-size: 13px; color: #fff; background: rgba(40, 34, 24, 0.72); border-radius: 8px; padding: 1px 7px;
+}
+.card__info small { font-size: 9px; font-weight: 700; color: #3a3226; margin-top: 1px; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+
+/* solutions still possible, under the figure name */
+.solcount {
+  position: absolute; left: 10px; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px);
+  margin: 0; color: #fff; background: rgba(40, 34, 24, 0.62); font-weight: 600;
+}
+.solcount--busy { background: rgba(40, 34, 24, 0.45); }
+.solcount--one { background: rgba(56, 140, 88, 0.9); }
+.solcount--none { background: rgba(200, 70, 60, 0.92); }
+.solved__buttons { display: flex; gap: 10px; justify-content: center; }
+.solved__cheer { font-size: 22px; font-weight: 700; color: #fff; margin: -6px 0 8px; animation: cheer 1.2s ease-in-out infinite alternate; }
+.solved__cheer:empty { display: none; }
+@keyframes cheer { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.08) rotate(2deg); } }
+.solved:not(.hidden) .solved__title { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1) both, rainbow 3s linear .6s infinite; }
+@keyframes pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rainbow { 0%, 100% { color: #ffd75a; } 25% { color: #ff7aa2; } 50% { color: #7ee0ff; } 75% { color: #9dff7a; } }
+.party { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+@media (prefers-reduced-motion: reduce) { .solved__cheer, .solved:not(.hidden) .solved__title { animation: none; } }
+.solved__info { font-size: 14px; margin: -4px 0 12px; opacity: .9; }
+
+/* ---------- landscape: controls on the right ---------- */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root { --card: 84px; }
+  .controls {
+    position: absolute; right: 6px; bottom: calc(var(--card) + 30px + var(--safe-b));
+    margin: 0;
+  }
+  .key { width: 54px; min-width: 54px; height: 46px; }
+  .jolly, .goal { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
+  .jolly__grid { max-height: 52vh; }
+  .cambar { top: 52px; left: 8px; right: auto; }
+}
+.goal .card--goal .card__label { font-size: 12px; line-height: 1.15; text-align: center; max-width: 92%; }
+@media (orientation: landscape) and (max-height: 600px) {
+  /* one scrolling row, so the picker stays below the top bar */
+  .goal { width: min(72%, 640px); }
+  .goal .jolly__grid { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
+  .goal .jolly__grid .card { --card: 82px; }
+}
+
+/* colour of the pieces, in the figure panel */
+.colorrow { justify-content: center; gap: 6px; margin-top: 6px; }
+.colorrow input[type="color"] {
+  width: 52px; height: 36px; padding: 0; border: 2px solid rgba(255,255,255,.7); border-radius: 10px;
+  background: none; cursor: pointer; pointer-events: auto;
+}
+.colorrow input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.colorrow input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+.btn.btn--on, .btn.btn--on:hover { background: #3f8f5a; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85) inset; }
+.btn.btn--on::before { content: "✓ "; }
+@media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }
+
+/* the piece the hint is about, still in the tray */
+.card--hint { animation: hintblink 0.9s ease-in-out infinite alternate; }
+@keyframes hintblink { from { box-shadow: 0 0 0 0 rgba(255, 210, 74, 0); } to { box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.95); } }
+
+/* "Gesti": pieces moved with the mouse, the pads give way to a short guide */
+.gesturehelp { display: none; flex-wrap: wrap; gap: 4px 14px; padding: 6px 4px 2px; font-size: 13px; color: rgba(255,255,255,.85); }
+.gesturehelp b { color: #fff; font-weight: 700; }
+body.gestures .pads { display: none; }
+body.gestures .gesturehelp { display: flex; }
+body.gestures.nohelp .gesturehelp { display: none; }
+body.gestures canvas { cursor: grab; }
+body.gestures canvas[data-zone="middle"] { cursor: move; }
+body.gestures canvas[data-zone="edge"] { cursor: alias; }
+body.gestures.dragging canvas { cursor: grabbing; }
+.turnring { position: fixed; z-index: 5; pointer-events: none; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.turnring.hidden { display: none; }
+/* gesture guide: the moves and turns on offer while dragging */
+#gestureGuide { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; display: none; }
+#gestureGuide.on { display: block; }
+#gestureGuide path { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0,0,0,.55)); }
+#gestureGuide path.turn { stroke: rgba(255, 255, 255, 0.92); stroke-dasharray: 7 6; }
+#gestureGuide path.move { stroke: rgba(255, 255, 255, 0.85); }
+#gestureGuide path.chosen { stroke: #ffd24a; stroke-dasharray: none; stroke-width: 5; }
+#gestureGuide path.head { fill: rgba(255, 255, 255, 0.95); stroke: none; stroke-dasharray: none; }
+#gestureGuide path.head.chosen { fill: #ffd24a; }
+/* zones: the middle moves the piece, the ring round it turns it; the dot is the point held */
+#gestureZones { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; display: none; }
+#gestureZones.on { display: block; }
+#gestureZones .zone-move { fill: rgba(80, 170, 255, 0.16); stroke: rgba(80, 170, 255, 0.8); stroke-width: 2; }
+#gestureZones .zone-turn { fill: rgba(255, 210, 74, 0.12); fill-rule: evenodd; stroke: rgba(255, 190, 40, 0.85); stroke-width: 2; stroke-dasharray: 6 5; }
+#gestureZones[data-active="middle"] .zone-move { fill: rgba(80, 170, 255, 0.3); stroke-width: 3; }
+#gestureZones[data-active="edge"] .zone-turn { fill: rgba(255, 210, 74, 0.26); stroke-width: 3; }
+#gestureZones .zone-label { font: 700 12px system-ui, sans-serif; text-anchor: middle; fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 3px; }
+#gestureZones .grab-dot { fill: #fff; stroke: #1d6fd8; stroke-width: 3; }
+#gestureZones .grab-line { stroke: rgba(255, 255, 255, 0.9); stroke-width: 2; stroke-dasharray: 4 4; }
+/* settings */
+.btn--icon { font-size: 18px; min-width: 40px; padding: 0 8px; }
+.settings__body { max-height: min(62vh, 560px); overflow-y: auto; padding: 0 4px 4px; }
+.settings h3 { margin: 10px 4px 4px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.setrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 3px 4px; color: #faf8f0; font-size: 14px; }
+.setrow > span:first-child { flex: 1 1 150px; min-width: 120px; }
+.setrow input[type=range] { flex: 1 1 140px; accent-color: #3f8f5a; }
+.setrow output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.setrow input[type=color] { width: 44px; height: 32px; border: 2px solid rgba(255,255,255,.6); border-radius: 8px; padding: 0; background: none; }
+.seg { display: inline-flex; flex-wrap: wrap; }
+.btn--toggle { min-width: 52px; }
+.settings {
+  margin: 0 6px 6px 6px; padding: 8px 10px; border-radius: 18px;
+  background: rgba(34, 29, 20, 0.9); border: 2px solid rgba(255, 255, 255, 0.6);
+  max-width: 560px; align-self: center; width: calc(100% - 12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+}
+.settings .title { text-shadow: none; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .settings { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: min(60%, 560px); }
+  .settings__body { max-height: 58vh; }
+}
+.swatches { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); padding: 0; cursor: pointer; }
+.swatch--on { border: 3px solid #3f8f5a; box-shadow: 0 0 0 2px #fff; }
+/* photo of a real board */
+.photo {
+  margin: 0 6px 6px 6px; padding: 8px 10px; border-radius: 18px;
+  background: rgba(34, 29, 20, 0.94); border: 2px solid rgba(255, 255, 255, 0.6);
+  width: calc(100% - 12px); max-width: 900px; align-self: center; color: #faf8f0;
+  display: flex; flex-direction: column; max-height: calc(100vh - 90px); box-sizing: border-box;
+}
+.photo.hidden { display: none; }
+.photo__help { margin: 2px 4px 6px; font-size: 13px; opacity: .9; }
+.photo__view { flex: 1 1 auto; min-height: 180px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+#photoCanvas { max-width: 100%; touch-action: none; border-radius: 8px; background: rgba(255,255,255,.06); }
+.photo__bar { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.photo__status { font-size: 13px; padding: 4px; min-height: 2.7em; }
+.photo__status[data-verdict="yes"] { color: #8fe3a8; font-weight: 700; }
+.photo__status[data-verdict="no"], .photo__status[data-verdict="cells"] { color: #ffaa9a; font-weight: 700; }
+.photo .btn:disabled { opacity: .5; }
+
+/* ---------- the solution to play, before the game (after a figure is chosen) ---------- */
+.preview__view {
+  height: min(38vh, 300px); margin-top: 6px; border-radius: 14px; touch-action: none; cursor: grab;
+  background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255, 255, 255, 0.45);
+  /* lit up through the panel's dark veil, like the figure cards */
+  backdrop-filter: brightness(1.8); -webkit-backdrop-filter: brightness(1.8);
+}
+.preview__info { min-height: 1.2em; }
+.preview__index {
+  width: 4.6em; height: 32px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .5);
+  background: rgba(0, 0, 0, .35); color: #fff; font: inherit; font-weight: 700; text-align: center;
+}
+.previewing .solcount { visibility: hidden; }
+.preview__jolly { flex-wrap: nowrap; align-items: center; }
+.preview__jolly .card { --card: 64px; flex: 0 0 auto; }
+.menu-open #tray { display: none; }
+.holes { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 84px); }
+.previewing .holes, .menu-open .holes { visibility: hidden; }
+
+/* ---------- screen options (Settings «Schermo») ---------- */
+.nozoom #zoomIn, .nozoom #zoomOut { display: none; }
+.noprogress #progress { display: none; }
+/* the solutions still possible: at the top, in the middle */
+.solcount { left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- the figure picker: in the middle of the screen, bigger ---------- */
+/* Centred with inset + margin auto (not a transform), sized on the visible screen (dvh: a phone's browser
+   bars excluded): the figures scroll inside, the buttons below them always show. */
+#goalPanel {
+  position: fixed; inset: 0; margin: auto; height: fit-content; transform: none; z-index: 20;
+  width: min(94vw, 860px); max-width: none; box-sizing: border-box; padding: 10px 12px;
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#goalPanel.hidden { display: none; }
+#goalPanel .jolly__grid { max-height: none; flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
+#goalPanel > .row, #goalPanel .goal__steps, #goalPanel .goal__challenge, #goalPanel .goal__imported { flex: 0 0 auto; }
+#goalPanel .jolly__grid .card { --card: clamp(96px, 17vw, 150px); }
+/* The panel's dark veil lies over the canvas, so the figures and their background are lit back up
+   (the backdrop is the WebGL canvas plus the panel); the chosen figure is lit the most. */
+#goalPanel .card--goal { backdrop-filter: brightness(1.55); -webkit-backdrop-filter: brightness(1.55); background: rgba(255, 255, 255, 0.14); }
+#goalPanel .card--goal.card--selected { backdrop-filter: brightness(2); -webkit-backdrop-filter: brightness(2); background: rgba(200, 230, 255, 0.28); }
+#goalPanel .title { font-size: 18px; }
+@media (max-width: 600px) {
+  /* a phone: three figures a row, as small as the screen's height asks */
+  #goalPanel .jolly__grid .card { --card: max(72px, min(28vw, 15vh, 15dvh)); }
+  #goalPanel .goal__steps { margin-top: 6px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #goalPanel { width: min(94vw, 860px); }
+  #goalPanel .jolly__grid .card { --card: clamp(72px, 22vh, 120px); }
+}
+
+/* ---------- the solution to play: centred too, on the visible screen; the 3D view gives way first,
+   so the counts and «▶ Gioca questa soluzione» always show (no longer under the bars) ---------- */
+#previewPanel {
+  position: fixed; inset: 0; margin: auto; height: fit-content; transform: none; z-index: 20;
+  width: min(94vw, 760px); max-width: none; box-sizing: border-box; padding: 10px 12px;
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#previewPanel.hidden { display: none; }
+#previewPanel > * { flex: 0 0 auto; }
+#previewPanel > .preview__view { flex: 0 1 auto; height: min(42vh, 340px); height: min(42dvh, 340px); min-height: 90px; }
+
+/* ---------- profiles ---------- */
+.profile { margin: 4px 4px 2px; font-size: 13px; opacity: .85; }
+.admin { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .25); }
+.admin__name { flex: 1 1 120px; min-width: 100px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.3); color: #fff; padding: 0 8px; font: inherit; }
+.admin select { height: 32px; border-radius: 8px; background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.5); font: inherit; max-width: 50%; }
+.admin__help { font-size: 12px; opacity: .85; padding: 2px 4px; word-break: break-all; }
+.admin__pick { width: 18px; height: 18px; accent-color: #3f8f5a; margin: 0 2px 0 0; }
