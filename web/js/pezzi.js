@@ -1,7 +1,7 @@
 // Kuedro: the pieces in 3D, one at a time or all together: the 12 pieces and the 16 forms of the jolly
 // (js/level-data.js, from the Unity scene). URL: pezzi.html?piece=X, ?piece=jolly-L3D1, ?piece=tutti.
-import { LEVEL } from "./level-data.js?v=c1e6bdf87c";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=c1e6bdf87c";
+import { LEVEL } from "./level-data.js?v=a627ba3521";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=a627ba3521";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -28,7 +28,7 @@ const extent = (cells) => {
 /** A piece with the middle of its box over (x, z) and its lowest cubes on the floor. */
 function place(item, x, z, seed) {
   const { lo, hi } = extent(item.cells);
-  const { group, mat } = stage.piece(item.cells, mono || item.color, seed);
+  const { group, mat } = stage.piece(item.cells, mono || item.color, seed, item.kind === "pezzo" && item.id === "O"); // the logo, as on the real set
   group.position.set(x - (lo[0] + hi[0]) / 2 * S, (-lo[1] + 0.5) * S, z - (lo[2] + hi[2]) / 2 * S);
   group.userData.item = item;
   shelf.add(group);
@@ -109,6 +109,8 @@ function sync() { if (current) { syncUrl({ piece: current }, stage, monoNow); em
 
 window.kuedroPieces = {
   shown: null, show, items: ITEMS.map((it) => it.id),
+  /** The pieces shown with the Kuedro logo engraved. */
+  logos: () => shown.filter((s) => s.group.getObjectByName("logo")).map((s) => s.item.id),
   /** Where a shown piece is on the page (the middle of its first cube), for the tests. */
   at: (id) => {
     const s = shown.find((x) => x.item.id === id);

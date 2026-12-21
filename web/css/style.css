@@ -332,16 +332,27 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .solcount { left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- the figure picker: in the middle of the screen, bigger ---------- */
+/* Centred with inset + margin auto (not a transform), sized on the visible screen (dvh: a phone's browser
+   bars excluded): the figures scroll inside, the buttons below them always show. */
 #goalPanel {
-  position: fixed; left: 50%; top: 50%; bottom: auto; right: auto; transform: translate(-50%, -50%); margin: 0; z-index: 20;
-  width: min(94vw, 860px); max-width: none; max-height: 92vh; overflow-y: auto; box-sizing: border-box; padding: 10px 12px;
+  position: fixed; inset: 0; margin: auto; height: fit-content; transform: none; z-index: 20;
+  width: min(94vw, 860px); max-width: none; box-sizing: border-box; padding: 10px 12px;
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  display: flex; flex-direction: column; overflow: hidden;
 }
-#goalPanel .jolly__grid { max-height: none; }
+#goalPanel.hidden { display: none; }
+#goalPanel .jolly__grid { max-height: none; flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
+#goalPanel > .row, #goalPanel .goal__steps, #goalPanel .goal__challenge, #goalPanel .goal__imported { flex: 0 0 auto; }
 #goalPanel .jolly__grid .card { --card: clamp(96px, 17vw, 150px); }
 #goalPanel .title { font-size: 18px; }
+@media (max-width: 600px) {
+  /* a phone: three figures a row, as small as the screen's height asks */
+  #goalPanel .jolly__grid .card { --card: max(72px, min(28vw, 15vh, 15dvh)); }
+  #goalPanel .goal__steps { margin-top: 6px; }
+}
 @media (orientation: landscape) and (max-height: 600px) {
   #goalPanel { width: min(94vw, 860px); }
-  #goalPanel .jolly__grid .card { --card: clamp(82px, 22vh, 120px); }
+  #goalPanel .jolly__grid .card { --card: clamp(72px, 22vh, 120px); }
 }
 
 /* ---------- profiles ---------- */
