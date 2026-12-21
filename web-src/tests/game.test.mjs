@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROTATIONS, rotateIndex, Game, solve, levelFromUnityBlocks } from "../js/game.js";
+import { ROTATIONS, rotateIndex, Game, PARK_MAX, solve, levelFromUnityBlocks } from "../js/game.js";
 import { LEVEL } from "../js/level-data.js";
 
 const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -47,10 +47,24 @@ test("rotating keeps the piece in place, clear empties the board", () => {
   assert.ok(g.pieces.every((q) => !q.onBoard));
 });
 
+test("a piece taken from the tray is laid around the figure, not in it", () => {
+  const g = new Game(LEVEL);
+  for (const p of g.pieces) {
+    g.placeFromTray(p);
+    const cells = p.worldCells();
+    assert.ok(cells.every((c) => !g.inside(c) && g.boxDistance(c) >= 1 && g.boxDistance(c) <= PARK_MAX), p.name);
+    assert.equal(p.state, "outside");
+  }
+  // none on another
+  const seen = new Set();
+  for (const p of g.pieces) for (const c of p.worldCells()) { assert.ok(!seen.has(String(c))); seen.add(String(c)); }
+  assert.equal(g.placedCount, 0);
+});
+
 test("a piece moved out of the box is reported as outside", () => {
   const g = new Game(LEVEL);
   const p = g.pieces[0];
-  g.placeFromTray(p);
+  g.placeInFigure(p);
   for (let i = 0; i < 4; i++) g.move(p, [-1, 0, 0]);
   assert.equal(p.state, "outside");
 });
@@ -58,9 +72,9 @@ test("a piece moved out of the box is reported as outside", () => {
 test("a piece out of the figure does not make the pieces it crosses overlap", () => {
   const g = new Game(LEVEL);
   const [a, b] = g.pieces;
-  g.placeFromTray(a);
+  g.placeInFigure(a);
   // b on a's cells but one cell lower than the box: out of it, and over a
-  g.placeFromTray(b);
+  g.placeInFigure(b);
   const target = a.worldCells();
   let put = false;
   for (let r = 0; r < 24 && !put; r++)
@@ -77,8 +91,8 @@ test("a piece out of the figure does not make the pieces it crosses overlap", ()
 test("two pieces in the figure on the same cell overlap", () => {
   const g = new Game(LEVEL);
   const [a, b] = g.pieces;
-  g.placeFromTray(a);
-  g.placeFromTray(b);
+  g.placeInFigure(a);
+  g.placeInFigure(b);
   b.pos = a.pos.slice(); b.rot = a.rot;
   g.emit();
   if (b.worldCells().every((c) => g.inside(c))) { assert.equal(a.state, "overlap"); assert.equal(b.state, "overlap"); }

@@ -22,6 +22,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `js/game.js` | Logica pura (Node, testata in `tests/game.test.mjs`): pezzi, 24 rotazioni, `Game`, `solve`, `countCovers`, `hintCandidates`, `findLayouts`, `partialProblem`, `challengeFrom`, hash e `countSql` per il database |
 | `js/photo.js` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
 | `js/material.js` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) |
+| `js/celebrate.js` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app.js`, sezione `celebration`) |
 | `js/level-data.js` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `js/profiles.js` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `js/db.js` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
@@ -43,15 +44,16 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 |---|---|
 | `level` | Livello, figure (`loadGoals`), nomi delle figure (`GOAL_NAMES`), impostazioni (`SETTINGS`) |
 | `renderer` | Renderer, luci, ombre, texture |
-| `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O) |
+| `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O, `partyLook`) |
+| `celebration` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` (parte in `refresh()`, il giro della vista in `frame`) |
 | `thumbnails scene` / `camera orbit` | Miniature delle carte, vista orbitale e inquadratura |
-| `UI refs` | `select`, `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
+| `UI refs` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `dbTotal`, `dbSolutionAt`; comandi (Bottoni/Gesti), colore |
 | `settings panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
 | `profiles` | Pannello ridotto (`reduced`, righe `data-set`) e versione admin (`ADMIN`, `currentProfile`, `adSave`…); `BASE_SETTINGS` = default + profilo |
 | `photos of a real board` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
 | `solutions still possible` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
-| `screen options` | Bottoni zoom (`zoomGestureUsed`), «Svuota», «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
+| `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
 | `moves (screen relative)` | Spostamenti e rotazioni dai bottoni, `refresh()` (stato, progresso, «Risolto!») è appena sopra |
 | `hints` | **Aiuto**: `nextHint`, `showHint`, worker degli aiuti |
 | `test hooks` | `window.kuedroTest` (usato solo dai test) |
@@ -66,10 +68,10 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 |---|---|---|
 | Barra in alto | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
 | | «0 / 13» pezzi messi | `progress` |
-| | «Aiuto», «Svuota», ⚙ | `hint`, `clear`, `settingsBtn` |
+| | «Aiuto», ⚙ | `hint`, `settingsBtn` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
-| Fine partita | «Risolto!», info, Chiudi, «Gioca ancora» | `solved`, `solvedInfo`, `solvedClose`, `again` |
+| Fine partita | «Risolto!», frase a sorpresa, info, Chiudi, «Gioca ancora» (`restart()`) | `solved`, `solvedCheer`, `solvedInfo`, `solvedClose`, `again`; fuochi: canvas `.party` |
 | Menu figure | griglia figure, ✕, «▶ Gioca», «📷 Importa…», «🧩 Sfida» | `goalPanel`, `goalGrid`, `goalClose`, `goalPlay`, `photoBtn`, `chStart`, `chInfo` |
 | Dialogo **Soluzione da giocare** | pannello, vista 3D, info | `previewPanel` (centrato, la vista 3D si stringe per primi: CSS `#previewPanel`), `pvView`, `pvInfo`, `pvGoal` |
 | | ◀ numero ▶ / totale, 🎲 | `pvPrev`, `pvIndex`, `pvNext`, `pvTotal`, `pvRandom` |
@@ -86,7 +88,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
-| | bottoni zoom, «Svuota», «0 / 13», caselle vuote | `setZoomBtns`, `setClearBtn`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
+| | bottoni zoom, «0 / 13», caselle vuote | `setZoomBtns`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
 | | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, Ripristina | `setSolCount`, `setSolLocal`, `setReset` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
@@ -114,7 +116,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. Tutte le sezioni girano 3 
 | `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
-| `profili` | Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
+| `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione | ~10 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |

@@ -36,11 +36,11 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
 
 ## Come si gioca
 
-- **Vassoio in basso:** tocca un pezzo per metterlo nel cubo, nel primo posto libero.
+- **Vassoio in basso:** tocca un pezzo per prenderlo: si posa sul tavolo **intorno alla figura** (mai dentro), nel posto libero più vicino a chi guarda; poi lo porti tu al suo posto.
 - **MUOVI:** ◀ ▶ ▲ ▼, più *Lontano* e *Vicino*. Le direzioni seguono lo schermo; tenendo premuto il movimento si ripete.
 - **RUOTA:** *gira* (attorno alla direzione di vista), *inclina* (in su o in giù), *volta* (a sinistra o a destra), a passi di 90°.
 - **Jolly:** tocca la carta JOLLY, poi scegli una delle 16 forme. Il pulsante *Forma* riapre la scelta.
-- **Vassoio / Fatto** rimettono via o deselezionano il pezzo. **Aiuto** mostra dove può andare un pezzo (una sagoma trasparente), **Svuota** ricomincia.
+- **Vassoio / Fatto** rimettono via o deselezionano il pezzo. **Aiuto** mostra dove può andare un pezzo (una sagoma trasparente). Per ricominciare: «Gioca ancora» a figura finita, o un'altra figura dal menu.
 - **Camera:** trascina con un dito per girare attorno al cubo, pizzica o usa la rotella per lo zoom.
 - **Comandi «Gesti»** (di base, anche sul telefono; si sceglie nelle Impostazioni ⚙, «Muovere i pezzi: Bottoni / Gesti», oppure con `?controls=gesti` o `?controls=bottoni`): i bottoni MUOVI e RUOTA spariscono e i pezzi si muovono con il mouse.
   - **Centro o bordo**: un pezzo preso vicino al centro (meno del 45% del suo raggio sullo schermo) si sposta; preso sul bordo ruota. Il cursore lo dice: frecce in croce al centro, freccia curva sul bordo.
@@ -111,7 +111,6 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Smussatura dei pezzi / fissati | `bevel`, `bevelFixed` | Quanto sono arrotondati gli spigoli, 0–40% di mezza cella (14% di base con l'aspetto legno): il primo per tutti i pezzi, il secondo per i pezzi lasciati sul tavolo. 0: spigoli vivi |
 | Smussatura tonda | `bevelRound` | Sì: gli spigoli hanno il profilo di un quarto di cerchio, più tondo e senza la riga di luce sullo spigolo. No (di base): la smussatura classica |
 | Bottoni dello zoom | `zoomBtns` | `auto` Intelligente (di base: spariscono appena la rotella o due dita hanno zoomato, e restano nascosti), `show` Mostra, `hide` Nascondi. ⌂ resta sempre |
-| Bottone «Svuota» | `clearBtn` | Mostra o nasconde «Svuota» |
 | Pezzi messi (0 / 13) | `progress` | Mostra o nasconde l'etichetta dei pezzi messi |
 | Caselle vuote della figura | `emptyCells` | `outline` Solo contorno, `ghost` Come ora (contorno, figura in trasparenza, griglia sul piano; di base), `cubes` Tutti i cubi (ogni cubo che manca, uno per uno) |
 | Calcolate sul dispositivo | `solLocal` | No (di base): le conta il database, fra le sue soluzioni con i pezzi messi. Sì: le calcola il browser, tutte |
@@ -246,14 +245,14 @@ Le figure vengono dal database del gioco Unity, tabelle `goals`, `counts` e `sol
 - **Pezzo senza via d'uscita**: quando un pezzo viene lasciato sul tavolo («Fatto», un altro pezzo preso dal vassoio) si cerca una soluzione con tutti i pezzi messi così. Se di sicuro non ce n'è nessuna, il pezzo brilla (bordo giallo che pulsa) e un messaggio lo dice, finché il tavolo non cambia.
 - **Posti vuoti nascosti**: se un posto vuoto della figura è chiuso da pezzi in tutte e 6 le direzioni (non si vede da nessuna parte), un avviso rosso lo dice e il posto si vede in azzurro attraverso i pezzi (`hiddenEmpty` in `game.js`).
 - **Il numero nel pannello delle figure** è quello della tabella `counts`: le soluzioni salvate nel database Unity. Non sono tutte: per il prisma 6×6×2 il database ne ha 696, il conto completo ne trova 9784 (sommando le 16 forme del jolly).
-- **Risolto!** ripete il numero di soluzioni nel database.
+- **Risolto!** ripete il numero di soluzioni nel database. E si fa festa (`js/celebrate.js`): fuochi d'artificio e coriandoli per 6 secondi, una frase a sorpresa e, a caso, una sorpresa dei pezzi: tutti i colori dell'arcobaleno, un salto a onda o un giro della vista attorno alla figura. Con «riduci movimento» del sistema solo un po' di coriandoli.
 - **Soluzione da giocare** (si apre da sola dopo aver scelto una figura, o con «🧩 Sfida» nel pannello delle figure): l'anteprima 3D della soluzione che sarà giocata, da girare trascinando. I pezzi già messi hanno il loro colore, quelli da trovare sono in trasparenza.
   - **Soluzione n.** (◀ ▶, il numero si può scrivere, 🎲 a caso): l'indice della soluzione nella tabella `solutions` (`LIMIT n-1,1`), «di N nel database» è il `COUNT(*)` di adesso. Se il server non risponde si usano le soluzioni salvate in `data/goals.json` e il dialog lo dice.
   - **Pezzi già messi** (− / +, da 0 a 13): quanti pezzi della soluzione sono sul tavolo all'inizio; gli altri restano nel vassoio. Quali sono è scelto a caso, «🔀 Altri pezzi» ne sceglie altri; il jolly è sempre l'ultimo, sul tavolo solo con 13. Con 0 il tavolo è vuoto e l'aiuto segue quella soluzione; con 13 la figura è già completa.
   - **Jolly usato**: la forma del jolly in quella soluzione, con nome e miniatura; nell'anteprima il jolly è sempre giallo.
-  - «▶ Gioca questa soluzione» la mette sul tavolo: i pezzi già messi scendono al loro posto uno dopo l'altro e restano **fissi** (🔒 sulla carta: non si prendono, non si spostano, non si ruotano; toccarli gira la vista) fino a «Svuota» o «Gioca ancora»; ✕ chiude e lascia il gioco libero; «← Figure e foto» torna al pannello delle figure (per esempio per importare le foto). `import-goals.mjs` accetta altri file di righe di `solutions` (stesse colonne): quelle soluzioni restano disponibili anche senza server.
+  - «▶ Gioca questa soluzione» la mette sul tavolo: i pezzi già messi scendono al loro posto uno dopo l'altro e restano **fissi** (🔒 sulla carta: non si prendono, non si spostano, non si ruotano; toccarli gira la vista) fino a «Gioca ancora» (o a un'altra figura); ✕ chiude e lascia il gioco libero; «← Figure e foto» torna al pannello delle figure (per esempio per importare le foto). `import-goals.mjs` accetta altri file di righe di `solutions` (stesse colonne): quelle soluzioni restano disponibili anche senza server.
   - **Jolly: solo la forma della soluzione** (attiva di norma): il jolly può prendere solo la forma che ha in quella soluzione. Le altre forme sono grigie nel pannello del jolly, e anche aiuti e conto delle soluzioni le escludono (`allowed` e `formIndices()` in `game.js`). Si può spegnere anche a sfida iniziata.
-  - **Aiuto** segue la soluzione della sfida. «Svuota» la chiude e torna al gioco libero (il jolly riprende tutte le forme).
+  - **Aiuto** segue la soluzione della sfida. «Gioca ancora» la chiude e torna al gioco libero (il jolly riprende tutte le forme).
   - `data/goals.json` ha anche gli `ids` delle celle, i numeri con cui il database scrive le soluzioni (`solutionFromRow`).
 - Senza `?goal=` nell'indirizzo la pagina si apre sul pannello delle figure, per sceglierne una (dietro c'è l'ultima giocata). `?goal=Square8x8` apre subito una figura.
 - In Unity la figura ha il piano 0 in basso; qui è capovolta (piano 0 in alto) così la piramide poggia sulla base. È una rotazione, non uno specchio, quindi le soluzioni restano valide (i test lo controllano per tutte e 6).

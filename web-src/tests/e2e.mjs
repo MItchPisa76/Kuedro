@@ -95,6 +95,11 @@ section("telefono", "Telefono con «Bottoni»: pezzo fuori dalla scatola, Aiuto,
   await page.waitForSelector("#tray .card", { state: "visible", timeout: 5000 }).catch(() => {});
   check((await page.isVisible("#tray")) && (await page.$$("#tray .card")).length === 13, "phone: the tray once the game starts, 13 cards");
   await (await page.$$("#tray .card"))[0].tap();
+  await page.waitForFunction(() => window.kuedroTest.settled(), null, { timeout: 5000 }).catch(() => {});
+  const start = await page.evaluate(() => ({ out: window.kuedroTest.outBy("X"), state: window.kuedroTest.piece("X").state, at: window.kuedroTest.screen("X") }));
+  check(start.out >= 1 && start.state === "outside", `phone: a piece from the tray is laid round the figure, not in it (${JSON.stringify(start)})`);
+  check(start.at.x > 0 && start.at.x < 412 && start.at.y > 0 && start.at.y < 915, `phone: and in sight (${JSON.stringify(start.at)})`);
+  await page.evaluate(() => window.kuedroTest.inFigure("X"));
   // pushed to the left: first partly out of the box (shown as outside), then right out (back to the tray)
   let sawOutside = false, maxOut = 0;
   for (let i = 0; i < 24 && (await page.isVisible("#controls")); i++) {
@@ -190,8 +195,11 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
   await page.mouse.move(box.x + box.width / 2, box.y - 80, { steps: 4 });
   await page.mouse.move(640, 380, { steps: 8 });
   await page.mouse.up();
+  check((await page.evaluate((n) => window.kuedroTest.piece(n), name)).onBoard, "desktop: a card dragged to the table puts its piece there");
+  // the gestures below are tried on the piece in the figure, in the middle of the screen (laid round the
+  // figure it may be under the piece's controls at the bottom)
+  await page.evaluate((n) => window.kuedroTest.inFigure(n), name);
   const a = await page.evaluate((n) => window.kuedroTest.piece(n), name);
-  check(a.onBoard, "desktop: a card dragged to the table puts its piece there");
   {
     // over the piece: the zones show, the middle (move) under the pointer; while dragging, the held point
     // the piece glides to its cell after the card drag: wait until it stands still on screen
@@ -545,7 +553,7 @@ section("foto", "Da una foto: schema piatto, angoli a mano, celle, Controlla, Ri
   check(!(await page.isVisible("#solved")) && (await page.textContent("#progress")).trim().startsWith("13 "),
     "solved: «Chiudi» hides the box and keeps the solution on the board");
   // a cell alone: no piece covers it
-  await page.click("#clear");
+  await page.evaluate(() => window.kuedroTest.restart());
   await page.click("#goalBtn");
   await page.click("#photoBtn");
   await page.evaluate(() => window.kuedroTest.photo.setFilled(["3,0,3"]));
@@ -645,8 +653,8 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     await page.click("#pvJolly");
     check((await page.evaluate(() => window.kuedroTest.challenge().allowed)) === null, "challenge: the jolly option off gives back every form");
     await page.click("#pvClose");
-    await page.click("#clear");
-    check(!(await page.evaluate(() => window.kuedroTest.challenge().on)), "challenge: «Svuota» ends it");
+    await page.evaluate(() => window.kuedroTest.restart());
+    check(!(await page.evaluate(() => window.kuedroTest.challenge().on)), "challenge: a new game ends it");
     // the server answering nothing of use: the solution saved with the game
     await page.unroute(DB);
     await page.route(DB, (route) => route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: "not now" }));
@@ -665,7 +673,7 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
   }
 });
 
-section("profili", "Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al centro, admin e profili (profile=)", async () => {
+section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin e profili (profile=)", async () => {
   let ctx, page;
   ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0"));
   if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
@@ -681,10 +689,8 @@ section("profili", "Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al cen
   await page.click("#settingsClose");
   check(await page.isVisible("#zoomIn"), "screen: «Mostra» brings the zoom buttons back");
   await page.click("#settingsBtn");
-  await page.click("#setClearBtn");
   await page.click("#setProgress");
-  check(!(await page.isVisible("#clear")) && !(await page.isVisible("#progress")), "screen: «Svuota» and «0 / 13» hidden from the settings");
-  await page.click("#setClearBtn");
+  check(!(await page.isVisible("#clear")) && !(await page.isVisible("#progress")), "screen: no «Svuota», «0 / 13» hidden from the settings");
   await page.click("#setProgress");
   // the empty cells of the figure
   await page.evaluate(() => window.kuedroTest.layStored(["T", "X"]));
@@ -735,7 +741,7 @@ section("profili", "Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al cen
   await page.waitForFunction(() => [...document.querySelectorAll("#adProfiles option")].some((o) => o.value === "semplice"), null, { timeout: 5000 }).catch(() => {});
   check(await page.$$eval("#adProfiles option", (os) => os.some((o) => o.value === "semplice")), "admin: the shared profiles (data/profiles.json) are listed");
   await page.click('#setHints [data-level="3"]');
-  await page.click("#setClearBtn"); // «Svuota» off in the profile
+  await page.click("#setProgress"); // «0 / 13» off in the profile
   for (const k of ["color", "bg", "controls", "help", "hints"]) await page.uncheck(`.setrow[data-set="${k}"] .admin__pick`);
   await page.check('.setrow[data-set="sens"] .admin__pick');
   await page.fill("#adName", "prova");
@@ -750,7 +756,7 @@ section("profili", "Schermo (zoom, Svuota, 0 / 13, caselle vuote), figure al cen
   if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
   const pr = await page.evaluate(() => window.kuedroTest.profile());
   check(pr.reduced && pr.name === "prova" && JSON.stringify(pr.panel) === JSON.stringify(["sens"]), `profile: the link opens with the profile (${JSON.stringify(pr)})`);
-  check(!(await page.isVisible("#clear")), "profile: its settings are the base («Svuota» off)");
+  check(!(await page.isVisible("#progress")), "profile: its settings are the base («0 / 13» off)");
   await page.click("#settingsBtn");
   const rows = await page.$$eval("#settingsPanel .setrow[data-set]", (rs) => rs.filter((r) => r.offsetParent).map((r) => r.dataset.set));
   check(JSON.stringify(rows) === JSON.stringify(["sens", "reset"]) && (await page.isVisible("#profileBar")), `profile: the reduced panel shows only its rows (${rows})`);
@@ -877,7 +883,7 @@ section("foto-livelli", "Foto 3/4 di una figura su più livelli (3 foto)", async
       await page.waitForTimeout(1500);
       shots.push(await page.evaluate(() => window.kuedroTest.snapshot()));
     }
-    await page.click("#clear");
+    await page.evaluate(() => window.kuedroTest.restart());
     await page.click("#goalBtn");
     await page.click("#photoBtn");
     check(/tre quarti/.test(await page.textContent("#photoHelp")) && (await page.textContent("#photoPick")).includes("3/4"),
@@ -924,7 +930,7 @@ section("foto-angoli", "Foto 3/4: angoli trovati da soli", async () => {
       await page.waitForTimeout(1500);
       shots.push(await page.evaluate(() => window.kuedroTest.snapshot()));
     }
-    await page.click("#clear");
+    await page.evaluate(() => window.kuedroTest.restart());
     await page.click("#goalBtn");
     await page.click("#photoBtn");
     const off = [];

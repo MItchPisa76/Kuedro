@@ -1,7 +1,7 @@
 {
   "semplice": {
     "name": "semplice",
-    "settings": { "hints": 1, "zones": false, "arrows": false, "solLocal": false, "zoomBtns": "auto", "clearBtn": false },
+    "settings": { "hints": 1, "zones": false, "arrows": false, "solLocal": false, "zoomBtns": "auto" },
     "color": "multi",
     "controls": "gesti",
     "panel": ["color", "bg", "help", "hints"]
