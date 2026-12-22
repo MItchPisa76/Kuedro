@@ -2,7 +2,7 @@
 // A profile is { name, settings: {key: value}, color, controls, panel: [row keys of ⚙ the player may change] }.
 // Where they live:
 // - data/profiles.json: shared by everyone ({ "name": profile, ... }); the admin downloads it and puts it there;
-// - this browser (localStorage "kuedro.profiles"): the admin's own, saved with «Salva profilo»;
+// - this browser (localStorage "kuedro.profiles"): the admin's own, saved at every change; they win over the shared ones;
 // - the address itself: ?profile=~<base64url of the JSON>, a link that works anywhere without either.
 
 /** A value of a setting kept in a profile. */
@@ -19,7 +19,9 @@ type ProfileMap = Record<string, Profile>;
 
 const LOCAL = "kuedro.profiles";
 export const SHARED_URL = "data/profiles.json";
-/** The profile of the game opened with no ?profile=, ?advanced=1 or ?admin=1: the simple game. */
+/** Where the shared file is edited («Pubblica per tutti»): a commit there publishes it. */
+export const SHARED_EDIT_URL = "https://github.com/MItchPisa76/Kuedro/edit/main/web-src/data/profiles.json";
+/** The profile of the game opened with no ?profile= or ?advanced=1 (the simple game), and the one ?admin=1 edits. */
 export const DEFAULT_PROFILE = "semplice";
 /** The rows of ⚙ a player keeps when a profile names none. */
 export const DEFAULT_PANEL = ["color", "bg", "controls", "help", "hints"];
@@ -33,6 +35,15 @@ export const localProfiles = () => read();
 export function saveLocalProfile(p: Profile) { const all = read(); all[p.name] = p; return write(all); }
 /** Deletes a profile saved in this browser. */
 export function deleteLocalProfile(name: string) { const all = read(); delete all[name]; return write(all); }
+
+/** The key of a choice the player makes with a profile, apart from those of the full game. */
+export const ownKey = (key: string, profile: string) => key + "@" + profile;
+/** Forgets what was chosen in this browser while playing with a profile (`keys`: how those keys start). */
+export function clearOwnChoices(profile: string, keys: string[]) {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.endsWith(ownKey("", profile)) && keys.some((o) => k.startsWith(o))) localStorage.removeItem(k);
+  } catch { /* nothing kept */ }
+}
 
 /** The shared profiles (data/profiles.json), {} if the file is missing or broken. */
 export async function sharedProfiles(url = SHARED_URL): Promise<ProfileMap> {
@@ -80,4 +91,24 @@ export async function findProfile(asked: string | null): Promise<Profile | null>
   if (mine) return clean(mine, asked);
   const shared = (await sharedProfiles())[asked];
   return shared ? clean(shared, asked) : null;
+}
+
+/**
+ * The admin version used to keep its changes with those of the full game, where the simple game never saw them:
+ * the first time they enter the simple game's profile in this browser («Ripristina» in the admin takes them out).
+ */
+export async function importOldAdminChoices(colorKey: string, ownKeys: string[]) {
+  const DONE = "kuedro.admin.imported";
+  try {
+    if (localStorage.getItem(DONE)) return;
+    const settings = JSON.parse(localStorage.getItem("kuedro.settings") || "{}") || {};
+    const color = localStorage.getItem(colorKey), controls = localStorage.getItem("kuedro.controls");
+    if (Object.keys(settings).length || color || controls) {
+      const p = await findProfile(DEFAULT_PROFILE);
+      if (!p) return; // the shared file did not answer: next time
+      const merged = clean({ ...p, settings: { ...p.settings, ...settings }, ...(color ? { color } : {}), ...(controls ? { controls } : {}) });
+      if (merged && saveLocalProfile(merged)) clearOwnChoices(DEFAULT_PROFILE, ownKeys);
+    }
+    localStorage.setItem(DONE, "1");
+  } catch { /* nothing kept */ }
 }

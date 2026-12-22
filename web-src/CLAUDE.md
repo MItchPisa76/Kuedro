@@ -54,7 +54,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `UI refs` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `dbTotal`, `dbSolutionAt`; comandi (Bottoni/Gesti), colore |
 | `settings panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
-| `profiles` | Pannello ridotto (`reduced`, righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`ADMIN`, `currentProfile`, `adSave`…); `BASE_SETTINGS` = default + profilo |
+| `profiles` | Pannello ridotto (`reduced`, righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`ADMIN`, `currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `admin.changed` / `admin.reset`); `BASE_SETTINGS` = default + profilo |
 | `photos of a real board` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
 | `solutions still possible` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
 | `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
@@ -94,7 +94,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
 | | bottoni zoom, «0 / 13», caselle vuote | `setZoomBtns`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
-| | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
+| | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, Ripristina | `setSolCount`, `setSolLocal`, `setReset` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma | `jollyPanel`, `jollyGrid`, `jollyClose` |

@@ -75,9 +75,12 @@ async function settle(page, timeout = 20000) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.waitForFunction(() => window.kuedroTest.settled(), null, { timeout }).catch(() => {});
 }
+// the shared profiles of the tests: the real file changes from the admin («Pubblica per tutti»), the tests must not
+const PROFILES = { semplice: { name: "semplice", settings: { hints: 1, zones: false, arrows: false, solLocal: false, zoomBtns: "auto" }, color: "multi", controls: "gesti", panel: ["color", "help"] } };
 async function open(options, query = "") {
   const ctx = await browser.newContext(options);
   await ctx.route(DB, fakeDb(allGoals));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   const page = await ctx.newPage();
   trackErrors(page);
   await page.goto(url + full(query));
@@ -791,6 +794,56 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   check(JSON.stringify(rows) === JSON.stringify(["sens", "reset"]) && (await page.isVisible("#profileBar")), `profile: the reduced panel shows only its rows (${rows})`);
   await page.click("#settingsClose");
   await ctx.close();
+  // admin: what changes there is what the simple game shows, in this browser
+  {
+    const go = async (q) => { await page.goto(url + q); await page.waitForSelector("#tray .card", { state: "attached" }); if (await page.isVisible("#goalPanel")) await page.click("#goalClose"); };
+    const simple = () => page.evaluate(() => ({ progress: !document.getElementById("progress").classList.contains("hidden") && document.getElementById("progress").offsetParent !== null,
+      color: document.getElementById("colorPick").value, multi: document.getElementById("colorMulti").classList.contains("btn--on"), controls: window.kuedroTest.controls() }));
+    const pick = (hex) => page.$eval("#colorPick", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, hex);
+    ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "simple"));
+    await ctx.route("https://github.com/**", (r) => r.fulfill({ body: "ok" }));
+    // a choice of the player in the simple game, and changes made with the admin of before (kept with the full game's)
+    await pick("#00ff00");
+    await page.evaluate(() => localStorage.setItem("kuedro.settings", JSON.stringify({ progress: true })));
+    await go("?admin=1");
+    await go("");
+    let s = await simple();
+    check(s.progress && s.multi, `admin → simple: the changes made before enter the simple game (${JSON.stringify(s)})`);
+    await go("?admin=1");
+    await page.click("#settingsBtn");
+    check((await page.textContent("#adEditing")).includes("semplice"), "admin: it edits «semplice», and says so");
+    await pick("#3366cc");
+    await page.click("#ctlButtons");
+    await page.click("#setProgress");
+    await page.check('.setrow[data-set="sens"] .admin__pick');
+    await go("");
+    s = await simple();
+    check(!s.progress && s.color === "#3366cc" && !s.multi && s.controls === "bottoni", `admin → simple: colour, controls and settings with no other step (${JSON.stringify(s)})`);
+    await page.click("#settingsBtn");
+    check(await page.isVisible('.setrow[data-set="sens"]'), "admin → simple: the row ticked shows in ⚙");
+    // the full game keeps its own settings
+    await go("?advanced=1");
+    s = await simple();
+    check(s.progress && s.controls === "gesti", `admin: the full game is left alone (${JSON.stringify(s)})`);
+    // published for everyone: the file with the profile, and GitHub's page
+    await go("?admin=1");
+    await page.click("#settingsBtn");
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const popup = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+    await page.click("#adPublish");
+    const gh = await popup;
+    const file = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+    let sent = null;
+    try { sent = JSON.parse(file).semplice; } catch { /* checked below */ }
+    check(!!gh && sent?.color === "#3366cc" && sent.panel.includes("sens"), "admin: «Pubblica per tutti» copies the file and opens GitHub");
+    await gh?.close();
+    await page.bringToFront();
+    await page.click("#setReset");
+    await go("");
+    s = await simple();
+    check(s.multi && s.controls === "gesti", `admin: «Ripristina» goes back to the shared profile (${JSON.stringify(s)})`);
+    await ctx.close();
+  }
   // the pieces are kept for the session: back after a reload (not with ?fresh)
   ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0"));
   if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
