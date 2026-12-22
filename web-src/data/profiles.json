@@ -8,10 +8,11 @@
       "gapStart": 2,
       "gapMove": 5,
       "gapFixed": 17,
+      "bevel": 34,
       "bevelRound": true,
       "emptyCells": "outline"
     },
-    "color": "#e01c29",
+    "color": "multi",
     "controls": "gesti",
     "panel": [
       "color",
