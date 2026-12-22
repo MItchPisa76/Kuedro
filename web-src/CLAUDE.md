@@ -103,7 +103,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 ## Test: lancia solo quelli che servono
 
 ```bash
-cd web
+cd web-src
 npm test                                   # logica (Node), ~2 s
 npm run build                              # i test browser usano dist/ se c'è: rifarlo dopo ogni modifica!
 npm run test:e2e -- --list                 # le sezioni
@@ -113,7 +113,7 @@ E2E_TIME=1 npm run test:e2e -- mouse       # con i tempi di ogni controllo
 E2E_TARGET=webts npm run test:e2e         # gli stessi test su dist-webts/ (/webTS), con WebGL spento
 ```
 
-In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con `?advanced=1` (il gioco completo): `open(opzioni, "simple")` apre quello senza parametri. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`; in CI 2, il runner ha 2 core).
+In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con `?advanced=1` (il gioco completo): `open(opzioni, "simple")` apre quello senza parametri. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`).
 
 | Sezione e2e | Cosa copre | Tempo (da sola) |
 |---|---|---|
@@ -128,6 +128,16 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
 Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.ts`/`photo.ts`); la suite completa la fa la CI sul push.
+
+### Via rapida per le modifiche solo grafiche (CI)
+
+La CI decide da sola quali test nel browser servono (`scripts/test-scope.mjs`, provato in `tests/scope.test.mjs`):
+- **rapidi** (~1 min invece di ~8): se il push cambia solo grafica, cioè `css/`, `textures/`, immagini (`.png`, `.jpg`, `.svg`…) e `.md`. Girano le sezioni `telefono-gesti tastiera profili viewer` e, per `/webTS`, `telefono-gesti viewer` (`node scripts/test-scope.mjs --sections [webts]`): il gioco si apre su telefono e desktop senza errori, la disposizione dello schermo, i viewer.
+- **completi** in tutti gli altri casi: qualsiasi file in `src/`, `webts/`, `tests/`, `scripts/`, `data/`, `package*.json`, il workflow, oppure le pagine `.html`.
+- `[grafica]` nel messaggio del commit (e nel **titolo della PR**, che finisce nel commit di merge su `main`) conta anche le pagine `.html` come grafica, ma mai il codice. Usalo solo se nelle pagine hai toccato aspetto e testi, non id, script o struttura usata da `app.ts`.
+- `[completi]` nel messaggio obbliga la suite completa. Nel dubbio: suite completa.
+
+Una modifica grafica va fatta in un solo giro: tutti i ritocchi nello stesso commit/PR, poi in locale `npm run build` e le sezioni rapide.
 
 ## Pubblicazione
 
