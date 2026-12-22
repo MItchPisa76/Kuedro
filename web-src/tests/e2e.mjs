@@ -691,6 +691,18 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
 
 section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin e profili (profile=)", async () => {
   let ctx, page;
+  // the Kuedro logo: under the figure menu where the menu reaches the top bar (a short screen), shown again once it closes
+  ({ ctx, page } = await open({ viewport: { width: 700, height: 330 } }));
+  const logoShown = () => page.isVisible("#brandLogo img");
+  check(await page.isVisible("#goalPanel") && !(await logoShown()), "logo: hidden under the figure menu on a short screen");
+  check(/^v\d/.test(await page.textContent("#version")), "logo: the version is written under the logo (" + (await page.textContent("#version")) + ")");
+  await page.click("#goalClose");
+  await page.waitForFunction(() => !document.querySelector("#brandLogo").classList.contains("logo--covered"), null, { timeout: 3000 }).catch(() => {});
+  check(await logoShown(), "logo: back once the menu closes");
+  await ctx.close();
+  ({ ctx, page } = await open({ viewport: { width: 390, height: 700 } }));
+  check(await page.isVisible("#goalPanel") && (await logoShown()), "logo: stays where the figure menu does not reach it (phone)");
+  await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0"));
   if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
   // «Intelligente»: the zoom buttons go once the wheel zooms
