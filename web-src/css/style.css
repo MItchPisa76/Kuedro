@@ -405,3 +405,22 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .admin select { height: 32px; border-radius: 8px; background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.5); font: inherit; max-width: 50%; }
 .admin__help { font-size: 12px; opacity: .85; padding: 2px 4px; word-break: break-all; }
 .admin__pick { width: 18px; height: 18px; accent-color: #3f8f5a; margin: 0 2px 0 0; }
+
+/* ---------- TRY (2026-12-22): the figure button UNDER the Kuedro logo, not over it ----------
+   To go back to the logo centred behind the button, delete this whole block. */
+.topbar { align-items: flex-start; }
+.brandwrap { display: flex; flex-direction: column; align-items: center; }
+.logo { position: static; transform: none; width: auto; height: auto; display: flex; flex-direction: column; align-items: center; }
+.logo img { width: var(--logo, 58px); height: var(--logo, 58px); }
+.logo small { position: static; transform: none; margin-top: 2px; }
+.brandwrap .brand { margin-top: 3px; }
+.solcount { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 104px); }
+.holes { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 138px); }
+@media (orientation: landscape) and (max-height: 600px) {
+  /* short screen: a smaller logo, the version beside it; the zoom buttons start below the figure button */
+  .logo { --logo: 34px; flex-direction: row; align-items: flex-end; }
+  .logo small { margin: 0 0 0 3px; }
+  .cambar { top: 78px; }
+  .solcount { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px); }
+  .holes { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 84px); }
+}
