@@ -1,9 +1,33 @@
 {
   "semplice": {
     "name": "semplice",
-    "settings": { "hints": 1, "zones": false, "arrows": false, "solLocal": false, "zoomBtns": "auto" },
+    "settings": {
+      "help": false,
+      "viewSpeed": 1.7,
+      "hints": 1,
+      "gapStart": 2,
+      "gapMove": 5,
+      "gapFixed": 17,
+      "bevel": 34,
+      "bevelRound": true,
+      "emptyCells": "outline"
+    },
     "color": "multi",
     "controls": "gesti",
-    "panel": ["color", "help"]
+    "panel": [
+      "color",
+      "gapStart",
+      "gapMove",
+      "gapFixed",
+      "bevelRound",
+      "progress",
+      "emptyCells",
+      "controls",
+      "help",
+      "zones",
+      "arrows",
+      "outToTray",
+      "hints"
+    ]
   }
 }
