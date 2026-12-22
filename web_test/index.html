@@ -7,21 +7,23 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=d4fe38b5c1">
+  <link rel="stylesheet" href="css/style.css?v=412cbb1db8">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
 
   <div id="ui">
     <header class="topbar">
-      <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
+      <!-- the Kuedro logo, centred BEHIND the figure button (the button passes over it) -->
+      <div class="brandwrap">
+        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.1.0 · 2026-12-22</small></div>
+        <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
+      </div>
       <div id="progress" class="chip">0 / 13</div>
       <div class="grow"></div>
       <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
       <button id="settingsBtn" class="btn btn--small btn--icon" title="Impostazioni" aria-label="Impostazioni">⚙</button>
     </header>
-    <!-- under the figure button, in the top left corner: never over a button or a panel -->
-    <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.1.0 · 2026-12-22</small></div>
 
     <div class="cambar">
       <button id="zoomIn" class="btn btn--round" aria-label="Avvicina">+</button>
@@ -284,6 +286,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=d4fe38b5c1"></script>
+  <script type="module" src="js/app.js?v=412cbb1db8"></script>
 </body>
 </html>
