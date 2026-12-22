@@ -779,6 +779,21 @@ function setGoalPanel(open: boolean) {
   if (open && typeof goalImported === "function") goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);
 }
+/** The Kuedro logo (and the version under it) goes away while the figure menu or the solution dialog lies over it:
+ *  on a short screen they reach the top bar, and the logo showed through their see-through background. */
+function syncLogo() {
+  const logo = $("brandLogo"), r = logo.getBoundingClientRect();
+  const covered = ["goalPanel", "previewPanel"].some((id) => {
+    const p = $(id);
+    if (p.classList.contains("hidden")) return false;
+    const q = p.getBoundingClientRect();
+    return q.top < r.bottom && q.bottom > r.top && q.left < r.right && q.right > r.left;
+  });
+  logo.classList.toggle("logo--covered", covered);
+}
+const logoWatch = new ResizeObserver(syncLogo); // also fires when a panel shows or hides
+for (const id of ["goalPanel", "previewPanel"]) logoWatch.observe($(id));
+window.addEventListener("resize", syncLogo);
 ui.goalName.textContent = goalLabel(goal);
 ui.goalBtn.classList.toggle("hidden", goals.length < 2);
 ui.goalBtn.addEventListener("click", () => setGoalPanel(ui.goalPanel.classList.contains("hidden")));
