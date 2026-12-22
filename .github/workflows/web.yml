@@ -50,17 +50,50 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
 
+      # Quick or whole browser suite (scripts/test-scope.mjs): "rapidi" only when every file changed by the
+      # push is graphics (css/, textures/, images, .md; also the .html pages with [grafica] in the commit
+      # message), else "completi". [completi] in the message, a new branch's first push without a diff to
+      # main, or "Run workflow" by hand: always the whole suite.
+      - name: Which tests
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          scope=completi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then base=main; else base=$BEFORE; fi
+            if files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$GITHUB_SHA" --jq '.files[].filename'); then
+              printf '%s\n' "$files"
+              scope=$(printf '%s\n' "$files" | node scripts/test-scope.mjs)
+            fi
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Browser tests: $scope"
+          echo "### Test nel browser: $scope" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Unit tests
         run: npm test
 
       - name: Build
         run: npm run build
 
-      - name: Browser tests
-        run: npm run test:e2e
+      - name: Browser tests (${{ steps.scope.outputs.scope }})
+        run: |
+          if [ "${{ steps.scope.outputs.scope }}" = rapidi ]; then
+            npm run test:e2e -- $(node scripts/test-scope.mjs --sections)
+          else
+            npm run test:e2e
+          fi
 
-      - name: Browser tests without WebGL (webTS)
-        run: npm run test:e2e
+      - name: Browser tests without WebGL (webTS, ${{ steps.scope.outputs.scope }})
+        run: |
+          if [ "${{ steps.scope.outputs.scope }}" = rapidi ]; then
+            npm run test:e2e -- $(node scripts/test-scope.mjs --sections webts)
+          else
+            npm run test:e2e
+          fi
         env:
           E2E_TARGET: webts
 
