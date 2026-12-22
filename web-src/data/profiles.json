@@ -7,3 +7,30 @@
     "panel": ["color", "help"]
   }
 }
+{
+  "semplice": {
+    "name": "semplice",
+    "settings": {
+      "help": false,
+      "hints": 1,
+      "gapStart": 2,
+      "gapMove": 5,
+      "gapFixed": 17
+    },
+    "color": "multi",
+    "controls": "gesti",
+    "panel": [
+      "color",
+      "gapStart",
+      "gapMove",
+      "gapFixed",
+      "progress",
+      "emptyCells",
+      "controls",
+      "help",
+      "zones",
+      "arrows",
+      "outToTray"
+    ]
+  }
+}
