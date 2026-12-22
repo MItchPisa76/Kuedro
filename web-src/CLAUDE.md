@@ -70,7 +70,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 
 | Dove | Testo / cosa | id |
 |---|---|---|
-| Barra in alto | logo Kuedro e versione in piccolo (scritta da `scripts/build.mjs`: versione di `package.json` e data; «sviluppo» senza build; sparisce se il menu figure o «Soluzione da giocare» lo coprono: `syncLogo`) | `brandLogo`, `version` |
+| Barra in alto | logo Kuedro e versione in piccolo, sotto il bottone della figura (con lo schermo basso in orizzontale a destra, sotto ⚙; CSS `.logo`) (scritta da `scripts/build.mjs`: versione di `package.json` e data; «sviluppo» senza build; sparisce se il menu figure o «Soluzione da giocare» lo coprono: `syncLogo`) | `brandLogo`, `version` |
 | | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
 | | «0 / 13» pezzi messi | `progress` |
 | | «Aiuto», ⚙ | `hint`, `settingsBtn` |

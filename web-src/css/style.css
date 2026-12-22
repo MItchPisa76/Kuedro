@@ -83,10 +83,15 @@ html, body {
   background: none; border: 0; padding: 2px 4px; margin-right: 4px; cursor: pointer;
   position: relative; padding-right: 16px; white-space: nowrap;
 }
-/* Kuedro logo with the version written small under it (the version is set by scripts/build.mjs) */
-.logo { display: flex; flex-direction: column; align-items: center; margin-right: 6px; line-height: 1; }
+/* Kuedro logo with the version written small under it (the version is set by scripts/build.mjs):
+   under the figure button (#goalBtn) in the top left corner, below every button and panel */
+.logo {
+  position: absolute; z-index: 0; pointer-events: none;
+  left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(max(8px, env(safe-area-inset-top, 0px)) + 46px);
+  display: flex; flex-direction: column; align-items: center; line-height: 1;
+}
 .logo img { width: 34px; height: 34px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
-.logo small { font-size: 9px; color: #3a3226; opacity: .65; margin-top: 2px; white-space: nowrap; }
+.logo small { font-size: 9px; color: #3a3226; opacity: .65; margin-top: 2px; max-width: 54px; text-align: center; line-height: 1.15; }
 .logo--covered { visibility: hidden; } /* under the figure menu / solution dialog (syncLogo in app.ts) */
 .brand b { position: absolute; right: 2px; bottom: 2px; font-size: 12px; opacity: .7; }
 .topbar .chip { color: #fff; background: rgba(40, 34, 24, 0.55); }
@@ -222,6 +227,8 @@ html, body {
   .jolly, .goal { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
   .jolly__grid { max-height: 52vh; }
   .cambar { top: 52px; left: 8px; right: auto; }
+  /* the zoom buttons take the left side here: the logo goes under ⚙, on the right */
+  .logo { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); }
 }
 .goal .card--goal .card__label { font-size: 12px; line-height: 1.15; text-align: center; max-width: 92%; }
 @media (orientation: landscape) and (max-height: 600px) {

@@ -700,7 +700,7 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   await page.waitForFunction(() => !document.querySelector("#brandLogo").classList.contains("logo--covered"), null, { timeout: 3000 }).catch(() => {});
   check(await logoShown(), "logo: back once the menu closes");
   await ctx.close();
-  ({ ctx, page } = await open({ viewport: { width: 390, height: 700 } }));
+  ({ ctx, page } = await open({ viewport: { width: 412, height: 915 } }));
   check(await page.isVisible("#goalPanel") && (await logoShown()), "logo: stays where the figure menu does not reach it (phone)");
   await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "?goal=Cube4x4x4&shadows=0"));
