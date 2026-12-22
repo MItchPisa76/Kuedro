@@ -1,36 +1,32 @@
 {
   "semplice": {
     "name": "semplice",
-    "settings": { "hints": 1, "zones": false, "arrows": false, "solLocal": false, "zoomBtns": "auto" },
-    "color": "multi",
-    "controls": "gesti",
-    "panel": ["color", "help"]
-  }
-}
-{
-  "semplice": {
-    "name": "semplice",
     "settings": {
       "help": false,
+      "viewSpeed": 1.7,
       "hints": 1,
       "gapStart": 2,
       "gapMove": 5,
-      "gapFixed": 17
+      "gapFixed": 17,
+      "bevelRound": true,
+      "emptyCells": "outline"
     },
-    "color": "multi",
+    "color": "#e01c29",
     "controls": "gesti",
     "panel": [
       "color",
       "gapStart",
       "gapMove",
       "gapFixed",
+      "bevelRound",
       "progress",
       "emptyCells",
       "controls",
       "help",
       "zones",
       "arrows",
-      "outToTray"
+      "outToTray",
+      "hints"
     ]
   }
 }
