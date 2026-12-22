@@ -84,14 +84,16 @@ html, body {
   position: relative; padding-right: 16px; white-space: nowrap;
 }
 /* Kuedro logo with the version written small under it (the version is set by scripts/build.mjs):
-   under the figure button (#goalBtn) in the top left corner, below every button and panel */
+   in the top left corner, BEHIND the figure button (#goalBtn): the top bar has z-index 1, the logo 0.
+   The button gets a light see-through background so the figure's name reads over the logo. */
 .logo {
   position: absolute; z-index: 0; pointer-events: none;
-  left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(max(8px, env(safe-area-inset-top, 0px)) + 46px);
+  left: calc(4px + env(safe-area-inset-left, 0px)); top: max(4px, env(safe-area-inset-top, 0px));
   display: flex; flex-direction: column; align-items: center; line-height: 1;
 }
-.logo img { width: 34px; height: 34px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.logo img { width: 44px; height: 44px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .logo small { font-size: 9px; color: #3a3226; opacity: .65; margin-top: 2px; max-width: 54px; text-align: center; line-height: 1.15; }
+.brand { background: rgba(245, 240, 225, 0.82); border-radius: 10px; padding-top: 4px; padding-bottom: 4px; }
 .logo--covered { visibility: hidden; } /* under the figure menu / solution dialog (syncLogo in app.ts) */
 .brand b { position: absolute; right: 2px; bottom: 2px; font-size: 12px; opacity: .7; }
 .topbar .chip { color: #fff; background: rgba(40, 34, 24, 0.55); }
@@ -226,9 +228,9 @@ html, body {
   .key { width: 54px; min-width: 54px; height: 46px; }
   .jolly, .goal { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
   .jolly__grid { max-height: 52vh; }
-  .cambar { top: 52px; left: 8px; right: auto; }
-  /* the zoom buttons take the left side here: the logo goes under ⚙, on the right */
-  .logo { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); }
+  /* the zoom buttons on the left, below the logo and its version */
+  .cambar { top: 68px; left: 8px; right: auto; }
+  .logo img { width: 36px; height: 36px; }
 }
 .goal .card--goal .card__label { font-size: 12px; line-height: 1.15; text-align: center; max-width: 92%; }
 @media (orientation: landscape) and (max-height: 600px) {

@@ -1,14 +1,14 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=ca7b37cb69"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=ca7b37cb69";
-import { LEVEL } from "./level-data.js?v=ca7b37cb69";
-import { $, find, kids } from "./dom.js?v=ca7b37cb69";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=ca7b37cb69";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=ca7b37cb69";
-import { dbQuery, firstNumber } from "./db.js?v=ca7b37cb69";
-import { celebrate } from "./celebrate.js?v=ca7b37cb69";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE } from "./profiles.js?v=ca7b37cb69";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=ca7b37cb69";
+import "./webgl-check.js?v=d4fe38b5c1"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=d4fe38b5c1";
+import { LEVEL } from "./level-data.js?v=d4fe38b5c1";
+import { $, find, kids } from "./dom.js?v=d4fe38b5c1";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=d4fe38b5c1";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d4fe38b5c1";
+import { dbQuery, firstNumber } from "./db.js?v=d4fe38b5c1";
+import { celebrate } from "./celebrate.js?v=d4fe38b5c1";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=d4fe38b5c1";
+import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=d4fe38b5c1";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -102,7 +102,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=ca7b37cb69");
+        const data = await get(q.get("goals") || "data/goals.json?v=d4fe38b5c1");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -124,29 +124,45 @@ const GOAL_NAMES = {
 };
 const goalLabel = (g) => (g ? GOAL_NAMES[g.name] || g.name : "Cubo");
 const DEFAULT_GOAL = "Cube4x4x4";
-// The admin version (?admin=1) makes profiles of base settings; ?profile=name (or ~inline) plays with one:
+// The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
+// every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
 // With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
 const yes = (k) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k) ?? "");
 const ADMIN = yes("admin");
 const ADVANCED = yes("advanced");
-const profile = await findProfile(new URLSearchParams(location.search).get("profile") || (ADMIN || ADVANCED ? null : DEFAULT_PROFILE));
+const OWN_KEYS = ["kuedro.settings", "kuedro.color.", "kuedro.controls"]; // the player's own choices
+if (ADMIN)
+    await importOldAdminChoices("kuedro.color." + LOOK_NAME, OWN_KEYS);
+const askedProfile = new URLSearchParams(location.search).get("profile");
+const profile = await findProfile(askedProfile || (ADVANCED && !ADMIN ? null : DEFAULT_PROFILE))
+    ?? (ADMIN ? await findProfile(DEFAULT_PROFILE) : null);
 const reduced = !!profile && !ADMIN;
 // localStorage can be blocked (private mode, sandboxed frames): then the choice is simply not kept.
 // With a profile the player's own choices are kept apart («kuedro.settings@scuola»), so they never mix.
-const OWN_KEYS = ["kuedro.settings", "kuedro.color.", "kuedro.controls"];
-const nsKey = (k) => (reduced && OWN_KEYS.some((o) => k.startsWith(o)) ? k + "@" + profile.name : k);
+// The admin version has no choices of its own: what changes there goes into the profile (`admin.changed`).
+const isOwnKey = (k) => OWN_KEYS.some((o) => k.startsWith(o));
+const nsKey = (k) => (reduced && isOwnKey(k) ? ownKey(k, profile.name) : k);
+/** What the admin version does when a setting changes and with «Ripristina» (set in the section «profiles»). */
+let admin = null;
 const store = {
-    get: (k) => { try {
+    get: (k) => { if (ADMIN && isOwnKey(k))
+        return null; try {
         return localStorage.getItem(nsKey(k));
     }
     catch {
         return null;
     } },
-    set: (k, v) => { try {
-        localStorage.setItem(nsKey(k), v);
-    }
-    catch { /* not kept */ } },
+    set: (k, v) => {
+        if (ADMIN && isOwnKey(k)) {
+            admin?.changed();
+            return;
+        }
+        try {
+            localStorage.setItem(nsKey(k), v);
+        }
+        catch { /* not kept */ }
+    },
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
@@ -1240,6 +1256,10 @@ for (const [id, k] of CHOICE_SEGS)
 for (const b of kids($("setHints")))
     b.addEventListener("click", () => { settings.hints = Number(b.dataset.level); saveSettings(); showSettings(); });
 $("setReset").addEventListener("click", () => {
+    if (admin) {
+        admin.reset();
+        return;
+    }
     Object.assign(settings, BASE_SETTINGS);
     saveSettings();
     applyShadows();
@@ -1281,7 +1301,6 @@ function currentProfile(name) {
 if (ADMIN) {
     $("adminBox").classList.remove("hidden");
     document.body.classList.add("admin");
-    const ticked = new Set(profile?.panel || DEFAULT_PANEL);
     const seen = new Set();
     for (const r of setRows) {
         const k = r.dataset.set ?? "";
@@ -1291,55 +1310,102 @@ if (ADMIN) {
         const box = document.createElement("input");
         box.type = "checkbox";
         box.className = "admin__pick";
-        box.checked = ticked.has(k);
         box.title = "I giocatori con il profilo possono cambiarla";
         box.setAttribute("aria-label", "Visibile nel profilo: " + k);
+        box.addEventListener("change", () => saveEditing());
         r.prepend(box);
     }
-    let shared = {};
-    const status = (t) => { $("adStatus").textContent = t; };
+    const shared = await sharedProfiles();
     const all = () => ({ ...shared, ...localProfiles() });
-    function fillList(pick) {
-        const sel = $("adProfiles");
+    const status = (t) => { $("adStatus").textContent = t; };
+    /** The profile the changes go into. */
+    let editing = profile?.name ?? DEFAULT_PROFILE;
+    function setEditing(name) {
+        editing = name;
+        $("adName").value = name;
+        $("adEditing").textContent = name === DEFAULT_PROFILE ? `«${name}»: la versione semplice` : `«${name}»`;
+        fillList();
+    }
+    function fillList() {
+        const sel = $("adProfiles"), mine = localProfiles();
         sel.textContent = "";
-        for (const [n, p] of Object.entries(all())) {
+        for (const n of Object.keys(all())) {
             const o = document.createElement("option");
             o.value = n;
-            o.textContent = n + (localProfiles()[n] ? "" : " (condiviso)");
+            o.textContent = n + (mine[n] ? "" : " (condiviso)");
             sel.append(o);
         }
-        if (pick)
-            sel.value = pick;
+        sel.value = editing;
     }
-    sharedProfiles().then((j) => { shared = j; fillList(profile?.name); });
-    if (profile)
-        $("adName").value = profile.name;
-    $("adLoad").addEventListener("click", () => {
-        const p = all()[$("adProfiles").value];
-        if (!p)
-            return;
-        Object.assign(settings, SETTINGS);
+    /** Saves the settings of now in the profile being edited; the choices played with it here give way. */
+    function saveEditing() {
+        const ok = saveLocalProfile(currentProfile(editing));
+        if (ok)
+            clearOwnChoices(editing, OWN_KEYS);
+        status(ok ? `Salvato in «${editing}» in questo browser: ricarica il gioco per vederlo. «Pubblica per tutti» lo dà a tutti.`
+            : "Questo browser non salva niente (navigazione privata?).");
+        fillList();
+        return ok;
+    }
+    const tick = (panel) => {
+        for (const b of document.querySelectorAll(".admin__pick"))
+            b.checked = panel.includes(b.closest(".setrow")?.dataset.set ?? "");
+    };
+    /** Puts settings, colour and controls in the panel and in the game. */
+    function show(p) {
         for (const [k, v] of Object.entries(p.settings || {}))
-            if (k in SETTINGS && typeof v === typeof byName(SETTINGS)[k])
+            if (k in SETTINGS && typeof v === typeof byName(SETTINGS)[k] && (!CHOICES[k] || CHOICES[k].includes(v)))
                 byName(settings)[k] = v;
-        saveSettings();
         if (p.color) {
-            mono = p.color === "multi" ? null : parseColor(p.color);
+            mono = p.color === "multi" ? null : parseColor(p.color) || mono;
             applyColors();
         }
         if (p.controls && CONTROLS.includes(p.controls)) {
             controlsMode = p.controls;
             applyControls();
         }
-        const t = new Set(p.panel || DEFAULT_PANEL);
-        for (const b of document.querySelectorAll(".admin__pick"))
-            b.checked = t.has(b.closest(".setrow")?.dataset.set ?? "");
-        $("adName").value = $("adProfiles").value;
         applyShadows();
         for (const v of views)
             v.rebuild();
         showSettings();
-        status(`Caricato «${$("adProfiles").value}».`);
+        countKey = "";
+        countSolutions();
+    }
+    /** Opens a profile to edit it. */
+    function edit(name) {
+        const p = all()[name];
+        if (!p)
+            return;
+        Object.assign(settings, SETTINGS);
+        show(p);
+        tick(p.panel || DEFAULT_PANEL);
+        setEditing(name);
+    }
+    admin = {
+        changed: saveEditing,
+        // back to the shared profile; one that is only in this browser goes back to how it was opened
+        reset() {
+            if (shared[editing]) {
+                deleteLocalProfile(editing);
+                clearOwnChoices(editing, OWN_KEYS);
+                edit(editing);
+            }
+            else {
+                Object.assign(settings, BASE_SETTINGS);
+                show({});
+                saveEditing();
+            }
+            status(`«${editing}» ripristinato.`);
+        },
+    };
+    // once published, the copy of this browser is no longer needed: from then on it follows the shared file
+    if (shared[editing] && JSON.stringify(localProfiles()[editing]) === JSON.stringify(shared[editing]))
+        deleteLocalProfile(editing);
+    tick(profile?.panel || DEFAULT_PANEL);
+    setEditing(editing);
+    $("adLoad").addEventListener("click", () => {
+        edit($("adProfiles").value);
+        status(`Caricato «${editing}»: le modifiche vanno lì.`);
     });
     $("adSave").addEventListener("click", () => {
         const name = $("adName").value.trim().replace(/[^\w\- àèéìòù]/gi, "").slice(0, 40);
@@ -1347,8 +1413,8 @@ if (ADMIN) {
             status("Scrivi un nome per il profilo.");
             return;
         }
-        status(saveLocalProfile(currentProfile(name)) ? `Salvato «${name}» in questo browser.` : "Questo browser non salva niente (navigazione privata?).");
-        fillList(name);
+        setEditing(name);
+        saveEditing();
     });
     $("adDelete").addEventListener("click", () => {
         const n = $("adProfiles").value;
@@ -1357,29 +1423,49 @@ if (ADMIN) {
             return;
         }
         deleteLocalProfile(n);
-        fillList();
-        status(`Eliminato «${n}».`);
+        if (n === editing)
+            edit(shared[n] ? n : DEFAULT_PROFILE);
+        else
+            fillList();
+        status(`Eliminato «${n}» da questo browser.`);
     });
     $("adLink").addEventListener("click", () => {
-        const name = $("adName").value.trim() || "profilo";
-        const p = currentProfile(name);
+        const p = currentProfile(editing);
         // the shared file's name when it holds this very profile, otherwise the profile itself in the link
-        const same = shared[name] && JSON.stringify(shared[name]) === JSON.stringify(p);
+        const same = shared[editing] && JSON.stringify(shared[editing]) === JSON.stringify(p);
         const url = new URL(location.pathname, location.href);
-        url.search = "?profile=" + (same ? encodeURIComponent(name) : encodeProfile(p)); // base64url: nothing to escape
+        url.search = "?profile=" + (same ? encodeURIComponent(editing) : encodeProfile(p)); // base64url: nothing to escape
         // the link shows at once; the copy may be refused or wait for a permission
         status(url.href);
         $("adStatus").dataset.link = url.href;
         navigator.clipboard?.writeText(url.href).then(() => status("Link copiato: " + url.href), () => { });
     });
-    $("adExport").addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(all(), null, 2) + "\n"], { type: "application/json" });
+    /** The shared file with the profile being edited in it. */
+    const newSharedFile = () => JSON.stringify({ ...shared, [editing]: currentProfile(editing) }, null, 2) + "\n";
+    function download() {
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
+        a.href = URL.createObjectURL(new Blob([newSharedFile()], { type: "application/json" }));
         a.download = "profiles.json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        status("Scaricato profiles.json: mettilo in web/data/ perché valga per tutti.");
+    }
+    // the site is static: the shared file changes with a commit, made by who can write in the repository
+    $("adPublish").addEventListener("click", async () => {
+        let copied = false;
+        try {
+            await navigator.clipboard.writeText(newSharedFile());
+            copied = true;
+        }
+        catch {
+            download();
+        }
+        window.open(SHARED_EDIT_URL, "_blank", "noopener");
+        status(copied ? "File copiato. Nella pagina di GitHub: seleziona tutto, incolla, «Commit changes». Dopo i test vale per tutti."
+            : "Scaricato profiles.json: copia il suo contenuto nella pagina di GitHub al posto di quello che c'è, poi «Commit changes».");
+    });
+    $("adExport").addEventListener("click", () => {
+        download();
+        status("Scaricato profiles.json: mettilo in web-src/data/ perché valga per tutti.");
     });
 }
 // ---- photos of a real board: the cells that hold a piece, then whether a whole solution keeps them
@@ -2229,7 +2315,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=ca7b37cb69", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d4fe38b5c1", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2352,7 +2438,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=ca7b37cb69", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=d4fe38b5c1", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -2711,7 +2797,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=ca7b37cb69", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=d4fe38b5c1", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -2749,7 +2835,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=ca7b37cb69", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=d4fe38b5c1", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
