@@ -52,6 +52,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `celebration` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` (parte in `refresh()`, il giro della vista in `frame`) |
 | `thumbnails scene` / `camera orbit` | Miniature delle carte, vista orbitale e inquadratura |
 | `UI refs` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
+| `start again` | Ricominciare a figura finita: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi` |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `dbTotal`, `dbSolutionAt`; comandi (Bottoni/Gesti), colore |
 | `settings panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
 | `profiles` | Pannello ridotto (`reduced`, righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`ADMIN`, `currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `admin.changed` / `admin.reset`); `BASE_SETTINGS` = default + profilo |
@@ -76,7 +77,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | «Aiuto», ⚙ | `hint`, `settingsBtn` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
-| Fine partita | «Risolto!», frase a sorpresa, info, Chiudi, «Gioca ancora» (`restart()`) | `solved`, `solvedCheer`, `solvedInfo`, `solvedClose`, `again`; fuochi: canvas `.party` |
+| Fine partita | «Risolto!», frase a sorpresa, info, «Come vuoi ricominciare?»: «Con gli stessi N pezzi», − «Con N pezzi in meno» +, «Da vuoto» (`restart()`; «Gioca ancora» se si era partiti da vuoto), Chiudi | `solved`, `solvedCheer`, `solvedInfo`, `againAsk`, `againSame`, `againLess`, `againFewer`, `againMore`, `again`, `solvedClose`; fuochi: canvas `.party` |
 | Menu figure | griglia figure, ✕, «▶ Gioca», «📷 Importa…», «🧩 Sfida» | `goalPanel`, `goalGrid`, `goalClose`, `goalPlay`, `photoBtn`, `chStart`, `chInfo` |
 | Dialogo **Soluzione da giocare** | pannello, vista 3D, info | `previewPanel` (centrato, la vista 3D si stringe per primi: CSS `#previewPanel`), `pvView`, `pvInfo`, `pvGoal` |
 | | ◀ numero ▶ / totale, 🎲 | `pvPrev`, `pvIndex`, `pvNext`, `pvTotal`, `pvRandom` |

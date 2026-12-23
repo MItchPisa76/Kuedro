@@ -589,3 +589,14 @@ test("hidden empty cells: an empty cell walled in on all 6 sides, not one seen a
   // nothing placed: nothing hidden
   assert.deepEqual(hiddenEmptyCells(box, new Set()), []);
 });
+
+test("fewerPieces: a start with some pieces fewer, the jolly first", async () => {
+  const { fewerPieces } = await import("../js/game.js");
+  const start = ["A", "B", "J", "C"].map((name) => ({ piece: { name, isJolly: name === "J" } }));
+  const names = (l) => l.map((s) => s.piece.name).join("");
+  assert.equal(names(fewerPieces(start, 0)), "ABJC");
+  assert.equal(names(fewerPieces(start, 1)), "ABC");
+  assert.equal(names(fewerPieces(start, 2, () => 0)), "BC");
+  assert.equal(names(fewerPieces(start, 9)), "");
+  assert.equal(names(start), "ABJC"); // the start itself is not touched
+});
