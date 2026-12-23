@@ -1,14 +1,14 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=2b98ee8133"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=2b98ee8133";
-import { LEVEL } from "./level-data.js?v=2b98ee8133";
-import { $, find, kids } from "./dom.js?v=2b98ee8133";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=2b98ee8133";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=2b98ee8133";
-import { dbQuery, firstNumber } from "./db.js?v=2b98ee8133";
-import { celebrate } from "./celebrate.js?v=2b98ee8133";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=2b98ee8133";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=2b98ee8133";
+import "./webgl-check.js?v=285d5804dc"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=285d5804dc";
+import { LEVEL } from "./level-data.js?v=285d5804dc";
+import { $, find, kids } from "./dom.js?v=285d5804dc";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=285d5804dc";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=285d5804dc";
+import { dbQuery, firstNumber } from "./db.js?v=285d5804dc";
+import { celebrate } from "./celebrate.js?v=285d5804dc";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=285d5804dc";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=285d5804dc";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -102,7 +102,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=2b98ee8133");
+        const data = await get(q.get("goals") || "data/goals.json?v=285d5804dc");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -362,6 +362,9 @@ const rotQuat = ROTATIONS.map((m) => {
     return new THREE.Quaternion().setFromRotationMatrix(mat);
 });
 const SEL_COLOR = 0x0a6cff; // the frame of the selected piece: no piece has this blue
+/** How fast a piece goes where it should (share of the way left, per second): laid by the challenge,
+ *  taken from the tray or sent back to it, moved on the board. */
+const FLY = { lay: 5, take: 8, move: 14 };
 /** A piece on the screen: its mesh and outline on the board, its tray picture, how it flies to its place. */
 class PieceView {
     piece;
@@ -381,10 +384,12 @@ class PieceView {
     gap = 0;
     targetPos;
     targetQuat;
-    snapNext;
-    /** seconds before a slow fly-in starts (the challenge's pieces) */
+    /** at rest in the tray (its picture is drawn on its card): the next flight starts from there */
+    inTray;
+    /** seconds before the flight to its place starts (the challenge's pieces); in the tray until then */
     wait;
-    slow;
+    /** how fast it goes where it should (FLY) */
+    rate;
     /** the party's hop, undone at the next frame */
     hopY = 0;
     partyColored = false;
@@ -410,12 +415,58 @@ class PieceView {
         this.rebuild();
         this.targetPos = new THREE.Vector3();
         this.targetQuat = new THREE.Quaternion();
-        this.snapNext = true;
-        this.wait = 0; // seconds before a slow fly-in starts (the challenge's pieces)
-        this.slow = false;
+        this.inTray = true;
+        this.wait = 0;
+        this.rate = FLY.take;
     }
-    /** At the next frames: hidden for «delay» seconds, then a slower flight from above to its place. */
-    flyIn(delay) { this.snapNext = true; this.wait = delay; this.slow = true; }
+    /** At the next frames: in the tray for «delay» seconds, then a slower flight from its card to its place. */
+    flyIn(delay) { this.inTray = true; this.wait = delay; this.rate = FLY.lay; }
+    /** On its way: to its place on the board, or back to the tray. */
+    get flying() { return this.piece.onBoard ? this.wait > 0 || this.rate !== FLY.move : !this.inTray; }
+    /** Puts the piece on its card in the tray, as big as its picture there (from under the board when the tray is hidden). */
+    leaveTray() {
+        const from = trayPose(this);
+        if (from) {
+            this.group.position.copy(from.pos);
+            this.group.quaternion.copy(from.quat);
+            this.group.scale.setScalar(from.scale);
+        }
+        else {
+            this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, -S * 4, S * 3));
+            this.group.quaternion.copy(this.targetQuat);
+            this.group.scale.setScalar(1);
+        }
+        this.inTray = false;
+    }
+    /** One step nearer to a pose. */
+    glide(dt, pos, quat, scale) {
+        const k = 1 - Math.exp(-dt * this.rate);
+        this.group.position.lerp(pos, k);
+        this.group.quaternion.slerp(quat, k);
+        this.group.scale.setScalar(THREE.MathUtils.lerp(this.group.scale.x, scale, k));
+    }
+    /** Taken off the board: it flies back to its card, then its picture takes over. */
+    updateHome(dt) {
+        this.wait = 0;
+        if (!this.inTray) {
+            this.rate = FLY.take;
+            // the plain look: no frame, no warning, no party
+            this.frame.visible = this.edges.visible = false;
+            this.material.emissiveIntensity = LOOK.emission;
+            this.material.opacity = 1;
+            this.material.depthWrite = true;
+            if (this.partyColored) {
+                this.partyColored = false;
+                this.setColor(pieceColor(this.piece));
+            }
+            const to = trayPose(this);
+            if (to)
+                this.glide(dt, to.pos, to.quat, to.scale);
+            // near enough on the screen (the pose is near the camera: its scale tells how small things are there)
+            this.inTray = !to || this.group.position.distanceTo(to.pos) < S * 0.1 * to.scale;
+        }
+        this.group.visible = !this.inTray;
+    }
     /** The groove this piece should have now: by what it is (laid by the challenge, held, put down). */
     gapKind() { return isLocked(this.piece) ? "start" : this.piece === selected ? "move" : "fixed"; }
     rebuild() {
@@ -453,11 +504,12 @@ class PieceView {
     update(dt, selected, solved) {
         const p = this.piece;
         this.material.userData.bevel.value = pieceBevel(p.onBoard && this.gapKind() === "fixed" ? "fixed" : "other");
-        this.group.visible = p.onBoard;
+        if (this.hopY) {
+            this.group.position.y -= this.hopY;
+            this.hopY = 0;
+        } // the party's hop, undone before moving on
         if (!p.onBoard) {
-            this.snapNext = true;
-            this.wait = 0;
-            this.slow = false;
+            this.updateHome(dt);
             return;
         }
         if (Math.abs(pieceGap(this.gapKind()) - this.gap) > 1e-9)
@@ -467,30 +519,16 @@ class PieceView {
             this.group.visible = false;
             return;
         }
+        this.group.visible = true;
         cellToWorld(p.pos, this.targetPos);
         this.targetQuat.copy(rotQuat[p.rot]);
-        if (this.snapNext) {
-            if (this.slow) {
-                // the challenge: from high above, a little turned, down to its place
-                this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, S * 9, S * 2));
-                this.group.quaternion.copy(this.targetQuat).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
-            }
-            else {
-                // fly in from the tray side
-                this.group.position.copy(this.targetPos).add(new THREE.Vector3(0, -S * 4, S * 3));
-                this.group.quaternion.copy(this.targetQuat);
-            }
-            this.snapNext = false;
+        if (this.inTray)
+            this.leaveTray();
+        this.glide(dt, this.targetPos, this.targetQuat, 1);
+        if (this.rate !== FLY.move && this.group.position.distanceTo(this.targetPos) < S * 0.02) {
+            this.rate = FLY.move;
+            this.group.scale.setScalar(1);
         }
-        if (this.slow && this.group.position.distanceTo(this.targetPos) < S * 0.02)
-            this.slow = false;
-        if (this.hopY) {
-            this.group.position.y -= this.hopY;
-            this.hopY = 0;
-        } // the party's hop, undone before moving on
-        const k = 1 - Math.exp(-dt * (this.slow ? 5 : 14));
-        this.group.position.lerp(this.targetPos, k);
-        this.group.quaternion.slerp(this.targetQuat, k);
         const bad = p.state === "outside" || p.state === "overlap";
         let em = LOOK.emission;
         if (selected)
@@ -601,6 +639,33 @@ thumbScene.add(thumbKey);
 const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const thumbHolder = new THREE.Group();
 thumbScene.add(thumbHolder);
+const THUMB_LABEL = 14; // px at the bottom of a card kept for its label: the piece is drawn a bit higher
+/** Distance of the thumbnails' camera from a piece of this radius. */
+const thumbDistance = (radius) => radius / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov / 2)) * 1.02;
+/** The slow turn of the pictures on the cards at time t (seconds). */
+const thumbTurn = (t) => new THREE.Euler(0.45, t * 0.6, 0.15);
+/**
+ * Where a piece of the board has to be to look like its picture on its card in the tray: the flights
+ * start and end there. A card scrolled away counts as just past the edge of the tray. Null with the tray hidden.
+ */
+function trayPose(v) {
+    const card = trayCards[v.piece.index].el.getBoundingClientRect(), tray = ui.tray.getBoundingClientRect();
+    if (!card.width || !tray.width)
+        return null;
+    const x = THREE.MathUtils.clamp(card.left + card.width / 2, tray.left - card.width / 2, tray.right + card.width / 2);
+    const high = card.height - THUMB_LABEL, y = card.top + high / 2;
+    camera.updateMatrixWorld();
+    // on the near side of the board, so that it passes in front of the other pieces (nearer, it would look huge on the way)
+    const depth = orbit.dist * 0.75;
+    const ahead = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(depth).add(camera.position).project(camera).z;
+    const pos = new THREE.Vector3((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2, ahead).unproject(camera);
+    // pixels per world unit: on the card and on the board's camera at that depth
+    const pxPerUnit = (px, fov, dist) => px / (2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2) * dist);
+    const scale = pxPerUnit(high, thumbCam.fov, thumbDistance(v.thumbRadius)) / pxPerUnit(window.innerHeight, camera.fov, depth);
+    const quat = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(thumbTurn(performance.now() / 1000)));
+    pos.add(v.thumbMesh.position.clone().multiplyScalar(scale).applyQuaternion(quat)); // the picture is centred on the piece's box
+    return { pos, quat, scale };
+}
 // ------------------------------------------------------------------ camera orbit
 const flat = game.dims[1] === 1;
 const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
@@ -2379,7 +2444,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=2b98ee8133", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=285d5804dc", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2502,7 +2567,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=2b98ee8133", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=285d5804dc", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -2877,7 +2942,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=2b98ee8133", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=285d5804dc", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -2915,7 +2980,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=2b98ee8133", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=285d5804dc", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3122,7 +3187,15 @@ const kuedroTest = {
     start: () => start.steps.map((s) => s.piece.name).sort(),
     holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],
     locked: () => [...lockedPieces].filter((p) => p.onBoard).map((p) => p.name).sort(),
-    flying: () => views.filter((v) => v.piece.onBoard && (v.wait > 0 || v.slow)).length,
+    flying: () => views.filter((v) => v.piece.onBoard && v.flying).length,
+    /** The pieces on their way back to the tray. */
+    returning: () => views.filter((v) => !v.piece.onBoard && v.flying).map((v) => v.piece.name),
+    /** One step of a piece's flight from (or to) its card: how far, in px, it is drawn from the middle of the card's picture. */
+    offCard: (name) => {
+        const v = viewOf(pieceNamed(name)), r = trayCards[v.piece.index].el.getBoundingClientRect();
+        const c = toScreen(v.group.localToWorld(v.thumbMesh.position.clone().negate()));
+        return { visible: v.group.visible, inTray: v.inTray, scale: v.group.scale.x, px: Math.hypot(c.x - (r.left + r.width / 2), c.y - (r.top + (r.height - THUMB_LABEL) / 2)) };
+    },
     geometryGap: (name) => { const v = viewOf(pieceNamed(name)); v.mesh.geometry.computeBoundingBox(); return v.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).toArray(); },
     /** The shadow floor must not hide what goes below it: no depth written, drawn before the pieces. */
     floorDepth: () => { const f = scene.getObjectByName("shadowFloor"); return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
@@ -3857,11 +3930,11 @@ function renderThumb(group, radius, rect, clip, t, opts = {}) {
         return;
     const H = window.innerHeight;
     // the label sits at the bottom of the card: draw the piece a bit higher
-    const vw = rect.width, vh = rect.height - (opts.pad ?? 14);
+    const vw = rect.width, vh = rect.height - (opts.pad ?? THUMB_LABEL);
     renderer.setViewport(rect.left, H - rect.top - vh, vw, vh);
     renderer.setScissor(x, H - b, r - x, b - y);
     thumbCam.aspect = vw / vh;
-    thumbCam.position.set(0, 0, radius / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov / 2)) * 1.02);
+    thumbCam.position.set(0, 0, thumbDistance(radius));
     thumbCam.lookAt(0, 0, 0);
     thumbCam.updateProjectionMatrix();
     thumbHolder.clear();
@@ -3869,7 +3942,7 @@ function renderThumb(group, radius, rect, clip, t, opts = {}) {
     if (opts.rot)
         thumbHolder.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
     else
-        thumbHolder.rotation.set(0.45, t * 0.6, 0.15);
+        thumbHolder.rotation.copy(thumbTurn(t));
     renderer.clearDepth();
     renderer.render(thumbScene, thumbCam);
 }
@@ -3884,7 +3957,7 @@ function atRest() {
     lastOrbit = sig;
     const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
         && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
-    return camOk && views.every((v) => !v.piece.onBoard || (v.wait <= 0 && !v.snapNext && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002));
+    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
 }
 let last = performance.now();
 function frame(now) {
@@ -3926,9 +3999,9 @@ function frame(now) {
     const t = now / 1000;
     const trayClip = ui.tray.getBoundingClientRect();
     for (const c of trayCards) {
-        if (c.piece.onBoard)
-            continue;
         const v = viewOf(c.piece);
+        if (!v.inTray)
+            continue; // on the board or flying
         renderThumb(v.thumb, v.thumbRadius, c.el.getBoundingClientRect(), trayClip, t);
     }
     if (!ui.goalPanel.classList.contains("hidden")) {
