@@ -2673,7 +2673,7 @@ const kuedroTest = {
     // the scene at rest: pieces still flying in and the camera still easing would make the picture depend on
     // the frame rate (a slow machine draws fewer frames in the same time)
     updateCamera(10);
-    for (const v of views) v.update(10, v.piece === selected, game.solved);
+    for (const v of views) v.update(10, v.piece === selected, false); // not solved: its pulse of light would change the picture
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     renderer.clear();
