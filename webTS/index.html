@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=2a9fc37750">
+  <link rel="stylesheet" href="css/style.css?v=f4543babd7">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -16,7 +16,7 @@
     <header class="topbar">
       <!-- the Kuedro logo, centred BEHIND the figure button (the button passes over it) -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.1.0 · 2026-12-23 · senza WebGL</small></div>
+        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.2.0 · 2026-12-23 · senza WebGL</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
       </div>
       <div id="progress" class="chip">0 / 13</div>
@@ -212,6 +212,7 @@
         <div class="setrow" data-set="zones"><span>Zone sposta / ruota</span><button id="setZones" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="arrows"><span>Frecce dei gesti</span><button id="setArrows" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="outToTray"><span>Lontano dalla scatola torna nel vassoio</span><button id="setOutToTray" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="skipTurns"><span title="Salta le posizioni uguali a quella di adesso o che non entrano nella figura">Salta le rotazioni inutili</span><button id="setSkipTurns" class="btn btn--small btn--toggle">Sì</button></div>
 
         <h3>Sensibilità</h3>
         <div class="setrow" data-set="sens"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
@@ -293,6 +294,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=2a9fc37750"></script>
+  <script type="module" src="js/app.js?v=f4543babd7"></script>
 </body>
 </html>

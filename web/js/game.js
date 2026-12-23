@@ -364,8 +364,10 @@ export class Game {
         this.emit();
         return true;
     }
-    rotate(piece, axis) {
-        piece.rot = rotateIndex(piece.rot, axis);
+    /** Turns by `quarters` quarter turns around the axis. */
+    rotate(piece, axis, quarters = 1) {
+        for (let k = 0; k < quarters; k++)
+            piece.rot = rotateIndex(piece.rot, axis);
         this.emit();
         return true;
     }
@@ -378,6 +380,50 @@ export class Game {
         j.setCells(j.forms[formIndex].cells);
         this.emit();
     }
+}
+/** The unit steps along the grid axes, both ways: what a piece can turn around. */
+const TURN_AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/**
+ * The turns worth making for this puzzle («Salta le rotazioni inutili»). Returns how many quarter turns
+ * around an axis bring the piece to its next useful orientation: 1, 2 when the first one is of no use,
+ * 0 when that way there is nothing new. An orientation is of no use when the piece looks the same as now
+ * or fits nowhere in the figure (`taken`: cells never free, the pieces fixed at the start).
+ * A piece is never left stuck: if skipping would put some useful orientation out of reach, every turn counts.
+ */
+export function usefulTurns(game, piece, taken = new Set()) {
+    const free = game.targetCells.filter((c) => !taken.has(key(c)));
+    const freeKeys = new Set(free.map(key));
+    // the look of each orientation: its cells from their lowest corner
+    const looks = ROTATIONS.map((_, r) => {
+        const cells = piece.worldCells([0, 0, 0], r);
+        const mn = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+        return cells.map((c) => key(c.map((v, i) => v - mn[i]))).sort().join("|");
+    });
+    const fitting = new Set(looks.filter((_, r) => free.some((pos) => piece.worldCells(pos, r).every((c) => freeKeys.has(key(c))))));
+    const next = (rot, axis) => {
+        let r = rot;
+        // three quarters are one the other way: that is the opposite turn's job
+        for (let quarters = 1; quarters <= 2; quarters++) {
+            r = rotateIndex(r, axis);
+            if (looks[r] !== looks[rot] && fitting.has(looks[r]))
+                return { rot: r, quarters };
+        }
+        return null;
+    };
+    const seen = new Set([piece.rot]), queue = [piece.rot];
+    for (let r = queue.pop(); r !== undefined; r = queue.pop())
+        for (const axis of TURN_AXES) {
+            const n = next(r, axis);
+            if (n && !seen.has(n.rot)) {
+                seen.add(n.rot);
+                queue.push(n.rot);
+            }
+        }
+    const reached = new Set([...seen].map((r) => looks[r]));
+    if (!fitting.size || [...fitting].some((l) => !reached.has(l)))
+        return () => 1;
+    const from = piece.rot;
+    return (axis) => next(from, axis)?.quarters ?? 0;
 }
 /**
  * Exact-cover solver (Knuth's Algorithm X). Keeps the pieces already placed correctly,
