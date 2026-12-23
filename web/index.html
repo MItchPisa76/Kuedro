@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=2078bc8b4d">
+  <link rel="stylesheet" href="css/style.css?v=7a21d99663">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -16,7 +16,7 @@
     <header class="topbar">
       <!-- the Kuedro logo, centred BEHIND the figure button (the button passes over it) -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.1.0 · 2026-12-22</small></div>
+        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.1.0 · 2026-12-23</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
       </div>
       <div id="progress" class="chip">0 / 13</div>
@@ -40,9 +40,16 @@
         <div class="solved__title">Risolto!</div>
         <div id="solvedCheer" class="solved__cheer"></div>
         <div id="solvedInfo" class="solved__info"></div>
+        <div id="againAsk" class="solved__ask hidden">Come vuoi ricominciare?</div>
         <div class="solved__buttons">
+          <button id="againSame" class="btn btn--accent hidden" title="La stessa partita, con i pezzi che erano già messi all'inizio">Con gli stessi pezzi</button>
+          <div id="againFewerRow" class="solved__fewer hidden">
+            <button id="againLess" class="btn" aria-label="Togli meno pezzi">−</button>
+            <button id="againFewer" class="btn" title="La stessa partita, più difficile: meno pezzi già messi">Con 1 pezzo in meno</button>
+            <button id="againMore" class="btn" aria-label="Togli più pezzi">+</button>
+          </div>
+          <button id="again" class="btn btn--accent" title="Tutti i pezzi nel vassoio">Gioca ancora</button>
           <button id="solvedClose" class="btn" title="Chiudi e guarda la figura finita">Chiudi</button>
-          <button id="again" class="btn btn--accent">Gioca ancora</button>
         </div>
       </div>
     </div>
@@ -286,6 +293,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=2078bc8b4d"></script>
+  <script type="module" src="js/app.js?v=7a21d99663"></script>
 </body>
 </html>

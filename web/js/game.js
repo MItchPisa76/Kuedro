@@ -975,6 +975,18 @@ export function challengeFrom(game, solution, missing, rng = Math.random) {
     return { placed: steps.filter((_, i) => !out.has(i)), missing: steps.filter((_, i) => out.has(i)).map((s) => s.piece), jollyForm };
 }
 /**
+ * A start with n pieces fewer (never less than none): the jolly goes first, as it is laid only when every
+ * piece is, then the others at random.
+ */
+export function fewerPieces(start, n, rng = Math.random) {
+    const left = start.slice();
+    for (let k = Math.min(n, left.length); k > 0; k--) {
+        const jolly = left.findIndex((s) => s.piece.isJolly);
+        left.splice(jolly >= 0 ? jolly : Math.floor(rng() * left.length), 1);
+    }
+    return left;
+}
+/**
  * The database's hash of a piece on these cells of the figure (Unity Mino.getHash): the ids of the
  * cells, 2 digits each, from the lowest; a piece of 4 cubes ends with "00". null if a cell is not
  * in the figure.
