@@ -11,7 +11,7 @@ import { homography, project, sampleCell, splitColours, cameraFromBase, analyse,
 import { dbQuery, firstNumber } from "./db.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
-import { pieceGeometry as buildGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -189,7 +189,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -395,6 +395,7 @@ const rotQuat = ROTATIONS.map((m) => {
   return new THREE.Quaternion().setFromRotationMatrix(mat);
 });
 
+const SEL_COLOR = 0x0a6cff; // the frame of the selected piece: no piece has this blue
 /** A piece on the screen: its mesh and outline on the board, its tray picture, how it flies to its place. */
 class PieceView {
   piece: Piece;
@@ -403,6 +404,8 @@ class PieceView {
   group: THREE.Group;
   mesh: THREE.Mesh;
   edges: THREE.LineSegments;
+  /** the thick frame that tells the selected piece (setting selFrame) */
+  frame: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** the tray picture: shares geometry and material */
   thumb: THREE.Group;
   thumbMesh: THREE.Mesh;
@@ -429,7 +432,9 @@ class PieceView {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.userData.view = this;
     this.edges = new THREE.LineSegments(undefined, this.edgeMat);
-    this.group.add(this.mesh, this.edges);
+    this.frame = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SEL_COLOR }));
+    this.frame.visible = false;
+    this.group.add(this.mesh, this.edges, this.frame);
     this.group.visible = false;
     scene.add(this.group);
     // thumbnail copy (shares geometry and material)
@@ -460,6 +465,8 @@ class PieceView {
     this.mesh.geometry = g;
     this.thumbMesh.geometry = g;
     this.edges.geometry = pieceEdges(p.cells, p.pivot, S, this.gap);
+    this.frame.geometry.dispose();
+    this.frame.geometry = edgeBars(this.edges.geometry, S * 0.07);
     // the logo on the faces as they are now (the groove moves them in)
     for (const d of this.logos) d.removeFromParent();
     this.logos = [];
@@ -520,6 +527,8 @@ class PieceView {
     this.edgeMat.color.set(bad ? 0xff3b30 : dead ? 0xffd24a : 0xffffff);
     this.edgeMat.opacity = bad ? 0.95 : dead ? 0.6 + 0.4 * Math.sin(performance.now() / 140) : selected ? 0.9 : 0;
     this.edges.visible = this.edgeMat.opacity > 0;
+    this.frame.visible = selected && settings.selFrame;
+    this.frame.material.color.set(bad ? 0xff3b30 : SEL_COLOR);
   }
 
   /** The surprise of the party (see «celebration»): a hop in a wave, or every colour of the rainbow. */
@@ -674,12 +683,12 @@ const ui = {
 let pendingCard: { id: number; piece: Piece; y: number } | null = null; // a tray card pressed in gesture mode (it may be dragged to the table)
 /**
  * One piece at a time: with a piece selected, another one already on the board is taken only after
- * «Fatto» (or Esc) lets the first go. A piece from the tray may always be taken. Says why when not.
+ * a click off the pieces, «Fatto» or Esc lets the first go. A piece from the tray may always be taken. Says why when not.
  */
 function canSelect(p: Piece | null) {
   if (!p || p === selected) return true;
   if (isLocked(p)) { toast(`${pieceLabel(p)}: fisso, fa parte della soluzione di partenza.`); return false; }
-  if (selected && p.onBoard) { toast(`Prima lascia ${pieceLabel(selected)} con «Fatto», poi prendi ${pieceLabel(p)}.`, 3200); return false; }
+  if (selected && p.onBoard) { toast(`Prima lascia ${pieceLabel(selected)} ${settings.clickOut ? "con un clic fuori o «Fatto»" : "con «Fatto»"}, poi prendi ${pieceLabel(p)}.`, 3200); return false; }
   return true;
 }
 /**
@@ -1222,7 +1231,7 @@ const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -2618,10 +2627,10 @@ const kuedroTest = {
     return { moves: moveOptions(piece).map(dir), turns: turnOptions(piece, x, y).map(dir) };
   },
   guide: () => [...guideG.children].map((el) => el.getAttribute("class") ?? "").filter((c) => !c.startsWith("head")),
-  /** What the zones layer shows: on or not, the zone under the pointer, and the held point. */
+  /** What the zones layer shows: the zones (on) or not, the zone under the pointer, and the held point. */
   zones: () => {
     const dot = find<SVGCircleElement>(zones, ".grab-dot");
-    return { on: zones.classList.contains("on"), active: zones.dataset.active || "", held: dot.style.display !== "none" ? { x: Number(dot.getAttribute("cx")), y: Number(dot.getAttribute("cy")) } : null };
+    return { on: zones.classList.contains("on"), active: zones.dataset.active || "", held: zones.classList.contains("on") && dot.style.display !== "none" ? { x: Number(dot.getAttribute("cx")), y: Number(dot.getAttribute("cy")) } : null };
   },
   /** Turns the view to one of a few set places (-1: back home). */
   view: (k: number) => {
@@ -2817,7 +2826,14 @@ function hitPiece(x: number, y: number) {
 function pick(x: number, y: number) {
   const hit = hitPiece(x, y);
   if (hit) select(pieceOfHit(hit));
-  // a tap on empty space keeps the selection (like the Unity phone UI)
+  else letGo();
+}
+/** A click off the pieces lets the selected one go, as «Fatto» does (setting clickOut). */
+function letGo() {
+  if (!selected || !settings.clickOut) return;
+  hoverPiece = null; // the pointer may still be in its circle: no zones round the piece just left
+  hoverZone = "";
+  select(null);
 }
 
 // ------------------------------------------------------------------ mouse gestures ("Gesti")
@@ -2844,8 +2860,8 @@ interface GestureOption { axis: Cell; v: Pt; len: number; arcs?: TurnArc[] }
 interface TurnArc { sign: number; quarters: number; pts: Pt[] }
 /** An option and its way (+1 / -1). */
 interface Chosen { o: GestureOption; sign: number; cos?: number }
-/** What every drag keeps: the pointer, the piece, where it is held, another piece clicked inside its circle. */
-interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: number; py?: number; other?: Piece | null; sx?: number; sy?: number; done?: boolean }
+/** What every drag keeps: the pointer, the piece, where it is held, another piece clicked inside its circle, or no piece at all (off). */
+interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: number; py?: number; other?: Piece | null; off?: boolean; sx?: number; sy?: number; done?: boolean }
 /** Moving: where the pointer was at the last step (ax, ay) and since (lx, ly); lock: the move taken. */
 interface MoveDrag extends DragBase { kind: "move"; depth: boolean; ax: number; ay: number; lx: number; ly: number; lock: GestureOption | null; lockSign?: number }
 /** Taken by the edge: quarter turns along the arcs on offer. */
@@ -2974,7 +2990,8 @@ function drawTurnGuide(options: GestureOption[], chosen: Chosen | null = null) {
 }
 
 // ---- the zones: where a piece moves from (the middle) and turns from (the ring round it), and the
-// point it is held by while dragging, joined to the pointer
+// point it is held by while dragging, joined to the pointer. With a piece selected they are only that
+// one's (see activePiece)
 let hoverPiece: Piece | null = null, hoverZone = "";
 const zones = document.createElementNS(SVGNS, "svg");
 zones.id = "gestureZones";
@@ -3143,6 +3160,7 @@ function startGesture(e: PointerEvent) {
     d.grabLocal = grabLocal;
   }
   d.other = other;
+  d.off = !hit;
   d.sx = e.clientX; d.sy = e.clientY;
   return true;
 }
@@ -3156,10 +3174,12 @@ function inCircle(piece: Piece | null, x: number, y: number): piece is Piece {
 /**
  * The piece the mouse works on: the selected one (else the one under the cursor so far) stays active
  * as long as the cursor is inside its rotation circle, even off the piece or over another one; out of
- * the circle, the piece under the cursor.
+ * the circle, the piece under the cursor. With a piece selected no other one answers until it is let go
+ * (setting zonesOne): no zones, no hand on them.
  */
 function activePiece(x: number, y: number, hit: THREE.Intersection | null): Piece | null {
   if (inCircle(selected, x, y)) return selected;
+  if (selected && settings.zonesOne) return hit && pieceOfHit(hit) === selected ? selected : null;
   if (inCircle(hoverPiece, x, y)) return hoverPiece;
   return hit ? pieceOfHit(hit) : null;
 }
@@ -3262,11 +3282,14 @@ window.addEventListener("pointerup", (e) => {
   if (!((drag && e.pointerId === drag.id) || (pendingCard && e.pointerId === pendingCard.id))) return;
   // a piece let go right out of the box goes back to the tray
   const out = settings.outToTray && drag && drag.kind === "move" && farOut(drag.piece) ? drag.piece : null;
-  // a click (no move, no turn) on another piece inside the active one's circle selects that one
-  const other = drag && drag.other && !(drag.kind === "move" && drag.lock) && !drag.done && Math.hypot(e.clientX - (drag.sx ?? NaN), e.clientY - (drag.sy ?? NaN)) < 10 ? drag.other : null;
+  // a click (no move, no turn) inside the active piece's circle: on another piece selects that one, off
+  // the pieces lets the active one go
+  const click = drag && !(drag.kind === "move" && drag.lock) && !drag.done && Math.hypot(e.clientX - (drag.sx ?? NaN), e.clientY - (drag.sy ?? NaN)) < 10;
+  const other = click ? drag?.other : null, off = click && !!drag?.off;
   endDrag();
   if (out) backToTray(out);
   if (other) select(other);
+  if (off) letGo();
 });
 window.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("contextmenu", (e) => { if (gestures()) e.preventDefault(); });

@@ -42,7 +42,7 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
 - **MUOVI:** ◀ ▶ ▲ ▼, più *Lontano* e *Vicino*. Le direzioni seguono lo schermo; tenendo premuto il movimento si ripete.
 - **RUOTA:** *gira* (attorno alla direzione di vista), *inclina* (in su o in giù), *volta* (a sinistra o a destra), a passi di 90°.
 - **Jolly:** tocca la carta JOLLY, poi scegli una delle 16 forme. Il pulsante *Forma* riapre la scelta.
-- **Vassoio / Fatto** rimettono via o deselezionano il pezzo. **Aiuto** mostra dove può andare un pezzo (una sagoma trasparente). Per ricominciare: a figura finita «Risolto!» chiede come (con gli stessi pezzi già messi all'inizio, con N in meno scelti con − e +, o da vuoto; se si era partiti da vuoto c'è solo «Gioca ancora»), o un'altra figura dal menu.
+- **Vassoio / Fatto** rimettono via o deselezionano il pezzo; per deselezionare basta anche un clic (o un tocco) fuori dai pezzi. **Aiuto** mostra dove può andare un pezzo (una sagoma trasparente). Per ricominciare: a figura finita «Risolto!» chiede come (con gli stessi pezzi già messi all'inizio, con N in meno scelti con − e +, o da vuoto; se si era partiti da vuoto c'è solo «Gioca ancora»), o un'altra figura dal menu.
 - **Camera:** trascina con un dito per girare attorno al cubo, pizzica o usa la rotella per lo zoom.
 - **Comandi «Gesti»** (di base, anche sul telefono; si sceglie nelle Impostazioni ⚙, «Muovere i pezzi: Bottoni / Gesti», oppure con `?controls=gesti` o `?controls=bottoni`): i bottoni MUOVI e RUOTA spariscono e i pezzi si muovono con il mouse.
   - **Centro o bordo**: un pezzo preso vicino al centro (meno del 45% del suo raggio sullo schermo) si sposta; preso sul bordo ruota. Il cursore lo dice: frecce in croce al centro, freccia curva sul bordo.
@@ -106,6 +106,9 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Frecce dei gesti | `arrows` | Frecce e archi dei movimenti possibili durante il trascinamento |
 | Lontano dalla scatola torna nel vassoio | `outToTray` | 3 passi oltre la scatola o fuori vista: nel vassoio. Se no, il pezzo resta fuori (segnato «fuori») |
 | Salta le rotazioni inutili | `skipTurns` | Girando un pezzo si passa oltre le posizioni uguali a quella di adesso e quelle che non entrano nella figura (sì di base) |
+| Clic fuori dai pezzi: deseleziona | `clickOut` | Un clic o un tocco fuori dai pezzi vale come «Fatto» (sì di base); girare la vista no |
+| Zone solo sul pezzo selezionato | `zonesOne` | Con un pezzo selezionato gli altri non mostrano le zone finché non lo si lascia (sì di base) |
+| Cornice blu sul pezzo selezionato | `selFrame` | Il pezzo selezionato ha una cornice blu spessa, rossa se è fuori posto (sì di base) |
 | Sensibilità: gesti sui pezzi | `sens` | 0,5–2: più alto, meno strada col mouse per un passo o un quarto di giro |
 | Sensibilità: rotazione della vista | `viewSpeed` | 0,5–2: velocità con cui si gira la scatola |
 | Aiuti: livello | `hints` | 0 Nessuno (sparisce «Aiuto»), 1 Pezzo (dice quale pezzo provare), 2 Posizione (la sagoma, di base), 3 Metti (il pezzo va a posto da solo) |
