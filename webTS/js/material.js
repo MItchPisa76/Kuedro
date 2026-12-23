@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=f4543babd7";
+import * as THREE from "../vendor/three.module.min.js?v=2b98ee8133";
 // ------------------------------------------------------------------ geometry
 const FACES = [
     { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -316,6 +316,26 @@ export function colorHex(c) {
     return "#" + new THREE.Color(c[0], c[1], c[2]).getHexString();
 }
 // ------------------------------------------------------------------ outlines
+/** The lines of an outline (pieceEdges) as bars `width` thick, to see them from afar: lines are always 1 pixel. */
+export function edgeBars(edges, width) {
+    const p = edges.getAttribute("position").array, h = width / 2;
+    const pos = [], index = [];
+    // the corners of a box by bits (x, y, z), and its faces turned outwards
+    const faces = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]];
+    for (let i = 0; i < p.length; i += 6) {
+        const n = pos.length / 3;
+        const lo = [0, 1, 2].map((k) => Math.min(p[i + k], p[i + 3 + k]) - h), hi = [0, 1, 2].map((k) => Math.max(p[i + k], p[i + 3 + k]) + h);
+        for (let c = 0; c < 8; c++)
+            for (let k = 0; k < 3; k++)
+                pos.push((c >> k) & 1 ? hi[k] : lo[k]);
+        for (const [a, b, c, d] of faces)
+            index.push(n + a, n + b, n + c, n + a, n + c, n + d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(index);
+    return g;
+}
 /**
  * The outline of a piece: only its real edges, where the surface bends. EdgesGeometry alone also draws
  * the lines where a flat face is split into several triangles that do not share their corners (the
