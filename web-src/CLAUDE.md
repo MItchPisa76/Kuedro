@@ -63,7 +63,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `hints` | **Aiuto**: `nextHint`, `showHint`, worker degli aiuti |
 | `test hooks` | `window.kuedroTest` (usato solo dai test) |
 | `keyboard and menus` | Tastiera, chiusura menu |
-| `canvas gestures` / `mouse gestures` | Tocco e mouse: zone, frecce, trascinamenti, rotazioni a cerchio |
+| `canvas gestures` / `mouse gestures` | Tocco e mouse: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, trascinamenti, rotazioni a cerchio |
 | `pieces kept for the session` | `saveSession` / `restoreSession` (`sessionStorage` per figura, `?fresh`) |
 | `frame loop` | `resize`, `frame`, miniature |
 
@@ -89,7 +89,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | Controlla, Altra disposizione, Mostra la soluzione, «▶ Gioca con questi pezzi» | `photoBuild`, `photoNext`, `photoSolve`, `photoPlay` |
 | **Impostazioni ⚙** | Ombre, colore, Multicolore, sfondo | `setShadows`, `colorPick`, `colorMulti`, `bgPick`, `bgSwatches`, `bgDefault` |
 | | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
-| | istruzioni, zone, frecce, fuori → vassoio | `setHelp`, `setZones`, `setArrows`, `setOutToTray` |
+| | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app.ts`, `usefulTurns` in `game.ts`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |

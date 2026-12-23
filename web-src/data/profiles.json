@@ -27,6 +27,7 @@
       "zones",
       "arrows",
       "outToTray",
+      "skipTurns",
       "hints"
     ]
   }

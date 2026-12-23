@@ -401,7 +401,38 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       check(zh.on && !!zh.held, "desktop: pressed inside the circle off the piece, the piece is taken (not the view)");
     }
   }
+  {
+    // the circle has one size: any piece, any zoom
+    const radii = [];
+    for (const n of ["O", "L"]) {
+      await page.evaluate((n) => window.kuedroTest.inFigure(n), n);
+      await settle(page);
+      radii.push(await page.evaluate((n) => window.kuedroTest.zone(n, 0, 0).r, n));
+    }
+    await page.click("#zoomOut");
+    await settle(page);
+    radii.push(await page.evaluate(() => window.kuedroTest.zone("L", 0, 0).r));
+    check(new Set(radii).size === 1 && radii[0] >= 84, `desktop: the move and turn zones keep one size for every piece and zoom (${radii})`);
+  }
   await ctx.close();
+  // «Salta le rotazioni inutili»: on a flat figure a piece never stands up; switched off, every quarter turn
+  for (const [query, flat] of [["?goal=Square8x8", true], ["?goal=Square8x8&skipTurns=0", false]]) {
+    ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }, query));
+    if (await page.isVisible("#goalClose")) await page.click("#goalClose");
+    await page.click("#tray .card >> nth=9");
+    const n = await page.evaluate(() => { window.kuedroTest.inFigure("L"); return "L"; });
+    await settle(page);
+    const at = await page.evaluate((n) => window.kuedroTest.screen(n), n);
+    await page.mouse.click(at.x, at.y);
+    const rows = () => page.evaluate((n) => { const { rot } = window.kuedroTest.piece(n); return { rot, up: window.kuedroTest.rotations()[rot].slice(3, 6).join() }; }, n);
+    const before = await rows();
+    await page.keyboard.press("r");
+    const after = await rows();
+    // lying down again: the same axis is up, the other way round
+    const turnedOver = after.up === before.up.split(",").map((v) => String(-v)).join();
+    check(after.rot !== before.rot && turnedOver === flat, `desktop: on a flat figure a tilt ${flat ? "turns the piece over" : "stands the piece up with skipTurns=0"} (${before.up} -> ${after.up})`);
+    await ctx.close();
+  }
 });
 
 section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina, parametri URL", async () => {

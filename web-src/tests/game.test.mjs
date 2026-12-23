@@ -600,3 +600,30 @@ test("fewerPieces: a start with some pieces fewer, the jolly first", async () =>
   assert.equal(names(fewerPieces(start, 9)), "");
   assert.equal(names(start), "ABJC"); // the start itself is not touched
 });
+
+test("usefulTurns: only the orientations the figure has a use for, and none out of reach", async () => {
+  const { usefulTurns } = await import("../js/game.js");
+  const axes = [...AXES, ...AXES.map((a) => a.map((v) => -v))];
+  const flat = new Game(LEVEL, GOALS.find((g) => g.name === "Square8x8"));
+  const cube = new Game(LEVEL, GOALS.find((g) => g.name === "Cube4x4x4"));
+  const piece = (g, name) => g.pieces.find((p) => p.name === name);
+  const height = (p) => new Set(p.worldCells().map((c) => c[1])).size;
+  // a flat figure: a turn that would stand the piece up goes on to the other face
+  const L = piece(flat, "L");
+  L.rot = ROTATIONS.findIndex((_, r) => height({ worldCells: () => L.worldCells([0, 0, 0], r) }) === 1);
+  for (const a of axes) {
+    const n = usefulTurns(flat, L)(a), was = L.rot;
+    assert.equal(n, a[1] ? 1 : 2);
+    flat.rotate(L, a, n);
+    assert.equal(height(L), 1);
+    L.rot = was;
+  }
+  // the cross lying flat looks the same whatever the turn: nothing to do
+  const X = piece(flat, "X");
+  X.rot = ROTATIONS.findIndex((_, r) => height({ worldCells: () => X.worldCells([0, 0, 0], r) }) === 1);
+  assert.deepEqual(axes.map(usefulTurns(flat, X)), [0, 0, 0, 0, 0, 0]);
+  // the cube takes every orientation of the L
+  assert.deepEqual(axes.map(usefulTurns(cube, piece(cube, "L"))), [1, 1, 1, 1, 1, 1]);
+  // nowhere left to put it: every turn counts
+  assert.deepEqual(axes.map(usefulTurns(flat, L, new Set(flat.targetCells.map(String)))), [1, 1, 1, 1, 1, 1]);
+});

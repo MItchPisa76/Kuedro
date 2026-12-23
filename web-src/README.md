@@ -105,6 +105,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Zone sposta / ruota | `zones` | Mostra il centro (sposta) e l'anello (ruota) sotto il mouse |
 | Frecce dei gesti | `arrows` | Frecce e archi dei movimenti possibili durante il trascinamento |
 | Lontano dalla scatola torna nel vassoio | `outToTray` | 3 passi oltre la scatola o fuori vista: nel vassoio. Se no, il pezzo resta fuori (segnato «fuori») |
+| Salta le rotazioni inutili | `skipTurns` | Girando un pezzo si passa oltre le posizioni uguali a quella di adesso e quelle che non entrano nella figura (sì di base) |
 | Sensibilità: gesti sui pezzi | `sens` | 0,5–2: più alto, meno strada col mouse per un passo o un quarto di giro |
 | Sensibilità: rotazione della vista | `viewSpeed` | 0,5–2: velocità con cui si gira la scatola |
 | Aiuti: livello | `hints` | 0 Nessuno (sparisce «Aiuto»), 1 Pezzo (dice quale pezzo provare), 2 Posizione (la sagoma, di base), 3 Metti (il pezzo va a posto da solo) |

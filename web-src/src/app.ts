@@ -6,7 +6,7 @@ import { $, find, kids } from "./dom.js";
 import type { Candidate, Cell, Goal, Level, Piece, RGB, Solution, Step } from "./game.js";
 import type { Profile, SettingValue } from "./profiles.js";
 import type { Mask, Pose, Vec } from "./photo.js";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { celebrate, type Surprise } from "./celebrate.js";
@@ -189,7 +189,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -1222,7 +1222,7 @@ const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -2360,7 +2360,21 @@ function doRotate(kind: RotKind) {
     tiltUp: neg(a.right), tiltDown: a.right, // the face toward you goes up / down
     turnL: neg(a.up), turnR: a.up, // the face toward you goes left / right
   };
-  game.rotate(selected, map[kind]);
+  turnPiece(selected, map[kind], turnsOf(selected)(map[kind]));
+}
+/**
+ * How many quarter turns a turn of the piece makes around each axis (0: of no use). Always 1, unless
+ * «Salta le rotazioni inutili» is on: then the orientations the puzzle has no use for are skipped.
+ */
+function turnsOf(piece: Piece): (axis: Cell) => number {
+  if (!settings.skipTurns) return () => 1;
+  const fixed = game.pieces.filter((p) => p !== piece && isLocked(p)).flatMap((p) => p.worldCells().map(String));
+  return usefulTurns(game, piece, new Set(fixed));
+}
+/** Turns the piece, or says why it does not. */
+function turnPiece(piece: Piece, axis: Cell, quarters: number) {
+  if (quarters) game.rotate(piece, axis, quarters);
+  else toast(`${pieceLabel(piece)}: girarlo così non serve per questa figura.`);
 }
 
 /** Press-and-hold repeat for move keys. */
@@ -2599,9 +2613,9 @@ const kuedroTest = {
   zone: (name: string, x: number, y: number) => grabZone(pieceNamed(name), x, y),
   /** The turns and moves offered for a piece grabbed at (x, y): their screen directions. */
   options: (name: string, x: number, y: number) => {
-    const piece = pieceNamed(name), h = hitPiece(x, y);
+    const piece = pieceNamed(name);
     const dir = (o: GestureOption) => ({ axis: o.axis, x: o.v.x / len2(o.v), y: o.v.y / len2(o.v), len: o.len });
-    return { moves: moveOptions(piece).map(dir), turns: h ? turnOptions(piece, h.point.clone()).map(dir) : [] };
+    return { moves: moveOptions(piece).map(dir), turns: turnOptions(piece, x, y).map(dir) };
   },
   guide: () => [...guideG.children].map((el) => el.getAttribute("class") ?? "").filter((c) => !c.startsWith("head")),
   /** What the zones layer shows: on or not, the zone under the pointer, and the held point. */
@@ -2810,7 +2824,7 @@ function pick(x: number, y: number) {
 // A piece taken near its middle moves, taken by its edge it turns (one quarter turn per drag).
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
 // direction it gives is worked out (a cell's step for a move, the path of the grabbed point for a
-// quarter turn). One that barely shows, or that runs too close to another, is left out: of two alike
+// quarter turn, on a ball of a set size round the piece). One that barely shows, or that runs too close to another, is left out: of two alike
 // the one that shows best (the longer on the screen) stays. The drag goes with the closest one left;
 // while dragging, the ones left are drawn as arrows (the turns as the arcs the grabbed point would follow).
 // Shift + drag: only away / near. Right button drawn in a circle: turns around the view axis (two fingers
@@ -2822,8 +2836,12 @@ const MIN_APART = Math.cos(THREE.MathUtils.degToRad(25)); // two gestures closer
 const AXES3: Cell[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** A point on the screen, in pixels. */
 interface Pt { x: number; y: number }
-/** A move or turn on offer: the grid axis, its direction on the screen (v) and how long it shows; turns also the arcs. */
-interface GestureOption { axis: Cell; v: Pt; len: number; plus?: Pt[]; minus?: Pt[] }
+/**
+ * A move or turn on offer: the grid axis, its direction on the screen (v) and how long it shows; turns also the arcs, one for each
+ * way that is of use, and the quarter turns each makes. */
+interface GestureOption { axis: Cell; v: Pt; len: number; arcs?: TurnArc[] }
+/** A turn one way (+1 / -1): the path the grabbed point follows and how many quarter turns it makes. */
+interface TurnArc { sign: number; quarters: number; pts: Pt[] }
 /** An option and its way (+1 / -1). */
 interface Chosen { o: GestureOption; sign: number; cos?: number }
 /** What every drag keeps: the pointer, the piece, where it is held, another piece clicked inside its circle. */
@@ -2831,7 +2849,7 @@ interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: n
 /** Moving: where the pointer was at the last step (ax, ay) and since (lx, ly); lock: the move taken. */
 interface MoveDrag extends DragBase { kind: "move"; depth: boolean; ax: number; ay: number; lx: number; ly: number; lock: GestureOption | null; lockSign?: number }
 /** Taken by the edge: quarter turns along the arcs on offer. */
-interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; options: GestureOption[]; turn?: Chosen; back?: Pt; turns?: number }
+interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; options: GestureOption[]; turn?: Chosen & { quarters: number }; back?: Pt; turns?: number }
 /** The right button drawn in a circle round the piece. */
 interface RotDrag extends DragBase { kind: "rot"; cx: number; cy: number; ang: number; acc: number }
 let drag: MoveDrag | EdgeDrag | RotDrag | null = null;
@@ -2863,19 +2881,38 @@ function centreOf(piece: Piece) {
   v.mesh.geometry.computeBoundingBox();
   return v.mesh.localToWorld(v.mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()));
 }
-/** The quarter turns this view offers from the grabbed point: per axis, the arcs it would follow. */
-function turnOptions(piece: Piece, grab: THREE.Vector3) {
-  const c = centreOf(piece), r = grab.clone().sub(c);
-  const opts = AXES3.map((a): GestureOption => {
-    const A = new THREE.Vector3(a[0], a[1], a[2]);
-    const arc = (sign: number) => Array.from({ length: 13 }, (_, k) => toScreen(r.clone().applyAxisAngle(A, (sign * k * Math.PI) / 24).add(c)));
-    const plus = arc(1), minus = arc(-1);
+/**
+ * The turns this view offers to a piece grabbed at (x, y): per axis, the arcs the point would follow.
+ * The point is taken on a ball round the piece, a little larger than its circle, and not on the piece
+ * itself: so the arcs are as long, and as easy to tell apart, for any piece, zoom and grabbed point.
+ */
+function turnOptions(piece: Piece, x: number, y: number) {
+  const c = centreOf(piece), at = toScreen(c), { r: right, u: up, f } = camAxes();
+  const edge = toScreen(c.clone().add(right));
+  const px = Math.hypot(edge.x - at.x, edge.y - at.y); // pixels of one world unit, where the piece is
+  const R = zoneRadius(), ball = BALL * R;
+  const dist = Math.hypot(x - at.x, y - at.y), k = dist > R ? R / dist : 1; // off the circle: from its rim
+  const dx = (x - at.x) * k, dy = (y - at.y) * k;
+  const grab = right.multiplyScalar(dx / px).addScaledVector(up, -dy / px).addScaledVector(f, -Math.sqrt(ball * ball - dx * dx - dy * dy) / px);
+  const start = toScreen(grab.clone().add(c));
+  const turns = turnsOf(piece);
+  const opts: GestureOption[] = [];
+  for (const axis of AXES3) {
+    const A = new THREE.Vector3(axis[0], axis[1], axis[2]);
+    // drawn from the pointer
+    const arc = (sign: number) => Array.from({ length: 13 }, (_, i) => {
+      const q = toScreen(grab.clone().applyAxisAngle(A, (sign * i * Math.PI) / 24).add(c));
+      return { x: q.x + x - start.x, y: q.y + y - start.y };
+    });
+    const arcs = [1, -1].map((sign): TurnArc => ({ sign, quarters: turns(axis.map((v) => v * sign)), pts: arc(sign) }));
+    const plus = arcs[0].pts;
     let len = 0;
-    for (let k = 1; k < plus.length; k++) len += Math.hypot(plus[k].x - plus[k - 1].x, plus[k].y - plus[k - 1].y);
+    for (let i = 1; i < plus.length; i++) len += Math.hypot(plus[i].x - plus[i - 1].x, plus[i].y - plus[i - 1].y);
     // the way the point starts off: what the drag is compared with
     const v = { x: plus[2].x - plus[0].x, y: plus[2].y - plus[0].y };
-    return { axis: a, v: len2(v) > 1e-6 ? v : { x: 0, y: 0 }, len: len2(v) > 1e-6 ? len : 0, plus, minus };
-  });
+    const useful = arcs.filter((t) => t.quarters > 0);
+    if (useful.length && len2(v) > 1e-6) opts.push({ axis, v, len, arcs: useful });
+  }
   return distinct(opts);
 }
 /** The option and sign whose direction is closest to the drag, if close enough (within 60 degrees). */
@@ -2883,7 +2920,7 @@ function closest(options: GestureOption[], dx: number, dy: number) {
   const l = Math.hypot(dx, dy);
   let best: (Chosen & { cos: number }) | null = null;
   for (const o of options)
-    for (const sign of [1, -1]) {
+    for (const sign of o.arcs ? o.arcs.map((t) => t.sign) : [1, -1]) {
       const cos = (sign * (o.v.x * dx + o.v.y * dy)) / (len2(o.v) * l || 1);
       if (cos > 0.5 && (!best || cos > best.cos)) best = { o, sign, cos };
     }
@@ -2918,10 +2955,12 @@ function drawGuide(paths: { pts: Pt[]; cls: string }[]) {
 function drawMoveGuide(piece: Piece, options: GestureOption[], chosen: Chosen | null = null) {
   const c = toScreen(centreOf(piece));
   const paths: { pts: Pt[]; cls: string }[] = [];
+  const R = zoneRadius();
   for (const o of options)
     for (const sign of [1, -1]) {
-      const k = Math.max(1, 46 / o.len) * sign;
-      paths.push({ pts: [{ x: c.x + o.v.x * 0.25 * sign, y: c.y + o.v.y * 0.25 * sign }, { x: c.x + o.v.x * k, y: c.y + o.v.y * k }],
+      // always as long, up to the rim of the circle
+      const k = (sign * R) / (len2(o.v) || 1);
+      paths.push({ pts: [{ x: c.x + o.v.x * k * 0.2, y: c.y + o.v.y * k * 0.2 }, { x: c.x + o.v.x * k, y: c.y + o.v.y * k }],
         cls: "move" + (chosen && chosen.o.axis === o.axis && chosen.sign === sign ? " chosen" : "") });
     }
   drawGuide(paths);
@@ -2929,8 +2968,8 @@ function drawMoveGuide(piece: Piece, options: GestureOption[], chosen: Chosen | 
 function drawTurnGuide(options: GestureOption[], chosen: Chosen | null = null) {
   const paths: { pts: Pt[]; cls: string }[] = [];
   for (const o of options)
-    for (const sign of [1, -1])
-      paths.push({ pts: (sign > 0 ? o.plus : o.minus) ?? [], cls: "turn" + (chosen && chosen.o.axis === o.axis && chosen.sign === sign ? " chosen" : "") });
+    for (const { sign, pts } of o.arcs ?? [])
+      paths.push({ pts, cls: "turn" + (chosen && chosen.o.axis === o.axis && chosen.sign === sign ? " chosen" : "") });
   drawGuide(paths);
 }
 
@@ -3029,13 +3068,17 @@ function dragTo(x: number, y: number) {
     } else if (Math.hypot(fx, fy) >= 8) best = closest(opts, fx, fy);
     if (!best) break;
     const b = best;
-    const cells = (settings.sens * b.sign * (b.o.v.x * (x - d.ax) + b.o.v.y * (y - d.ay))) / (b.o.len * b.o.len);
+    // the way of the move on the screen, and how far the pointer goes for one cell: never less than
+    // STEP_MIN, or an axis seen almost end on would run many cells at a touch
+    const l = len2(b.o.v) || 1, ux = (b.o.v.x * b.sign) / l, uy = (b.o.v.y * b.sign) / l;
+    const step = Math.max(b.o.len, STEP_MIN) / settings.sens;
+    const cells = (ux * (x - d.ax) + uy * (y - d.ay)) / step;
     if (cells < 0.6) { drawMoveGuide(d.piece, opts, lock ? b : null); break; }
     const piece = d.piece;
     if (!game.move(piece, b.o.axis.map((v) => v * b.sign))) break;
     // the piece stands one step further on the screen; the next step waits for the pointer to go on
-    d.ax += (b.o.v.x * b.sign) / settings.sens;
-    d.ay += (b.o.v.y * b.sign) / settings.sens;
+    d.ax += ux * step;
+    d.ay += uy * step;
     d.lx = x; d.ly = y;
     d.lock = b.o;
     d.lockSign = b.sign;
@@ -3076,7 +3119,7 @@ function startGesture(e: PointerEvent) {
     if (!selected || !selected.onBoard) return false;
     const c = screenOf(selected);
     drag = { id: e.pointerId, piece: selected, kind: "rot", cx: c.x, cy: c.y, ang: Math.atan2(e.clientY - c.y, e.clientX - c.x), acc: 0 };
-    showRing(c.x, c.y, Math.max(40, Math.hypot(e.clientX - c.x, e.clientY - c.y)));
+    showRing(c.x, c.y, zoneRadius());
     return true;
   }
   if (e.button !== 0) return false;
@@ -3092,7 +3135,7 @@ function startGesture(e: PointerEvent) {
   let d: MoveDrag | EdgeDrag;
   if (z.edge && !e.shiftKey) {
     // taken by the edge: the drag turns it, one quarter turn per drag
-    const options = turnOptions(piece, point);
+    const options = turnOptions(piece, e.clientX, e.clientY);
     d = drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, done: false, options, grabLocal, px: e.clientX, py: e.clientY };
     drawTurnGuide(options);
   } else {
@@ -3130,20 +3173,16 @@ function pointNear(piece: Piece, x: number, y: number) {
 }
 
 // Middle or edge: a piece taken near its middle moves, taken by its edge it turns.
-const MIDDLE = 0.45; // share of the piece's screen radius that counts as the middle
+// The circle has one size on the screen, for every piece, figure, view and zoom: only the window counts.
+const ZONE = { share: 0.135, min: 84, max: 120 }; // radius: share of the window's short side, in pixels
+const zoneRadius = () => THREE.MathUtils.clamp(ZONE.share * Math.min(window.innerWidth, window.innerHeight), ZONE.min, ZONE.max);
+const MIDDLE = 0.45; // share of the circle's radius that counts as the middle
+const BALL = 1.15; // the ball the turns are drawn on, in circle radii (see turnOptions)
+const STEP_MIN = 22; // the least the pointer goes for one cell, in pixels
 const EDGE_PX = 26; // drag this far from the edge to turn
-/** The piece's middle and radius on the screen, and whether (x, y) is on its edge. */
+/** The piece's middle on the screen, its circle's radius, and whether (x, y) is out of the middle zone. */
 function grabZone(piece: Piece, x: number, y: number) {
-  const c = screenOf(piece);
-  const v = viewOf(piece);
-  if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
-  const bb = v.mesh.geometry.boundingBox!;
-  let r = 0;
-  for (let i = 0; i < 8; i++) {
-    const w = toScreen(v.mesh.localToWorld(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z)));
-    r = Math.max(r, Math.hypot(w.x - c.x, w.y - c.y));
-  }
-  r = Math.max(r, 30);
+  const c = screenOf(piece), r = zoneRadius();
   return { c, r, edge: Math.hypot(x - c.x, y - c.y) > MIDDLE * r };
 }
 // the cursor tells which: move in the middle, turn on the edge
@@ -3178,17 +3217,26 @@ window.addEventListener("pointermove", (e) => {
   } else if (drag.kind === "edge") {
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (Math.hypot(dx, dy) < EDGE_PX / settings.sens) return;
+    if (!drag.options.length) {
+      // no turn is of use to this piece: said once
+      if (!drag.done) turnPiece(drag.piece, AXES3[0], 0);
+      drag.done = true;
+      return;
+    }
     if (!drag.turn) {
       const best = closest(drag.options, dx, dy);
       if (!best) return; // not along any of the paths shown yet
       // one quarter turn; until release the only gesture left is the same turn the other way
-      drag.turn = best;
+      const { quarters } = best.o.arcs!.find((t) => t.sign === best.sign)!;
+      // both ways from now on, whatever is of use from here: forward and back between the two orientations
+      const o = { ...best.o, arcs: [1, -1].map((sign) => ({ sign, quarters, pts: best.o.arcs!.find((t) => t.sign === sign)?.pts ?? [] })).filter((t) => t.pts.length) };
+      drag.turn = { o, sign: best.sign, quarters };
       drag.back = { x: -dx, y: -dy };
     } else {
       // going back the way it came (within 60 degrees) turns it back, and so on, one step each way
       const b = drag.back!, cos = (dx * b.x + dy * b.y) / (Math.hypot(dx, dy) * Math.hypot(b.x, b.y) || 1);
       if (cos < 0.5) return;
-      drag.turn = { o: drag.turn.o, sign: -drag.turn.sign };
+      drag.turn = { ...drag.turn, sign: -drag.turn.sign };
       drag.back = { x: -dx, y: -dy };
     }
     drag.done = true;
@@ -3196,11 +3244,10 @@ window.addEventListener("pointermove", (e) => {
     drag.x0 = e.clientX; drag.y0 = e.clientY;
     const turn = drag.turn;
     drawTurnGuide([turn.o], turn);
-    game.rotate(drag.piece, turn.o.axis.map((v) => v * turn.sign));
+    game.rotate(drag.piece, turn.o.axis.map((v) => v * turn.sign), turn.quarters);
   } else {
     const dx = e.clientX - drag.cx, dy = e.clientY - drag.cy;
     if (Math.hypot(dx, dy) < 14) return; // too near the middle to tell the direction
-    showRing(drag.cx, drag.cy, Math.max(40, Math.hypot(dx, dy)));
     turnBy(drag, Math.atan2(dy, dx));
   }
 });
