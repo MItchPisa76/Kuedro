@@ -48,9 +48,9 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 |---|---|
 | `level` | Livello, figure (`loadGoals`), nomi delle figure (`GOAL_NAMES`), impostazioni (`SETTINGS`) |
 | `renderer` | Renderer, luci, ombre, texture |
-| `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O, `partyLook`) |
+| `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O, `partyLook`). Voli: `flyIn`/`leaveTray` (dalla carta del vassoio al posto), `updateHome` (ritorno alla carta), velocità in `FLY` |
 | `celebration` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` (parte in `refresh()`, il giro della vista in `frame`) |
-| `thumbnails scene` / `camera orbit` | Miniature delle carte, vista orbitale e inquadratura |
+| `thumbnails scene` / `camera orbit` | Miniature delle carte, `trayPose` (dove un pezzo 3D coincide con la sua carta: partenza e arrivo dei voli), vista orbitale e inquadratura |
 | `UI refs` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
 | `start again` | Ricominciare a figura finita: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi` |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `dbTotal`, `dbSolutionAt`; comandi (Bottoni/Gesti), colore |
@@ -122,6 +122,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `telefono-gesti`, `telefono` | apertura su telefono, Bottoni, pezzo fuori, Aiuto, risolvi | ~40 s |
 | `quadrato` | scelta figura, dialogo sfida, conteggi database/locale | ~45 s |
 | `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
+| `volo` | pezzi che volano dalla carta del vassoio al posto e ritorno | ~5 s |
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
