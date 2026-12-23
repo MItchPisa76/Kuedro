@@ -696,6 +696,11 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     }
     await page.click("#goalBtn");
     await page.click("#chStart");
+    await ready();
+    // solution n. 2, never the saved one (n. 1): its count, kept by the page, would hide «non raggiungibile» below
+    await page.fill("#pvIndex", "2");
+    await page.press("#pvIndex", "Enter");
+    await page.waitForFunction(() => window.kuedroTest.preview().index === 1 && !window.kuedroTest.preview().busy, null, { timeout: 10000 });
     await page.click("#pvPlay"); // a challenge going on, for the jolly option
     await page.click("#goalBtn");
     await page.click("#chStart");
