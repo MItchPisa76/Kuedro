@@ -378,7 +378,7 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
   {
     // the piece stays active while the cursor is inside its rotation circle, also off the piece itself
     await settle(page);
-    const off = await page.evaluate((n) => {
+    const offPoint = () => page.evaluate((n) => {
       const t = window.kuedroTest, c = t.screen(n), z = t.zone(n, c.x, c.y);
       for (let r = z.r * 0.9; r > z.r * 0.5; r -= 3)
         for (let k = 0; k < 48; k++) {
@@ -387,6 +387,7 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
         }
       return null;
     }, name);
+    const off = await offPoint();
     if (!off) check(false, "desktop: found a point inside the circle but off the piece");
     else {
       const s1 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
@@ -394,11 +395,62 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       await page.mouse.move(off.x, off.y, { steps: 6 });
       const zo = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.on && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
       check(zo.on && zo.active === "edge", "desktop: off the piece but inside its circle the zones stay, on the turn ring");
+      const held = () => page.evaluate(() => !document.querySelector("#controls").classList.contains("hidden"));
       await page.mouse.down();
       await page.mouse.move(off.x + 12, off.y + 12, { steps: 3 });
-      const zh = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.on && z.held && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
+      const zh = await page.waitForFunction(() => { const z = window.kuedroTest.zones(); return z.held && z; }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => ({}));
       await page.mouse.up();
-      check(zh.on && !!zh.held, "desktop: pressed inside the circle off the piece, the piece is taken (not the view)");
+      check(!!zh.held && await held(), "desktop: pressed inside the circle off the piece, the piece is taken (not the view)");
+      // a click there, or far from the pieces, lets the piece go; turning the view does not
+      await settle(page);
+      const off2 = await offPoint();
+      await page.mouse.click(off2.x, off2.y);
+      check(!(await held()), "desktop: a click off the piece, inside its circle, lets it go");
+      await settle(page);
+      const s2 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+      await page.mouse.click(s2.x, s2.y);
+      check(await held(), "desktop: a click on the piece takes it again");
+      const far = { x: 200, y: 300 };
+      await page.mouse.move(far.x, far.y);
+      await page.mouse.down();
+      await page.mouse.move(far.x + 60, far.y, { steps: 4 });
+      await page.mouse.up();
+      check(await held(), "desktop: turning the view keeps the piece selected");
+      await page.mouse.click(far.x, far.y);
+      check(!(await held()), "desktop: a click on the background lets the piece go");
+      // with a piece selected no other one shows its zones or is taken, until it is let go
+      await page.evaluate((n) => { for (const q of ["O", "X"]) window.kuedroTest.inFigure(q); }, name);
+      await settle(page);
+      const s3 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+      await page.mouse.click(s3.x, s3.y);
+      await settle(page);
+      const title = () => page.textContent("#pieceName");
+      const mine = await title();
+      const otherSpot = () => page.evaluate((n) => {
+        // on another piece, out of the selected one's circle
+        const t = window.kuedroTest, c = t.screen(n), z = t.zone(n, c.x, c.y);
+        for (let x = 200; x < 1100; x += 6) for (let y = 120; y < 600; y += 6) {
+          const a = t.at(x, y);
+          if (a && a !== n && Math.hypot(x - c.x, y - c.y) > z.r + 4) return { x, y };
+        }
+        return null;
+      }, name);
+      const spot = await otherSpot();
+      if (!spot) check(false, "desktop: found another piece out of the selected one's circle");
+      else {
+        await page.mouse.move(spot.x, spot.y);
+        await settle(page);
+        check(!(await page.evaluate(() => window.kuedroTest.zones().on)), "desktop: with a piece selected no zones on another one");
+        await page.mouse.click(spot.x, spot.y);
+        await settle(page);
+        check((await title()) === mine && !(await page.evaluate(() => window.kuedroTest.zones().on)), "desktop: a click on another piece does not take it, nor show its zones");
+        await page.keyboard.press("Escape");
+        await settle(page);
+        const again = await otherSpot(); // the view moved: the piece's controls went away
+        await page.mouse.move(again.x, again.y);
+        const shows = await page.waitForFunction(() => window.kuedroTest.zones().on, null, { timeout: 5000 }).then(() => true, () => false);
+        check(shows, "desktop: the first let go, the other piece shows its zones");
+      }
     }
   }
   {
