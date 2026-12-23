@@ -6,7 +6,7 @@ import { $, find, kids } from "./dom.js";
 import type { Candidate, Cell, Goal, Level, Piece, RGB, Solution, Step } from "./game.js";
 import type { Profile, SettingValue } from "./profiles.js";
 import type { Mask, Pose, Vec } from "./photo.js";
-import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
+import { Game, ROTATIONS, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { celebrate, type Surprise } from "./celebrate.js";
@@ -812,6 +812,61 @@ $<HTMLButtonElement>("goalClose").addEventListener("click", () => setGoalPanel(f
 $("goalChosen").textContent = goalLabel(goal);
 $<HTMLButtonElement>("goalPlay").addEventListener("click", () => startPlay());
 
+// ---- start again: the figure finished, the same game with the pieces laid at its start, with some fewer,
+// or from the empty figure («Risolto!» asks which)
+/** The pieces already laid when this game started (by the challenge or from the photos); none in a free game. */
+const start = { steps: [] as Step[], locked: false };
+const FEWER_KEY = "kuedro.again.fewer";
+let fewer = Math.max(1, Math.round(Number(store.get(FEWER_KEY))) || 1); // the player's choice, kept
+/** «N pezzi in meno» for this start: at least one piece stays (none is «Da vuoto»); 0 when it cannot be offered. */
+const fewerNow = () => Math.min(fewer, Math.max(0, start.steps.length - 1));
+/** Starts a game from these pieces, the others in the tray; locked: they cannot be moved. */
+function layStart(steps: Step[], locked: boolean) {
+  Object.assign(start, { steps, locked });
+  lockedPieces.clear();
+  if (locked) for (const s of steps) lockedPieces.add(s.piece);
+  placeLayout(steps);
+}
+/** The pieces fly to their places one after the other. */
+const flyAll = (steps: Step[]) => steps.forEach((s, i) => viewOf(s.piece).flyIn(0.25 + i * 0.16));
+/** The same game again (a challenge keeps its solution), from these pieces. */
+function restartWith(steps: Step[]) {
+  select(null);
+  layStart(steps, start.locked);
+  flyAll(steps);
+  countKey = "";
+  const n = steps.length, missing = game.pieces.length - n;
+  toast(`Si ricomincia con ${n === 1 ? "1 pezzo già messo" : n + " pezzi già messi"}: ${missing === 1 ? "ne manca 1" : "ne mancano " + missing}.`);
+}
+/** From the empty figure: every piece back to the tray, the challenge over. */
+function restart() {
+  Object.assign(start, { steps: [], locked: false });
+  endChallenge(); game.clear(); select(null);
+}
+/** The choices of «Risolto!»: only the ones that make sense for how this game started. */
+function againUi() {
+  const n = start.steps.length, k = fewerNow();
+  const same = n > 0 && n < game.pieces.length; // with every piece laid it would be finished at once
+  $("againAsk").classList.toggle("hidden", !n);
+  $("againSame").classList.toggle("hidden", !same);
+  $("againSame").textContent = n === 1 ? "Con lo stesso pezzo" : `Con gli stessi ${n} pezzi`;
+  $("againFewerRow").classList.toggle("hidden", !k);
+  $("againFewer").textContent = k === 1 ? "Con 1 pezzo in meno" : `Con ${k} pezzi in meno`;
+  $<HTMLButtonElement>("againLess").disabled = k <= 1;
+  $<HTMLButtonElement>("againMore").disabled = k >= n - 1;
+  $("again").textContent = n ? "Da vuoto" : "Gioca ancora";
+  $("again").classList.toggle("btn--accent", !n);
+}
+$("againSame").addEventListener("click", () => restartWith(start.steps));
+$("againFewer").addEventListener("click", () => restartWith(fewerPieces(start.steps, fewerNow())));
+$("again").addEventListener("click", restart);
+for (const [id, d] of [["againLess", -1], ["againMore", 1]] as const)
+  $(id).addEventListener("click", () => {
+    fewer = Math.max(1, fewerNow() + d);
+    store.set(FEWER_KEY, String(fewer));
+    againUi();
+  });
+
 // ---- challenge: a solution of the database already laid but for a few pieces. After a figure is
 // chosen a dialog shows it first: which solution (its number in the database), how many pieces laid.
 const challenge = {
@@ -1057,10 +1112,8 @@ function startChallenge() {
     // a jolly left in the tray starts in the form of the solution when only that one is allowed
     if (game.jolly.allowed && preview.jollyForm != null && !placed.some((s) => s.piece === game.jolly)) { game.setJollyForm(preview.jollyForm); viewOf(game.jolly).rebuild(); }
   }
-  placeLayout(placed);
-  for (const s of placed) lockedPieces.add(s.piece);
-  // the pieces laid fly to their places one after the other
-  placed.forEach((s, i) => viewOf(s.piece).flyIn(0.25 + i * 0.16));
+  layStart(placed, true);
+  flyAll(placed);
   setPreview(false);
   countKey = "";
   const n = missing.length;
@@ -1970,11 +2023,11 @@ function checkPhoto(): Promise<Verdict> {
     if (count > 0) {
       photo.verdict = "yes";
       photo.solution = (first ?? []).map((i) => ({ ...meta[i], piece: game.pieces[meta[i].pi] }));
-      placeLayout(photo.solution.filter((s) => s.built));
+      layStart(photo.solution.filter((s) => s.built), false);
     } else {
       photo.verdict = complete ? "no" : "unknown";
       photo.li = 0;
-      placeLayout(photo.layouts[0] || []);
+      layStart(photo.layouts[0] || [], false);
     }
     photoStatus();
     goalImported();
@@ -2022,7 +2075,7 @@ function goalImported() {
 $<HTMLButtonElement>("photoNext").addEventListener("click", () => {
   if (photo.layouts.length < 2) return;
   photo.li = (photo.li + 1) % photo.layouts.length;
-  placeLayout(photo.layouts[photo.li]);
+  layStart(photo.layouts[photo.li], false);
   const { rows, ncol } = coverProblem(game);
   const r = countCovers(rows, ncol, { maxNodes: 300000, limit: 1 });
   setPhotoPanel(false);
@@ -2169,6 +2222,7 @@ function refresh() {
   if (!game.solved && wasSolved) stopParty();
   wasSolved = game.solved;
   if (!game.solved) solvedClosed = false;
+  if (game.solved) againUi();
   ui.solved.classList.toggle("hidden", !game.solved || solvedClosed);
   countSolutions();
 }
@@ -2328,9 +2382,6 @@ $<HTMLButtonElement>("toTray").addEventListener("click", () => { if (selected) {
 $<HTMLButtonElement>("done").addEventListener("click", () => select(null));
 $<HTMLButtonElement>("jollyForms").addEventListener("click", () => setJollyPanel(ui.jollyPanel.classList.contains("hidden")));
 $<HTMLButtonElement>("jollyClose").addEventListener("click", () => setJollyPanel(false));
-/** Every piece back to the tray, the challenge over: a new game on the same figure. */
-function restart() { endChallenge(); game.clear(); select(null); }
-$<HTMLButtonElement>("again").addEventListener("click", restart);
 // closed, the finished figure stays on the board to be looked at; it shows again when solved anew
 // (and the party ends: the figure stands still, in its own colours, to be looked at)
 $<HTMLButtonElement>("solvedClose").addEventListener("click", () => { solvedClosed = true; ui.solved.classList.add("hidden"); stopParty(); });
@@ -2534,7 +2585,7 @@ function fitScore(i: number) {
   return c && m ? overlap(m, cubeCorners.map((cs) => outline(cs.map(c.project) as Vec[]))) : -1;
 }
 const kuedroTest = {
-  /** A new game on the same figure (what «Gioca ancora» does). */
+  /** A new game on the same figure (what «Gioca ancora» / «Da vuoto» does). */
   restart: () => restart(),
   /** Puts a piece on the board in the figure (a piece from the tray goes round it): game.placeInFigure. */
   inFigure: (name: string) => { const p = pieceNamed(name); game.toTray(p); game.placeInFigure(p); },
@@ -2592,6 +2643,8 @@ const kuedroTest = {
   roundOf: (name: string) => viewOf(pieceNamed(name)).material.userData.round.value,
   /** The camera's state, to tell what went wrong when a test fails. */
   cam: () => ({ shift: orbit.shift, shiftX: orbit.shiftX, dist: orbit.dist, phi: orbit.phi, theta: orbit.theta, zoom: orbit.zoom, fa: freeArea(), w: window.innerWidth, h: window.innerHeight }),
+  /** The pieces laid when this game started. */
+  start: () => start.steps.map((s) => s.piece.name).sort(),
   holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],
   locked: () => [...lockedPieces].filter((p) => p.onBoard).map((p) => p.name).sort(),
   flying: () => views.filter((v) => v.piece.onBoard && (v.wait > 0 || v.slow)).length,
@@ -3320,11 +3373,17 @@ showSettings();
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
 let restoring = false;
+/** A piece laid, as the session keeps it. */
+interface SavedStep { i: number; pos: Cell; rot: number; form: number | null }
+const packStep = (s: Step): SavedStep => ({ i: s.piece.index, pos: s.pos, rot: s.rot, form: s.formIndex });
+const unpackSteps = (list: SavedStep[] = []): Step[] =>
+  list.map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form })).filter((s) => s.piece);
 function saveSession() {
   if (restoring) return;
   const data = {
     pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
     locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
+    start: { steps: start.steps.map(packStep), locked: start.locked },
     challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm } : null,
   };
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch { /* not kept */ }
@@ -3332,14 +3391,15 @@ function saveSession() {
 /** Puts back the pieces of this figure from earlier in the session; true if there were any. */
 /** What saveSession keeps. */
 interface SessionData {
-  pieces?: { i: number; pos: Cell; rot: number; form: number | null }[];
+  pieces?: SavedStep[];
   locked?: number[];
+  start?: { steps: SavedStep[]; locked: boolean };
   challenge?: { sol: Solution | null; where: string; last: number; jollyForm: number | null } | null;
 }
 function restoreSession() {
   let data: SessionData | null = null;
   try { data = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch { /* none */ }
-  const list = (data?.pieces || []).map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form })).filter((s) => s.piece);
+  const list = unpackSteps(data?.pieces);
   if (!list.length) return false;
   restoring = true;
   const c = data?.challenge;
@@ -3349,6 +3409,7 @@ function restoreSession() {
     Object.assign(challenge, { where: c.where, last: c.last, jollyForm: c.jollyForm });
     if (game.jolly) game.jolly.allowed = challenge.jollyOnly && c.jollyForm != null ? new Set([c.jollyForm]) : null;
   }
+  if (data?.start) Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
   placeLayout(list);
   for (const i of data?.locked || []) if (game.pieces[i]) lockedPieces.add(game.pieces[i]);
   restoring = false;

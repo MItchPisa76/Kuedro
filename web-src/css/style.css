@@ -211,7 +211,19 @@ html, body {
 .solcount--busy { background: rgba(40, 34, 24, 0.45); }
 .solcount--one { background: rgba(56, 140, 88, 0.9); }
 .solcount--none { background: rgba(200, 70, 60, 0.92); }
-.solved__buttons { display: flex; gap: 10px; justify-content: center; }
+.solved__ask { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+/* one choice per row; in landscape side by side (the screen is short) */
+.solved__buttons { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.solved__buttons .btn { margin: 0; }
+.solved__fewer { display: flex; gap: 6px; }
+#againFewer { flex: 1; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .solved__title { font-size: 36px; margin-bottom: 6px; }
+  .solved__buttons { flex-flow: row wrap; justify-content: center; }
+  .solved__buttons .btn { height: 40px; min-width: 38px; padding: 0 10px; font-size: 14px; }
+  .solved { padding-bottom: 60px; } /* above the tray */
+  .solved__box { padding: 10px 16px; }
+}
 .solved__cheer { font-size: 22px; font-weight: 700; color: #fff; margin: -6px 0 8px; animation: cheer 1.2s ease-in-out infinite alternate; }
 .solved__cheer:empty { display: none; }
 @keyframes cheer { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.08) rotate(2deg); } }
@@ -221,6 +233,7 @@ html, body {
 .party { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
 @media (prefers-reduced-motion: reduce) { .solved__cheer, .solved:not(.hidden) .solved__title { animation: none; } }
 .solved__info { font-size: 14px; margin: -4px 0 12px; opacity: .9; }
+@media (orientation: landscape) and (max-height: 600px) { .solved__info { display: none; } }
 
 /* ---------- landscape: controls on the right ---------- */
 @media (orientation: landscape) and (max-height: 600px) {

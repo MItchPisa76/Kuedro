@@ -40,9 +40,16 @@
         <div class="solved__title">Risolto!</div>
         <div id="solvedCheer" class="solved__cheer"></div>
         <div id="solvedInfo" class="solved__info"></div>
+        <div id="againAsk" class="solved__ask hidden">Come vuoi ricominciare?</div>
         <div class="solved__buttons">
+          <button id="againSame" class="btn btn--accent hidden" title="La stessa partita, con i pezzi che erano già messi all'inizio">Con gli stessi pezzi</button>
+          <div id="againFewerRow" class="solved__fewer hidden">
+            <button id="againLess" class="btn" aria-label="Togli meno pezzi">−</button>
+            <button id="againFewer" class="btn" title="La stessa partita, più difficile: meno pezzi già messi">Con 1 pezzo in meno</button>
+            <button id="againMore" class="btn" aria-label="Togli più pezzi">+</button>
+          </div>
+          <button id="again" class="btn btn--accent" title="Tutti i pezzi nel vassoio">Gioca ancora</button>
           <button id="solvedClose" class="btn" title="Chiudi e guarda la figura finita">Chiudi</button>
-          <button id="again" class="btn btn--accent">Gioca ancora</button>
         </div>
       </div>
     </div>
