@@ -4,7 +4,7 @@
     "settings": {
       "help": false,
       "viewSpeed": 1.7,
-      "hints": 1,
+      "hints": 4,
       "gapStart": 2,
       "gapMove": 5,
       "gapFixed": 17,
