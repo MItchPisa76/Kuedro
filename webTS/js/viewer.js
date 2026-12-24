@@ -2,12 +2,12 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=a385cc8280"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=a385cc8280";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=a385cc8280";
-import { dbQuery, firstNumber } from "./db.js?v=a385cc8280";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=a385cc8280";
-import { $ } from "./dom.js?v=a385cc8280";
+import "./webgl-check.js?v=3f639abc5b"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=3f639abc5b";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=3f639abc5b";
+import { dbQuery, firstNumber } from "./db.js?v=3f639abc5b";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=3f639abc5b";
+import { $ } from "./dom.js?v=3f639abc5b";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
@@ -230,7 +230,7 @@ function sync() { if (!goalSelect().value)
     return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
 try {
-    goals = (await (await fetch("data/goals.json?v=a385cc8280")).json()).filter((g) => g && Array.isArray(g.cells));
+    goals = (await (await fetch("data/goals.json?v=3f639abc5b")).json()).filter((g) => g && Array.isArray(g.cells));
 }
 catch {
     goals = [];

@@ -640,6 +640,19 @@ export function hintFromSolution(game) {
     }).filter((s) => !!s);
 }
 /**
+ * The piece the mixed hint is for: one laid out of its place (off the tray, not well placed), the one in
+ * hand first; with none of those, the next of the tray. The stored solution's order wins when it holds.
+ * null: every piece is well placed.
+ */
+export function mixedHintPiece(game, inHand) {
+    const loose = (p) => p.onBoard && p.state !== "ok";
+    if (inHand && loose(inHand))
+        return inHand;
+    const next = hintFromSolution(game)?.map((s) => s.piece) || [];
+    const left = [...next, ...game.pieces.filter((p) => !p.onBoard || loose(p))];
+    return left.find(loose) || left[0] || null;
+}
+/**
  * Target figures from the Unity database rows, in the format of
  * "SELECT * FROM goals INNER JOIN counts ON goals.name = counts.goal" (cached in Data/GoalsA.json)
  * and of the stored solutions (Data/GoalsB.json: hash_X ... hash_J, goal).

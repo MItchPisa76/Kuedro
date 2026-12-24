@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=a385cc8280">
+  <link rel="stylesheet" href="css/style.css?v=3f639abc5b">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -231,6 +231,7 @@
             <button class="btn btn--small" data-level="1" title="Dice quale pezzo provare">Pezzo</button>
             <button class="btn btn--small" data-level="2" title="Mostra una posizione con una sagoma">Posizione</button>
             <button class="btn btn--small" data-level="3" title="Mette il pezzo al suo posto">Metti</button>
+            <button class="btn btn--small" data-level="4" title="Per un pezzo fuori dalla figura mostra dove va; se non ce ne sono, prima dice quale pezzo prendere e poi dove va">Mista</button>
           </span></div>
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
@@ -301,6 +302,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=a385cc8280"></script>
+  <script type="module" src="js/app.js?v=3f639abc5b"></script>
 </body>
 </html>
