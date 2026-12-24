@@ -672,6 +672,16 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   st = await page.evaluate(() => window.kuedroTest.settings());
   check(st.clear === "#336699", "settings: the background picker works on change too (" + st.clear + ")");
   await page.click("#bgDefault");
+  // «Luce»: intensity and colour, on the board and on the cards' pictures
+  const lamps = () => page.evaluate(() => window.kuedroTest.lamps());
+  const lit0 = await lamps();
+  await page.fill("#setLight", "150");
+  await page.$eval("#lightPick", (el) => { el.value = "#ffcc88"; el.dispatchEvent(new Event("input")); });
+  const lit = await lamps();
+  check(lit.every((l, i) => Math.abs(l.intensity / lit0[i].intensity - 1.5) < 0.001 && l.color === "#ffcc88") && (await page.textContent("#setLightOut")) === "150%",
+    `settings: the light stronger and coloured, on the board and on the cards (${JSON.stringify(lit)})`);
+  await page.click("#lightDefault");
+  check((await lamps()).every((l) => l.color === "#ffffff"), "settings: «Bianca» gives the white light back");
   await page.click("#setHelp");
   await page.click("#settingsClose");
   await (await page.$$("#tray .card"))[1].click();
@@ -689,6 +699,7 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   await page.reload();
   await page.waitForSelector("#tray .card", { state: "attached" });
   st = await page.evaluate(() => window.kuedroTest.settings());
+  check(st.light === 150 && Math.abs((await lamps())[0].intensity / lit0[0].intensity - 1.5) < 0.001, "settings: the light kept after a reload");
   check(!st.shadows && !st.shadowMap && st.sens === 2 && st.hints === 0 && !(await page.isVisible("#hint")), "settings: kept after a reload");
   if (await page.isVisible("#goalClose")) await page.click("#goalClose"); // the pieces of the session are back: no picker
   await page.click("#settingsBtn");
@@ -710,12 +721,14 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   await page.click("#settingsBtn");
   await page.click("#setReset");
   st = await page.evaluate(() => window.kuedroTest.settings());
+  check(JSON.stringify(await lamps()) === JSON.stringify(lit0), "settings: Ripristina brings the light back");
   check(st.shadows && st.shadowMap && st.sens === 1 && st.hints === 2 && await page.isVisible("#hint"), "settings: Ripristina brings the defaults back");
   await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
-  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3");
+  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3&light=999&lightColor=88aaff");
   await page.waitForSelector("#tray .card", { state: "attached" });
   st = await page.evaluate(() => window.kuedroTest.settings());
+  check(st.light === 200 && (await page.evaluate(() => window.kuedroTest.lamps()))[0].color === "#88aaff", "settings: ?light= (within its limits) and ?lightColor= in the address");
   check(!st.shadowMap && st.hints === 3, "settings: ?shadows=0&hints=3 in the address win");
   await ctx.close();
 });
@@ -1471,6 +1484,15 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     await page.waitForFunction(() => new URL(location.href).searchParams.get("round") === "1", null, { timeout: 3000 })
       .then(() => check(true, "pieces: «Tonda», round=1 in the address"), () => check(false, `pieces: «Tonda», round=1 in the address (${page.url()})`));
     await page.click("#roundBtn");
+    // «Luce»: intensity and colour in the address, and back from it
+    await page.fill("#lightRange", "60");
+    await page.evaluate(() => { const i = document.getElementById("lightPick"); i.value = "#ffcc88"; i.dispatchEvent(new Event("input")); });
+    const lightSaved = await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("light") === "60" && p.get("lightcolor") === "ffcc88"; }, null, { timeout: 3000 }).then(() => true, () => false);
+    check(lightSaved, `pieces: the light's intensity and colour in the address (${page.url()})`);
+    await page.reload();
+    await page.waitForFunction(() => window.kuedroPieces?.shown, null, { timeout: 15000 });
+    check((await page.inputValue("#lightRange")) === "60" && (await page.inputValue("#lightPick")) === "#ffcc88", "pieces: the light kept after a reload");
+    await page.fill("#lightRange", "100");
     // the buttons work once each (each click toggles, no handler added twice)
     await page.click("#spin"); await page.click("#spin");
     check(!(await page.evaluate(() => document.getElementById("spin").classList.contains("on"))), "pieces: «Gira» on and off again");

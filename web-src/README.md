@@ -100,6 +100,8 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Ombre | `shadows` | Ombre dei pezzi e sul piano (sì di base) |
 | Colore dei pezzi, Multicolore | `color` | Tinta di tutti i pezzi o colori di Unity |
 | Sfondo | `bg` | Colore dello sfondo: selettore o campioni (beige, sabbia, crema, bianco, grigio verde, azzurro, scuro); `bg=ffffff`. «Predefinito»: beige `#ece0c8` |
+| Luce: intensità | `light` | 20–200% (100 di base): tutte le luci insieme, sulla scatola e sulle carte del vassoio |
+| Luce: colore | `lightColor` | Il colore della luce, per esempio `lightColor=ffd9a0` (calda); «Bianca» torna alla luce di base |
 | Muovere i pezzi | `controls` | Bottoni o Gesti |
 | Istruzioni dei gesti sul pezzo | `help` | Le righe di aiuto sui gesti nel pannello del pezzo selezionato |
 | Zone sposta / ruota | `zones` | Mostra il centro (sposta) e l'anello (ruota) sotto il mouse |
@@ -175,6 +177,8 @@ Ogni scelta delle due pagine sta nell'indirizzo, che la pagina tiene aggiornato 
 | `shadows` | tutte e due | `0` senza ombre (anche dal pulsante «Ombre») |
 | `gap` | tutte e due | la fessura tra i pezzi, 0–100 (anche dallo slider «Fessure»): `50` come nel gioco, `0` i pezzi si toccano (restano smussati: la smussatura è a parte, `bevel`), `100` il doppio |
 | `bevel` | tutte e due | la smussatura degli spigoli, 0–100 (anche dallo slider «Smussatura»): `50` come nel gioco, `0` spigoli vivi, `100` il doppio |
+| `light` | tutte e due | l'intensità della luce, 20–200% (anche dallo slider «Luce»): `100` com'è di solito |
+| `lightcolor` | tutte e due | il colore della luce, `rrggbb` (anche dal selettore accanto a «Luce»): bianca di base |
 | `round` | tutte e due | `1`: smussatura tonda (anche dal bottone «Tonda»), come «Smussatura tonda» nel gioco |
 | `ui` | tutte e due | `0`: solo la vista 3D, senza pannelli |
 | `db`, `dbkey` | viewer | un altro server o un'altra chiave, `db=off` senza database |

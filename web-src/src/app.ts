@@ -13,6 +13,7 @@ import { dbQuery, firstNumber } from "./db.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
@@ -191,7 +192,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
+  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
 type SettingKey = keyof Settings;
@@ -211,6 +212,8 @@ for (const [k, d] of Object.entries(SETTINGS)) {
   byName(settings)[k] = typeof d === "boolean" ? !["0", "false", "no"].includes(q) : typeof d === "number" ? Number(q) || d : q;
 }
 for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
+settings.light = lightLevel(settings.light);
+settings.lightColor = lightColor(settings.lightColor);
 // the groove between pieces, in % of a cell, one for each kind of piece: laid by the challenge, the one
 // being moved, the ones put down (0 allowed: ?gapMove=0). The old on/off «gap» setting maps to all three.
 {
@@ -694,10 +697,13 @@ const goalThumbs = goals.map((gl): Thumb => {
 
 // ------------------------------------------------------------------ thumbnails scene
 const thumbScene = new THREE.Scene();
-thumbScene.add(new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost));
+const thumbHemi = new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost);
+thumbScene.add(thumbHemi);
 const thumbKey = new THREE.DirectionalLight(0xffffff, Math.PI * 0.9);
 thumbKey.position.set(-2, 3, 4);
 thumbScene.add(thumbKey);
+/** «Luce»: on the board and on the cards' pictures alike (the lamp of the selected piece follows in `frame`). */
+const setLight = lighting([hemi, spot, ...(key ? [key] : []), thumbHemi, thumbKey]);
 const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const thumbHolder = new THREE.Group();
 thumbScene.add(thumbHolder);
@@ -1325,6 +1331,12 @@ function applyBackground() {
   for (const b of kids($("bgSwatches"))) b.classList.toggle("swatch--on", !!settings.bg && b.dataset.bg === now);
   document.body.style.background = $<HTMLInputElement>("bgPick").value; // the page behind the canvas too
 }
+function applyLight() {
+  setLight(settings.light, settings.lightColor);
+  selLight.color.set(settings.lightColor);
+  $<HTMLInputElement>("lightPick").value = settings.lightColor;
+  $("lightDefault").classList.toggle("btn--on", settings.lightColor === WHITE);
+}
 function applyHints() {
   $<HTMLButtonElement>("hint").classList.toggle("hidden", settings.hints === HINT.none);
   for (const b of kids($("setHints"))) b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
@@ -1340,12 +1352,13 @@ function showSettings() {
     $<HTMLInputElement>(id).value = String(settings[k]);
     $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
   }
-  for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS]) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + "%"; }
+  for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + "%"; }
   for (const [id, k] of CHOICE_SEGS) for (const b of kids($(id))) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
   applyBevel();
   applyScreen();
   showOverlap();
   applyBackground();
+  applyLight();
   applyHints();
 }
 /** The settings whose value is of type T. */
@@ -1354,6 +1367,7 @@ type KeysOf<T> = { [K in SettingKey]: Settings[K] extends T ? K : never }[Settin
 const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
+const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
 const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
@@ -1371,12 +1385,14 @@ for (const [id, k] of GAP_SLIDERS)
     for (const v of views) v.rebuild(); // the tray's pictures too
     buildPreview();
   });
-for (const [id, k] of [...BEVEL_SLIDERS, ...SPEED_SLIDERS])
+for (const [id, k] of [...BEVEL_SLIDERS, ...LIGHT_SLIDERS, ...SPEED_SLIDERS])
   $(id).addEventListener("input", () => { settings[k] = Number($<HTMLInputElement>(id).value); saveSettings(); showSettings(); });
 // some browsers send "input" while picking, others only "change" when the picker closes
 for (const ev of ["input", "change"]) $<HTMLInputElement>("bgPick").addEventListener(ev, () => { settings.bg = $<HTMLInputElement>("bgPick").value; saveSettings(); applyBackground(); });
 for (const b of kids($("bgSwatches"))) b.addEventListener("click", () => { settings.bg = b.dataset.bg ?? ""; saveSettings(); applyBackground(); });
 $<HTMLButtonElement>("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
+for (const ev of ["input", "change"]) $("lightPick").addEventListener(ev, () => { settings.lightColor = lightColor($<HTMLInputElement>("lightPick").value); saveSettings(); applyLight(); });
+$("lightDefault").addEventListener("click", () => { settings.lightColor = WHITE; saveSettings(); applyLight(); });
 for (const [id, k] of CHOICE_SEGS)
   for (const b of kids($(id))) b.addEventListener("click", () => { settings[k] = b.dataset.v ?? ""; saveSettings(); showSettings(); });
 for (const b of kids($("setHints")))
@@ -2897,6 +2913,8 @@ const kuedroTest = {
   floorDepth: () => { const f = scene.getObjectByName("shadowFloor") as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
   settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+  /** The lamps now: the board's key light, the cards' one (intensity and colour). */
+  lamps: () => [key ?? spot, thumbKey].map((l) => ({ intensity: l.intensity, color: "#" + l.color.getHexString() })),
   hintCount: () => hintSeq,
   /** The scene drawn now as a picture, and where the figure's base corners are on it (a photo at an angle). */
   snapshot: () => {
@@ -3648,7 +3666,7 @@ function frame(now: number) {
     const v = viewOf(selected);
     v.group.getWorldPosition(tmpV);
     selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
-    selLight.intensity = Math.PI * LOOK.selectLight;
+    selLight.intensity = Math.PI * LOOK.selectLight * settings.light / LIGHT.normal;
     selLight.distance = S * 4;
   } else selLight.intensity = 0;
 
