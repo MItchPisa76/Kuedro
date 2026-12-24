@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — crea una figura</title>
+  <link rel="icon" href="../webTS/textures/kuedro_logo.png">
+  <link rel="stylesheet" href="../webTS/css/viewer.css?v=78408ccaba">
+</head>
+<body class="build">
+  <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
+
+  <div id="controls" class="panel">
+    <h1>KUEDRO</h1>
+    <b id="count">0 / 64</b>
+    <select id="startFrom" aria-label="Parti da una figura" title="Comincia dal piano vuoto o da una figura che c'è già"></select>
+    <a class="nav" id="toGame" href="../webTS/">← Al gioco</a>
+    <div id="status" role="status"></div>
+  </div>
+
+  <div id="side" class="panel">
+    <div class="row">
+      <button id="modeAdd" title="Un tocco su una faccia o sul piano aggiunge un cubo">＋ Aggiungi</button>
+      <button id="modeRemove" title="Un tocco su un cubo lo toglie (col mouse anche il tasto destro)">－ Togli</button>
+      <button id="undo" title="Annulla l'ultima modifica (Ctrl+Z)">↶ Annulla</button>
+      <button id="reset" title="Vista iniziale">⌂ Vista</button>
+    </div>
+    <div class="row">
+      <input id="title" type="text" maxlength="30" placeholder="Nome della figura" aria-label="Nome della figura" autocomplete="off">
+      <button id="save">Salva</button>
+      <button id="play" class="primary" title="Salva la figura e giocala">▶ Gioca</button>
+      <button id="link" title="Un link che apre il gioco con questa figura">Copia link</button>
+      <button id="delete" title="Toglie la figura da quelle salvate; i cubi restano qui" hidden>Elimina</button>
+    </div>
+    <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
+  </div>
+
+  <script type="module" src="../webTS/js/build.js?v=78408ccaba"></script>
+</body>
+</html>

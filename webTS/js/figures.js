@@ -1,0 +1,131 @@
+// The figures made by the player (build.html): how they are written in an address, checked and kept in
+// this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
+import { boxCells, key } from "./game.js?v=78408ccaba";
+/** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
+export const CUBES = 64;
+/** The largest side of a figure, in cubes. */
+export const MAX_SIDE = 16;
+export const TITLE_MAX = 30;
+/** The cells moved so that the lowest corner of their box is at 0,0,0. */
+export function normalise(cells) {
+    const lo = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
+    return cells.map((c) => c.map((v, i) => v - lo[i]));
+}
+/** The sides of the box around these cells (their lowest corner at 0,0,0). */
+export const sides = (cells) => [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])) + 1);
+// ---------------------------------------------------------------- the code of a figure
+// "4x4x4-__________8": the sides of its box, then one bit per cell (boxCells order) in base64url. The same
+// shape in the same position always has the same code, so the code also names the figure in the game.
+export function encodeFigure(cells) {
+    if (!cells.length)
+        return "";
+    const at = normalise(cells), dims = sides(at), full = new Set(at.map(key));
+    const box = boxCells(dims), bytes = new Uint8Array(Math.ceil(box.length / 8));
+    box.forEach((c, i) => { if (full.has(key(c)))
+        bytes[i >> 3] |= 128 >> (i & 7); });
+    return dims.join("x") + "-" + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+/** The cells of a code, or null when it is not one. */
+export function decodeFigure(code) {
+    const m = /^(\d+)x(\d+)x(\d+)-([\w-]+)$/.exec(code);
+    if (!m)
+        return null;
+    const dims = m.slice(1, 4).map(Number);
+    if (dims.some((d) => d < 1 || d > MAX_SIDE))
+        return null;
+    let bytes;
+    try {
+        bytes = atob(m[4].replace(/-/g, "+").replace(/_/g, "/"));
+    }
+    catch {
+        return null;
+    }
+    const cells = boxCells(dims).filter((_, i) => (bytes.charCodeAt(i >> 3) || 0) & (128 >> (i & 7)));
+    return cells.length ? normalise(cells) : null;
+}
+// ---------------------------------------------------------------- checks
+/** The parts of a figure: groups of cubes joined by a face. */
+export function parts(cells) {
+    const left = new Map(cells.map((c) => [key(c), c]));
+    const out = [];
+    for (const start of cells) {
+        if (!left.delete(key(start)))
+            continue;
+        const part = [start];
+        for (const c of part)
+            for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+                const n = c.map((v, i) => v + d[i]);
+                if (left.delete(key(n)))
+                    part.push(n);
+            }
+        out.push(part);
+    }
+    return out;
+}
+/**
+ * Whether the parts of a 64 cube figure can be filled at all: every piece lies in one part, so each part
+ * takes a multiple of 5 cubes, and one of them 4 more (the square piece). Quick, before the real search.
+ */
+export function partsFit(cells) {
+    const rest = parts(cells).map((p) => p.length % 5);
+    return rest.filter((r) => r === 4).length === 1 && rest.every((r) => r === 0 || r === 4);
+}
+// ---------------------------------------------------------------- in the game
+const PREFIX = "mia-";
+/** The name of a player's figure among the game's goals (?goal=mia-...): its code, so a link holds all of it. */
+export const goalName = (code) => PREFIX + code;
+export const isCustomName = (name) => !!name?.startsWith(PREFIX);
+export const codeOfName = (name) => name.slice(PREFIX.length);
+export const cleanTitle = (title) => (title ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
+/** The figure as a goal of the game, or null if it is not a whole one. */
+export function toGoal({ title, code, solution }) {
+    const cells = decodeFigure(code);
+    if (cells?.length !== CUBES)
+        return null;
+    return { name: goalName(code), title: cleanTitle(title) || "Figura", custom: true, level: 1000, solutions: 0, cells, solution };
+}
+/** The player's figures for the game: the ones kept here, and the one of a link (?goal=mia-...&title=...). */
+export function customGoals(search) {
+    const list = loadFigures(), q = new URLSearchParams(search), asked = q.get("goal");
+    if (asked && isCustomName(asked) && !list.some((f) => goalName(f.code) === asked))
+        list.push({ title: q.get("title") ?? "", code: codeOfName(asked), solution: null });
+    return list.map(toGoal).filter((g) => !!g);
+}
+// ---------------------------------------------------------------- kept in this browser
+const KEY = "kuedro.figures";
+export function loadFigures() {
+    try {
+        const list = JSON.parse(localStorage.getItem(KEY) || "[]");
+        return Array.isArray(list) ? list.filter((f) => f && typeof f.code === "string" && typeof f.title === "string") : [];
+    }
+    catch {
+        return [];
+    }
+}
+/** False when the browser does not let the page keep anything. */
+function store(list) {
+    try {
+        localStorage.setItem(KEY, JSON.stringify(list));
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+/** Keeps a figure, in the place of the one with the same title or the same shape. */
+export function saveFigure(fig) {
+    const list = loadFigures();
+    const same = (f) => f.title === fig.title || f.code === fig.code;
+    const at = list.findIndex(same), others = list.filter((f) => !same(f));
+    others.splice(at < 0 ? others.length : at, 0, fig);
+    return store(others);
+}
+export const deleteFigure = (code) => store(loadFigures().filter((f) => f.code !== code));
+/** A title no figure has yet: «Figura 1», «Figura 2»... */
+export function freeTitle() {
+    const used = new Set(loadFigures().map((f) => f.title));
+    let n = 1;
+    while (used.has(`Figura ${n}`))
+        n++;
+    return `Figura ${n}`;
+}

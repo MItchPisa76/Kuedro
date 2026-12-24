@@ -1,0 +1,385 @@
+// Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
+// page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
+// URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
+import "./webgl-check.js?v=78408ccaba"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=78408ccaba";
+import { createStage, RED, S } from "./view3d.js?v=78408ccaba";
+import { $ } from "./dom.js?v=78408ccaba";
+import { key } from "./game.js?v=78408ccaba";
+import { GOAL_NAMES } from "./goal-names.js?v=78408ccaba";
+import { findSolution } from "./solver.js?v=78408ccaba";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, } from "./figures.js?v=78408ccaba";
+const stage = createStage($("view"));
+const { THREE } = stage;
+const cubes = new Map();
+const cubesGroup = new THREE.Group();
+stage.scene.add(cubesGroup);
+const cells = () => [...cubes.values()].map((c) => c.cell);
+const onBoard = (c) => c.every((v) => v >= 0 && v < MAX_SIDE);
+/** The middle of a cell on the stage. */
+const toWorld = (c) => new THREE.Vector3((c[0] - (MAX_SIDE - 1) / 2) * S, (c[1] + 0.5) * S, (c[2] - (MAX_SIDE - 1) / 2) * S);
+function addCube(cell) {
+    const { group } = stage.piece([[0, 0, 0]], RED, cell[0] * 7 + cell[1] * 31 + cell[2] * 13 + 1);
+    group.position.copy(toWorld(cell));
+    group.userData.cell = cell;
+    cubesGroup.add(group);
+    cubes.set(key(cell), { cell, group });
+}
+function removeCube(cell) {
+    const cube = cubes.get(key(cell));
+    if (!cube)
+        return;
+    stage.dispose([cube.group]);
+    cubesGroup.remove(cube.group);
+    cubes.delete(key(cell));
+}
+/** Puts these cells in the place of the ones there. */
+function setCells(list) {
+    const want = new Set(list.map(key));
+    for (const c of cells())
+        if (!want.has(key(c)))
+            removeCube(c);
+    for (const c of list)
+        if (!cubes.has(key(c)))
+            addCube(c);
+}
+/** A figure in the middle of the board, on the floor. */
+function centred(list) {
+    if (!list.length)
+        return [];
+    const at = normalise(list), dims = sides(at);
+    const dx = Math.floor((MAX_SIDE - dims[0]) / 2), dz = Math.floor((MAX_SIDE - dims[2]) / 2);
+    return at.map(([x, y, z]) => [x + dx, y, z + dz]);
+}
+// ------------------------------------------------------------------ changes, undo, draft
+const DRAFT = "kuedro.build.draft";
+const past = [];
+/** One change of the figure by the player: it can be undone. */
+function change(edit) {
+    past.push(cells());
+    edit();
+    changed();
+}
+function undo() {
+    const before = past.pop();
+    if (!before)
+        return;
+    setCells(before);
+    changed();
+}
+function changed() {
+    frameFigure();
+    saveDraft();
+    startCheck();
+    showState();
+    stage.render();
+}
+/** What is being built is kept, so a reload does not lose it. */
+function saveDraft() {
+    try {
+        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value }));
+    }
+    catch { /* not kept */ }
+}
+function loadDraft() {
+    try {
+        const d = JSON.parse(localStorage.getItem(DRAFT) || "{}");
+        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title) };
+    }
+    catch {
+        return { cells: [], title: "" };
+    }
+}
+// ------------------------------------------------------------------ the view
+const framed = { radius: 0, height: 0 };
+/** Keeps the figure in view: the view widens as it grows, and never jumps back while cubes are removed. */
+function frameFigure(again = false) {
+    const top = Math.max(1, ...cells().map((c) => c[1])) + 1;
+    const height = Math.max(again ? 0 : framed.height, top * S / 2);
+    const middle = new THREE.Vector3(0, height, 0);
+    const far = Math.max(4 * S, ...cells().map((c) => toWorld(c).distanceTo(middle) + S));
+    const radius = Math.max(again ? 0 : framed.radius, far);
+    if (radius === framed.radius && height === framed.height)
+        return;
+    Object.assign(framed, { radius, height });
+    stage.frame(radius * 1.1, height - radius * 0.2); // a little above the middle: the lower panel is the taller one
+}
+/** The squares of the floor, and an unseen plane over them to find the one touched. */
+const floorPlane = new THREE.Mesh(new THREE.PlaneGeometry(MAX_SIDE * S, MAX_SIDE * S).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
+floorPlane.visible = false; // the ray finds it all the same
+stage.scene.add(floorPlane);
+{
+    const half = MAX_SIDE * S / 2, points = [];
+    for (let i = 0; i <= MAX_SIDE; i++) {
+        const a = i * S - half;
+        points.push(a, 0, -half, a, 0, half, -half, 0, a, half, 0, a);
+    }
+    const lines = new THREE.BufferGeometry();
+    lines.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    stage.scene.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: 0x5a4a32, transparent: true, opacity: 0.35 })));
+}
+let mode = "add";
+function setMode(m) {
+    mode = m;
+    $("modeAdd").classList.toggle("on", m === "add");
+    $("modeRemove").classList.toggle("on", m === "remove");
+    showGhost(null);
+}
+/** The cell a tap at this point is about: the free one next to the face touched, or the cube to remove. */
+function cellAt(x, y, m) {
+    const hit = stage.hit(x, y, m === "add" ? [cubesGroup, floorPlane] : [cubesGroup]);
+    if (!hit)
+        return null;
+    if (hit.object === floorPlane) {
+        // from below the floor the plane has its back to the viewer and is not hit
+        const c = [Math.floor(hit.point.x / S + MAX_SIDE / 2), 0, Math.floor(hit.point.z / S + MAX_SIDE / 2)];
+        return onBoard(c) ? c : null;
+    }
+    const cell = hit.object.parent.userData.cell;
+    if (m === "remove")
+        return cell;
+    // the side of the cube touched: the axis along which the point is farthest from its middle
+    const d = hit.point.clone().sub(toWorld(cell)).toArray();
+    const axis = [0, 1, 2].reduce((a, b) => (Math.abs(d[b]) > Math.abs(d[a]) ? b : a));
+    const next = cell.slice();
+    next[axis] += Math.sign(d[axis]);
+    return next;
+}
+function tap(x, y, m) {
+    const cell = cellAt(x, y, m);
+    if (!cell)
+        return;
+    if (m === "remove") {
+        change(() => removeCube(cell));
+        return;
+    }
+    if (cubes.has(key(cell)))
+        return;
+    if (cell[1] < 0) {
+        say("Sotto il piano non si può costruire.");
+        return;
+    }
+    if (!onBoard(cell)) {
+        say(`Il piano finisce qui: una figura è larga al massimo ${MAX_SIDE} cubi.`);
+        return;
+    }
+    if (cubes.size >= CUBES) {
+        say(`I cubi sono già ${CUBES}: per spostarne uno, prima toglilo.`);
+        return;
+    }
+    change(() => addCube(cell));
+}
+// the cell under the mouse, see-through: where the cube goes, or the one that goes away
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(S * 1.03, S * 1.03, S * 1.03), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false }));
+ghost.visible = false;
+stage.scene.add(ghost);
+function showGhost(cell) {
+    const show = !!cell && (mode === "remove" || (onBoard(cell) && cubes.size < CUBES));
+    if (!show && !ghost.visible)
+        return;
+    ghost.visible = show;
+    if (show) {
+        ghost.position.copy(toWorld(cell));
+        ghost.material.color.set(mode === "add" ? 0xffffff : 0x202020);
+    }
+    stage.render();
+}
+const canvas = $("view");
+let press = null;
+canvas.addEventListener("pointerdown", (e) => {
+    // a second finger: zoom, not a tap
+    press = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, button: e.button } : null;
+});
+canvas.addEventListener("pointermove", (e) => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6)
+        press = null; // the view turns
+    if (e.pointerType === "mouse")
+        showGhost(e.buttons ? null : cellAt(e.clientX, e.clientY, mode));
+});
+canvas.addEventListener("pointerup", (e) => {
+    const p = press;
+    press = null;
+    if (!p || p.id !== e.pointerId || p.button === 1)
+        return;
+    tap(e.clientX, e.clientY, p.button === 2 ? "remove" : mode);
+    showGhost(null);
+});
+canvas.addEventListener("pointercancel", () => { press = null; });
+canvas.addEventListener("pointerleave", () => showGhost(null));
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+const check = { state: "short", code: "", search: null, solution: null };
+function startCheck() {
+    const list = cubes.size ? normalise(cells()) : [], code = encodeFigure(list);
+    if (code === check.code)
+        return;
+    check.search?.stop();
+    Object.assign(check, { code, search: null, solution: null, state: "short" });
+    if (list.length !== CUBES)
+        return;
+    const known = loadFigures().find((f) => f.code === code)?.solution;
+    if (known) {
+        Object.assign(check, { state: "found", solution: known });
+        return;
+    }
+    if (!partsFit(list)) {
+        check.state = "parts";
+        return;
+    }
+    check.state = "searching";
+    const search = check.search = findSolution(LEVEL, list);
+    search.result.then((r) => {
+        if (check.search !== search)
+            return; // the figure changed meanwhile
+        check.search = null;
+        check.state = r.state;
+        if (r.state === "found")
+            check.solution = r.solution;
+        showState();
+    });
+}
+const CHECK_TEXT = {
+    searching: "64 cubi. Cerco se i 13 pezzi possono comporla…",
+    found: "✓ Si può fare: i 13 pezzi compongono questa figura.",
+    none: "✗ Impossibile: i 13 pezzi non possono comporre questa figura. Sposta qualche cubo.",
+    parts: "✗ Impossibile: nelle parti staccate i pezzi non ci stanno (ognuna deve avere un multiplo di 5 cubi, e una sola 4 in più).",
+    unknown: "Non ho trovato una soluzione, ma non è detto che non ci sia: puoi salvarla lo stesso.",
+};
+// ------------------------------------------------------------------ panels
+const titleInput = $("title");
+const impossible = () => check.state === "none" || check.state === "parts";
+function status(text, err = false) {
+    $("status").textContent = text;
+    $("status").classList.toggle("err", err);
+}
+/** A message in the place of the state, until the next change. */
+const say = (text) => status(text);
+function showState() {
+    const n = cubes.size;
+    $("count").textContent = `${n} / ${CUBES}`;
+    if (check.state !== "short")
+        status(CHECK_TEXT[check.state], impossible());
+    else if (!n)
+        status("Tocca il piano per mettere il primo cubo. Trascina per girare la vista.");
+    else
+        status(n === CUBES - 1 ? "Manca 1 cubo." : `Mancano ${CUBES - n} cubi.`);
+    const whole = n === CUBES && !impossible();
+    for (const id of ["save", "play", "link"])
+        $(id).disabled = !whole;
+    $("undo").disabled = !past.length;
+    showMine();
+}
+function showMine() {
+    const list = loadFigures();
+    const box = $("mine");
+    box.hidden = !list.length;
+    box.querySelectorAll("button").forEach((b) => b.remove());
+    for (const f of list) {
+        const b = document.createElement("button");
+        b.className = "chip" + (f.code === check.code ? " sel" : "");
+        b.textContent = f.title;
+        b.title = "Apri questa figura";
+        b.addEventListener("click", () => open(decodeFigure(f.code) ?? [], f.title));
+        box.append(b);
+    }
+    $("delete").hidden = !list.some((f) => f.code === check.code);
+}
+/** Opens a figure to change it; «Annulla» goes back to the one before. */
+function open(list, title) {
+    titleInput.value = title;
+    change(() => setCells(centred(list)));
+    frameFigure(true);
+}
+/** Keeps the figure; false if it could not. */
+function save() {
+    const title = titleInput.value = cleanTitle(titleInput.value) || freeTitle();
+    const ok = saveFigure({ title, code: check.code, solution: check.solution });
+    saveDraft();
+    showState();
+    if (ok)
+        say(`«${title}» salvata: la trovi nel gioco, nel menu delle figure.`);
+    else
+        status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
+    return ok;
+}
+/** The game, as the page links it: next to it in the sources, ../web/ or ../webTS/ once built (scripts/build.mjs). */
+const GAME = $("toGame").href;
+/** The game's address: with this figure, or (none) as it was before coming here. */
+function gameUrl(figure) {
+    const q = new URLSearchParams(location.search);
+    q.delete("goal");
+    q.delete("title");
+    if (figure) {
+        q.set("goal", goalName(check.code));
+        q.set("title", cleanTitle(titleInput.value) || "Figura");
+    }
+    const u = new URL(GAME);
+    u.search = q.toString();
+    return u.href;
+}
+$("modeAdd").addEventListener("click", () => setMode("add"));
+$("modeRemove").addEventListener("click", () => setMode("remove"));
+$("undo").addEventListener("click", undo);
+$("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
+$("save").addEventListener("click", save);
+// the figure is in the address too, so the game opens it even where nothing can be kept
+$("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });
+$("link").addEventListener("click", async () => {
+    const url = gameUrl(true);
+    try {
+        await navigator.clipboard.writeText(url);
+        say("Link copiato: chi lo apre gioca questa figura.");
+    }
+    catch {
+        say(url);
+    }
+});
+$("delete").addEventListener("click", () => {
+    const f = loadFigures().find((x) => x.code === check.code);
+    if (!f)
+        return;
+    deleteFigure(f.code);
+    showState();
+    say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.`);
+});
+titleInput.addEventListener("input", saveDraft);
+window.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || e.target === titleInput)
+        return;
+    e.preventDefault();
+    undo();
+});
+$("toGame").href = gameUrl(false);
+// «Parti da…»: the empty floor or one of the game's figures
+const startFrom = $("startFrom");
+const option = (value, text) => startFrom.append(new Option(text, value));
+option("", "Parti da…");
+option("empty", "Piano vuoto");
+let goals = [];
+startFrom.addEventListener("change", () => {
+    const g = goals.find((x) => x.name === startFrom.value);
+    if (g || startFrom.value === "empty")
+        open(g ? g.cells : [], "");
+    startFrom.value = "";
+});
+// ------------------------------------------------------------------ start
+window.kuedroBuild = {
+    cells, code: () => check.code, check: () => check.state,
+    load: (list) => open(list, titleInput.value),
+    floorAt: (x, z) => stage.toScreen(toWorld([x, 0, z]).setY(0)),
+    faceAt: (c, d) => stage.toScreen(toWorld(c).add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(S * 0.47))),
+};
+{
+    const q = new URLSearchParams(location.search), asked = q.get("goal");
+    const linked = asked && isCustomName(asked) ? decodeFigure(codeOfName(asked)) : null;
+    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")) } : loadDraft();
+    titleInput.value = first.title;
+    setCells(centred(first.cells).slice(0, CUBES));
+    setMode("add");
+    changed();
+}
+try {
+    goals = (await (await fetch(new URL("../data/goals.json?v=78408ccaba", import.meta.url))).json());
+    for (const g of goals)
+        option(g.name, GOAL_NAMES[g.name] || g.name);
+}
+catch { /* only the empty floor */ }
