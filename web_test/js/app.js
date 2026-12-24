@@ -1,15 +1,15 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=ff2e918027"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=ff2e918027";
-import { LEVEL } from "./level-data.js?v=ff2e918027";
-import { $, find, kids } from "./dom.js?v=ff2e918027";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=ff2e918027";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=ff2e918027";
-import { History, applySnapshot } from "./history.js?v=ff2e918027";
-import { dbQuery, firstNumber } from "./db.js?v=ff2e918027";
-import { celebrate } from "./celebrate.js?v=ff2e918027";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=ff2e918027";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=ff2e918027";
+import "./webgl-check.js?v=545bb6aca9"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=545bb6aca9";
+import { LEVEL } from "./level-data.js?v=545bb6aca9";
+import { $, find, kids } from "./dom.js?v=545bb6aca9";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=545bb6aca9";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=545bb6aca9";
+import { History, applySnapshot } from "./history.js?v=545bb6aca9";
+import { dbQuery, firstNumber } from "./db.js?v=545bb6aca9";
+import { celebrate } from "./celebrate.js?v=545bb6aca9";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=545bb6aca9";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=545bb6aca9";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -103,7 +103,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=ff2e918027");
+        const data = await get(q.get("goals") || "data/goals.json?v=545bb6aca9");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -166,7 +166,7 @@ const store = {
     },
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
-// (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
+// (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
     zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
@@ -211,9 +211,7 @@ for (const k of ["sens", "viewSpeed"])
         settings[k] = Number.isFinite(v) ? Math.min(40, Math.max(0, Math.round(v))) : SETTINGS[k];
     }
 }
-// the levels of «Aiuto» (data-level of the buttons in ⚙)
-const HINT = { none: 0, piece: 1, place: 2, put: 3, mixed: 4 };
-settings.hints = Math.min(HINT.mixed, Math.max(HINT.none, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? HINT.none : HINT.place);
+settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
 for (const [k, list] of Object.entries(CHOICES))
     if (list && !list.includes(byName(settings)[k]))
         byName(settings)[k] = byName(BASE_SETTINGS)[k];
@@ -368,6 +366,7 @@ const SEL_COLOR = 0x0a6cff; // the frame of the selected piece: no piece has thi
 /** How fast a piece goes where it should (share of the way left, per second): laid by the challenge,
  *  taken from the tray or sent back to it, moved on the board. */
 const FLY = { lay: 5, take: 8, move: 14 };
+const HELD_RATE = 40; // the same for a piece following the pointer: right behind it, only smoothed
 /** A piece on the screen: its mesh and outline on the board, its tray picture, how it flies to its place. */
 class PieceView {
     piece;
@@ -393,6 +392,11 @@ class PieceView {
     wait;
     /** how fast it goes where it should (FLY) */
     rate;
+    /** the turns on their way, from the orientation `base`: played one by one round their own axes */
+    swings = [];
+    base = new THREE.Quaternion();
+    /** how far the pointer pulls the piece from its cell while it is dragged (world) */
+    slide = new THREE.Vector3();
     /** the party's hop, undone at the next frame */
     hopY = 0;
     partyColored = false;
@@ -448,9 +452,39 @@ class PieceView {
         this.group.quaternion.slerp(quat, k);
         this.group.scale.setScalar(THREE.MathUtils.lerp(this.group.scale.x, scale, k));
     }
+    /**
+     * Shows a turn of the piece: call it before turning the piece in the game. Going from one orientation to
+     * the other the shortest way would turn round some other axis, or the wrong way, for a half turn or for
+     * turns asked one after the other. held: the pointer turns it, setting `angle` until it lets go.
+     */
+    swing(axis, angle, held = false) {
+        if (!this.swings.length)
+            this.base.copy(rotQuat[this.piece.rot]);
+        const s = { axis: new THREE.Vector3(axis[0], axis[1], axis[2]), angle, now: 0, held };
+        this.swings.push(s);
+        return s;
+    }
+    /** Turning because asked, not because held. */
+    get swinging() { return this.swings.some((s) => !s.held); }
+    /** The orientation to show now (into targetQuat): where the turns have got to, else the piece's own. */
+    playSwings(dt) {
+        const own = rotQuat[this.piece.rot], q = new THREE.Quaternion();
+        const at = (angle) => this.swings.reduce((t, s) => t.premultiply(q.setFromAxisAngle(s.axis, angle(s))), this.base.clone());
+        for (const s of this.swings)
+            s.now += (s.angle - s.now) * (1 - Math.exp(-dt * (s.held ? HELD_RATE : FLY.move)));
+        if (this.swings.length && !this.swings.some((s) => s.held)) {
+            // done, or the piece was put otherwise meanwhile (a hint, undo): straight to its orientation
+            const done = this.swings.every((s) => Math.abs(s.angle - s.now) < 0.002);
+            if (done || at((s) => s.angle).angleTo(own) > 0.01)
+                this.swings = [];
+        }
+        this.targetQuat.copy(this.swings.length ? at((s) => s.now) : own);
+    }
     /** Taken off the board: it flies back to its card, then its picture takes over. */
     updateHome(dt) {
         this.wait = 0;
+        this.swings = [];
+        this.slide.set(0, 0, 0);
         if (!this.inTray) {
             this.rate = FLY.take;
             // the plain look: no frame, no warning, no party
@@ -523,11 +557,17 @@ class PieceView {
             return;
         }
         this.group.visible = true;
-        cellToWorld(p.pos, this.targetPos);
-        this.targetQuat.copy(rotQuat[p.rot]);
+        cellToWorld(p.pos, this.targetPos).add(this.slide);
+        this.playSwings(dt);
         if (this.inTray)
             this.leaveTray();
         this.glide(dt, this.targetPos, this.targetQuat, 1);
+        // in hand: right behind the pointer
+        const hand = 1 - Math.exp(-dt * HELD_RATE);
+        if (this.swings.length)
+            this.group.quaternion.slerp(this.targetQuat, hand);
+        if (this.slide.lengthSq() > 0)
+            this.group.position.lerp(this.targetPos, hand);
         if (this.rate !== FLY.move && this.group.position.distanceTo(this.targetPos) < S * 0.02) {
             this.rate = FLY.move;
             this.group.scale.setScalar(1);
@@ -699,12 +739,16 @@ function fitDistance(bandH = window.innerHeight, bandW = window.innerWidth) {
     return r / Math.sin(Math.min(vband, hband) / 2) * 1.02;
 }
 const camTarget = new THREE.Vector3(0, 0, 0);
+let band = null; // the free area the board is framed in
 function updateCamera(dt) {
     orbit.phi = THREE.MathUtils.clamp(orbit.phi, -1.45, 1.45);
     orbit.zoom = THREE.MathUtils.clamp(orbit.zoom, 0.4, 2.6);
     // keep the board centred in the free band (it moves when the controls open)
     const h = window.innerHeight, w = window.innerWidth;
-    const fa = freeArea();
+    // not during a drag: taking a piece opens its controls, and the board would slip away under the pointer
+    if (!band || !drag)
+        band = freeArea();
+    const fa = band;
     const k = 1 - Math.exp(-dt * 8);
     orbit.shift += (h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) * k;
     orbit.shiftX += (w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) * k;
@@ -1344,10 +1388,10 @@ function applyBackground() {
     document.body.style.background = $("bgPick").value; // the page behind the canvas too
 }
 function applyHints() {
-    $("hint").classList.toggle("hidden", settings.hints === HINT.none);
+    $("hint").classList.toggle("hidden", settings.hints === 0);
     for (const b of kids($("setHints")))
         b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
-    if (settings.hints === HINT.none)
+    if (settings.hints === 0)
         clearHint();
 }
 function showSettings() {
@@ -2475,7 +2519,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=ff2e918027", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2598,7 +2642,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=ff2e918027", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -2910,8 +2954,10 @@ function turnsOf(piece) {
 }
 /** Turns the piece, or says why it does not. */
 function turnPiece(piece, axis, quarters) {
-    if (quarters)
+    if (quarters) {
+        viewOf(piece).swing(axis, (quarters * Math.PI) / 2);
         game.rotate(piece, axis, quarters);
+    }
     else
         toast(`${pieceLabel(piece)}: girato così resta uguale o non entra nella figura.`);
 }
@@ -2946,8 +2992,6 @@ $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; 
 // ------------------------------------------------------------------ hints
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution; the stored solution's place comes first.
-// Level «Mista»: a piece laid out of the figure gets its place at once; with none, the first tap names a
-// piece of the tray and the next one shows where it goes.
 const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
 const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
 const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
@@ -2964,7 +3008,7 @@ scene.add(hintGroup);
 // what the hint depends on: the other pieces well placed (the hinted piece itself may move freely)
 const boardKey = (except) => game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
     .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
-/** The hint going on: its piece, the board it was made for, the places found, the one shown; named: only the piece told so far (level «Mista»). */
+/** The hint going on: its piece, the board it was made for, the places found, the one shown. */
 let hint = null;
 let hintSeq = 0; // counts the hints shown (the browser test waits on it)
 function clearHint() {
@@ -3002,7 +3046,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=ff2e918027", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3040,7 +3084,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=ff2e918027", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3058,10 +3102,8 @@ game.onChange(() => { if (deadPiece && boardKey(null) !== deadKey) {
     deadPiece = null;
     deadKey = "";
 } });
-/** The piece to help with: the selected one, else the next one of the stored solution, else the first left (level «Mista»: see mixedHintPiece). */
+/** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
 function hintPiece() {
-    if (settings.hints === HINT.mixed)
-        return mixedHintPiece(game, selected);
     // the piece selected is the one the hint is for, always; with none, the next of the solution
     if (selected)
         return selected;
@@ -3071,44 +3113,18 @@ function hintPiece() {
     return game.pieces.find((p) => !(p.onBoard && p.state === "ok")) || null;
 }
 const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
-/** Level «Pezzo»: only which piece to try, not where. */
-function namePiece(p, c, more = "") {
-    hintSeq++;
-    hintGroup.visible = false; // the shape of the hint before, if any
-    const card = trayCards.find((t) => t.piece === p);
-    if (p.onBoard) {
-        if (selected !== p)
-            select(p);
-    }
-    else if (card) {
-        card.el.classList.add("card--hint");
-        setTimeout(() => card.el.classList.remove("card--hint"), 3000);
-        card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-    }
-    toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.${more}`, more ? 4000 : undefined);
-}
 async function nextHint() {
-    if (settings.hints === HINT.none || game.solved || (hint && hint.busy))
+    if (settings.hints === 0 || game.solved || (hint && hint.busy))
         return;
     const p = hintPiece();
     if (!p)
         return;
-    // «Mista» may help with another piece than the one in hand, which is in its place: let it go
-    if (settings.hints === HINT.mixed && selected && selected !== p)
-        select(null);
     const key = boardKey(p);
     if (!hint || hint.piece !== p || hint.key !== key)
         hint = { piece: p, key, cands: hintCandidates(game, p), at: -1, shown: 0, busy: false };
     const h = hint;
     if (!h.cands.length) {
         toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`);
-        return;
-    }
-    // named by the tap before: now the place found then
-    if (settings.hints === HINT.mixed && h.named) {
-        h.named = false;
-        h.shown++;
-        showPlace(h, false);
         return;
     }
     h.busy = true;
@@ -3134,22 +3150,24 @@ async function nextHint() {
     }
     const lap = found <= h.at;
     h.at = found;
-    const c = h.cands[found];
-    if (settings.hints === HINT.piece) {
-        namePiece(p, c);
-        return;
-    }
-    if (settings.hints === HINT.mixed && !p.onBoard && !h.shown) {
-        h.named = true;
-        namePiece(p, c, " Tocca ancora «Aiuto» per vedere dove va.");
-        return;
-    }
     h.shown++;
-    showPlace(h, lap);
-}
-/** Levels «Posizione» and «Metti»: the place found, shown or taken (lap: the places start over). */
-function showPlace(h, lap) {
-    const p = h.piece, c = h.cands[h.at];
+    const c = h.cands[found];
+    if (settings.hints === 1) {
+        // level "Pezzo": only which piece to try, not where
+        hintSeq++;
+        const card = trayCards.find((t) => t.piece === p);
+        if (p.onBoard) {
+            if (selected !== p)
+                select(p);
+        }
+        else if (card) {
+            card.el.classList.add("card--hint");
+            setTimeout(() => card.el.classList.remove("card--hint"), 3000);
+            card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+        }
+        toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.`);
+        return;
+    }
     // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
     if (p.onBoard && selected !== p)
         select(p);
@@ -3160,7 +3178,7 @@ function showPlace(h, lap) {
     }
     showHint(c);
     hintSeq++;
-    if (settings.hints === HINT.put) {
+    if (settings.hints === 3) {
         // level "Metti": the piece goes there by itself
         p.pos = c.pos.slice();
         p.rot = c.rot;
@@ -3281,6 +3299,11 @@ const kuedroTest = {
     },
     /** The piece under (x, y), by name. */
     at: (x, y) => { const h = hitPiece(x, y); return h ? pieceOfHit(h).name : null; },
+    /** How the piece shows against how it is in the game: the angle (degrees) and the distance (cells) between. */
+    lag: (name) => {
+        const v = viewOf(pieceNamed(name));
+        return { angle: THREE.MathUtils.radToDeg(v.group.quaternion.angleTo(rotQuat[v.piece.rot])), dist: v.group.position.distanceTo(cellToWorld(v.piece.pos)) / S };
+    },
     /** The cells held by two pieces, and whether they are shown. */
     overlaps: () => ({ cells: game.sharedCells().length, shown: overlapGroup.visible }),
     /** The 24 rotation matrices, to tell how far a piece turned. */
@@ -3486,7 +3509,7 @@ canvas.addEventListener("pointermove", (e) => {
             zoomGestureUsed(); // a real pinch, not two fingers twisting
         // "Gesti": two fingers twisting turn the selected piece around the view axis
         if (gestures() && selected && selected.onBoard)
-            turnBy(gesture, Math.atan2(b.y - a.y, b.x - a.x));
+            turnBy(gesture, selected, Math.atan2(b.y - a.y, b.x - a.x));
         return;
     }
     if (gesture.type === "tap" && Math.hypot(cur.x - gesture.sx, cur.y - gesture.sy) > 10)
@@ -3501,6 +3524,8 @@ const endPointer = (e) => {
     if (!pointers.has(e.pointerId))
         return;
     pointers.delete(e.pointerId);
+    if (gesture?.type === "pinch")
+        endSpin(gesture);
     if (gesture && gesture.type === "tap" && pointers.size === 0 && performance.now() - gesture.t < 600)
         pick(e.clientX, e.clientY);
     if (pointers.size === 0)
@@ -3537,7 +3562,8 @@ function letGo() {
     select(null);
 }
 // ------------------------------------------------------------------ mouse gestures ("Gesti")
-// A piece taken near its middle moves, taken by its edge it turns (one quarter turn per drag).
+// A piece taken near its middle moves, taken by its edge it turns (one turn per drag); it follows the
+// pointer all along, and settles in the nearest cell or orientation when let go.
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
 // direction it gives is worked out (a cell's step for a move, the path of the grabbed point for a
 // quarter turn, on a ball of a set size round the piece). One that barely shows, or that runs too close to another, is left out: of two alike
@@ -3695,7 +3721,7 @@ function drawZones() {
     zones.classList.toggle("on", !!show);
     if (!show)
         return;
-    const z = grabZone(piece, 0, 0), c = z.c, rm = z.r * MIDDLE;
+    const z = grabZone(piece, 0, 0), c = drag?.kind === "edge" ? drag.centre : z.c, rm = z.r * MIDDLE;
     const [turn, move, lm, lt, line, dot] = [...zones.children];
     const set = (el, attrs) => { for (const [k, v] of Object.entries(attrs))
         el.setAttribute(k, String(v)); };
@@ -3792,6 +3818,8 @@ function dragTo(x, y) {
         const l = len2(b.o.v) || 1, ux = (b.o.v.x * b.sign) / l, uy = (b.o.v.y * b.sign) / l;
         const step = Math.max(b.o.len, STEP_MIN) / settings.sens;
         const cells = (ux * (x - d.ax) + uy * (y - d.ay)) / step;
+        // between two cells the piece follows the pointer
+        viewOf(d.piece).slide.set(b.o.axis[0], b.o.axis[1], b.o.axis[2]).multiplyScalar(b.sign * S * THREE.MathUtils.clamp(cells, 0, 0.6));
         if (cells < 0.6) {
             drawMoveGuide(d.piece, opts, lock ? b : null);
             break;
@@ -3823,8 +3851,8 @@ function showRing(x, y, r) {
     ring.style.width = ring.style.height = 2 * r + "px";
     ring.classList.remove("hidden");
 }
-/** Adds the angle the pointer went round the centre; a quarter turn when it is far enough. */
-function turnBy(t, ang) {
+/** Turns the piece round the view axis with the pointer; a turn is made when it went far enough. */
+function turnBy(t, piece, ang) {
     let d = ang - t.ang;
     if (d > Math.PI)
         d -= 2 * Math.PI;
@@ -3832,11 +3860,85 @@ function turnBy(t, ang) {
         d += 2 * Math.PI;
     t.ang = ang;
     t.acc += d;
-    if (Math.abs(t.acc) >= TURN_AT / settings.sens) {
-        // screen y goes down, so a positive angle is clockwise for the player
-        doRotate(t.acc > 0 ? "spinR" : "spinL");
-        t.acc -= Math.sign(t.acc) * (Math.PI / 2);
+    if (!t.live) {
+        if (Math.abs(t.acc) < SPIN_START)
+            return; // two fingers zooming always twist a little
+        // screen y goes down, so a positive angle is clockwise for the player: round the axis going away
+        const axis = gridAxes().fwd;
+        t.live = { piece, axis, swing: viewOf(piece).swing(axis, 0, true), made: 0 };
     }
+    const { axis, swing } = t.live, turns = (sign) => turnsOf(piece)(axis.map((v) => v * sign));
+    if (Math.abs(t.acc) >= TURN_AT / settings.sens) {
+        const sign = Math.sign(t.acc), quarters = turns(sign);
+        if (quarters)
+            game.rotate(piece, axis.map((v) => v * sign), quarters);
+        else
+            turnPiece(piece, axis, 0); // says why not
+        t.live.made += (sign * quarters * Math.PI) / 2;
+        t.acc -= sign * (Math.PI / 2);
+    }
+    swing.angle = t.live.made + t.acc * turns(Math.sign(t.acc));
+}
+/** The pointer lets go: the piece settles in the orientation it has. */
+function endSpin(t) {
+    if (!t.live)
+        return;
+    t.live.swing.angle = t.live.made;
+    t.live.swing.held = false;
+    t.live = undefined;
+}
+/** Turns the piece held by the edge along with the pointer. */
+function turnTo(d, x, y) {
+    const dx = x - d.x0, dy = y - d.y0, far = Math.hypot(dx, dy) * settings.sens;
+    if (d.live && !d.live.state && far < TURN_START * 0.7) {
+        // back where it was taken: free to go another way
+        letTurn(d);
+        drawTurnGuide(d.options);
+    }
+    if (!d.live) {
+        if (far < TURN_START)
+            return;
+        const best = closest(d.options, dx, dy);
+        if (!best) {
+            // not along any of the paths shown: when it goes along one left out as of no use, says so (once)
+            if (!d.told && far >= TURN_PX * TURN_ON && closest(turnOptions(d.piece, d.x0, d.y0, true), dx, dy)?.o.arcs?.every((t) => !t.quarters)) {
+                d.told = true;
+                turnPiece(d.piece, AXES3[0], 0);
+            }
+            return;
+        }
+        d.live = { o: best.o, swing: viewOf(d.piece).swing(best.o.axis, 0, true), state: 0 };
+        d.done = true;
+        drawTurnGuide([best.o], best);
+    }
+    // how far along the arc, from -1 (the turn back) to 1; beyond, the start comes along, so that going back
+    // is felt at once
+    const { o, swing, state } = d.live, l = len2(o.v), px = TURN_PX / settings.sens;
+    const quarters = (sign) => o.arcs?.find((t) => t.sign === sign)?.quarters ?? 0;
+    const go = (o.v.x * dx + o.v.y * dy) / l / px, part = THREE.MathUtils.clamp(go, quarters(-1) ? -1 : 0, quarters(1) ? 1 : 0);
+    d.x0 += ((go - part) * px * o.v.x) / l;
+    d.y0 += ((go - part) * px * o.v.y) / l;
+    const sign = Math.sign(part);
+    swing.angle = (part * quarters(sign) * Math.PI) / 2;
+    // the game follows: the turn is made well before its end, and undone nearer the start
+    const now = Math.abs(part) >= (sign === state ? TURN_OFF : TURN_ON) ? sign : 0;
+    if (now === state)
+        return;
+    if (state)
+        game.rotate(d.piece, o.axis.map((v) => -v * state), quarters(state));
+    if (now)
+        game.rotate(d.piece, o.axis.map((v) => v * now), quarters(now));
+    d.live.state = now;
+    drawTurnGuide([o], now ? { o, sign: now } : null);
+}
+/** The pointer lets the turn go: the piece settles in the orientation it has in the game. */
+function letTurn(d) {
+    if (!d.live)
+        return;
+    const { o, swing, state } = d.live;
+    swing.angle = (state * (o.arcs?.find((t) => t.sign === state)?.quarters ?? 0) * Math.PI) / 2;
+    swing.held = false;
+    d.live = undefined;
 }
 function startGesture(e) {
     const hit = hitPiece(e.clientX, e.clientY);
@@ -3865,9 +3967,9 @@ function startGesture(e) {
     const grabLocal = viewOf(piece).mesh.worldToLocal(point.clone());
     let d;
     if (z.edge && !e.shiftKey) {
-        // taken by the edge: the drag turns it, one quarter turn per drag
+        // taken by the edge: the drag turns it, one turn per drag
         const options = turnOptions(piece, e.clientX, e.clientY);
-        d = drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, done: false, options, grabLocal, px: e.clientX, py: e.clientY };
+        d = drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, centre: z.c, done: false, options, grabLocal, px: e.clientX, py: e.clientY };
         drawTurnGuide(options);
     }
     else {
@@ -3917,7 +4019,10 @@ const zoneRadius = () => THREE.MathUtils.clamp(ZONE.share * Math.min(window.inne
 const MIDDLE = 0.45; // share of the circle's radius that counts as the middle
 const BALL = 1.15; // the ball the turns are drawn on, in circle radii (see turnOptions)
 const STEP_MIN = 22; // the least the pointer goes for one cell, in pixels
-const EDGE_PX = 26; // drag this far from the edge to turn
+// turning by the edge, in pixels of the pointer: from TURN_START the piece follows, at TURN_PX it is turned.
+// The game counts the turn from the share TURN_ON on, and no more back under TURN_OFF.
+const TURN_START = 8, TURN_PX = 80, TURN_ON = 0.4, TURN_OFF = 0.28;
+const SPIN_START = 0.2; // round the view axis: the angle (radians) from which the piece follows
 /** The piece's middle on the screen, its circle's radius, and whether (x, y) is out of the middle zone. */
 function grabZone(piece, x, y) {
     const c = screenOf(piece), r = zoneRadius();
@@ -3963,50 +4068,22 @@ window.addEventListener("pointermove", (e) => {
         dragTo(e.clientX, e.clientY);
     }
     else if (drag.kind === "edge") {
-        const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-        if (Math.hypot(dx, dy) < EDGE_PX / settings.sens)
-            return;
-        if (!drag.turn) {
-            const best = closest(drag.options, dx, dy);
-            if (!best) {
-                // not along any of the paths shown yet: when it goes along one left out as of no use, says so (once)
-                if (!drag.told && closest(turnOptions(drag.piece, drag.x0, drag.y0, true), dx, dy)?.o.arcs?.every((t) => !t.quarters)) {
-                    drag.told = true;
-                    turnPiece(drag.piece, AXES3[0], 0);
-                }
-                return;
-            }
-            // one quarter turn; until release the only gesture left is the same turn the other way
-            const { quarters } = best.o.arcs.find((t) => t.sign === best.sign);
-            // both ways from now on, whatever is of use from here: forward and back between the two orientations
-            const o = { ...best.o, arcs: [1, -1].map((sign) => ({ sign, quarters, pts: best.o.arcs.find((t) => t.sign === sign)?.pts ?? [] })).filter((t) => t.pts.length) };
-            drag.turn = { o, sign: best.sign, quarters };
-            drag.back = { x: -dx, y: -dy };
-        }
-        else {
-            // going back the way it came (within 60 degrees) turns it back, and so on, one step each way
-            const b = drag.back, cos = (dx * b.x + dy * b.y) / (Math.hypot(dx, dy) * Math.hypot(b.x, b.y) || 1);
-            if (cos < 0.5)
-                return;
-            drag.turn = { ...drag.turn, sign: -drag.turn.sign };
-            drag.back = { x: -dx, y: -dy };
-        }
-        drag.done = true;
-        drag.turns = (drag.turns || 0) + 1;
-        drag.x0 = e.clientX;
-        drag.y0 = e.clientY;
-        const turn = drag.turn;
-        drawTurnGuide([turn.o], turn);
-        game.rotate(drag.piece, turn.o.axis.map((v) => v * turn.sign), turn.quarters);
+        turnTo(drag, e.clientX, e.clientY);
     }
     else {
         const dx = e.clientX - drag.cx, dy = e.clientY - drag.cy;
         if (Math.hypot(dx, dy) < 14)
             return; // too near the middle to tell the direction
-        turnBy(drag, Math.atan2(dy, dx));
+        turnBy(drag, drag.piece, Math.atan2(dy, dx));
     }
 });
 function endDrag() {
+    if (drag?.kind === "edge")
+        letTurn(drag);
+    else if (drag?.kind === "rot")
+        endSpin(drag);
+    else if (drag)
+        viewOf(drag.piece).slide.set(0, 0, 0);
     drag = null;
     ring.classList.add("hidden");
     drawGuide([]);
@@ -4086,13 +4163,13 @@ function renderThumb(group, radius, rect, clip, t, opts = {}) {
 // matrices used to aim on the screen are the ones the pointer meets).
 let restFrames = 0, lastOrbit = "";
 function atRest() {
-    const fa = freeArea(), h = window.innerHeight, w = window.innerWidth;
+    const fa = drag && band ? band : freeArea(), h = window.innerHeight, w = window.innerWidth;
     const sig = [orbit.theta, orbit.phi, orbit.zoom].join();
     const same = sig === lastOrbit;
     lastOrbit = sig;
     const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
         && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
-    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
+    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
 }
 let last = performance.now();
 function frame(now) {
