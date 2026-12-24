@@ -233,6 +233,18 @@ section("annulla", "Annulla mossa: bottone e Ctrl+Z", async () => {
   check(same(laid, await T()), "undo: a piece sent to the tray comes back where it was");
   await page.click("#undo");
   check(!(await T()).onBoard && await page.isDisabled("#undo") && !(await page.isVisible("#controls")), "undo: at last back in the tray, nothing left to undo");
+  // let go on top of another piece it moves off by itself: undone with the move that put it there
+  await page.evaluate(() => window.kuedroTest.layStored(["T"]));
+  await (await page.$$("#tray .card"))[1].click();
+  await settle(page);
+  const before = await T();
+  const x = await page.evaluate(() => window.kuedroTest.piece("X"));
+  await page.evaluate((p) => window.kuedroTest.put("T", p.pos, p.rot), x);
+  await page.keyboard.press("Escape");
+  const off = await T();
+  check(off.onBoard && !same(off, before) && String(off.pos) !== String(x.pos) && !(await page.isVisible("#controls")), "undo: let go on top of others, the piece moves to a free place");
+  await page.keyboard.press("Control+z");
+  check(same(before, await T()) && await page.isVisible("#controls"), "undo: one Ctrl+Z goes back to before the move, not on top of the others");
   // the figure finished, then a new game
   await page.evaluate(() => { window.kuedroTest.layStored(["T"]); window.kuedroTest.layStored(); });
   check(await page.isVisible("#solved"), "undo: the figure is finished");

@@ -784,7 +784,7 @@ function select(p: Piece | null) {
   if (!canSelect(p)) return false;
   const prev = selected;
   selected = p;
-  if (prev && prev !== p) offOthers(prev);
+  if (prev && prev !== p) history.join(() => offOthers(prev)); // undone with the move that put it there
   // a piece put down (let go on the board, in place): is there still a solution with it there?
   if (prev && prev !== p && prev.onBoard && prev.state === "ok" && !isLocked(prev)) checkPutDown(prev);
   if (p && !p.onBoard) game.placeFromTray(p, parkScore);
