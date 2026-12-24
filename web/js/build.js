@@ -1,15 +1,16 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=b2daf54255"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=b2daf54255";
-import { createStage, RED, S } from "./view3d.js?v=b2daf54255";
-import { $ } from "./dom.js?v=b2daf54255";
-import { key } from "./game.js?v=b2daf54255";
-import { GOAL_NAMES } from "./goal-names.js?v=b2daf54255";
-import { findSolution } from "./solver.js?v=b2daf54255";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, toGoal, } from "./figures.js?v=b2daf54255";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=b2daf54255";
+import "./webgl-check.js?v=68a728df57"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=68a728df57";
+import { createStage, RED, S } from "./view3d.js?v=68a728df57";
+import { $ } from "./dom.js?v=68a728df57";
+import { inDatabase, key } from "./game.js?v=68a728df57";
+import { GOAL_NAMES } from "./goal-names.js?v=68a728df57";
+import { findSolution } from "./solver.js?v=68a728df57";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, toGoal, } from "./figures.js?v=68a728df57";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=68a728df57";
+import { collectSolutions, solutionsText } from "./solutions-search.js?v=68a728df57";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -214,6 +215,7 @@ function startCheck() {
     if (code === check.code)
         return;
     check.search?.stop();
+    leaveSolutions();
     Object.assign(check, { code, search: null, solution: null, state: "short" });
     if (list.length !== CUBES)
         return;
@@ -245,6 +247,41 @@ const CHECK_TEXT = {
     parts: "✗ Impossibile: nelle parti staccate i pezzi non ci stanno (ognuna deve avere un multiplo di 5 cubi, e una sola 4 in più).",
     unknown: "Non ho trovato una soluzione, ma non è detto che non ci sia: puoi salvarla lo stesso.",
 };
+// ------------------------------------------------------------------ all its solutions, for the server
+let solutions = null;
+/** Another figure: the search ends (what it found still goes to the server). */
+function leaveSolutions() {
+    const old = solutions;
+    solutions = null;
+    old?.stop();
+}
+/** «Trova le soluzioni»: keeps the figure, here and on the server, then looks for its solutions; pressed again, stops. */
+function solve() {
+    if (solutions?.state.phase === "searching") {
+        solutions.stop();
+        return;
+    }
+    save();
+    const mine = solutions = collectSolutions({ cells: normalise(cells()), code: check.code }, sending, (list) => {
+        if (solutions !== mine)
+            return;
+        // this search is longer than the check: it can find what that one did not
+        if (list.length && check.state === "unknown") {
+            Object.assign(check, { state: "found", solution: list[0] });
+            showState();
+        }
+        showSolutions();
+    });
+    showSolutions();
+}
+/** One of the game's figures: its solutions are already in the game's database. */
+const known = () => goals.some((g) => inDatabase(g) && encodeFigure(g.cells) === check.code);
+function showSolutions() {
+    const button = $("solve"), searching = solutions?.state.phase === "searching";
+    button.textContent = searching ? "Ferma" : "Trova le soluzioni";
+    button.disabled = cubes.size !== CUBES || impossible() || known();
+    $("solutions").textContent = solutions ? solutionsText(solutions.state) : cubes.size === CUBES && known() ? "Sono già nel database del gioco." : "";
+}
 // ------------------------------------------------------------------ panels
 const titleInput = $("title");
 const impossible = () => check.state === "none" || check.state === "parts";
@@ -267,6 +304,7 @@ function showState() {
     for (const id of ["save", "play", "link"])
         $(id).disabled = !whole;
     $("undo").disabled = !past.length;
+    showSolutions();
     showMine();
 }
 function showMine() {
@@ -290,6 +328,8 @@ function open(list, title) {
     change(() => setCells(centred(list)));
     frameFigure(true);
 }
+/** The figure saved last, on its way to the server: whether it got there. */
+let sending = Promise.resolve(false);
 /** Keeps the figure; false if it could not. */
 function save() {
     const title = titleInput.value = cleanTitle(titleInput.value) || freeTitle();
@@ -302,7 +342,8 @@ function save() {
         say(saved);
     else
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
-    sendFigure(figure).then((sent) => {
+    sending = sendFigure(figure);
+    sending.then((sent) => {
         if ($("status").textContent !== saved)
             return; // something newer is told
         say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
@@ -328,6 +369,7 @@ $("modeAdd").addEventListener("click", () => setMode("add"));
 $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
+$("solve").addEventListener("click", solve);
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
 $("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });
@@ -366,7 +408,7 @@ let goals = [];
 startFrom.addEventListener("change", () => {
     const g = goals.find((x) => x.name === startFrom.value);
     if (g || startFrom.value === "empty")
-        open(g ? g.cells : [], "");
+        open(g ? g.cells : [], g && !inDatabase(g) ? g.title || GOAL_NAMES[g.name] || "" : ""); // a figure made here keeps its name
     startFrom.value = "";
 });
 // ------------------------------------------------------------------ start
@@ -386,9 +428,10 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=b2daf54255", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=68a728df57", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
+    showSolutions();
 }
 catch { /* only the empty floor */ }
 await sendUnsent();

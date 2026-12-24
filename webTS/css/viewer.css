@@ -49,6 +49,7 @@ body.bare .panel { display: none !important; }
 .build .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 100%; }
 .build #title { font: inherit; color: inherit; flex: 1 1 9em; min-width: 0; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 6px 9px; }
 .build button:disabled { opacity: 0.45; cursor: default; }
+.build #solutions { font-size: 13px; flex: 1 1 12em; }
 .build #mine { max-height: 5.5em; overflow-y: auto; }
 .build #mine[hidden] { display: none; }
 .build #mine .chip { padding: 4px 10px; }
