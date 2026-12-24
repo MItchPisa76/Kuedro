@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=545bb6aca9">
+  <link rel="stylesheet" href="css/style.css?v=6ff0f895c6">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -182,6 +182,10 @@
           <button class="swatch" data-bg="#c9d4e0" title="Azzurro" style="background:#c9d4e0"></button>
           <button class="swatch" data-bg="#3b342b" title="Scuro" style="background:#3b342b"></button>
         </span></div>
+        <div class="setrow" data-set="light"><span>Luce: intensità</span><input id="setLight" type="range" min="20" max="200" step="5" value="100" aria-label="Intensità della luce"><output id="setLightOut">100%</output></div>
+        <div class="setrow" data-set="lightColor"><span>Luce: colore</span>
+          <input id="lightPick" type="color" value="#ffffff" aria-label="Colore della luce">
+          <button id="lightDefault" class="btn btn--small">Bianca</button></div>
 
         <div class="setrow" data-set="gapStart"><span>Distanza tra i pezzi: iniziali</span><input id="setGapStart" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza tra i pezzi iniziali"><output id="setGapStartOut">3%</output></div>
         <div class="setrow" data-set="gapMove"><span>Distanza tra i pezzi: mobile</span><input id="setGapMove" type="range" min="0" max="20" step="1" value="3" aria-label="Distanza del pezzo che si muove"><output id="setGapMoveOut">3%</output></div>
@@ -231,6 +235,7 @@
             <button class="btn btn--small" data-level="1" title="Dice quale pezzo provare">Pezzo</button>
             <button class="btn btn--small" data-level="2" title="Mostra una posizione con una sagoma">Posizione</button>
             <button class="btn btn--small" data-level="3" title="Mette il pezzo al suo posto">Metti</button>
+            <button class="btn btn--small" data-level="4" title="Per un pezzo fuori dalla figura mostra dove va; se non ce ne sono, prima dice quale pezzo prendere e poi dove va">Mista</button>
           </span></div>
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
@@ -301,6 +306,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=545bb6aca9"></script>
+  <script type="module" src="js/app.js?v=6ff0f895c6"></script>
 </body>
 </html>

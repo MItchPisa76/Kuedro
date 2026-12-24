@@ -1,15 +1,16 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=545bb6aca9"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=545bb6aca9";
-import { LEVEL } from "./level-data.js?v=545bb6aca9";
-import { $, find, kids } from "./dom.js?v=545bb6aca9";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=545bb6aca9";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=545bb6aca9";
-import { History, applySnapshot } from "./history.js?v=545bb6aca9";
-import { dbQuery, firstNumber } from "./db.js?v=545bb6aca9";
-import { celebrate } from "./celebrate.js?v=545bb6aca9";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=545bb6aca9";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=545bb6aca9";
+import "./webgl-check.js?v=6ff0f895c6"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=6ff0f895c6";
+import { LEVEL } from "./level-data.js?v=6ff0f895c6";
+import { $, find, kids } from "./dom.js?v=6ff0f895c6";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=6ff0f895c6";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=6ff0f895c6";
+import { History, applySnapshot } from "./history.js?v=6ff0f895c6";
+import { dbQuery, firstNumber } from "./db.js?v=6ff0f895c6";
+import { celebrate } from "./celebrate.js?v=6ff0f895c6";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=6ff0f895c6";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=6ff0f895c6";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6ff0f895c6";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -103,7 +104,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=545bb6aca9");
+        const data = await get(q.get("goals") || "data/goals.json?v=6ff0f895c6");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -166,9 +167,9 @@ const store = {
     },
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
-// (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
+// (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
+    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 const byName = (s) => s;
 // the choices of the settings made of a few words
@@ -191,6 +192,8 @@ for (const [k, d] of Object.entries(SETTINGS)) {
 }
 for (const k of ["sens", "viewSpeed"])
     settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
+settings.light = lightLevel(settings.light);
+settings.lightColor = lightColor(settings.lightColor);
 // the groove between pieces, in % of a cell, one for each kind of piece: laid by the challenge, the one
 // being moved, the ones put down (0 allowed: ?gapMove=0). The old on/off «gap» setting maps to all three.
 {
@@ -211,7 +214,9 @@ for (const k of ["sens", "viewSpeed"])
         settings[k] = Number.isFinite(v) ? Math.min(40, Math.max(0, Math.round(v))) : SETTINGS[k];
     }
 }
-settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
+// the levels of «Aiuto» (data-level of the buttons in ⚙)
+const HINT = { none: 0, piece: 1, place: 2, put: 3, mixed: 4 };
+settings.hints = Math.min(HINT.mixed, Math.max(HINT.none, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? HINT.none : HINT.place);
 for (const [k, list] of Object.entries(CHOICES))
     if (list && !list.includes(byName(settings)[k]))
         byName(settings)[k] = byName(BASE_SETTINGS)[k];
@@ -676,10 +681,13 @@ const goalThumbs = goals.map((gl) => {
 });
 // ------------------------------------------------------------------ thumbnails scene
 const thumbScene = new THREE.Scene();
-thumbScene.add(new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost));
+const thumbHemi = new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost);
+thumbScene.add(thumbHemi);
 const thumbKey = new THREE.DirectionalLight(0xffffff, Math.PI * 0.9);
 thumbKey.position.set(-2, 3, 4);
 thumbScene.add(thumbKey);
+/** «Luce»: on the board and on the cards' pictures alike (the lamp of the selected piece follows in `frame`). */
+const setLight = lighting([hemi, spot, ...(key ? [key] : []), thumbHemi, thumbKey]);
 const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const thumbHolder = new THREE.Group();
 thumbScene.add(thumbHolder);
@@ -1387,11 +1395,17 @@ function applyBackground() {
         b.classList.toggle("swatch--on", !!settings.bg && b.dataset.bg === now);
     document.body.style.background = $("bgPick").value; // the page behind the canvas too
 }
+function applyLight() {
+    setLight(settings.light, settings.lightColor);
+    selLight.color.set(settings.lightColor);
+    $("lightPick").value = settings.lightColor;
+    $("lightDefault").classList.toggle("btn--on", settings.lightColor === WHITE);
+}
 function applyHints() {
-    $("hint").classList.toggle("hidden", settings.hints === 0);
+    $("hint").classList.toggle("hidden", settings.hints === HINT.none);
     for (const b of kids($("setHints")))
         b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
-    if (settings.hints === 0)
+    if (settings.hints === HINT.none)
         clearHint();
 }
 function showSettings() {
@@ -1404,7 +1418,7 @@ function showSettings() {
         $(id).value = String(settings[k]);
         $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
     }
-    for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS]) {
+    for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) {
         $(id).value = String(settings[k]);
         $(id + "Out").textContent = settings[k] + "%";
     }
@@ -1415,12 +1429,14 @@ function showSettings() {
     applyScreen();
     showOverlap();
     applyBackground();
+    applyLight();
     applyHints();
 }
 // the rows of ⚙: element id and the setting it shows
 const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
+const LIGHT_SLIDERS = [["setLight", "light"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
 const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
@@ -1444,7 +1460,7 @@ for (const [id, k] of GAP_SLIDERS)
             v.rebuild(); // the tray's pictures too
         buildPreview();
     });
-for (const [id, k] of [...BEVEL_SLIDERS, ...SPEED_SLIDERS])
+for (const [id, k] of [...BEVEL_SLIDERS, ...LIGHT_SLIDERS, ...SPEED_SLIDERS])
     $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
 // some browsers send "input" while picking, others only "change" when the picker closes
 for (const ev of ["input", "change"])
@@ -1452,6 +1468,9 @@ for (const ev of ["input", "change"])
 for (const b of kids($("bgSwatches")))
     b.addEventListener("click", () => { settings.bg = b.dataset.bg ?? ""; saveSettings(); applyBackground(); });
 $("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
+for (const ev of ["input", "change"])
+    $("lightPick").addEventListener(ev, () => { settings.lightColor = lightColor($("lightPick").value); saveSettings(); applyLight(); });
+$("lightDefault").addEventListener("click", () => { settings.lightColor = WHITE; saveSettings(); applyLight(); });
 for (const [id, k] of CHOICE_SEGS)
     for (const b of kids($(id)))
         b.addEventListener("click", () => { settings[k] = b.dataset.v ?? ""; saveSettings(); showSettings(); });
@@ -2519,7 +2538,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2642,7 +2661,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -2992,6 +3011,8 @@ $("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; 
 // ------------------------------------------------------------------ hints
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution; the stored solution's place comes first.
+// Level «Mista»: a piece laid out of the figure gets its place at once; with none, the first tap names a
+// piece of the tray and the next one shows where it goes.
 const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
 const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
 const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
@@ -3008,7 +3029,7 @@ scene.add(hintGroup);
 // what the hint depends on: the other pieces well placed (the hinted piece itself may move freely)
 const boardKey = (except) => game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
     .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
-/** The hint going on: its piece, the board it was made for, the places found, the one shown. */
+/** The hint going on: its piece, the board it was made for, the places found, the one shown; named: only the piece told so far (level «Mista»). */
 let hint = null;
 let hintSeq = 0; // counts the hints shown (the browser test waits on it)
 function clearHint() {
@@ -3046,7 +3067,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3084,7 +3105,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=545bb6aca9", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3102,8 +3123,10 @@ game.onChange(() => { if (deadPiece && boardKey(null) !== deadKey) {
     deadPiece = null;
     deadKey = "";
 } });
-/** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
+/** The piece to help with: the selected one, else the next one of the stored solution, else the first left (level «Mista»: see mixedHintPiece). */
 function hintPiece() {
+    if (settings.hints === HINT.mixed)
+        return mixedHintPiece(game, selected);
     // the piece selected is the one the hint is for, always; with none, the next of the solution
     if (selected)
         return selected;
@@ -3113,18 +3136,44 @@ function hintPiece() {
     return game.pieces.find((p) => !(p.onBoard && p.state === "ok")) || null;
 }
 const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
+/** Level «Pezzo»: only which piece to try, not where. */
+function namePiece(p, c, more = "") {
+    hintSeq++;
+    hintGroup.visible = false; // the shape of the hint before, if any
+    const card = trayCards.find((t) => t.piece === p);
+    if (p.onBoard) {
+        if (selected !== p)
+            select(p);
+    }
+    else if (card) {
+        card.el.classList.add("card--hint");
+        setTimeout(() => card.el.classList.remove("card--hint"), 3000);
+        card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    }
+    toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.${more}`, more ? 4000 : undefined);
+}
 async function nextHint() {
-    if (settings.hints === 0 || game.solved || (hint && hint.busy))
+    if (settings.hints === HINT.none || game.solved || (hint && hint.busy))
         return;
     const p = hintPiece();
     if (!p)
         return;
+    // «Mista» may help with another piece than the one in hand, which is in its place: let it go
+    if (settings.hints === HINT.mixed && selected && selected !== p)
+        select(null);
     const key = boardKey(p);
     if (!hint || hint.piece !== p || hint.key !== key)
         hint = { piece: p, key, cands: hintCandidates(game, p), at: -1, shown: 0, busy: false };
     const h = hint;
     if (!h.cands.length) {
         toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`);
+        return;
+    }
+    // named by the tap before: now the place found then
+    if (settings.hints === HINT.mixed && h.named) {
+        h.named = false;
+        h.shown++;
+        showPlace(h, false);
         return;
     }
     h.busy = true;
@@ -3150,24 +3199,22 @@ async function nextHint() {
     }
     const lap = found <= h.at;
     h.at = found;
-    h.shown++;
     const c = h.cands[found];
-    if (settings.hints === 1) {
-        // level "Pezzo": only which piece to try, not where
-        hintSeq++;
-        const card = trayCards.find((t) => t.piece === p);
-        if (p.onBoard) {
-            if (selected !== p)
-                select(p);
-        }
-        else if (card) {
-            card.el.classList.add("card--hint");
-            setTimeout(() => card.el.classList.remove("card--hint"), 3000);
-            card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-        }
-        toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.`);
+    if (settings.hints === HINT.piece) {
+        namePiece(p, c);
         return;
     }
+    if (settings.hints === HINT.mixed && !p.onBoard && !h.shown) {
+        h.named = true;
+        namePiece(p, c, " Tocca ancora «Aiuto» per vedere dove va.");
+        return;
+    }
+    h.shown++;
+    showPlace(h, lap);
+}
+/** Levels «Posizione» and «Metti»: the place found, shown or taken (lap: the places start over). */
+function showPlace(h, lap) {
+    const p = h.piece, c = h.cands[h.at];
     // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
     if (p.onBoard && selected !== p)
         select(p);
@@ -3178,7 +3225,7 @@ async function nextHint() {
     }
     showHint(c);
     hintSeq++;
-    if (settings.hints === 3) {
+    if (settings.hints === HINT.put) {
         // level "Metti": the piece goes there by itself
         p.pos = c.pos.slice();
         p.rot = c.rot;
@@ -3350,6 +3397,8 @@ const kuedroTest = {
     floorDepth: () => { const f = scene.getObjectByName("shadowFloor"); return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
     settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
         clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+    /** The lamps now: the board's key light, the cards' one (intensity and colour). */
+    lamps: () => [key ?? spot, thumbKey].map((l) => ({ intensity: l.intensity, color: "#" + l.color.getHexString() })),
     hintCount: () => hintSeq,
     /** The scene drawn now as a picture, and where the figure's base corners are on it (a photo at an angle). */
     snapshot: () => {
@@ -4193,7 +4242,7 @@ function frame(now) {
         const v = viewOf(selected);
         v.group.getWorldPosition(tmpV);
         selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
-        selLight.intensity = Math.PI * LOOK.selectLight;
+        selLight.intensity = Math.PI * LOOK.selectLight * settings.light / LIGHT.normal;
         selLight.distance = S * 4;
     }
     else

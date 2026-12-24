@@ -1,8 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=545bb6aca9";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=545bb6aca9";
+import * as THREE from "../vendor/three.module.min.js?v=6ff0f895c6";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=6ff0f895c6";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6ff0f895c6";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -53,7 +54,8 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.3, 2000);
     scene.add(camera);
-    scene.add(new THREE.HemisphereLight(new THREE.Color(0.82, 0.82, 0.84), new THREE.Color(0.46, 0.42, 0.4), Math.PI));
+    const hemi = new THREE.HemisphereLight(new THREE.Color(0.82, 0.82, 0.84), new THREE.Color(0.46, 0.42, 0.4), Math.PI);
+    scene.add(hemi);
     const key = new THREE.DirectionalLight(0xffffff, Math.PI * 1.3);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -62,6 +64,10 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     key.shadow.radius = 5;
     camera.add(key); // follows the camera: the light always from the top right, behind
     scene.add(key.target);
+    // ?light=20..200 the intensity of the light in %, ?lightcolor=rrggbb its colour (as the game's «Luce»)
+    const light = { level: lightLevel(q.get("light")), color: lightColor(q.get("lightcolor")) };
+    const applyLight = lighting([hemi, key]);
+    applyLight(light.level, light.color);
     const floor = shadowFloor(1000, -0.02, 0.3);
     scene.add(floor);
     const { map, normalMap } = beechTextures();
@@ -121,6 +127,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
             yaw: r(yaw), pitch: r(THREE.MathUtils.radToDeg(view.pitch)), zoom: r(1 / view.dist, 100), spin: view.spin ? "1" : "0",
             ...(zr.min !== ZMIN ? { zoommin: r(zr.min, 100) } : {}), ...(zr.max !== ZMAX ? { zoommax: r(zr.max, 100) } : {}), ...(zr.lock ? { zoomlock: "1" } : {}),
             ...(inertia !== 1 ? { inertia: String(inertia) } : {}), ...(bg !== BG ? { bg } : {}), ...(shadows ? {} : { shadows: "0" }), ...(gap !== GAP_DEFAULT ? { gap: String(gap) } : {}), ...(bevel !== BEVEL_DEFAULT ? { bevel: String(bevel) } : {}), ...(round ? { round: "1" } : {}),
+            ...(light.level !== LIGHT.normal ? { light: String(light.level) } : {}), ...(light.color !== WHITE ? { lightcolor: light.color.slice(1) } : {}),
         };
     };
     let changeTimer;
@@ -311,6 +318,15 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     /** The background: "rrggbb" or "none". */
     const getBackground = () => bg;
     const setBackground = (v) => { const c = parseColor(v); bg = v === "none" ? "none" : (c ? colorHex(c).slice(1) : BG); applyBackground(); render(); changed(); };
+    const getLight = () => ({ ...light });
+    /** The light: its intensity (%) and colour, either or both. */
+    const setLight = ({ level = light.level, color = light.color }) => {
+        light.level = lightLevel(level);
+        light.color = lightColor(color);
+        applyLight(light.level, light.color);
+        render();
+        changed();
+    };
     const hasShadows = () => shadows;
     const getGap = () => gap;
     /** The zoom limits: { min, max, lock, now } (zoom 1 = all in view). */
@@ -344,7 +360,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on)
         stopFling(); changed(); };
     const hasInertia = () => inertia > 0;
-    return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
+    return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, getLight, setLight, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
 }
 export function colorChoice(button, picker, onChange) {
     const KEY = "kuedro.viewer.color";
@@ -385,7 +401,7 @@ export function colorChoice(button, picker, onChange) {
     get.param = () => (mono ? colorHex(mono).slice(1) : "multi");
     return get;
 }
-export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, rebuild }) {
+export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, light, lightPick, rebuild }) {
     let lastColor = stage.getBackground() === "none" ? "ece0c8" : stage.getBackground();
     const show = () => {
         const b = stage.getBackground();
@@ -400,11 +416,17 @@ export function lookOptions(stage, { picker, clear, shadows, gap, bevel, round, 
         if (bevel)
             bevel.value = String(stage.getBevel());
         round?.classList.toggle("on", stage.isRound());
+        if (light)
+            light.value = String(stage.getLight().level);
+        if (lightPick)
+            lightPick.value = stage.getLight().color;
     };
     picker.addEventListener("input", () => { stage.setBackground(picker.value); show(); });
     clear.addEventListener("click", () => { stage.setBackground(stage.getBackground() === "none" ? lastColor : "none"); show(); });
     shadows.addEventListener("click", () => { stage.setShadows(!stage.hasShadows()); show(); });
     round?.addEventListener("click", () => { stage.setRound(!stage.isRound()); show(); });
+    light?.addEventListener("input", () => stage.setLight({ level: Number(light.value) }));
+    lightPick?.addEventListener("input", () => stage.setLight({ color: lightPick.value }));
     // the pieces are built again at most once a frame while the slider moves
     let pending = false;
     gap.addEventListener("input", () => {
