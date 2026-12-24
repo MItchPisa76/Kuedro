@@ -2,13 +2,13 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=fcfe78baf2"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=fcfe78baf2";
-import { solutionFromRow, shapeKey, countSql } from "./game.js?v=fcfe78baf2";
-import { GOAL_NAMES } from "./goal-names.js?v=fcfe78baf2";
-import { dbQuery, firstNumber } from "./db.js?v=fcfe78baf2";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=fcfe78baf2";
-import { $ } from "./dom.js?v=fcfe78baf2";
+import "./webgl-check.js?v=66879f123d"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=66879f123d";
+import { solutionFromRow, shapeKey, countSql } from "./game.js?v=66879f123d";
+import { GOAL_NAMES } from "./goal-names.js?v=66879f123d";
+import { dbQuery, firstNumber } from "./db.js?v=66879f123d";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=66879f123d";
+import { $ } from "./dom.js?v=66879f123d";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
@@ -227,7 +227,7 @@ function sync() { if (!goalSelect().value)
     return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
 try {
-    goals = (await (await fetch("data/goals.json?v=fcfe78baf2")).json()).filter((g) => g && Array.isArray(g.cells));
+    goals = (await (await fetch("data/goals.json?v=66879f123d")).json()).filter((g) => g && Array.isArray(g.cells));
 }
 catch {
     goals = [];

@@ -1,7 +1,7 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=fcfe78baf2";
-import { loadFigures, markSent } from "./figures.js?v=fcfe78baf2";
+import { DB_URL } from "./db.js?v=66879f123d";
+import { loadFigures, markSent } from "./figures.js?v=66879f123d";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
