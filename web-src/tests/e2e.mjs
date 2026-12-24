@@ -69,7 +69,7 @@ async function solveWithHints(page) {
 
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
-const FIGURES = "https://kuedro.myqnapcloud.com:3004/figures";
+const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions)?$/;
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -1394,8 +1394,8 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   await ctx.route(DB, fakeDb(allGoals));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
-  const onServer = [], down = {};
-  await ctx.route(FIGURES, fakeFigures(onServer, down));
+  const onServer = [], down = {}, solutions = {};
+  await ctx.route(FIGURES, fakeFigures(onServer, down, solutions));
   const page = await ctx.newPage();
   trackErrors(page);
   const build = url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"); // as published: next to /web and /webTS
@@ -1500,6 +1500,27 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check(names.filter((n) => n === "Rock n' Roll").length === 1, `build: a figure of the game kept on the server is in the menu once (${names})`);
   onServer.shift();
   await other.close();
+
+  // «Trova le soluzioni»: every one of them to the server, for a new figure only
+  await page.goto(build);
+  await ready();
+  const solved = (text) => page.waitForFunction((t) => document.getElementById("solutions").textContent.includes(t), text, { timeout: 60000 }).then(() => true, () => false);
+  await page.selectOption("#startFrom", "Cube4x4x4");
+  check((await page.isDisabled("#solve")) && (await solved("già nel database")), "build: the solutions of the game's figures are already in its database");
+  await page.selectOption("#startFrom", "RockHorns");
+  await page.click("#solve");
+  check((await solved("Trovate tutte: 162 soluzioni. Sul server: 162.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
+  check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.textContent("#solve")) === "Trova le soluzioni", "build: the figure went to the server too, with its name");
+  await page.click("#delete");
+  // a figure with a great many: stopped, then left for another one
+  await page.goto(build + new URL(link).search);
+  await ready();
+  await page.click("#solve");
+  check((await solved("finora")) && (await page.textContent("#solve")) === "Ferma", "build: the count grows while it looks for them");
+  await page.click("#solve");
+  check((await solved("Ricerca fermata")) && (await solved("Sul server")), "build: «Ferma» ends the search, the ones found are on the server");
+  await page.selectOption("#startFrom", "empty");
+  check((await page.textContent("#solutions")) === "" && (await page.isDisabled("#solve")), "build: another figure, another search");
 
   // taken off the list: the cubes stay
   await page.goto(build + new URL(link).search);

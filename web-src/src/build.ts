@@ -5,7 +5,7 @@ import "./webgl-check.js"; // first: stops here with a message if there is no We
 import { LEVEL } from "./level-data.js";
 import { createStage, RED, S } from "./view3d.js";
 import { $ } from "./dom.js";
-import { key, type Cell, type Goal } from "./game.js";
+import { inDatabase, key, type Cell, type Goal } from "./game.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { findSolution, type Search, type SearchResult } from "./solver.js";
 import {
@@ -13,6 +13,7 @@ import {
   loadFigures, normalise, partsFit, saveFigure, sides, toGoal,
 } from "./figures.js";
 import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js";
+import { collectSolutions, solutionsText, type SolutionsSearch } from "./solutions-search.js";
 import type { Group } from "../vendor/three.module.min.js";
 
 /** For the tests: the figure, and where things are on the page. */
@@ -219,6 +220,7 @@ function startCheck() {
   const list = cubes.size ? normalise(cells()) : [], code = encodeFigure(list);
   if (code === check.code) return;
   check.search?.stop();
+  leaveSolutions();
   Object.assign(check, { code, search: null, solution: null, state: "short" });
   if (list.length !== CUBES) return;
   const known = loadFigures().find((f) => f.code === code)?.solution;
@@ -243,6 +245,35 @@ const CHECK_TEXT: Record<Exclude<Check, "short">, string> = {
   unknown: "Non ho trovato una soluzione, ma non è detto che non ci sia: puoi salvarla lo stesso.",
 };
 
+// ------------------------------------------------------------------ all its solutions, for the server
+let solutions: SolutionsSearch | null = null;
+/** Another figure: the search ends (what it found still goes to the server). */
+function leaveSolutions() {
+  const old = solutions;
+  solutions = null;
+  old?.stop();
+}
+/** «Trova le soluzioni»: keeps the figure, here and on the server, then looks for its solutions; pressed again, stops. */
+function solve() {
+  if (solutions?.state.phase === "searching") { solutions.stop(); return; }
+  save();
+  const mine: SolutionsSearch = solutions = collectSolutions({ cells: normalise(cells()), code: check.code }, sending, (list) => {
+    if (solutions !== mine) return;
+    // this search is longer than the check: it can find what that one did not
+    if (list.length && check.state === "unknown") { Object.assign(check, { state: "found", solution: list[0] }); showState(); }
+    showSolutions();
+  });
+  showSolutions();
+}
+/** One of the game's figures: its solutions are already in the game's database. */
+const known = () => goals.some((g) => inDatabase(g) && encodeFigure(g.cells) === check.code);
+function showSolutions() {
+  const button = $<HTMLButtonElement>("solve"), searching = solutions?.state.phase === "searching";
+  button.textContent = searching ? "Ferma" : "Trova le soluzioni";
+  button.disabled = cubes.size !== CUBES || impossible() || known();
+  $("solutions").textContent = solutions ? solutionsText(solutions.state) : cubes.size === CUBES && known() ? "Sono già nel database del gioco." : "";
+}
+
 // ------------------------------------------------------------------ panels
 const titleInput = $<HTMLInputElement>("title");
 const impossible = () => check.state === "none" || check.state === "parts";
@@ -263,6 +294,7 @@ function showState() {
   const whole = n === CUBES && !impossible();
   for (const id of ["save", "play", "link"]) $<HTMLButtonElement>(id).disabled = !whole;
   $<HTMLButtonElement>("undo").disabled = !past.length;
+  showSolutions();
   showMine();
 }
 
@@ -289,6 +321,8 @@ function open(list: Cell[], title: string) {
   frameFigure(true);
 }
 
+/** The figure saved last, on its way to the server: whether it got there. */
+let sending: Promise<boolean> = Promise.resolve(false);
 /** Keeps the figure; false if it could not. */
 function save(): boolean {
   const title = titleInput.value = cleanTitle(titleInput.value) || freeTitle();
@@ -299,7 +333,8 @@ function save(): boolean {
   const saved = ok ? `«${title}» salvata: la trovi nel gioco, nel menu delle figure.` : "";
   if (ok) say(saved);
   else status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
-  sendFigure(figure).then((sent) => {
+  sending = sendFigure(figure);
+  sending.then((sent) => {
     if ($("status").textContent !== saved) return; // something newer is told
     say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
   });
@@ -323,6 +358,7 @@ $("modeAdd").addEventListener("click", () => setMode("add"));
 $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
+$("solve").addEventListener("click", solve);
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
 $("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });
@@ -353,7 +389,7 @@ option("empty", "Piano vuoto");
 let goals: Goal[] = [];
 startFrom.addEventListener("change", () => {
   const g = goals.find((x) => x.name === startFrom.value);
-  if (g || startFrom.value === "empty") open(g ? g.cells : [], "");
+  if (g || startFrom.value === "empty") open(g ? g.cells : [], g && !inDatabase(g) ? g.title || GOAL_NAMES[g.name] || "" : ""); // a figure made here keeps its name
   startFrom.value = "";
 });
 
@@ -376,6 +412,7 @@ window.kuedroBuild = {
 try {
   goals = (await (await fetch(new URL("../data/goals.json", import.meta.url))).json()) as Goal[];
   for (const g of goals) option(g.name, GOAL_NAMES[g.name] || g.name);
+  showSolutions();
 } catch { /* only the empty floor */ }
 await sendUnsent();
 for (const g of (await sharedFigures()).map(toGoal)) if (g) { goals.push(g); option(g.name, g.title!); }

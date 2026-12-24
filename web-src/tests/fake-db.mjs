@@ -1,11 +1,18 @@
-/** A stand-in for the server's /figures (SQLServer figures.js): kept in `list`; down.now = true: no such page. */
-export function fakeFigures(list = [], down = {}) {
+/** A stand-in for the server's /figures and /figures/solutions (SQLServer figures.js): kept in `list` and `solutions` (code -> Set of texts); down.now = true: no such page. */
+export function fakeFigures(list = [], down = {}, solutions = {}) {
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
   return (route) => {
     const r = route.request();
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
+    if (r.url().endsWith("/solutions")) {
+      const { code, solutions: some } = r.postDataJSON();
+      if (some.length > 100 || r.postData().length > 100000 || !list.some((x) => x.code === code)) return route.fulfill({ status: 400, headers, json: {} });
+      const kept = solutions[code] ||= new Set();
+      for (const s of some) kept.add(JSON.stringify(s));
+      return route.fulfill({ headers, json: { total: kept.size } });
+    }
     const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
     if (!there) list.unshift(f);
     return route.fulfill({ status: there ? 200 : 201, headers, json: {} });
