@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../scripts/serve.mjs";
-import { fakeDb } from "./fake-db.mjs";
+import { fakeDb, fakeFigures } from "./fake-db.mjs";
 
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const here = fileURLToPath(new URL("..", import.meta.url));
@@ -68,6 +68,7 @@ async function solveWithHints(page) {
 
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
+const FIGURES = "https://kuedro.myqnapcloud.com:3004/figures";
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -1376,6 +1377,8 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   await ctx.route(DB, fakeDb(allGoals));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+  const onServer = [], down = {};
+  await ctx.route(FIGURES, fakeFigures(onServer, down));
   const page = await ctx.newPage();
   trackErrors(page);
   const build = url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"); // as published: next to /web and /webTS
@@ -1435,6 +1438,8 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.fill("#title", "Mattone <b>");
   await page.click("#save");
   check((await page.textContent("#mine")).includes("Mattone <b>") && (await page.isVisible("#delete")), "build: saved among «Le mie figure»");
+  const told = (text) => page.waitForFunction((t) => document.getElementById("status").textContent.includes(t), text, { timeout: 5000 }).then(() => true, () => false);
+  check((await told("anche sul server")) && onServer.length === 1 && onServer[0].title === "Mattone <b>" && Object.keys(onServer[0].solution).length === 13, "build: «Salva» sends it to the server too, with its solution");
   await page.click("#play");
   await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   const link = page.url();
@@ -1449,6 +1454,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   // the link alone, in a browser that has never seen the figure
   const other = await browser.newContext({ viewport: { width: 1000, height: 720 } });
   await other.route(DB, fakeDb(allGoals));
+  await other.route(FIGURES, fakeFigures(onServer));
   const guest = await other.newPage();
   trackErrors(guest);
   await guest.goto(link);
@@ -1457,6 +1463,14 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await guest.click("#goalBtn");
   await guest.click("#chStart");
   check(await guest.waitForFunction(() => !document.getElementById("pvPlay").disabled, null, { timeout: 60000 }).then(() => true, () => false), "build: there too a solution is found for the challenge");
+  // the server's figures in the menu of someone who made none
+  await guest.goto(url + "?advanced=1");
+  const shared = await guest.waitForSelector("#goalGrid .card:nth-child(7)", { timeout: 15000 }).catch(() => null);
+  check(!!shared && /dei giocatori/.test(await shared.textContent()) && /Mattone <b>/.test(await shared.textContent()), "build: the server's figure in the menu of another player");
+  await shared.click();
+  await guest.waitForURL(/goal=mia-/, { timeout: 15000 });
+  await guest.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  check((await guest.textContent("#goalName")) === "Mattone <b>", "build: and it can be played, with its name");
   await other.close();
 
   // taken off the list: the cubes stay
@@ -1464,6 +1478,20 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await ready();
   await page.click("#delete");
   check((await count()) === "64 / 64" && !(await page.isVisible("#mine")) && !(await page.isVisible("#delete")), "build: «Elimina» takes it off the list, the cubes stay");
+
+  // the server not answering: kept here, sent the next time the page opens
+  down.now = true;
+  const errors = current.getStore().errors, before = errors.length;
+  await page.fill("#title", "Senza server");
+  onServer.length = 0;
+  await page.click("#save");
+  check((await told("solo in questo browser")) && (await page.textContent("#mine")).includes("Senza server"), "build: without the server it is kept in the browser");
+  down.now = false;
+  await page.waitForTimeout(100);
+  errors.splice(before); // the browser logs the request that failed on purpose
+  await page.reload();
+  for (let i = 0; i < 50 && !onServer.length; i++) await page.waitForTimeout(100);
+  check(onServer[0]?.title === "Senza server", "build: and sent when the page opens again");
   await ctx.close();
 });
 
@@ -1658,10 +1686,15 @@ async function run() {
     // a 2D canvas "accelerated" by SwiftShader would be far slower than that
     args: WEBTS ? ["--disable-gpu", "--disable-accelerated-2d-canvas"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
-  if (WEBTS) {
-    // every page of every test without WebGL
+  {
+    // every page of every test: no figures of other players (never the real server), and for webts no WebGL
     const newContext = browser.newContext.bind(browser);
-    browser.newContext = async (...a) => { const ctx = await newContext(...a); await ctx.addInitScript(noWebGL); return ctx; };
+    browser.newContext = async (...a) => {
+      const ctx = await newContext(...a);
+      await ctx.route(FIGURES, fakeFigures());
+      if (WEBTS) await ctx.addInitScript(noWebGL);
+      return ctx;
+    };
   }
   const jobs = Math.max(1, Number(process.env.E2E_JOBS) || 3);
   const queue = picked.slice();

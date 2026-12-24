@@ -9,7 +9,8 @@ export const MAX_SIDE = 16;
 export const TITLE_MAX = 30;
 
 /** A figure made by the player, as it is kept in the browser. */
-export interface CustomFigure { title: string; code: string; solution: Solution | null }
+/** sent: the server has it (shared-figures.ts). */
+export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean }
 
 /** The cells moved so that the lowest corner of their box is at 0,0,0. */
 export function normalise(cells: Cell[]): Cell[] {
@@ -118,6 +119,8 @@ export function saveFigure(fig: CustomFigure): boolean {
   others.splice(at < 0 ? others.length : at, 0, fig);
   return store(others);
 }
+/** The server has this figure: not to be sent again. */
+export const markSent = (code: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, sent: true } : f)));
 export const deleteFigure = (code: string): boolean => store(loadFigures().filter((f) => f.code !== code));
 /** A title no figure has yet: «Figura 1», «Figura 2»... */
 export function freeTitle(): string {
