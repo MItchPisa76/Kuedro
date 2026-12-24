@@ -37,7 +37,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
 | `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
-| `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
+| `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`, `sent` = già sul server), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
+| `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`; nel menu del gioco le aggiunge `addSharedGoals` |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |

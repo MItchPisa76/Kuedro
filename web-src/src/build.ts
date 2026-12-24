@@ -10,8 +10,9 @@ import { GOAL_NAMES } from "./goal-names.js";
 import { findSolution, type Search, type SearchResult } from "./solver.js";
 import {
   CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName,
-  loadFigures, normalise, partsFit, saveFigure, sides,
+  loadFigures, normalise, partsFit, saveFigure, sides, toGoal,
 } from "./figures.js";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js";
 import type { Group } from "../vendor/three.module.min.js";
 
 /** For the tests: the figure, and where things are on the page. */
@@ -291,11 +292,17 @@ function open(list: Cell[], title: string) {
 /** Keeps the figure; false if it could not. */
 function save(): boolean {
   const title = titleInput.value = cleanTitle(titleInput.value) || freeTitle();
-  const ok = saveFigure({ title, code: check.code, solution: check.solution });
+  const figure = { title, code: check.code, solution: check.solution };
+  const ok = saveFigure(figure);
   saveDraft();
   showState();
-  if (ok) say(`«${title}» salvata: la trovi nel gioco, nel menu delle figure.`);
+  const saved = ok ? `«${title}» salvata: la trovi nel gioco, nel menu delle figure.` : "";
+  if (ok) say(saved);
   else status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
+  sendFigure(figure).then((sent) => {
+    if ($("status").textContent !== saved) return; // something newer is told
+    say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
+  });
   return ok;
 }
 
@@ -328,7 +335,7 @@ $("delete").addEventListener("click", () => {
   if (!f) return;
   deleteFigure(f.code);
   showState();
-  say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.`);
+  say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.${f.sent ? " Sul server resta." : ""}`);
 });
 titleInput.addEventListener("input", saveDraft);
 window.addEventListener("keydown", (e) => {
@@ -370,3 +377,5 @@ try {
   goals = (await (await fetch(new URL("../data/goals.json", import.meta.url))).json()) as Goal[];
   for (const g of goals) option(g.name, GOAL_NAMES[g.name] || g.name);
 } catch { /* only the empty floor */ }
+await sendUnsent();
+for (const g of (await sharedFigures()).map(toGoal)) if (g) { goals.push(g); option(g.name, g.title!); }

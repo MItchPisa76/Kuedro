@@ -164,9 +164,9 @@ La pagina è `build.html` nel sorgente e ha due indirizzi suoi, fuori da `/web`:
 
 - Un tocco sul piano o sulla faccia di un cubo ne aggiunge uno; con «Togli» (o il tasto destro del mouse) lo toglie. Trascinare gira la vista, «Annulla» o Ctrl+Z torna indietro. «Parti da…» comincia da una delle figure del gioco.
 - Una figura ha 64 cubi. Arrivati a 64 la pagina cerca una soluzione con i 13 pezzi: **si può fare**, **impossibile** (non si salva), oppure **non trovata** in circa mezzo minuto (si può salvare lo stesso).
-- «Salva» la tiene in questo browser (`localStorage`, `kuedro.figures`) e il gioco la mostra nel menu dopo le sue 6. Stesso nome o stessa forma: sostituisce quella di prima.
+- «Salva» la tiene in questo browser (`localStorage`, `kuedro.figures`) e la manda al server (`/figures`, repository SQLServer), dove la vedono tutti: nel menu del gioco sono le figure «dei giocatori». Se il server non risponde resta nel browser, e ci riprova alla prossima apertura della pagina. Il gioco la mostra nel menu dopo le sue 6. Stesso nome o stessa forma: sostituisce quella di prima.
 - «Copia link» dà `index.html?goal=mia-CODICE&title=NOME`: il codice contiene tutta la figura, quindi si apre in qualsiasi browser. `/build/` con gli stessi parametri la apre per modificarla.
-- Le figure create non sono nel database: il conteggio delle soluzioni si fa sul dispositivo e la Sfida usa la soluzione trovata.
+- Le figure create stanno in una tabella a parte, non tra quelle del database Unity: il conteggio delle soluzioni si fa sul dispositivo e la Sfida usa la soluzione trovata.
 
 ## Opzioni nell'indirizzo e widget da incorporare (`viewer.html`, `pezzi.html`)
 

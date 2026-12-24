@@ -11,7 +11,8 @@ import { homography, project, sampleCell, splitColours, cameraFromBase, analyse,
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { customGoals } from "./figures.js";
+import { customGoals, toGoal } from "./figures.js";
+import { sharedFigures } from "./shared-figures.js";
 import { findSolution } from "./solver.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
@@ -685,7 +686,7 @@ const formThumbs: Thumb[] = game.jolly?.forms
   : [];
 
 // Target figures for the picker: thumbnails in a neutral wood colour
-const goalThumbs = goals.map((gl): Thumb => {
+const goalThumb = (gl: Goal): Thumb => {
   const g = pieceGeometry(gl.cells, [0, 0, 0], 0);
   g.computeBoundingBox();
   const m = new THREE.Mesh(g, pieceMaterial(mono || [0.86, 0.7, 0.5]));
@@ -693,7 +694,8 @@ const goalThumbs = goals.map((gl): Thumb => {
   const grp = new THREE.Group();
   grp.add(m);
   return { group: grp, mesh: m, radius: g.boundingBox!.getSize(new THREE.Vector3()).length() / 2 };
-});
+};
+const goalThumbs = goals.map(goalThumb);
 
 // ------------------------------------------------------------------ thumbnails scene
 const thumbScene = new THREE.Scene();
@@ -895,7 +897,7 @@ function setJollyPanel(open: boolean) {
 
 // target figure picker: a new figure reloads the page with ?goal=
 const fmt = (n: number) => n.toLocaleString("it-IT");
-const goalCards = goals.map((gl, i) => {
+const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
   el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
   el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__label"></span>`;
@@ -903,18 +905,35 @@ const goalCards = goals.map((gl, i) => {
   if (gl.solutions) {
     find(el, ".card__info b").textContent = fmt(gl.solutions);
     find(el, ".card__info small").textContent = inDatabase(gl) ? "nel database" : "soluzioni";
-  } else if (gl.custom) find(el, ".card__info small").textContent = "creata da te";
+  } else if (gl.custom) find(el, ".card__info small").textContent = gl.shared ? "dei giocatori" : "creata da te";
   onTap(el, () => {
     if (gl === goal) { setPreview(true); return; } // the figure already loaded: straight to its solution
     store.set("kuedro.goal", gl.name);
     try { sessionStorage.setItem("kuedro.menu", "1"); } catch {}
     const q = new URLSearchParams(location.search);
     q.set("goal", gl.name);
+    if (gl.custom) q.set("title", goalLabel(gl)); // one of the server's is not kept here: the address holds it
+    else q.delete("title");
     location.search = q.toString();
   });
   ui.goalGrid.appendChild(el);
   return { el, index: i };
-});
+};
+const goalCards = goals.map(goalCard);
+let sharedAsked = false;
+/** The other players' figures, from the server: added to the menu the first time it opens. */
+async function addSharedGoals() {
+  if (sharedAsked) return;
+  sharedAsked = true;
+  for (const f of await sharedFigures()) {
+    const gl = toGoal(f);
+    if (!gl || goals.some((g) => g.name === gl.name)) continue;
+    gl.shared = true;
+    goals.push(gl);
+    goalThumbs.push(goalThumb(gl));
+    goalCards.push(goalCard(gl, goals.length - 1));
+  }
+}
 /** The tray of pieces, like the board, only once the game starts: hidden under the figure menu and the solution dialog. */
 function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previewPanel").classList.contains("hidden")) {
   document.body.classList.toggle("menu-open", open);
@@ -922,6 +941,7 @@ function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previ
 function setGoalPanel(open: boolean) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); $("previewPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
+  if (open) addSharedGoals();
   syncMenu();
   if (open && typeof goalImported === "function") goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);
