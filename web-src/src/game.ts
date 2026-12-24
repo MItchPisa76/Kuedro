@@ -40,6 +40,8 @@ export interface Goal {
   ids?: number[];
   solution: Solution | null;
   stored?: (Solution | null)[];
+  /** the game's own figures (not in the database): every solution, written as in layoutOf */
+  layouts?: string[];
   [extra: string]: unknown;
 }
 /** Where a piece is: in the tray, placed right, partly out of the figure, or on another piece. */
@@ -664,6 +666,27 @@ export function mixedHintPiece(game: Game, inHand: Piece | null): Piece | null {
  * not a mirror, so the solutions stay valid.
  * A solution hash lists the cell ids of a piece, two digits each, "00" for padding.
  */
+// ---- the game's own figures: their solutions are all in data/goals.json, one letter a cell
+
+/** A solution as one letter per cell of the figure, in the order of cells: the piece on it (J = jolly). */
+export function layoutOf(cells: Cell[], sol: Solution): string {
+  const on = new Map(Object.entries(sol).flatMap(([name, cs]) => cs.map((c): [string, string] => [key(c), name])));
+  return cells.map((c) => on.get(key(c)) ?? "-").join("");
+}
+export function solutionOfLayout(cells: Cell[], layout: string): Solution {
+  const sol: Solution = {};
+  cells.forEach((c, i) => (sol[layout[i]] ??= []).push(c));
+  return sol;
+}
+/** The figures of data/goals.json, ready to use: the solutions written as letters are read into «stored». */
+export function readGoals(data: unknown): Goal[] {
+  if (!Array.isArray(data)) return [];
+  return data.filter((g: Goal) => g && Array.isArray(g.cells) && g.cells.length)
+    .map((g: Goal) => (g.layouts ? { ...g, stored: g.layouts.map((l) => solutionOfLayout(g.cells, l)) } : g));
+}
+/** Whether the Unity database knows the figure: only its figures have the ids of the cells. */
+export const inDatabase = (goal: Goal | null): boolean => !!goal?.ids;
+
 /**
  * A row of the database's solutions table (hash_X ... hash_J: the cell ids of each piece, two digits
  * each, "00" for padding) as {name: cells}, with the goal's cell ids. Null if a piece is missing.
@@ -759,8 +782,8 @@ export function coverProblem(game: Game, extra: { piece: Piece; cells: Cell[] } 
 export function countCovers(
   rows: CoverRows,
   ncol: number,
-  { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false }:
-    { maxNodes?: number; limit?: number; onProgress?: ((count: number) => void) | null; progressEvery?: number; keep?: boolean } = {},
+  { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false, all = null }:
+    { maxNodes?: number; limit?: number; onProgress?: ((count: number) => void) | null; progressEvery?: number; keep?: boolean; all?: number[][] | null } = {},
 ): CoverCount {
   if (ncol === 0) return keep ? { count: 1, complete: true, first: [] } : { count: 1, complete: true };
   const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
@@ -793,7 +816,7 @@ export function countCovers(
   let count = 0, nodes = 0, stopped = false, first: number[] | null = null;
   const path: number[] = [];
   const rec = () => {
-    if (R[0] === 0) { if (keep && !first) first = path.slice(); if (++count >= limit) stopped = true; return; }
+    if (R[0] === 0) { if (keep && !first) first = path.slice(); all?.push(path.slice()); if (++count >= limit) stopped = true; return; }
     if (++nodes > maxNodes) { stopped = true; return; }
     if (onProgress && nodes % progressEvery === 0) onProgress(count);
     let best = R[0];

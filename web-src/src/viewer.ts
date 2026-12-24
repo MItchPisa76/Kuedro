@@ -4,7 +4,7 @@
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
 import "./webgl-check.js"; // first: stops here with a message if there is no WebGL
 import { LEVEL, JOLLY_COLOR } from "./level-data.js";
-import { solutionFromRow, shapeKey, countSql } from "./game.js";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js";
@@ -38,7 +38,10 @@ const fmt = (n: number) => Number(n).toLocaleString("it-IT");
 
 // ------------------------------------------------------------------ database (db.js, as the game)
 const counts = new Map<string, number>(); // goal name -> solutions in the database
+/** The solutions saved with the game. */
+const savedOf = (goal: Goal): (Solution | null)[] => goal.stored || (goal.solution ? [goal.solution] : []);
 async function dbCount(goal: Goal): Promise<number> {
+  if (!inDatabase(goal)) return savedOf(goal).length;
   if (counts.has(goal.name)) return counts.get(goal.name)!;
   const n = firstNumber(await dbQuery(countSql(goal.name)));
   if (!(n >= 0)) throw new Error("bad count");
@@ -47,21 +50,23 @@ async function dbCount(goal: Goal): Promise<number> {
 }
 /** Solution `id` of the goal: from the database, else from the solutions saved with the game. */
 async function fetchSolution(goal: Goal, id: number): Promise<Fetched> {
-  let failure = "non si usa per questa forma";
-  if (goal.ids) {
-    try {
-      const total = await dbCount(goal);
-      if (id >= total) return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
-      const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
-      const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
-      if (sol) return { sol, total, where: "database", row: rows[0] };
-      return { error: "Il database ha risposto, ma questa riga non si legge.", total };
-    } catch (err) {
-      const e = err as Error;
-      failure = e.name === "AbortError" ? "non ha risposto in 60 secondi" : e.message === "no database" ? "è spento (?db=off)" : `non risponde (${e.message || e})`;
-    }
+  if (!inDatabase(goal)) {
+    const all = savedOf(goal), total = all.length, sol = all[id];
+    return sol ? { sol, total, where: "saved" } : { error: `Le soluzioni di questa forma sono ${fmt(total)}: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
   }
-  const saved = goal.stored || (goal.solution ? [goal.solution] : []);
+  let failure: string;
+  try {
+    const total = await dbCount(goal);
+    if (id >= total) return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
+    const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
+    const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
+    if (sol) return { sol, total, where: "database", row: rows[0] };
+    return { error: "Il database ha risposto, ma questa riga non si legge.", total };
+  } catch (err) {
+    const e = err as Error;
+    failure = e.name === "AbortError" ? "non ha risposto in 60 secondi" : e.message === "no database" ? "è spento (?db=off)" : `non risponde (${e.message || e})`;
+  }
+  const saved = savedOf(goal);
   if (id < saved.length && saved[id]) return { sol: saved[id]!, total: null, where: "saved", saved: saved.length, failure };
   return { error: `Il database ${failure}: con il gioco ${saved.length === 1 ? "è salvata solo la soluzione con ID 0" : `sono salvate le soluzioni con ID da 0 a ${saved.length - 1}`}.`, total: null };
 }
@@ -179,6 +184,7 @@ async function load() {
   const label = GOAL_NAMES[goal.name] || goal.name;
   status(got.where === "database"
     ? `${label}, soluzione ID ${fmt(id)} di ${fmt(got.total ?? 0)} nel database.`
+    : !inDatabase(goal) ? `${label}, soluzione ID ${fmt(id)} di ${fmt(got.total ?? 0)}.`
     : `${label}, soluzione ID ${fmt(id)} (il database ${got.failure}: soluzione salvata con il gioco).`);
   // a row that does not give the whole figure: say which pieces are missing, the rest is shown
   const missing = [...pieceInfo.keys()].filter((n) => !sol[n]);
@@ -230,7 +236,7 @@ function sync() { if (!goalSelect().value) return; syncUrl(options(), stage, mon
 window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v: number) => { explodeRange().value = String(v); applyExplode(); } };
 
 try {
-  goals = ((await (await fetch("data/goals.json")).json()) as Goal[]).filter((g) => g && Array.isArray(g.cells));
+  goals = readGoals(await (await fetch("data/goals.json")).json());
 } catch { goals = []; }
 if (!goals.length) status("Le forme non si caricano (data/goals.json).", true);
 for (const g of goals) {

@@ -18,6 +18,7 @@ export function fakeFigures(list = [], down = {}) {
 export function fakeDb(goals, { log = [] } = {}) {
   const rowsOf = new Map();
   for (const g of goals) {
+    if (!g.ids) continue; // the game's own figures are not in the database
     const idOf = new Map(g.cells.map((c, i) => [c.join(), g.ids[i]]));
     const sols = g.stored || (g.solution ? [g.solution] : []);
     rowsOf.set(g.name, sols.map((sol) => {

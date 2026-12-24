@@ -134,16 +134,33 @@ test("Unity database rows become a level", () => {
 
 // ---------------------------------------------------------------- target figures (Unity goals)
 import { readFileSync } from "node:fs";
-import { goalsFromUnity, hintFromSolution } from "../js/game.js";
+import { goalsFromUnity, hintFromSolution, readGoals, inDatabase, layoutOf } from "../js/game.js";
 
 const GOALS = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 
-test("data/goals.json has the six figures of 64 cells, with counts and stored solutions", () => {
-  assert.deepEqual(GOALS.map((g) => g.name), ["Square8x8", "Triangle", "Cube4x4x4", "Pyramid2", "Prism3D6x6x2", "ThreeCubes"]);
+test("data/goals.json has the figures of 64 cells, with counts and stored solutions", () => {
+  assert.deepEqual(GOALS.map((g) => g.name), ["Square8x8", "Triangle", "Cube4x4x4", "Pyramid2", "Prism3D6x6x2", "ThreeCubes", "RockHorns"]);
   for (const g of GOALS) {
     assert.equal(g.cells.length, 64, g.name);
     assert.ok(g.solutions > 0, g.name);
     assert.equal(Object.keys(g.solution).length, 13, g.name);
+  }
+});
+
+test("the game's own figures: all their solutions come with them, each a different whole one", () => {
+  const own = readGoals(GOALS).filter((g) => !inDatabase(g));
+  assert.deepEqual(own.map((g) => g.name), ["RockHorns"]);
+  for (const goal of own) {
+    assert.equal(goal.stored.length, goal.solutions);
+    assert.equal(new Set(goal.layouts).size, goal.solutions);
+    assert.deepEqual(goal.stored[0], goal.solution);
+    for (const [i, solution] of goal.stored.entries()) {
+      assert.equal(layoutOf(goal.cells, solution), goal.layouts[i]);
+      assert.equal(hintFromSolution(new Game(LEVEL, { ...goal, solution }))?.length, 13, `${goal.name} ${i}`);
+    }
+    // and there are no others
+    const { rows, ncol } = partialProblem(new Game(LEVEL, goal), []);
+    assert.deepEqual(countCovers(rows, ncol), { count: goal.solutions, complete: true });
   }
 });
 
@@ -563,7 +580,7 @@ test("database hashes: the pieces placed as the Unity game's hash_ columns, and 
   const { LEVEL: L } = await import("../js/level-data.js");
   const fs = await import("node:fs");
   const goals = JSON.parse(fs.readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
-  for (const g of goals) {
+  for (const g of goals.filter((g) => g.ids)) {
     const game = new Game(L, g);
     assert.deepEqual(placedHashes(game), []);
     for (const s of challengeFrom(game, g.solution, 0).placed) {
