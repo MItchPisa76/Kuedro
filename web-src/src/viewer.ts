@@ -5,6 +5,7 @@
 import "./webgl-check.js"; // first: stops here with a message if there is no WebGL
 import { LEVEL, JOLLY_COLOR } from "./level-data.js";
 import { solutionFromRow, shapeKey, countSql } from "./game.js";
+import { GOAL_NAMES } from "./goal-names.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js";
 import { $ } from "./dom.js";
@@ -33,10 +34,6 @@ declare global {
 /** The page's inputs. */
 const solId = () => $<HTMLInputElement>("solId"), goalSelect = () => $<HTMLSelectElement>("goal"), explodeRange = () => $<HTMLInputElement>("explode");
 const params = new URLSearchParams(location.search);
-const GOAL_NAMES: Record<string, string> = {
-  Square8x8: "Quadrato 8×8", Triangle: "Triangolo", Cube4x4x4: "Cubo 4×4×4",
-  Pyramid2: "Piramide", Prism3D6x6x2: "Prisma 6×6×2", ThreeCubes: "Tre cubi",
-};
 const fmt = (n: number) => Number(n).toLocaleString("it-IT");
 
 // ------------------------------------------------------------------ database (db.js, as the game)

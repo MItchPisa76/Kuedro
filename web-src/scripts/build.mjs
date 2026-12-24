@@ -8,11 +8,29 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
-const FILES = ["index.html", "viewer.html", "pezzi.html", "css", "js", "vendor", "textures", "data"];
+const PAGES = ["index.html", "viewer.html", "pezzi.html"];
+const FILES = [...PAGES, "css", "js", "vendor", "textures", "data"];
 const list = async (dir) => (await readdir(here + dir)).map((f) => dir + "/" + f);
 
 await build("dist/", false);
 await build("dist-webts/", true);
+// the page that makes new figures has its own addresses, /build and /buildTS, next to the game: only the
+// page is there, its scripts and styles are the ones of /web and /webTS
+await buildPage("build", "web", "dist/");
+await buildPage("buildTS", "webTS", "dist-webts/");
+
+/** build.html as dist-build/<name>/index.html, using the copy of the game published at /<game> (built in `from`). */
+async function buildPage(name, game, from) {
+  // the same ?v= as the game's own pages
+  const v = /\?v=(\w+)/.exec(await readFile(here + from + "index.html", "utf8"))[1];
+  const html = (await readFile(here + "build.html", "utf8"))
+    .replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="../${game}/$2?v=${v}"`)
+    .replace(/href="(textures\/[^"]+)"/g, `href="../${game}/$1"`)
+    .replace('href="index.html"', `href="../${game}/"`);
+  await mkdir(here + "dist-build/" + name, { recursive: true });
+  await writeFile(here + "dist-build/" + name + "/index.html", html);
+  console.log(`Built dist-build/${name}/ on /${game} (version ${v})`);
+}
 
 /** One copy of the game in `dir`; canvas = true: the version without WebGL. */
 async function build(dir, canvas) {
@@ -25,7 +43,7 @@ if (canvas) await addCanvasRenderer(out);
 
 // version: hash of the page, styles, scripts and data
 const hash = createHash("sha256");
-const textFiles = ["index.html", "viewer.html", "pezzi.html", ...(await list("css")), ...(await list("js")), ...(await list("data")), ...(canvas ? await list("webts") : [])];
+const textFiles = [...PAGES, ...(await list("css")), ...(await list("js")), ...(await list("data")), ...(canvas ? await list("webts") : [])];
 for (const f of textFiles.sort()) hash.update(f).update(await readFile(here + f));
 const v = hash.digest("hex").slice(0, 10);
 
@@ -34,7 +52,7 @@ const rewrite = async (file, fn) => writeFile(out + file, fn(await readFile(out 
 const pkg = JSON.parse(await readFile(here + "package.json", "utf8"));
 const label = `v${pkg.version} · ${new Date().toISOString().slice(0, 10)}${canvas ? " · senza WebGL" : ""}`;
 await rewrite("index.html", (s) => s.replace(/(<small id="version">)[^<]*(<\/small>)/, `$1${label}$2`));
-for (const page of ["index.html", "viewer.html", "pezzi.html"])
+for (const page of PAGES)
   await rewrite(page, (s) => s.replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="$2?v=${v}"`));
 const scripts = [...(await readdir(out + "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f), ...(canvas ? ["vendor/three.module.min.js"] : [])];
 for (const f of scripts)
@@ -43,7 +61,7 @@ for (const f of scripts)
         .replace(/(from\s+")(\.\.?\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
         .replace(/(^import\s+")(\.\.?\/[^"?]+\.js)"/gm, `$1$2?v=${v}"`)
         .replace(/(new URL\(")(\.\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
-        .replace(/"data\/goals\.json"/g, `"data/goals.json?v=${v}"`));
+        .replace(/"((?:\.\.\/)?data\/goals\.json)"/g, `"$1?v=${v}"`));
 console.log(`Built ${dir} with: ${FILES.join(", ")} (version ${v}, ${label})`);
 }
 

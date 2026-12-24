@@ -25,13 +25,16 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-export function startServer({ dir = root, port: p = port, quiet = false } = {}) {
+/** mounts: folders served under a path of their own, { "/build/": folder }, before dir. */
+export function startServer({ dir = root, port: p = port, quiet = false, mounts = {} } = {}) {
   const server = createServer(async (req, res) => {
     try {
       let path = decodeURIComponent(new URL(req.url, "http://x").pathname);
       if (path.endsWith("/")) path += "index.html";
-      const file = normalize(join(dir, path));
-      if (file !== dir && !file.startsWith(dir + sep)) throw Object.assign(new Error(), { code: "ENOENT" });
+      const mount = Object.keys(mounts).find((m) => path.startsWith(m));
+      const base = mount ? normalize(join(mounts[mount], ".")) : dir;
+      const file = normalize(join(base, mount ? path.slice(mount.length) : path));
+      if (file !== base && !file.startsWith(base + sep)) throw Object.assign(new Error(), { code: "ENOENT" });
       if (!(await stat(file)).isFile()) throw Object.assign(new Error(), { code: "ENOENT" });
       res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
       res.end(await readFile(file));

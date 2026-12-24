@@ -42,3 +42,18 @@ body.bare .panel { display: none !important; }
 #embed input[type=number] { width: 5.5em; }
 #embPrev { resize: both; overflow: hidden; border: 1px dashed #b9a888; border-radius: 6px; max-width: 100%; min-width: 120px; min-height: 100px; background: repeating-conic-gradient(#f4ecdc 0 25%, #fffaf0 0 50%) 0 0 / 16px 16px; }
 #embPrev iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: auto; }
+
+/* build.html: a new figure, cube by cube */
+.build #view { cursor: pointer; }
+.build #count { font-size: 17px; font-variant-numeric: tabular-nums; }
+.build .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 100%; }
+.build #title { font: inherit; color: inherit; flex: 1 1 9em; min-width: 0; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 6px 9px; }
+.build button:disabled { opacity: 0.45; cursor: default; }
+.build #mine { max-height: 5.5em; overflow-y: auto; }
+.build #mine[hidden] { display: none; }
+.build #mine .chip { padding: 4px 10px; }
+.build #status { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .build button, .build select, .build #title { padding: 6px 7px; font-size: 14px; }
+  .build #controls h1 { display: none; }
+}

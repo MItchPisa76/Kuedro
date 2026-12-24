@@ -10,6 +10,9 @@ import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCan
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
+import { GOAL_NAMES } from "./goal-names.js";
+import { customGoals } from "./figures.js";
+import { findSolution } from "./solver.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
@@ -152,12 +155,7 @@ async function loadGoals(): Promise<Goal[]> {
   }
 }
 
-/** Names shown for the Unity goals. */
-const GOAL_NAMES: Record<string, string> = {
-  Square8x8: "Quadrato 8×8", Triangle: "Triangolo", Cube4x4x4: "Cubo 4×4×4",
-  Pyramid2: "Piramide", Prism3D6x6x2: "Prisma 6×6×2", ThreeCubes: "Tre cubi",
-};
-const goalLabel = (g: Goal | null) => (g ? GOAL_NAMES[g.name] || g.name : "Cubo");
+const goalLabel = (g: Goal | null) => (g ? g.title || GOAL_NAMES[g.name] || g.name : "Cubo");
 const DEFAULT_GOAL = "Cube4x4x4";
 
 // The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
@@ -241,7 +239,8 @@ const saveSettings = () => {
   store.set("kuedro.settings", JSON.stringify(out));
 };
 
-const [level, goals] = await Promise.all([loadLevel(), loadGoals()]);
+const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
+const goals = [...unityGoals, ...customGoals(location.search)]; // the player's own figures (build.html) last
 const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
 const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
 if (goal) store.set("kuedro.goal", goal.name);
@@ -903,7 +902,7 @@ const goalCards = goals.map((gl, i) => {
   if (gl.solutions) {
     find(el, ".card__info b").textContent = fmt(gl.solutions);
     find(el, ".card__info small").textContent = "nel database";
-  }
+  } else if (gl.custom) find(el, ".card__info small").textContent = "creata da te";
   onTap(el, () => {
     if (gl === goal) { setPreview(true); return; } // the figure already loaded: straight to its solution
     store.set("kuedro.goal", gl.name);
@@ -1055,7 +1054,7 @@ function shuffleOrder() {
 shuffleOrder();
 const laidSet = () => new Set(preview.order.slice(0, challenge.placed));
 function challengeUi() {
-  $("chInfo").textContent = `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni del database, già avviata, con dei pezzi da trovare`;
+  $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni del database, già avviata, con dei pezzi da trovare`;
   $("pvCount").textContent = String(challenge.placed);
   $<HTMLButtonElement>("pvLess").disabled = challenge.placed <= 0;
   $<HTMLButtonElement>("pvMore").disabled = challenge.placed >= game.pieces.length;
@@ -1067,10 +1066,10 @@ function challengeUi() {
   $<HTMLInputElement>("pvIndex").disabled = preview.busy || preview.total < 2;
   if (document.activeElement !== $<HTMLInputElement>("pvIndex")) $<HTMLInputElement>("pvIndex").value = preview.index >= 0 ? String(preview.index + 1) : "";
   $<HTMLInputElement>("pvIndex").max = String(Math.max(1, preview.total));
-  $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? " salvate" : " nel database") : "";
+  $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (goal?.custom ? "" : " salvate") : " nel database") : "";
   const missing = game.pieces.filter((_, i) => !laidSet().has(i));
-  $("pvInfo").textContent = preview.busy ? "Chiedo al database…" : preview.error
-    || (preview.source === "saved" ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
+  $("pvInfo").textContent = preview.busy ? (goal?.custom ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
+    || (preview.source === "saved" && !goal?.custom ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
     + (missing.length === game.pieces.length ? "Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione."
       : !missing.length ? "Tutti i 13 pezzi già messi: la figura completa, da guardare."
       : `Da trovare (in trasparenza): ${missing.map((p) => (p.isJolly ? "Jolly" : p.pretty)).join(", ")}.`);
@@ -1179,6 +1178,12 @@ async function loadPreview(i: number | null = null) {
   } catch { sol = null; }
   if (seq !== preview.seq) return;
   if (!sol) {
+    // a player's figure from a link comes without a solution: one is looked for here
+    if (goal.custom && !goal.solution) {
+      const r = await findSolution(level, goal.cells).result;
+      if (seq !== preview.seq) return;
+      if (r.state === "found") goal.solution = r.solution;
+    }
     // the server not reached: the solutions saved from the database with the game
     const all = storedSolutions();
     source = "saved"; total = all.length;
@@ -1191,7 +1196,7 @@ async function loadPreview(i: number | null = null) {
   preview.busy = false;
   const c = sol && challengeFrom(game, sol, 0);
   Object.assign(preview, { sol: c ? sol : null, index, total, source, steps: c ? c.placed : null, jollyForm: c ? c.jollyForm : null });
-  if (!total) preview.error = "Il database non risponde e non ci sono soluzioni salvate di questa figura.";
+  if (!total) preview.error = goal.custom ? "Non ho trovato una soluzione di questa figura: si può giocare libera." : "Il database non risponde e non ci sono soluzioni salvate di questa figura.";
   else if (!c) preview.error = "Questa soluzione del database non si adatta ai pezzi.";
   buildPreview();
   challengeUi();
@@ -1238,6 +1243,7 @@ function startChallenge() {
   const placed = preview.steps.filter((s) => laid.has(s.piece.index));
   const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
   const where = preview.source === "db" ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)} del database`
+    : goal.custom ? "una soluzione della tua figura"
     : "database non raggiungibile: soluzione salvata" + (preview.total > 1 ? ` ${preview.index + 1} di ${preview.total}` : "");
   endChallenge();
   game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution

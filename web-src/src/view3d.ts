@@ -116,7 +116,7 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
     target: new THREE.Vector3(), spin: ["1", "si", "sì", "true"].includes(q.get("spin") ?? ""), radius: 10,
   };
   view.dist = clampDist(view.dist);
-  const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; if (!zr.lock) view.dist = clampDist(1); render(); changed(); };
+  const resetView = () => { stopFling(); view.yaw = HOME.yaw; view.pitch = HOME.pitch; if (!zr.lock) view.dist = clampDist(1); render(); changed(); };
   /** The view as URL parameters. */
   const viewParams = (): Record<string, string> => {
     const r = (v: number, k = 1) => String(Math.round(v * k) / k);
@@ -222,6 +222,7 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
     camera.near = Math.max(0.1, d - view.radius * 4);
     camera.far = d + view.radius * 20;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(); // pick and toScreen use it before the next frame is drawn
     key.target.position.copy(view.target);
     floor.visible = camera.position.y > 0; // seen from below the floor would only hide the pieces
   }
@@ -257,15 +258,17 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
   }
   window.addEventListener("resize", render);
 
-  /** The first of these objects under a point of the canvas (client coordinates), or null. */
+  /** Where a point of the canvas (client coordinates) first meets one of these objects, or null. */
   const ray = new THREE.Raycaster();
-  function pick(x: number, y: number, objects: THREE.Object3D[]): THREE.Object3D | null {
+  function hit(x: number, y: number, objects: THREE.Object3D[]): THREE.Intersection | null {
     const r = canvas.getBoundingClientRect();
     placeCamera();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(objects, true).find((h) => (h.object as THREE.Mesh).isMesh);
-    return hit ? hit.object : null;
+    scene.updateMatrixWorld(); // what was added after the last frame is found too
+    return ray.intersectObjects(objects, true).find((h) => (h.object as THREE.Mesh).isMesh) ?? null;
   }
+  /** The first of these objects under a point of the canvas, or null. */
+  const pick = (x: number, y: number, objects: THREE.Object3D[]): THREE.Object3D | null => hit(x, y, objects)?.object ?? null;
 
   /** Where a point of the scene is on the page (client coordinates). */
   function toScreen(v: THREE.Vector3) {
@@ -318,7 +321,7 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
   const setInertia = (on: boolean) => { inertia = on ? startInertia : 0; if (!on) stopFling(); changed(); };
   const hasInertia = () => inertia > 0;
 
-  return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, getLight, setLight, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
+  return { THREE, scene, view, render, frame, piece, dispose, resetView, hit, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, getLight, setLight, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
 }
 
 /**

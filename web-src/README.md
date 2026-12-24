@@ -158,6 +158,16 @@ Il server e la chiave sono quelli del gioco (`src/db.ts`, condiviso con `app.ts`
 I 12 pezzi e le 16 forme del jolly (`src/level-data.ts`), uno alla volta o tutti insieme: `pezzi.html?piece=X`, `?piece=jolly-L3D1`, `?piece=tutti`.
 La vista si gira come nel visualizzatore delle soluzioni (la scena è in `src/view3d.ts`, comune alle due pagine, lo stile in `css/viewer.css`). In «Tutti» un tocco su un pezzo lo apre da solo; «Colori» passa al rosso del gioco vero.
 
+## Creare una figura (`/build` e `/buildTS`)
+
+La pagina è `build.html` nel sorgente e ha due indirizzi suoi, fuori da `/web`: https://mitchpisa76.github.io/Kuedro/build/ e, senza WebGL, https://mitchpisa76.github.io/Kuedro/buildTS/ (`/build` ci passa da sola). Lì c'è solo la pagina: script e stili sono quelli di `/web` e `/webTS` (`scripts/build.mjs`, `dist-build/`). Si pubblica solo da `main`. Si costruisce cubo per cubo su un piano di 16 × 16:
+
+- Un tocco sul piano o sulla faccia di un cubo ne aggiunge uno; con «Togli» (o il tasto destro del mouse) lo toglie. Trascinare gira la vista, «Annulla» o Ctrl+Z torna indietro. «Parti da…» comincia da una delle 6 figure.
+- Una figura ha 64 cubi. Arrivati a 64 la pagina cerca una soluzione con i 13 pezzi: **si può fare**, **impossibile** (non si salva), oppure **non trovata** in circa mezzo minuto (si può salvare lo stesso).
+- «Salva» la tiene in questo browser (`localStorage`, `kuedro.figures`) e il gioco la mostra nel menu dopo le sue 6. Stesso nome o stessa forma: sostituisce quella di prima.
+- «Copia link» dà `index.html?goal=mia-CODICE&title=NOME`: il codice contiene tutta la figura, quindi si apre in qualsiasi browser. `/build/` con gli stessi parametri la apre per modificarla.
+- Le figure create non sono nel database: il conteggio delle soluzioni si fa sul dispositivo e la Sfida usa la soluzione trovata.
+
 ## Opzioni nell'indirizzo e widget da incorporare (`viewer.html`, `pezzi.html`)
 
 Ogni scelta delle due pagine sta nell'indirizzo, che la pagina tiene aggiornato (un link copiato mostra la stessa vista):
