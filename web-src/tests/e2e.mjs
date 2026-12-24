@@ -448,6 +448,33 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       check((await quarters(before.rot, after.rot)) === 0 && JSON.stringify(after.pos) === JSON.stringify(before.pos),
         "desktop: in the same press, dragging back turns the piece back");
     }
+    {
+      // the piece follows the pointer: a short drag tilts it, let go it comes back; so does a short move
+      await settle(page);
+      const before = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+      const ep = await edgePoint();
+      const o = (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).turns, [name, ep.x, ep.y]))[0];
+      const lag = (what, min) => page.waitForFunction(([n, what, min]) => { const l = window.kuedroTest.lag(n); return l[what] > min && l; }, [name, what, min], { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
+      await page.mouse.move(ep.x, ep.y);
+      await page.mouse.down();
+      await page.mouse.move(ep.x + o.x * 24, ep.y + o.y * 24, { steps: 4 });
+      const tilt = await lag("angle", 20);
+      await page.mouse.up();
+      await settle(page);
+      const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+      check(!!tilt && tilt.angle < 35 && after.rot === before.rot && (await page.evaluate((n) => window.kuedroTest.lag(n).angle, name)) < 0.5,
+        `desktop: a short drag tilts the piece with the pointer, let go it comes back (${tilt?.angle.toFixed(0)} degrees)`);
+      const c = await page.evaluate((n) => window.kuedroTest.screen(n), name);
+      const m = (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).moves, [name, c.x, c.y]))[0];
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.down();
+      await page.mouse.move(c.x + m.x * m.len * 0.4, c.y + m.y * m.len * 0.4, { steps: 4 });
+      const slid = await lag("dist", 0.3);
+      await page.mouse.up();
+      await settle(page);
+      const end = await page.evaluate((n) => window.kuedroTest.piece(n), name);
+      check(!!slid && JSON.stringify(end.pos) === JSON.stringify(before.pos), `desktop: a short move slides the piece with the pointer, let go it comes back (${slid?.dist.toFixed(2)} cells)`);
+    }
     // a move: once taken, only its axis until release (forward and back)
     await settle(page);
     const m0 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
