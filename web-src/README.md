@@ -108,7 +108,9 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Salta le rotazioni inutili | `skipTurns` | Girando un pezzo si passa oltre le posizioni uguali a quella di adesso e quelle che non entrano nella figura vuota (sì di base); i pezzi già messi non contano |
 | Clic fuori dai pezzi: deseleziona | `clickOut` | Un clic o un tocco fuori dai pezzi vale come «Fatto» (sì di base); girare la vista no |
 | Zone solo sul pezzo selezionato | `zonesOne` | Con un pezzo selezionato gli altri non mostrano le zone finché non lo si lascia (sì di base) |
-| Cornice blu sul pezzo selezionato | `selFrame` | Il pezzo selezionato ha una cornice blu spessa, rossa se è fuori posto (sì di base) |
+| Cornice blu sul pezzo selezionato | `selFrame` | Il pezzo selezionato ha una cornice blu spessa (sì di base) |
+| Cubi rossi dove due pezzi si sovrappongono | `showOverlap` | Le caselle condivise si vedono attraverso i pezzi; lo stato dice sopra quali pezzi si è (sì di base) |
+| Lasciato sopra altri pezzi: va nel posto libero più vicino | `freeOnDrop` | Deselezionando un pezzo sovrapposto, si sposta senza girarsi nel posto libero più vicino, nella figura o fuori dalla scatola (sì di base) |
 | Sensibilità: gesti sui pezzi | `sens` | 0,5–2: più alto, meno strada col mouse per un passo o un quarto di giro |
 | Sensibilità: rotazione della vista | `viewSpeed` | 0,5–2: velocità con cui si gira la scatola |
 | Aiuti: livello | `hints` | 0 Nessuno (sparisce «Aiuto»), 1 Pezzo (dice quale pezzo provare), 2 Posizione (la sagoma, di base), 3 Metti (il pezzo va a posto da solo) |

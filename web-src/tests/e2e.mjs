@@ -507,6 +507,21 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
     check(new Set(radii).size === 1 && radii[0] >= 84, `desktop: the move and turn zones keep one size for every piece and zoom (${radii})`);
   }
   await ctx.close();
+  {
+    // a piece on top of another: the shared cells show; let go, it moves to a free place
+    ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
+    await page.click("#goalClose");
+    await page.evaluate(() => window.kuedroTest.inFigure("O"));
+    await page.click("#tray .card >> nth=0");
+    await page.evaluate(() => { const t = window.kuedroTest, o = t.piece("O"); t.put("X", o.pos, t.piece("X").rot); });
+    const on = await page.evaluate(() => window.kuedroTest.overlaps());
+    const chip = await page.textContent("#pieceStatus");
+    check(on.shown && on.cells > 0 && chip === "sopra O", `overlap: the shared cells show and the status names the piece below (${on.cells}, ${chip})`);
+    await page.keyboard.press("Escape");
+    const off = await page.evaluate(() => ({ ...window.kuedroTest.overlaps(), onBoard: window.kuedroTest.piece("X").onBoard }));
+    check(!off.shown && off.cells === 0 && off.onBoard, "overlap: let go, the piece goes to a free place on the board");
+    await ctx.close();
+  }
   // «Salta le rotazioni inutili»: on a flat figure a piece never stands up; switched off, every quarter turn
   for (const [query, flat] of [["?goal=Square8x8", true], ["?goal=Square8x8&skipTurns=0", false]]) {
     ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }, query));

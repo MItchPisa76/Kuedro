@@ -644,3 +644,32 @@ test("usefulTurns: only the orientations the figure has a use for, and none out 
       }
   }
 });
+
+test("a piece on top of others: the shared cells, and the nearest free position", () => {
+  const g = new Game(LEVEL, GOALS.find((x) => x.name === "Square8x8"));
+  const [O, X] = ["O", "X"].map((n) => g.pieces.find((p) => p.name === n));
+  g.placeInFigure(O);
+  Object.assign(X, { rot: g.findSpot(X, new Map()).rot, pos: O.pos.slice(), onBoard: true });
+  g.emit();
+  const shared = g.sharedCells();
+  assert.ok(shared.length > 0 && shared.every((s) => s.pieces.includes(O) && s.pieces.includes(X)));
+  const from = X.pos, pos = g.freePosition(X);
+  const steps = (p) => p.reduce((s, v, i) => s + Math.abs(v - from[i]), 0);
+  X.pos = pos;
+  g.emit();
+  assert.deepEqual(g.sharedCells(), []);
+  assert.ok(X.worldCells().every((c) => g.inside(c)) || X.worldCells().every((c) => g.boxDistance(c) >= 1 && c[1] >= 0));
+  // no nearer place in the figure
+  for (const c of g.targetCells) if (steps(c) < steps(pos)) assert.ok(!g.fits(X, c, X.rot, g.occupancy(X)));
+  // a full figure: the place is out of the box
+  const full = new Game(LEVEL, GOALS.find((x) => x.name === "Cube4x4x4"));
+  apply(full, hintFromSolution(full));
+  const L = full.pieces.find((p) => p.name === "L");
+  const other = full.pieces.find((p) => p.name === "T");
+  L.pos = other.pos.slice();
+  L.rot = other.rot;
+  full.emit();
+  L.pos = full.freePosition(L);
+  full.emit();
+  assert.deepEqual(full.sharedCells(), []);
+});

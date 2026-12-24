@@ -58,6 +58,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `profiles` | Pannello ridotto (`reduced`, righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`ADMIN`, `currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `admin.changed` / `admin.reset`); `BASE_SETTINGS` = default + profilo |
 | `photos of a real board` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
 | `solutions still possible` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
+| `pieces on top of each other` | Cubi rossi sulle caselle condivise (`showOverlap`) |
 | `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
 | `moves (screen relative)` | Spostamenti e rotazioni dai bottoni, `refresh()` (stato, progresso, «Risolto!») è appena sopra |
 | `hints` | **Aiuto**: `nextHint`, `showHint`, worker degli aiuti |
@@ -91,6 +92,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
 | | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app.ts`, `usefulTurns` in `game.ts`) |
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo con `?admin=1`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
+| | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo con `?admin=1`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |

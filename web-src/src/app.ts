@@ -189,7 +189,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -564,7 +564,7 @@ class PieceView {
     this.edgeMat.opacity = bad ? 0.95 : dead ? 0.6 + 0.4 * Math.sin(performance.now() / 140) : selected ? 0.9 : 0;
     this.edges.visible = this.edgeMat.opacity > 0;
     this.frame.visible = selected && settings.selFrame;
-    this.frame.material.color.set(bad ? 0xff3b30 : SEL_COLOR);
+    if (this.frame.visible) this.edges.visible = false; // the frame is on the same lines
   }
 
   /** The surprise of the party (see «celebration»): a hop in a wave, or every colour of the rainbow. */
@@ -767,11 +767,23 @@ function parkScore(cells: Cell[]) {
   const low = q.y < -0.3; // under the piece controls and the tray
   return (off ? 300 : 0) + (low ? 150 : 0) + (c.distanceTo(camera.position) / S) * 10;
 }
+/** A piece let go on top of others goes to the nearest free place (none: back to the tray). Setting freeOnDrop. */
+function offOthers(p: Piece) {
+  if (!settings.freeOnDrop || !p.onBoard || isLocked(p)) return;
+  const under = overlapped(p);
+  if (!under.length) return;
+  const pos = game.freePosition(p), was = `${pieceLabel(p)} era sopra ${under.map(pieceLabel).join(", ")}`;
+  if (pos) { p.pos = pos; game.emit(); toast(`${was}: spostato nel posto libero più vicino.`, 3200); }
+  else { game.toTray(p); toast(`${was}: torna nel vassoio.`, 3200); }
+}
+/** The other pieces p is on top of. */
+const overlapped = (p: Piece) => [...new Set(game.sharedCells().filter((s) => s.pieces.includes(p)).flatMap((s) => s.pieces))].filter((q) => q !== p);
 /** Selects p (null: none). False when it may not be taken now (see canSelect). */
 function select(p: Piece | null) {
   if (!canSelect(p)) return false;
   const prev = selected;
   selected = p;
+  if (prev && prev !== p) offOthers(prev);
   // a piece put down (let go on the board, in place): is there still a solution with it there?
   if (prev && prev !== p && prev.onBoard && prev.state === "ok" && !isLocked(prev)) checkPutDown(prev);
   if (p && !p.onBoard) game.placeFromTray(p, parkScore);
@@ -1284,6 +1296,7 @@ function showSettings() {
   for (const [id, k] of CHOICE_SEGS) for (const b of kids($(id))) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
   applyBevel();
   applyScreen();
+  showOverlap();
   applyBackground();
   applyHints();
 }
@@ -1294,7 +1307,7 @@ const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -2285,7 +2298,8 @@ function refresh() {
   ui.controls.classList.toggle("hidden", !selected);
   if (selected) {
     ui.pieceName.textContent = selected.forms ? "Jolly · " + selected.forms[selected.formIndex].name : "Pezzo " + selected.pretty;
-    const [t, cls] = STATE_TEXT[selected.state];
+    const under = overlapped(selected);
+    const [t, cls] = under.length ? ["sopra " + under.map((q) => (q.isJolly ? "Jolly" : q.pretty)).join(", "), "chip--bad"] : STATE_TEXT[selected.state];
     ui.pieceStatus.textContent = t;
     ui.pieceStatus.className = "chip " + cls;
     ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
@@ -2328,6 +2342,35 @@ function showHoles() {
   ui.holes.dataset.cells = k;
 }
 game.onChange(showHoles);
+
+// ------------------------------------------------------------------ pieces on top of each other
+// The cells two pieces share, as red cubes seen through the wood (setting showOverlap).
+const overlapMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });
+const overlapMesh = new THREE.Mesh(new THREE.BufferGeometry(), overlapMat);
+// white bars round them: on a red piece the red alone would not show
+const overlapEdges = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true }));
+overlapMesh.renderOrder = 6;
+overlapEdges.renderOrder = 7;
+const overlapGroup = new THREE.Group();
+overlapGroup.position.copy(cellToWorld([0, 0, 0]));
+overlapGroup.add(overlapMesh, overlapEdges);
+overlapGroup.visible = false;
+scene.add(overlapGroup);
+let overlapKey = "";
+function showOverlap() {
+  const cells = settings.showOverlap ? game.sharedCells().map((s) => s.cell) : [];
+  overlapGroup.visible = cells.length > 0;
+  const k = cells.map(String).sort().join("|");
+  if (!cells.length || k === overlapKey) return;
+  overlapKey = k;
+  overlapMesh.geometry.dispose();
+  overlapEdges.geometry.dispose();
+  overlapMesh.geometry = pieceGeometry(cells, [0, 0, 0], S);
+  const lines = pieceEdges(cells, [0, 0, 0], S);
+  overlapEdges.geometry = edgeBars(lines, S * 0.06);
+  lines.dispose();
+}
+game.onChange(showOverlap);
 
 // ------------------------------------------------------------------ screen options (Settings «Schermo»)
 // Zoom buttons: shown, hidden, or «Intelligente» (hidden once the wheel or two fingers have zoomed,
@@ -2701,6 +2744,8 @@ const kuedroTest = {
   },
   /** The piece under (x, y), by name. */
   at: (x: number, y: number) => { const h = hitPiece(x, y); return h ? pieceOfHit(h).name : null; },
+  /** The cells held by two pieces, and whether they are shown. */
+  overlaps: () => ({ cells: game.sharedCells().length, shown: overlapGroup.visible }),
   /** The 24 rotation matrices, to tell how far a piece turned. */
   rotations: () => ROTATIONS,
   hint: () => hint && hintGroup.visible && {
@@ -3430,6 +3475,7 @@ function frame(now: number) {
   updateCamera(dt);
 
   for (const v of views) v.update(dt, v.piece === selected, game.solved);
+  if (overlapGroup.visible) overlapMat.opacity = 0.55 + 0.2 * Math.sin(now / 200);
   if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
   if (holeMesh.visible) holeMat.opacity = 0.5 + 0.25 * Math.sin(now / 200);
   drawZones();

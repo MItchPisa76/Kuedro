@@ -249,6 +249,31 @@ export class Game {
     return occ;
   }
 
+  /** The cells held by more than one piece, in the figure or out of it, with the pieces there. */
+  sharedCells(): { cell: Cell; pieces: Piece[] }[] {
+    return [...this.occupancy()].filter(([, ps]) => ps.length > 1).map(([k, pieces]) => ({ cell: k.split(",").map(Number), pieces }));
+  }
+
+  /**
+   * The free position nearest to where the piece is, turned as it is: all in the figure or all out of the
+   * box (not under the table), on no other piece. At the same distance in the figure is better. Null: none.
+   */
+  freePosition(piece: Piece): Cell | null {
+    const occ = this.occupancy(piece);
+    let best: { pos: Cell; d: number } | null = null;
+    // the cells of the box and those around it, for the pivot; a piece reaches at most 4 cells from it
+    const reach = PARK_MAX + 4, range = (n: number) => Array.from({ length: n + 2 * reach }, (_, i) => i - reach);
+    for (const x of range(this.dims[0])) for (const y of range(this.dims[1])) for (const z of range(this.dims[2])) {
+      const pos = [x, y, z], steps = pos.reduce((s, v, i) => s + Math.abs(v - piece.pos[i]), 0);
+      if (best && steps >= best.d) continue;
+      const inside = this.fits(piece, pos, piece.rot, occ);
+      const d = steps + (inside ? 0 : 0.5);
+      if (best && d >= best.d) continue;
+      if (inside || piece.worldCells(pos).every((c) => c[1] >= 0 && this.boxDistance(c) >= 1 && !occ.has(key(c)))) best = { pos, d };
+    }
+    return best?.pos ?? null;
+  }
+
   fits(piece: Piece, pos: Cell, rot: number, occ: Map<string, unknown>): boolean {
     for (const c of piece.worldCells(pos, rot)) {
       if (!this.inside(c) || occ.has(key(c))) return false;
