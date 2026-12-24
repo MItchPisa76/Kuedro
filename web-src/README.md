@@ -212,7 +212,7 @@ Il jolly ha un solo colore per tutte le sue forme (`JOLLY_COLOR` in `src/level-d
 | `index.html`, `css/style.css` | Interfaccia: la stessa disposizione della UI per telefono fatta in Unity |
 | `src/level-data.ts` | Il livello esportato dalla scena Unity: 12 pezzi più 16 forme del jolly |
 | `src/game.ts` | Logica senza grafica: figura da comporre, 24 rotazioni, controlli di posizione, aiuti dalla soluzione salvata e risolutore, lettura delle righe del database |
-| `data/goals.json` | Le 6 figure del database Unity, con il numero di soluzioni e una soluzione salvata ciascuna, più quelle proprie del gioco («Corna rock»), con tutte le soluzioni (`layouts`, una lettera per cella) |
+| `data/goals.json` | Le 6 figure del database Unity, con il numero di soluzioni e una soluzione salvata ciascuna, più quelle proprie del gioco («Rock n' Roll»), con tutte le soluzioni (`layouts`, una lettera per cella) |
 | `figures/`, `scripts/add-goal.mjs` | Il disegno delle figure proprie del gioco; `node scripts/add-goal.mjs RockHorns` le controlla, ne cerca tutte le soluzioni e le scrive in `data/goals.json` (da rifare dopo `import-goals.mjs`) |
 | `src/photo.ts` | Foto di una partita vera: omografia dai 4 angoli, campionatura delle caselle, divisione dei colori |
 | `src/app.ts` | Scena three.js, luci, anteprime nelle carte, gesti e controlli, scelta del colore |

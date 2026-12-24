@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../scripts/serve.mjs";
 import { fakeDb, fakeFigures } from "./fake-db.mjs";
+import { encodeFigure } from "../js/figures.js";
 
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const here = fileURLToPath(new URL("..", import.meta.url));
@@ -1487,6 +1488,17 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await guest.waitForURL(/goal=mia-/, { timeout: 15000 });
   await guest.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   check((await guest.textContent("#goalName")) === "Mattone <b>", "build: and it can be played, with its name");
+  // one of the game's own figures, kept on the server too: once in the menu, and its link opens the game's own
+  const horns = allGoals.find((g) => g.name === "RockHorns"), hornsCode = encodeFigure(horns.cells);
+  onServer.unshift({ title: "Rock n' Roll", code: hornsCode, solution: horns.solution });
+  await guest.goto(url + "?advanced=1&goal=mia-" + hornsCode);
+  await guest.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  check((await guest.textContent("#goalName")) === "Rock n' Roll", "build: the link of a figure the game already has opens the game's own");
+  await guest.click("#goalBtn");
+  await guest.waitForFunction(() => [...document.querySelectorAll("#goalGrid .card")].some((c) => c.textContent.includes("Mattone")), null, { timeout: 15000 });
+  const names = await guest.$$eval("#goalGrid .card__label", (l) => l.map((e) => e.textContent));
+  check(names.filter((n) => n === "Rock n' Roll").length === 1, `build: a figure of the game kept on the server is in the menu once (${names})`);
+  onServer.shift();
   await other.close();
 
   // taken off the list: the cubes stay
@@ -1560,7 +1572,8 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       ev("pointerup", 650);
       return window.kuedroViewer.view.yaw;
     });
-    await page.waitForTimeout(250);
+    // the turn goes on with the frames drawn: on a busy machine the first one can come late, so no fixed wait
+    await page.waitForFunction((y) => window.kuedroViewer.view.yaw < y - 0.02 || !window.kuedroViewer.flinging(), y0, { timeout: 20000 }).catch(() => {});
     const y1 = await page.evaluate(() => window.kuedroViewer.view.yaw);
     await page.waitForFunction(() => !window.kuedroViewer.flinging(), null, { timeout: 20000 });
     check(y1 < y0 - 0.02, `viewer: a quick drag keeps the figure turning after it is let go (${(y0 - y1).toFixed(3)} rad)`);
