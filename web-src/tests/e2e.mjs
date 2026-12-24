@@ -785,7 +785,9 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
       `challenge: the solution of the dialog with the pieces it showed laid (${progress})`);
     check(JSON.stringify(await page.evaluate(() => window.kuedroTest.locked())) === JSON.stringify(laid), "challenge: the pieces laid are locked");
     check((await page.evaluate(() => window.kuedroTest.flying())) > 0, "challenge: the pieces laid fly to their places");
-    await page.waitForFunction(() => window.kuedroTest.flying() === 0, null, { timeout: 15000 });
+    // the flight takes about 55 frames however slow they are (a frame counts 50 ms at most): on a busy
+    // machine, 3 sections at a time without a graphics card, that can be more than 15 s
+    await page.waitForFunction(() => window.kuedroTest.flying() === 0, null, { timeout: 60000 });
     check(true, "challenge: the flight ends with every piece in place");
     {
       // a locked piece cannot be taken: neither from the board nor from its card
