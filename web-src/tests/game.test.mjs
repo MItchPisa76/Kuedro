@@ -226,7 +226,23 @@ test("the count follows the board: fewer solutions as pieces go in, 1 when one p
   assert.deepEqual(countCovers(rows, ncol), { count: 0, complete: true });
 });
 
-import { hintCandidates } from "../js/game.js";
+import { hintCandidates, mixedHintPiece } from "../js/game.js";
+
+test("mixed hint: a piece out of its place comes before those in the tray", () => {
+  const g = new Game(LEVEL, GOALS.find((x) => x.name === "Square8x8"));
+  const steps = hintFromSolution(g);
+  assert.equal(mixedHintPiece(g, null), steps[0].piece, "all in the tray: the next of the solution");
+  apply(g, steps.slice(0, 4));
+  const [placed, a, b] = [steps[0].piece, steps[8].piece, steps[10].piece];
+  assert.equal(mixedHintPiece(g, placed), steps[4].piece, "one well placed in hand: still the next of the tray");
+  g.placeFromTray(b);
+  g.placeFromTray(a);
+  assert.equal(mixedHintPiece(g, null), a, "two out of the figure: the first of the solution");
+  assert.equal(mixedHintPiece(g, b), b, "the one in hand first");
+  assert.equal(mixedHintPiece(g, placed), a);
+  apply(g, steps);
+  assert.equal(mixedHintPiece(g, null), null, "figure done");
+});
 
 test("hint places: the stored solution's place comes first and leads to a solution", () => {
   const goal = GOALS.find((g) => g.name === "Square8x8");
