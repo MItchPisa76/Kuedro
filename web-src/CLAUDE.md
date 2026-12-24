@@ -44,6 +44,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
 | `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
 | `data/goals.json` | Le 6 figure con soluzione salvata e numero di soluzioni (riserva se il database non risponde) |
+| `data/profiles.json` | I profili per tutti. **MItch lo cambia direttamente su GitHub**: prima di toccarlo rileggilo sempre da `origin/main` (anche `web/data/` e `webTS/data/`) e non rimettere valori vecchi. Se è stato cambiato a mano in `web/` o `webTS/`, la pubblicazione lo riporta in `web-src/` (`scripts/keep-profiles.mjs`) |
 | `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
 | `tests/` | `game.test.mjs`, `figures.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
 
