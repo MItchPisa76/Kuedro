@@ -108,7 +108,7 @@ section("telefono", "Telefono con «Bottoni»: pezzo fuori dalla scatola, Aiuto,
   ({ ctx, page } = await open({ ...devices["Pixel 7"] }, "?controls=bottoni"));
   check(await page.isVisible("#goalPanel"), "phone: with no figure in the address the figure picker opens");
   check(!(await page.isVisible("#tray")), "phone: no tray of pieces under the figure picker");
-  check((await page.$$("#goalGrid .card")).length === 6, "phone: the picker lists the 6 target figures");
+  check((await page.$$("#goalGrid .card")).length === 7, "phone: the picker lists the 7 target figures");
   await page.tap("#goalClose");
   // place a piece, move it out of the box (the tray comes once the picker is closed: wait for it)
   await page.waitForSelector("#tray .card", { state: "visible", timeout: 5000 }).catch(() => {});
@@ -818,6 +818,22 @@ section("foto", "Da una foto: schema piatto, angoli a mano, celle, Controlla, Ri
 
 section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, jolly, conteggio dal database", async () => {
   let ctx, page;
+  // a figure of the game itself: its solutions come with it, the database is never asked
+  {
+    ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 } }));
+    const asked = [];
+    await page.route(DB, fakeDb(goalsJson, { log: asked }));
+    await page.goto(url + "?advanced=1&goal=RockHorns&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    await page.click("#goalBtn");
+    await page.click("#chStart");
+    await page.waitForFunction(() => { const p = window.kuedroTest.preview(); return p.open && !p.busy && p.solution; }, null, { timeout: 10000 });
+    const total = await page.textContent("#pvTotal"), info = await page.textContent("#pvInfo");
+    check(total === "di 162" && !/database/i.test(info) && !asked.length, `challenge: the rock horns with their 162 solutions, no database (${total}; ${info})`);
+    await page.click("#pvPlay");
+    check(!(await page.isVisible("#previewPanel")), "challenge: the rock horns' solution is played");
+    await ctx.close();
+  }
   // A challenge: the dialog shows the database's solution to play, its number and the pieces laid; the jolly kept to its form
   {
     ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }));
@@ -1440,7 +1456,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   const link = page.url();
   check((await page.textContent("#goalName")) === "Mattone <b>" && /goal=mia-8x2x4-/.test(link), `build: «Gioca» opens the game on the new figure (${link.split("?")[1]})`);
   await page.click("#goalBtn");
-  check((await page.$$("#goalGrid .card")).length === 7, "build: the menu lists it with the 6 figures");
+  check((await page.$$("#goalGrid .card")).length === 8, "build: the menu lists it with the 7 figures");
   await page.click("#chStart");
   await page.waitForFunction(() => !document.getElementById("pvPlay").disabled, null, { timeout: 30000 });
   await page.click("#pvPlay");
@@ -1493,6 +1509,14 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     await page.goto(viewer + "?goal=Square8x8&id=0&db=off");
     await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
     check((await page.evaluate(() => window.kuedroViewer.loaded.where)) === "saved", "viewer: without the database the solution saved with the game");
+    // a figure of the game itself (not in the database): all its solutions are there, by ID
+    {
+      const n = asked.length;
+      await page.goto(viewer + "?goal=RockHorns&id=161");
+      await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+      const own = await page.evaluate(() => window.kuedroViewer.loaded), said = await page.textContent("#status");
+      check(own.where === "saved" && own.cells === 64 && asked.length === n && /161 di 162/.test(said) && !/database/.test(said), `viewer: the rock horns' last solution, without the database (${said})`);
+    }
     // every option in the address, kept there, and the embed panel's link, iframe and script with them
     await page.goto(viewer + "?goal=Pyramid2&id=0&db=off&explode=30&hide=X,T&yaw=40&pitch=20&zoom=1.3&color=2050c0");
     await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });

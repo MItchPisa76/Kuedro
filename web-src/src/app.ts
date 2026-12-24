@@ -6,7 +6,7 @@ import { $, find, kids } from "./dom.js";
 import type { Candidate, Cell, Goal, Level, Piece, RGB, Solution, Step } from "./game.js";
 import type { Profile, SettingValue } from "./profiles.js";
 import type { Mask, Pose, Vec } from "./photo.js";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
@@ -148,7 +148,7 @@ async function loadGoals(): Promise<Goal[]> {
       const sols = solUrl ? await get(solUrl).catch(() => []) : [];
       return goalsFromUnity(data, Array.isArray(sols) ? sols : []);
     }
-    return data.filter((g: Goal) => g && Array.isArray(g.cells) && g.cells.length);
+    return readGoals(data);
   } catch (e) {
     console.warn("Target figures not loaded, using the plain box", e);
     return [];
@@ -243,6 +243,7 @@ const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
 const goals = [...unityGoals, ...customGoals(location.search)]; // the player's own figures (build.html) last
 const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
 const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+const ownGoal = !!goal && !inDatabase(goal); // not one of the Unity database: its solutions come with it
 if (goal) store.set("kuedro.goal", goal.name);
 
 // One colour for every piece (like the real set), or each piece its own colour ("multi").
@@ -901,7 +902,7 @@ const goalCards = goals.map((gl, i) => {
   find(el, ".card__label").textContent = goalLabel(gl);
   if (gl.solutions) {
     find(el, ".card__info b").textContent = fmt(gl.solutions);
-    find(el, ".card__info small").textContent = "nel database";
+    find(el, ".card__info small").textContent = inDatabase(gl) ? "nel database" : "soluzioni";
   } else if (gl.custom) find(el, ".card__info small").textContent = "creata da te";
   onTap(el, () => {
     if (gl === goal) { setPreview(true); return; } // the figure already loaded: straight to its solution
@@ -1054,7 +1055,7 @@ function shuffleOrder() {
 shuffleOrder();
 const laidSet = () => new Set(preview.order.slice(0, challenge.placed));
 function challengeUi() {
-  $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni del database, già avviata, con dei pezzi da trovare`;
+  $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni${ownGoal ? "" : " del database"}, già avviata, con dei pezzi da trovare`;
   $("pvCount").textContent = String(challenge.placed);
   $<HTMLButtonElement>("pvLess").disabled = challenge.placed <= 0;
   $<HTMLButtonElement>("pvMore").disabled = challenge.placed >= game.pieces.length;
@@ -1066,10 +1067,10 @@ function challengeUi() {
   $<HTMLInputElement>("pvIndex").disabled = preview.busy || preview.total < 2;
   if (document.activeElement !== $<HTMLInputElement>("pvIndex")) $<HTMLInputElement>("pvIndex").value = preview.index >= 0 ? String(preview.index + 1) : "";
   $<HTMLInputElement>("pvIndex").max = String(Math.max(1, preview.total));
-  $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (goal?.custom ? "" : " salvate") : " nel database") : "";
+  $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (ownGoal ? "" : " salvate") : " nel database") : "";
   const missing = game.pieces.filter((_, i) => !laidSet().has(i));
-  $("pvInfo").textContent = preview.busy ? (goal?.custom ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
-    || (preview.source === "saved" && !goal?.custom ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
+  $("pvInfo").textContent = preview.busy ? (ownGoal ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
+    || (preview.source === "saved" && !ownGoal ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
     + (missing.length === game.pieces.length ? "Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione."
       : !missing.length ? "Tutti i 13 pezzi già messi: la figura completa, da guardare."
       : `Da trovare (in trasparenza): ${missing.map((p) => (p.isJolly ? "Jolly" : p.pretty)).join(", ")}.`);
@@ -1244,6 +1245,7 @@ function startChallenge() {
   const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
   const where = preview.source === "db" ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)} del database`
     : goal.custom ? "una soluzione della tua figura"
+    : ownGoal ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)}`
     : "database non raggiungibile: soluzione salvata" + (preview.total > 1 ? ` ${preview.index + 1} di ${preview.total}` : "");
   endChallenge();
   game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution
@@ -2247,7 +2249,7 @@ $<HTMLButtonElement>("photoSolve").addEventListener("click", () => {
 });
 window.addEventListener("resize", () => { if (!$("photoPanel").classList.contains("hidden")) drawPhoto(); });
 
-ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
+ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni${ownGoal ? "" : " nel database"}` : "";
 
 // ------------------------------------------------------------------ solutions still possible
 // Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).
