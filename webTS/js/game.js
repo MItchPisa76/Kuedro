@@ -664,6 +664,26 @@ export function mixedHintPiece(game, inHand) {
  * not a mirror, so the solutions stay valid.
  * A solution hash lists the cell ids of a piece, two digits each, "00" for padding.
  */
+// ---- the game's own figures: their solutions are all in data/goals.json, one letter a cell
+/** A solution as one letter per cell of the figure, in the order of cells: the piece on it (J = jolly). */
+export function layoutOf(cells, sol) {
+    const on = new Map(Object.entries(sol).flatMap(([name, cs]) => cs.map((c) => [key(c), name])));
+    return cells.map((c) => on.get(key(c)) ?? "-").join("");
+}
+export function solutionOfLayout(cells, layout) {
+    const sol = {};
+    cells.forEach((c, i) => (sol[layout[i]] ??= []).push(c));
+    return sol;
+}
+/** The figures of data/goals.json, ready to use: the solutions written as letters are read into «stored». */
+export function readGoals(data) {
+    if (!Array.isArray(data))
+        return [];
+    return data.filter((g) => g && Array.isArray(g.cells) && g.cells.length)
+        .map((g) => (g.layouts ? { ...g, stored: g.layouts.map((l) => solutionOfLayout(g.cells, l)) } : g));
+}
+/** Whether the Unity database knows the figure: only its figures have the ids of the cells. */
+export const inDatabase = (goal) => !!goal?.ids;
 /**
  * A row of the database's solutions table (hash_X ... hash_J: the cell ids of each piece, two digits
  * each, "00" for padding) as {name: cells}, with the goal's cell ids. Null if a piece is missing.
@@ -772,7 +792,7 @@ export function coverProblem(game, extra = null) {
  * Stops after maxNodes search steps: then complete is false and count is only a lower bound.
  * onProgress(count) is called every progressEvery steps.
  */
-export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false } = {}) {
+export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity, onProgress = null, progressEvery = 200000, keep = false, all = null } = {}) {
     if (ncol === 0)
         return keep ? { count: 1, complete: true, first: [] } : { count: 1, complete: true };
     const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
@@ -836,6 +856,7 @@ export function countCovers(rows, ncol, { maxNodes = Infinity, limit = Infinity,
         if (R[0] === 0) {
             if (keep && !first)
                 first = path.slice();
+            all?.push(path.slice());
             if (++count >= limit)
                 stopped = true;
             return;

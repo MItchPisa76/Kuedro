@@ -1,20 +1,20 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=66879f123d"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=66879f123d";
-import { LEVEL } from "./level-data.js?v=66879f123d";
-import { $, find, kids } from "./dom.js?v=66879f123d";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=66879f123d";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=66879f123d";
-import { History, applySnapshot } from "./history.js?v=66879f123d";
-import { dbQuery, firstNumber } from "./db.js?v=66879f123d";
-import { GOAL_NAMES } from "./goal-names.js?v=66879f123d";
-import { customGoals, toGoal } from "./figures.js?v=66879f123d";
-import { sharedFigures } from "./shared-figures.js?v=66879f123d";
-import { findSolution } from "./solver.js?v=66879f123d";
-import { celebrate } from "./celebrate.js?v=66879f123d";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=66879f123d";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=66879f123d";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=66879f123d";
+import "./webgl-check.js?v=acdfc62ba1"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=acdfc62ba1";
+import { LEVEL } from "./level-data.js?v=acdfc62ba1";
+import { $, find, kids } from "./dom.js?v=acdfc62ba1";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=acdfc62ba1";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=acdfc62ba1";
+import { History, applySnapshot } from "./history.js?v=acdfc62ba1";
+import { dbQuery, firstNumber } from "./db.js?v=acdfc62ba1";
+import { GOAL_NAMES } from "./goal-names.js?v=acdfc62ba1";
+import { customGoals, toGoal } from "./figures.js?v=acdfc62ba1";
+import { sharedFigures } from "./shared-figures.js?v=acdfc62ba1";
+import { findSolution } from "./solver.js?v=acdfc62ba1";
+import { celebrate } from "./celebrate.js?v=acdfc62ba1";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=acdfc62ba1";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=acdfc62ba1";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=acdfc62ba1";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -108,7 +108,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=66879f123d");
+        const data = await get(q.get("goals") || "data/goals.json?v=acdfc62ba1");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -116,7 +116,7 @@ async function loadGoals() {
             const sols = solUrl ? await get(solUrl).catch(() => []) : [];
             return goalsFromUnity(data, Array.isArray(sols) ? sols : []);
         }
-        return data.filter((g) => g && Array.isArray(g.cells) && g.cells.length);
+        return readGoals(data);
     }
     catch (e) {
         console.warn("Target figures not loaded, using the plain box", e);
@@ -230,6 +230,7 @@ const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
 const goals = [...unityGoals, ...customGoals(location.search)]; // the player's own figures (build.html) last
 const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
 const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+const ownGoal = !!goal && !inDatabase(goal); // not one of the Unity database: its solutions come with it
 if (goal)
     store.set("kuedro.goal", goal.name);
 // One colour for every piece (like the real set), or each piece its own colour ("multi").
@@ -913,7 +914,7 @@ const goalCard = (gl, i) => {
     find(el, ".card__label").textContent = goalLabel(gl);
     if (gl.solutions) {
         find(el, ".card__info b").textContent = fmt(gl.solutions);
-        find(el, ".card__info small").textContent = "nel database";
+        find(el, ".card__info small").textContent = inDatabase(gl) ? "nel database" : "soluzioni";
     }
     else if (gl.custom)
         find(el, ".card__info small").textContent = gl.shared ? "dei giocatori" : "creata da te";
@@ -1089,7 +1090,7 @@ function shuffleOrder() {
 shuffleOrder();
 const laidSet = () => new Set(preview.order.slice(0, challenge.placed));
 function challengeUi() {
-    $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni del database, già avviata, con dei pezzi da trovare`;
+    $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni${ownGoal ? "" : " del database"}, già avviata, con dei pezzi da trovare`;
     $("pvCount").textContent = String(challenge.placed);
     $("pvLess").disabled = challenge.placed <= 0;
     $("pvMore").disabled = challenge.placed >= game.pieces.length;
@@ -1103,10 +1104,10 @@ function challengeUi() {
     if (document.activeElement !== $("pvIndex"))
         $("pvIndex").value = preview.index >= 0 ? String(preview.index + 1) : "";
     $("pvIndex").max = String(Math.max(1, preview.total));
-    $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (goal?.custom ? "" : " salvate") : " nel database") : "";
+    $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (ownGoal ? "" : " salvate") : " nel database") : "";
     const missing = game.pieces.filter((_, i) => !laidSet().has(i));
-    $("pvInfo").textContent = preview.busy ? (goal?.custom ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
-        || (preview.source === "saved" && !goal?.custom ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
+    $("pvInfo").textContent = preview.busy ? (ownGoal ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
+        || (preview.source === "saved" && !ownGoal ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
             + (missing.length === game.pieces.length ? "Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione."
                 : !missing.length ? "Tutti i 13 pezzi già messi: la figura completa, da guardare."
                     : `Da trovare (in trasparenza): ${missing.map((p) => (p.isJolly ? "Jolly" : p.pretty)).join(", ")}.`);
@@ -1323,7 +1324,8 @@ function startChallenge() {
     const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
     const where = preview.source === "db" ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)} del database`
         : goal.custom ? "una soluzione della tua figura"
-            : "database non raggiungibile: soluzione salvata" + (preview.total > 1 ? ` ${preview.index + 1} di ${preview.total}` : "");
+            : ownGoal ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)}`
+                : "database non raggiungibile: soluzione salvata" + (preview.total > 1 ? ` ${preview.index + 1} di ${preview.total}` : "");
     endChallenge();
     game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution
     challenge.on = true;
@@ -2573,7 +2575,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=66879f123d", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=acdfc62ba1", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2637,7 +2639,7 @@ $("photoSolve").addEventListener("click", () => {
 });
 window.addEventListener("resize", () => { if (!$("photoPanel").classList.contains("hidden"))
     drawPhoto(); });
-ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni nel database` : "";
+ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni${ownGoal ? "" : " nel database"}` : "";
 // ------------------------------------------------------------------ solutions still possible
 // Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).
 // Here every solution counts, with any jolly form: the database holds only part of them.
@@ -2696,7 +2698,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=66879f123d", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=acdfc62ba1", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3102,7 +3104,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=66879f123d", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=acdfc62ba1", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3140,7 +3142,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=66879f123d", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=acdfc62ba1", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
