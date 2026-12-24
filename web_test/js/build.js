@@ -1,15 +1,15 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=a7c95bc6bf"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=a7c95bc6bf";
-import { createStage, RED, S } from "./view3d.js?v=a7c95bc6bf";
-import { $ } from "./dom.js?v=a7c95bc6bf";
-import { key } from "./game.js?v=a7c95bc6bf";
-import { GOAL_NAMES } from "./goal-names.js?v=a7c95bc6bf";
-import { findSolution } from "./solver.js?v=a7c95bc6bf";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, toGoal, } from "./figures.js?v=a7c95bc6bf";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=a7c95bc6bf";
+import "./webgl-check.js?v=d09f76f620"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=d09f76f620";
+import { createStage, RED, S } from "./view3d.js?v=d09f76f620";
+import { $ } from "./dom.js?v=d09f76f620";
+import { key } from "./game.js?v=d09f76f620";
+import { GOAL_NAMES } from "./goal-names.js?v=d09f76f620";
+import { findSolution } from "./solver.js?v=d09f76f620";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, toGoal, } from "./figures.js?v=d09f76f620";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=d09f76f620";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -386,7 +386,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=a7c95bc6bf", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=d09f76f620", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
 }
