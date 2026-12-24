@@ -66,7 +66,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
 | `test hooks` | `window.kuedroTest` (usato solo dai test) |
 | `keyboard and menus` | Tastiera, chiusura menu |
-| `canvas gestures` / `mouse gestures` | Tocco e mouse: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, trascinamenti, rotazioni a cerchio |
+| `canvas gestures` / `mouse gestures` | Tocco e mouse: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
 | `pieces kept for the session` | `saveSession` / `restoreSession` (`sessionStorage` per figura, `?fresh`) |
 | `frame loop` | `resize`, `frame`, miniature |
 
