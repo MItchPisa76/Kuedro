@@ -11,7 +11,7 @@ import { homography, project, sampleCell, splitColours, cameraFromBase, analyse,
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { customGoals, toGoal } from "./figures.js";
+import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js";
 import { sharedFigures } from "./shared-figures.js";
 import { findSolution } from "./solver.js";
 import { celebrate, type Surprise } from "./celebrate.js";
@@ -241,8 +241,11 @@ const saveSettings = () => {
 };
 
 const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
-const goals = [...unityGoals, ...customGoals(location.search)]; // the player's own figures (build.html) last
-const wanted = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+/** The game's own figure with the shape of a player's one (goal=mia-CODE), if any: the menu shows it once. */
+const builtInOf = (name: string) => unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name));
+const goals = [...unityGoals, ...customGoals(location.search).filter((g) => !builtInOf(g.name))]; // the player's own figures (build.html) last
+const asked = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+const wanted = (isCustomName(asked) && builtInOf(asked)?.name) || asked;
 const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
 const ownGoal = !!goal && !inDatabase(goal); // not one of the Unity database: its solutions come with it
 if (goal) store.set("kuedro.goal", goal.name);
@@ -927,7 +930,7 @@ async function addSharedGoals() {
   sharedAsked = true;
   for (const f of await sharedFigures()) {
     const gl = toGoal(f);
-    if (!gl || goals.some((g) => g.name === gl.name)) continue;
+    if (!gl || builtInOf(gl.name) || goals.some((g) => g.name === gl.name)) continue;
     gl.shared = true;
     goals.push(gl);
     goalThumbs.push(goalThumb(gl));
