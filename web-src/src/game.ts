@@ -30,6 +30,8 @@ export interface Goal {
   /** a figure made by the player (figures.ts): the name it was given */
   title?: string;
   custom?: boolean;
+  /** made by another player: from the server (shared-figures.ts) */
+  shared?: boolean;
   level: number;
   /** how many solutions the figure has (from the database) */
   solutions: number;

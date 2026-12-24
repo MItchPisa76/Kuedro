@@ -1,3 +1,17 @@
+/** A stand-in for the server's /figures (SQLServer figures.js): kept in `list`; down.now = true: no such page. */
+export function fakeFigures(list = [], down = {}) {
+  const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+  return (route) => {
+    const r = route.request();
+    if (down.now) return route.abort();
+    if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (r.method() === "GET") return route.fulfill({ headers, json: list });
+    const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
+    if (!there) list.unshift(f);
+    return route.fulfill({ status: there ? 200 : 201, headers, json: {} });
+  };
+}
+
 // A stand-in for the game's database server in the browser tests: answers the few queries the page
 // asks (COUNT(*) and LIMIT i,1 on the solutions table, with hash_X='..' conditions) from the solutions
 // saved in data/goals.json, the rows as JSON in base64 like the real server.
