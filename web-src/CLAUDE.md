@@ -25,6 +25,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/history.ts` | Annulla: `History` (la figura prima di ogni mossa; `begin`/`end` = un gesto solo, `join` = parte della mossa precedente), testata in `tests/history.test.mjs` |
 | `src/photo.ts` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
 | `src/material.ts` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) |
+| `src/light.ts` | La luce: `lighting(lampade)` scala e colora insieme tutte le luci di una scena (gioco, carte del vassoio, viewer), limiti in `LIGHT` |
 | `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app.ts`, sezione `celebration`) |
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
@@ -91,6 +92,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | Scegli foto, Ruota griglia, Inverti, Rileva, Pulisci | `photoPick`, `photoTurn`, `photoInvert`, `photoDetect`, `photoReset` |
 | | Controlla, Altra disposizione, Mostra la soluzione, «▶ Gioca con questi pezzi» | `photoBuild`, `photoNext`, `photoSolve`, `photoPlay` |
 | **Impostazioni ⚙** | Ombre, colore, Multicolore, sfondo | `setShadows`, `colorPick`, `colorMulti`, `bgPick`, `bgSwatches`, `bgDefault` |
+| | luce: intensità, colore, «Bianca» | `setLight`, `lightPick`, `lightDefault` (`applyLight`); nei viewer `lightRange`, `lightPick` |
 | | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
 | | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app.ts`, `usefulTurns` in `game.ts`) |
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo con `?admin=1`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |

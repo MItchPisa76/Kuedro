@@ -210,7 +210,7 @@ $("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin")
 $("spin").classList.toggle("on", view.spin);
 $("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
 $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $<HTMLInputElement>("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $<HTMLInputElement>("gapRange"), bevel: $<HTMLInputElement>("bevelRange"), round: $("roundBtn"), rebuild: () => { if (lastSol) showSolution(lastSol); } });
+lookOptions(stage, { picker: $<HTMLInputElement>("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $<HTMLInputElement>("gapRange"), bevel: $<HTMLInputElement>("bevelRange"), round: $("roundBtn"), light: $<HTMLInputElement>("lightRange"), lightPick: $<HTMLInputElement>("lightPick"), rebuild: () => { if (lastSol) showSolution(lastSol); } });
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $<HTMLInputElement>("colorPick"), (one) => {
   mono = one;
