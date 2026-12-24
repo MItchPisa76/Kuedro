@@ -1,14 +1,15 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=78408ccaba"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=78408ccaba";
-import { createStage, RED, S } from "./view3d.js?v=78408ccaba";
-import { $ } from "./dom.js?v=78408ccaba";
-import { key } from "./game.js?v=78408ccaba";
-import { GOAL_NAMES } from "./goal-names.js?v=78408ccaba";
-import { findSolution } from "./solver.js?v=78408ccaba";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, } from "./figures.js?v=78408ccaba";
+import "./webgl-check.js?v=fcfe78baf2"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=fcfe78baf2";
+import { createStage, RED, S } from "./view3d.js?v=fcfe78baf2";
+import { $ } from "./dom.js?v=fcfe78baf2";
+import { key } from "./game.js?v=fcfe78baf2";
+import { GOAL_NAMES } from "./goal-names.js?v=fcfe78baf2";
+import { findSolution } from "./solver.js?v=fcfe78baf2";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, toGoal, } from "./figures.js?v=fcfe78baf2";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=fcfe78baf2";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -292,13 +293,20 @@ function open(list, title) {
 /** Keeps the figure; false if it could not. */
 function save() {
     const title = titleInput.value = cleanTitle(titleInput.value) || freeTitle();
-    const ok = saveFigure({ title, code: check.code, solution: check.solution });
+    const figure = { title, code: check.code, solution: check.solution };
+    const ok = saveFigure(figure);
     saveDraft();
     showState();
+    const saved = ok ? `«${title}» salvata: la trovi nel gioco, nel menu delle figure.` : "";
     if (ok)
-        say(`«${title}» salvata: la trovi nel gioco, nel menu delle figure.`);
+        say(saved);
     else
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
+    sendFigure(figure).then((sent) => {
+        if ($("status").textContent !== saved)
+            return; // something newer is told
+        say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
+    });
     return ok;
 }
 /** The game, as the page links it: next to it in the sources, ../web/ or ../webTS/ once built (scripts/build.mjs). */
@@ -339,7 +347,7 @@ $("delete").addEventListener("click", () => {
         return;
     deleteFigure(f.code);
     showState();
-    say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.`);
+    say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.${f.sent ? " Sul server resta." : ""}`);
 });
 titleInput.addEventListener("input", saveDraft);
 window.addEventListener("keydown", (e) => {
@@ -378,8 +386,14 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=78408ccaba", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=fcfe78baf2", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
 }
 catch { /* only the empty floor */ }
+await sendUnsent();
+for (const g of (await sharedFigures()).map(toGoal))
+    if (g) {
+        goals.push(g);
+        option(g.name, g.title);
+    }

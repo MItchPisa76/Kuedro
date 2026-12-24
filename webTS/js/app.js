@@ -1,19 +1,20 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=78408ccaba"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=78408ccaba";
-import { LEVEL } from "./level-data.js?v=78408ccaba";
-import { $, find, kids } from "./dom.js?v=78408ccaba";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=78408ccaba";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=78408ccaba";
-import { History, applySnapshot } from "./history.js?v=78408ccaba";
-import { dbQuery, firstNumber } from "./db.js?v=78408ccaba";
-import { GOAL_NAMES } from "./goal-names.js?v=78408ccaba";
-import { customGoals } from "./figures.js?v=78408ccaba";
-import { findSolution } from "./solver.js?v=78408ccaba";
-import { celebrate } from "./celebrate.js?v=78408ccaba";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=78408ccaba";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=78408ccaba";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=78408ccaba";
+import "./webgl-check.js?v=fcfe78baf2"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=fcfe78baf2";
+import { LEVEL } from "./level-data.js?v=fcfe78baf2";
+import { $, find, kids } from "./dom.js?v=fcfe78baf2";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=fcfe78baf2";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=fcfe78baf2";
+import { History, applySnapshot } from "./history.js?v=fcfe78baf2";
+import { dbQuery, firstNumber } from "./db.js?v=fcfe78baf2";
+import { GOAL_NAMES } from "./goal-names.js?v=fcfe78baf2";
+import { customGoals, toGoal } from "./figures.js?v=fcfe78baf2";
+import { sharedFigures } from "./shared-figures.js?v=fcfe78baf2";
+import { findSolution } from "./solver.js?v=fcfe78baf2";
+import { celebrate } from "./celebrate.js?v=fcfe78baf2";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=fcfe78baf2";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=fcfe78baf2";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=fcfe78baf2";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -107,7 +108,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=78408ccaba");
+        const data = await get(q.get("goals") || "data/goals.json?v=fcfe78baf2");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -669,7 +670,7 @@ const formThumbs = game.jolly?.forms
     })
     : [];
 // Target figures for the picker: thumbnails in a neutral wood colour
-const goalThumbs = goals.map((gl) => {
+const goalThumb = (gl) => {
     const g = pieceGeometry(gl.cells, [0, 0, 0], 0);
     g.computeBoundingBox();
     const m = new THREE.Mesh(g, pieceMaterial(mono || [0.86, 0.7, 0.5]));
@@ -677,7 +678,8 @@ const goalThumbs = goals.map((gl) => {
     const grp = new THREE.Group();
     grp.add(m);
     return { group: grp, mesh: m, radius: g.boundingBox.getSize(new THREE.Vector3()).length() / 2 };
-});
+};
+const goalThumbs = goals.map(goalThumb);
 // ------------------------------------------------------------------ thumbnails scene
 const thumbScene = new THREE.Scene();
 const thumbHemi = new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost);
@@ -904,7 +906,7 @@ function setJollyPanel(open) {
 }
 // target figure picker: a new figure reloads the page with ?goal=
 const fmt = (n) => n.toLocaleString("it-IT");
-const goalCards = goals.map((gl, i) => {
+const goalCard = (gl, i) => {
     const el = document.createElement("div");
     el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
     el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__label"></span>`;
@@ -914,7 +916,7 @@ const goalCards = goals.map((gl, i) => {
         find(el, ".card__info small").textContent = "nel database";
     }
     else if (gl.custom)
-        find(el, ".card__info small").textContent = "creata da te";
+        find(el, ".card__info small").textContent = gl.shared ? "dei giocatori" : "creata da te";
     onTap(el, () => {
         if (gl === goal) {
             setPreview(true);
@@ -927,11 +929,32 @@ const goalCards = goals.map((gl, i) => {
         catch { }
         const q = new URLSearchParams(location.search);
         q.set("goal", gl.name);
+        if (gl.custom)
+            q.set("title", goalLabel(gl)); // one of the server's is not kept here: the address holds it
+        else
+            q.delete("title");
         location.search = q.toString();
     });
     ui.goalGrid.appendChild(el);
     return { el, index: i };
-});
+};
+const goalCards = goals.map(goalCard);
+let sharedAsked = false;
+/** The other players' figures, from the server: added to the menu the first time it opens. */
+async function addSharedGoals() {
+    if (sharedAsked)
+        return;
+    sharedAsked = true;
+    for (const f of await sharedFigures()) {
+        const gl = toGoal(f);
+        if (!gl || goals.some((g) => g.name === gl.name))
+            continue;
+        gl.shared = true;
+        goals.push(gl);
+        goalThumbs.push(goalThumb(gl));
+        goalCards.push(goalCard(gl, goals.length - 1));
+    }
+}
 /** The tray of pieces, like the board, only once the game starts: hidden under the figure menu and the solution dialog. */
 function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previewPanel").classList.contains("hidden")) {
     document.body.classList.toggle("menu-open", open);
@@ -945,6 +968,8 @@ function setGoalPanel(open) {
         $("previewPanel").classList.add("hidden");
     }
     ui.goalPanel.classList.toggle("hidden", !open);
+    if (open)
+        addSharedGoals();
     syncMenu();
     if (open && typeof goalImported === "function")
         goalImported();
@@ -2548,7 +2573,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=78408ccaba", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=fcfe78baf2", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2671,7 +2696,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=78408ccaba", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=fcfe78baf2", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3077,7 +3102,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=78408ccaba", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=fcfe78baf2", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3115,7 +3140,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=78408ccaba", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=fcfe78baf2", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

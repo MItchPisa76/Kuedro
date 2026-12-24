@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/viewer.css?v=210ea431ec">
+  <link rel="stylesheet" href="../web/css/viewer.css?v=cf0ab2b61e">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -28,7 +28,7 @@
     </div>
     <div class="row">
       <input id="title" type="text" maxlength="30" placeholder="Nome della figura" aria-label="Nome della figura" autocomplete="off">
-      <button id="save">Salva</button>
+      <button id="save" title="Tiene la figura in questo browser e la mette sul server, dove la vedono tutti">Salva</button>
       <button id="play" class="primary" title="Salva la figura e giocala">▶ Gioca</button>
       <button id="link" title="Un link che apre il gioco con questa figura">Copia link</button>
       <button id="delete" title="Toglie la figura da quelle salvate; i cubi restano qui" hidden>Elimina</button>
@@ -36,6 +36,6 @@
     <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
   </div>
 
-  <script type="module" src="../web/js/build.js?v=210ea431ec"></script>
+  <script type="module" src="../web/js/build.js?v=cf0ab2b61e"></script>
 </body>
 </html>
