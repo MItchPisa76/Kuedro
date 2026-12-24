@@ -8,6 +8,7 @@ import type { Profile, SettingValue } from "./profiles.js";
 import type { Mask, Pose, Vec } from "./photo.js";
 import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
+import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
@@ -898,6 +899,7 @@ function layStart(steps: Step[], locked: boolean) {
   lockedPieces.clear();
   if (locked) for (const s of steps) lockedPieces.add(s.piece);
   placeLayout(steps);
+  forgetMoves();
 }
 /** The pieces fly to their places one after the other. */
 const flyAll = (steps: Step[]) => steps.forEach((s, i) => viewOf(s.piece).flyIn(0.25 + i * 0.16));
@@ -914,6 +916,7 @@ function restartWith(steps: Step[]) {
 function restart() {
   Object.assign(start, { steps: [], locked: false });
   endChallenge(); game.clear(); select(null);
+  forgetMoves();
 }
 /** The choices of «Risolto!»: only the ones that make sense for how this game started. */
 function againUi() {
@@ -2069,6 +2072,7 @@ $<HTMLButtonElement>("photoReset").addEventListener("click", () => {
 /** Puts these placements on the board, every other piece in the tray. */
 function placeLayout(list: Step[]) {
   clearHint();
+  history.begin(); // one step to undo
   for (const p of game.pieces) if (p.onBoard) game.toTray(p);
   for (const s of list) {
     const p = s.piece;
@@ -2076,6 +2080,7 @@ function placeLayout(list: Step[]) {
     p.pos = s.pos.slice(); p.rot = s.rot; p.onBoard = true;
   }
   game.emit();
+  history.end();
 }
 /** One search: a whole solution keeping what was built, in a worker; the answer and a layout shown. */
 function checkPhoto(): Promise<Verdict> {
@@ -2626,6 +2631,7 @@ async function nextHint() {
   }
   // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
   if (p.onBoard && selected !== p) select(p);
+  history.begin(); // the form and the place given by the hint: one step to undo
   if (p.isJolly && c.formIndex != null && c.formIndex !== p.formIndex) { game.setJollyForm(c.formIndex); viewOf(p).rebuild(); }
   showHint(c);
   hintSeq++;
@@ -2634,9 +2640,11 @@ async function nextHint() {
     p.pos = c.pos.slice(); p.rot = c.rot; p.onBoard = true;
     if (selected !== p) select(p);
     game.emit();
+    history.end();
     toast(`${pieceLabel(p)}: messo al suo posto.`);
     return;
   }
+  history.end();
   markHintCard();
   const form = p.forms && c.formIndex != null ? ` come ${p.forms[c.formIndex].name}` : "";
   toast(lap && h.shown > 1 ? `${pieceLabel(p)}${form}: non ci sono altre posizioni, ricomincio` : `${pieceLabel(p)}${form}: posizione ${h.shown}. ${p.onBoard ? "Portalo" : "Prendilo dal vassoio e portalo"} dove vedi la sagoma.`);
@@ -2660,6 +2668,33 @@ game.onChange(() => {
 });
 
 $<HTMLButtonElement>("hint").addEventListener("click", () => nextHint());
+
+// ------------------------------------------------------------------ undo
+// «Annulla» and Ctrl+Z go back one move at a time to the start of the game (history.ts). A press of the
+// pointer is one move, however many cells the piece goes: a drag, a button held down.
+const history = new History(game);
+const undoBtn = $<HTMLButtonElement>("undo");
+const undoUi = () => { undoBtn.disabled = !history.canUndo; };
+game.onChange(() => { history.note(); undoUi(); });
+/** A new game (or one found again): nothing before it to go back to. */
+function forgetMoves() { history.reset(); undoUi(); }
+window.addEventListener("pointerdown", (e) => { if (e.isPrimary) history.begin(); }, true);
+/** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
+const endPress = (e: PointerEvent) => { if (e.isPrimary) setTimeout(() => { history.end(); undoUi(); }, 0); };
+for (const ev of ["pointerup", "pointercancel"] as const) window.addEventListener(ev, endPress);
+function undo() {
+  if (drag || menuOpen()) return;
+  const step = history.undo();
+  if (!step) { toast("Niente da annullare."); return; }
+  for (const i of applySnapshot(game, step.board)) views[i].rebuild();
+  clearHint();
+  // the piece that went back stays in hand. Not through select(): it would lay down the one held now
+  const p = step.changed.length === 1 ? game.pieces[step.changed[0]] : null;
+  selected = p && p.onBoard && !isLocked(p) ? p : null;
+  if (!selected?.isJolly) setJollyPanel(false);
+  game.emit();
+}
+undoBtn.addEventListener("click", undo);
 
 // ------------------------------------------------------------------ test hooks (tests/e2e.mjs)
 // for the browser test: put the shown piece where the hint says
@@ -2821,7 +2856,13 @@ window.addEventListener("keydown", (e) => {
   const k = e.key;
   if (menuOpen()) { if (k === "Escape") closeMenus(); return; }
   // typing in a field or moving a slider: not a game key
-  if (e.target instanceof Element && e.target.closest("input, select, textarea, .panel")) return;
+  const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
+  // with Ctrl (Cmd) only undo is the game's: the other shortcuts are the browser's
+  if (e.ctrlKey || e.metaKey) {
+    if (k.toLowerCase() === "z" && !e.shiftKey && !e.altKey && !typing) { undo(); e.preventDefault(); }
+    return;
+  }
+  if (typing || (e.target instanceof Element && e.target.closest(".panel"))) return;
   const mv = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" } as Record<string, MoveKind>)[k];
   const rt = ({ q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" } as Record<string, RotKind>)[k.toLowerCase()];
   if (mv) { doMove(mv); e.preventDefault(); }
@@ -3502,6 +3543,7 @@ function restore(d: HotState | null) {
   });
   if (d.orbit) { orbit.theta = d.orbit.t; orbit.phi = d.orbit.p; orbit.zoom = d.orbit.z; }
   game.emit();
+  forgetMoves();
 }
 if (hot?.ready) hot.ready(restore);
 
@@ -3552,6 +3594,7 @@ function restoreSession() {
   }
   if (data?.start) Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
   placeLayout(list);
+  forgetMoves();
   for (const i of data?.locked || []) if (game.pieces[i]) lockedPieces.add(game.pieces[i]);
   restoring = false;
   countKey = "";
