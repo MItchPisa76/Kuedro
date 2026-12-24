@@ -1,7 +1,8 @@
-// The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures.
+// The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
+// solutions: POST /figures/solutions.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=b2daf54255";
-import { loadFigures, markSent } from "./figures.js?v=b2daf54255";
+import { DB_URL } from "./db.js?v=68a728df57";
+import { loadFigures, markSent } from "./figures.js?v=68a728df57";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -32,6 +33,21 @@ export async function sendFigure({ title, code, solution }) {
     }
     catch {
         return false;
+    }
+}
+/** Adds solutions (100 at most) to a figure of the server; how many it has now, or null if they did not go. */
+export async function sendSolutions(code, solutions) {
+    if (DB_URL === "off")
+        return null;
+    try {
+        const r = await fetch(URL_FIGURES + "/solutions", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, solutions }), signal: AbortSignal.timeout(30000),
+        });
+        const total = r.ok ? (await r.json()).total : null;
+        return typeof total === "number" ? total : null;
+    }
+    catch {
+        return null;
     }
 }
 /** The figures saved while the server did not answer: sent now. Stops at the first that does not go. */
