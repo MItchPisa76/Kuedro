@@ -1,6 +1,8 @@
-// The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures.
+// The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
+// solutions: POST /figures/solutions.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
 import { DB_URL } from "./db.js";
+import type { Solution } from "./game.js";
 import { loadFigures, markSent, type CustomFigure } from "./figures.js";
 
 const URL_FIGURES = DB_URL + "/figures";
@@ -27,6 +29,18 @@ export async function sendFigure({ title, code, solution }: CustomFigure): Promi
     if (r.ok) markSent(code);
     return r.ok;
   } catch { return false; }
+}
+
+/** Adds solutions (100 at most) to a figure of the server; how many it has now, or null if they did not go. */
+export async function sendSolutions(code: string, solutions: Solution[]): Promise<number | null> {
+  if (DB_URL === "off") return null;
+  try {
+    const r = await fetch(URL_FIGURES + "/solutions", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, solutions }), signal: AbortSignal.timeout(30000),
+    });
+    const total: unknown = r.ok ? (await r.json()).total : null;
+    return typeof total === "number" ? total : null;
+  } catch { return null; }
 }
 
 /** The figures saved while the server did not answer: sent now. Stops at the first that does not go. */
