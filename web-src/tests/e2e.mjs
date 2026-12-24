@@ -1572,7 +1572,8 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       ev("pointerup", 650);
       return window.kuedroViewer.view.yaw;
     });
-    await page.waitForTimeout(250);
+    // the turn goes on with the frames drawn: on a busy machine the first one can come late, so no fixed wait
+    await page.waitForFunction((y) => window.kuedroViewer.view.yaw < y - 0.02 || !window.kuedroViewer.flinging(), y0, { timeout: 20000 }).catch(() => {});
     const y1 = await page.evaluate(() => window.kuedroViewer.view.yaw);
     await page.waitForFunction(() => !window.kuedroViewer.flinging(), null, { timeout: 20000 });
     check(y1 < y0 - 0.02, `viewer: a quick drag keeps the figure turning after it is let go (${(y0 - y1).toFixed(3)} rad)`);
