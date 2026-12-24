@@ -425,25 +425,24 @@ const TURN_AXES: Cell[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 
 
 /**
  * The turns worth making for this puzzle («Salta le rotazioni inutili»). Returns how many quarter turns
- * around an axis bring the piece to its next useful orientation: 1, 2 when the first one is of no use,
- * 0 when that way there is nothing new. An orientation is of no use when the piece looks the same as now
- * or fits nowhere in the figure (`taken`: cells never free, the pieces fixed at the start).
+ * around an axis bring the piece to its next useful orientation: 1, more when the first ones are of no
+ * use, 0 when all of them are. An orientation is of no use when the piece looks the same as now or fits
+ * nowhere in the empty figure. The pieces already there do not count, not even the fixed ones: near the
+ * end hardly any orientation fits what is left, and turns would look forbidden for no reason.
  * A piece is never left stuck: if skipping would put some useful orientation out of reach, every turn counts.
  */
-export function usefulTurns(game: Game, piece: Piece, taken: Set<string> = new Set()): (axis: Cell) => number {
-  const free = game.targetCells.filter((c) => !taken.has(key(c)));
-  const freeKeys = new Set(free.map(key));
+export function usefulTurns(game: Game, piece: Piece): (axis: Cell) => number {
+  const empty = new Map<string, unknown>();
   // the look of each orientation: its cells from their lowest corner
   const looks = ROTATIONS.map((_, r) => {
     const cells = piece.worldCells([0, 0, 0], r);
     const mn = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
     return cells.map((c) => key(c.map((v, i) => v - mn[i]))).sort().join("|");
   });
-  const fitting = new Set(looks.filter((_, r) => free.some((pos) => piece.worldCells(pos, r).every((c) => freeKeys.has(key(c))))));
+  const fitting = new Set(looks.filter((_, r) => game.targetCells.some((pos) => game.fits(piece, pos, r, empty))));
   const next = (rot: number, axis: Cell): { rot: number; quarters: number } | null => {
     let r = rot;
-    // three quarters are one the other way: that is the opposite turn's job
-    for (let quarters = 1; quarters <= 2; quarters++) {
+    for (let quarters = 1; quarters <= 3; quarters++) {
       r = rotateIndex(r, axis);
       if (looks[r] !== looks[rot] && fitting.has(looks[r])) return { rot: r, quarters };
     }

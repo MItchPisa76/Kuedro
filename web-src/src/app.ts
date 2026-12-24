@@ -2439,14 +2439,12 @@ function doRotate(kind: RotKind) {
  * «Salta le rotazioni inutili» is on: then the orientations the puzzle has no use for are skipped.
  */
 function turnsOf(piece: Piece): (axis: Cell) => number {
-  if (!settings.skipTurns) return () => 1;
-  const fixed = game.pieces.filter((p) => p !== piece && isLocked(p)).flatMap((p) => p.worldCells().map(String));
-  return usefulTurns(game, piece, new Set(fixed));
+  return settings.skipTurns ? usefulTurns(game, piece) : () => 1;
 }
 /** Turns the piece, or says why it does not. */
 function turnPiece(piece: Piece, axis: Cell, quarters: number) {
   if (quarters) game.rotate(piece, axis, quarters);
-  else toast(`${pieceLabel(piece)}: girarlo così non serve per questa figura.`);
+  else toast(`${pieceLabel(piece)}: girato così resta uguale o non entra nella figura.`);
 }
 
 /** Press-and-hold repeat for move keys. */
@@ -2936,7 +2934,7 @@ interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: n
 /** Moving: where the pointer was at the last step (ax, ay) and since (lx, ly); lock: the move taken. */
 interface MoveDrag extends DragBase { kind: "move"; depth: boolean; ax: number; ay: number; lx: number; ly: number; lock: GestureOption | null; lockSign?: number }
 /** Taken by the edge: quarter turns along the arcs on offer. */
-interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; options: GestureOption[]; turn?: Chosen & { quarters: number }; back?: Pt; turns?: number }
+interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; options: GestureOption[]; turn?: Chosen & { quarters: number }; back?: Pt; turns?: number; told?: boolean }
 /** The right button drawn in a circle round the piece. */
 interface RotDrag extends DragBase { kind: "rot"; cx: number; cy: number; ang: number; acc: number }
 let drag: MoveDrag | EdgeDrag | RotDrag | null = null;
@@ -2972,8 +2970,9 @@ function centreOf(piece: Piece) {
  * The turns this view offers to a piece grabbed at (x, y): per axis, the arcs the point would follow.
  * The point is taken on a ball round the piece, a little larger than its circle, and not on the piece
  * itself: so the arcs are as long, and as easy to tell apart, for any piece, zoom and grabbed point.
+ * all: the turns of no use too, to say why they are not on offer.
  */
-function turnOptions(piece: Piece, x: number, y: number) {
+function turnOptions(piece: Piece, x: number, y: number, all = false) {
   const c = centreOf(piece), at = toScreen(c), { r: right, u: up, f } = camAxes();
   const edge = toScreen(c.clone().add(right));
   const px = Math.hypot(edge.x - at.x, edge.y - at.y); // pixels of one world unit, where the piece is
@@ -2997,7 +2996,7 @@ function turnOptions(piece: Piece, x: number, y: number) {
     for (let i = 1; i < plus.length; i++) len += Math.hypot(plus[i].x - plus[i - 1].x, plus[i].y - plus[i - 1].y);
     // the way the point starts off: what the drag is compared with
     const v = { x: plus[2].x - plus[0].x, y: plus[2].y - plus[0].y };
-    const useful = arcs.filter((t) => t.quarters > 0);
+    const useful = all ? arcs : arcs.filter((t) => t.quarters > 0);
     if (useful.length && len2(v) > 1e-6) opts.push({ axis, v, len, arcs: useful });
   }
   return distinct(opts);
@@ -3308,15 +3307,16 @@ window.addEventListener("pointermove", (e) => {
   } else if (drag.kind === "edge") {
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (Math.hypot(dx, dy) < EDGE_PX / settings.sens) return;
-    if (!drag.options.length) {
-      // no turn is of use to this piece: said once
-      if (!drag.done) turnPiece(drag.piece, AXES3[0], 0);
-      drag.done = true;
-      return;
-    }
     if (!drag.turn) {
       const best = closest(drag.options, dx, dy);
-      if (!best) return; // not along any of the paths shown yet
+      if (!best) {
+        // not along any of the paths shown yet: when it goes along one left out as of no use, says so (once)
+        if (!drag.told && closest(turnOptions(drag.piece, drag.x0, drag.y0, true), dx, dy)?.o.arcs?.every((t) => !t.quarters)) {
+          drag.told = true;
+          turnPiece(drag.piece, AXES3[0], 0);
+        }
+        return;
+      }
       // one quarter turn; until release the only gesture left is the same turn the other way
       const { quarters } = best.o.arcs!.find((t) => t.sign === best.sign)!;
       // both ways from now on, whatever is of use from here: forward and back between the two orientations
