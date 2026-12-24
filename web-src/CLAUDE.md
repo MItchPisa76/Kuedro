@@ -22,6 +22,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `index.html` | Tutta l'interfaccia del gioco (barra, menu figure, dialogo sfida, foto, impostazioni, vassoio) |
 | `src/app.ts` | Il gioco nel browser: scena three.js, UI, sfida, foto, conteggi, aiuti, gesti. Sezioni sotto |
 | `src/game.ts` | Logica pura (Node, testata in `tests/game.test.mjs`): pezzi, 24 rotazioni, `Game`, `solve`, `countCovers`, `hintCandidates`, `findLayouts`, `partialProblem`, `challengeFrom`, hash e `countSql` per il database |
+| `src/history.ts` | Annulla: `History` (la figura prima di ogni mossa; `begin`/`end` = un gesto solo, `join` = parte della mossa precedente), testata in `tests/history.test.mjs` |
 | `src/photo.ts` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
 | `src/material.ts` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) |
 | `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app.ts`, sezione `celebration`) |
@@ -62,6 +63,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
 | `moves (screen relative)` | Spostamenti e rotazioni dai bottoni, `refresh()` (stato, progresso, «Risolto!») è appena sopra |
 | `hints` | **Aiuto**: `nextHint`, `showHint`, worker degli aiuti |
+| `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
 | `test hooks` | `window.kuedroTest` (usato solo dai test) |
 | `keyboard and menus` | Tastiera, chiusura menu |
 | `canvas gestures` / `mouse gestures` | Tocco e mouse: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, trascinamenti, rotazioni a cerchio |
@@ -75,7 +77,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | Barra in alto | logo Kuedro e versione in piccolo, in alto a sinistra, con il bottone della figura SOTTO (`.brandwrap`, grandezza `--logo`; prova: blocco «TRY» in fondo a `css/style.css`, cancellarlo riporta il logo dietro il bottone) (scritta da `scripts/build.mjs`: versione di `package.json` e data; «sviluppo» senza build; sparisce se il menu figure o «Soluzione da giocare» lo coprono: `syncLogo`) | `brandLogo`, `version` |
 | | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
 | | «0 / 13» pezzi messi | `progress` |
-| | «Aiuto», ⚙ | `hint`, `settingsBtn` |
+| | ↶ annulla, «Aiuto», ⚙ | `undo`, `hint`, `settingsBtn` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
 | Fine partita | «Risolto!», frase a sorpresa, info, «Come vuoi ricominciare?»: «Con gli stessi N pezzi», − «Con N pezzi in meno» +, «Da vuoto» (`restart()`; «Gioca ancora» se si era partiti da vuoto), Chiudi | `solved`, `solvedCheer`, `solvedInfo`, `againAsk`, `againSame`, `againLess`, `againFewer`, `againMore`, `again`, `solvedClose`; fuochi: canvas `.party` |
@@ -124,6 +126,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `telefono-gesti`, `telefono` | apertura su telefono, Bottoni, pezzo fuori, Aiuto, risolvi | ~40 s |
 | `quadrato` | scelta figura, dialogo sfida, conteggi database/locale | ~45 s |
 | `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
+| `annulla` | bottone ↶ e Ctrl+Z | ~10 s |
 | `volo` | pezzi che volano dalla carta del vassoio al posto e ritorno | ~5 s |
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
