@@ -1,14 +1,15 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=571e6a9752"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=571e6a9752";
-import { LEVEL } from "./level-data.js?v=571e6a9752";
-import { $, find, kids } from "./dom.js?v=571e6a9752";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=571e6a9752";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=571e6a9752";
-import { dbQuery, firstNumber } from "./db.js?v=571e6a9752";
-import { celebrate } from "./celebrate.js?v=571e6a9752";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=571e6a9752";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=571e6a9752";
+import "./webgl-check.js?v=e9c6d1fa3a"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=e9c6d1fa3a";
+import { LEVEL } from "./level-data.js?v=e9c6d1fa3a";
+import { $, find, kids } from "./dom.js?v=e9c6d1fa3a";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=e9c6d1fa3a";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=e9c6d1fa3a";
+import { History, applySnapshot } from "./history.js?v=e9c6d1fa3a";
+import { dbQuery, firstNumber } from "./db.js?v=e9c6d1fa3a";
+import { celebrate } from "./celebrate.js?v=e9c6d1fa3a";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=e9c6d1fa3a";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=e9c6d1fa3a";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -102,7 +103,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=571e6a9752");
+        const data = await get(q.get("goals") || "data/goals.json?v=e9c6d1fa3a");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -779,7 +780,7 @@ function select(p) {
     const prev = selected;
     selected = p;
     if (prev && prev !== p)
-        offOthers(prev);
+        history.join(() => offOthers(prev)); // undone with the move that put it there
     // a piece put down (let go on the board, in place): is there still a solution with it there?
     if (prev && prev !== p && prev.onBoard && prev.state === "ok" && !isLocked(prev))
         checkPutDown(prev);
@@ -933,6 +934,7 @@ function layStart(steps, locked) {
         for (const s of steps)
             lockedPieces.add(s.piece);
     placeLayout(steps);
+    forgetMoves();
 }
 /** The pieces fly to their places one after the other. */
 const flyAll = (steps) => steps.forEach((s, i) => viewOf(s.piece).flyIn(0.25 + i * 0.16));
@@ -951,6 +953,7 @@ function restart() {
     endChallenge();
     game.clear();
     select(null);
+    forgetMoves();
 }
 /** The choices of «Risolto!»: only the ones that make sense for how this game started. */
 function againUi() {
@@ -2411,6 +2414,7 @@ $("photoReset").addEventListener("click", () => {
 /** Puts these placements on the board, every other piece in the tray. */
 function placeLayout(list) {
     clearHint();
+    history.begin(); // one step to undo
     for (const p of game.pieces)
         if (p.onBoard)
             game.toTray(p);
@@ -2425,6 +2429,7 @@ function placeLayout(list) {
         p.onBoard = true;
     }
     game.emit();
+    history.end();
 }
 /** One search: a whole solution keeping what was built, in a worker; the answer and a layout shown. */
 function checkPhoto() {
@@ -2468,7 +2473,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=e9c6d1fa3a", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2591,7 +2596,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=e9c6d1fa3a", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -2993,7 +2998,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=e9c6d1fa3a", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3031,7 +3036,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=e9c6d1fa3a", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3118,6 +3123,7 @@ async function nextHint() {
     // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
     if (p.onBoard && selected !== p)
         select(p);
+    history.begin(); // the form and the place given by the hint: one step to undo
     if (p.isJolly && c.formIndex != null && c.formIndex !== p.formIndex) {
         game.setJollyForm(c.formIndex);
         viewOf(p).rebuild();
@@ -3132,9 +3138,11 @@ async function nextHint() {
         if (selected !== p)
             select(p);
         game.emit();
+        history.end();
         toast(`${pieceLabel(p)}: messo al suo posto.`);
         return;
     }
+    history.end();
     markHintCard();
     const form = p.forms && c.formIndex != null ? ` come ${p.forms[c.formIndex].name}` : "";
     toast(lap && h.shown > 1 ? `${pieceLabel(p)}${form}: non ci sono altre posizioni, ricomincio` : `${pieceLabel(p)}${form}: posizione ${h.shown}. ${p.onBoard ? "Portalo" : "Prendilo dal vassoio e portalo"} dove vedi la sagoma.`);
@@ -3162,6 +3170,41 @@ game.onChange(() => {
     }
 });
 $("hint").addEventListener("click", () => nextHint());
+// ------------------------------------------------------------------ undo
+// «Annulla» and Ctrl+Z go back one move at a time to the start of the game (history.ts). A press of the
+// pointer is one move, however many cells the piece goes: a drag, a button held down.
+const history = new History(game);
+const undoBtn = $("undo");
+const undoUi = () => { undoBtn.disabled = !history.canUndo; };
+game.onChange(() => { history.note(); undoUi(); });
+/** A new game (or one found again): nothing before it to go back to. */
+function forgetMoves() { history.reset(); undoUi(); }
+window.addEventListener("pointerdown", (e) => { if (e.isPrimary)
+    history.begin(); }, true);
+/** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
+const endPress = (e) => { if (e.isPrimary)
+    setTimeout(() => { history.end(); undoUi(); }, 0); };
+for (const ev of ["pointerup", "pointercancel"])
+    window.addEventListener(ev, endPress);
+function undo() {
+    if (drag || menuOpen())
+        return;
+    const step = history.undo();
+    if (!step) {
+        toast("Niente da annullare.");
+        return;
+    }
+    for (const i of applySnapshot(game, step.board))
+        views[i].rebuild();
+    clearHint();
+    // the piece that went back stays in hand. Not through select(): it would lay down the one held now
+    const p = step.changed.length === 1 ? game.pieces[step.changed[0]] : null;
+    selected = p && p.onBoard && !isLocked(p) ? p : null;
+    if (!selected?.isJolly)
+        setJollyPanel(false);
+    game.emit();
+}
+undoBtn.addEventListener("click", undo);
 // ------------------------------------------------------------------ test hooks (tests/e2e.mjs)
 // for the browser test: put the shown piece where the hint says
 /** A piece by name (the tests name them). */
@@ -3339,7 +3382,16 @@ window.addEventListener("keydown", (e) => {
         return;
     }
     // typing in a field or moving a slider: not a game key
-    if (e.target instanceof Element && e.target.closest("input, select, textarea, .panel"))
+    const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
+    // with Ctrl (Cmd) only undo is the game's: the other shortcuts are the browser's
+    if (e.ctrlKey || e.metaKey) {
+        if (k.toLowerCase() === "z" && !e.shiftKey && !e.altKey && !typing) {
+            undo();
+            e.preventDefault();
+        }
+        return;
+    }
+    if (typing || (e.target instanceof Element && e.target.closest(".panel")))
         return;
     const mv = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" }[k];
     const rt = { q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" }[k.toLowerCase()];
@@ -4111,6 +4163,7 @@ function restore(d) {
         orbit.zoom = d.orbit.z;
     }
     game.emit();
+    forgetMoves();
 }
 if (hot?.ready)
     hot.ready(restore);
@@ -4160,6 +4213,7 @@ function restoreSession() {
     if (data?.start)
         Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
     placeLayout(list);
+    forgetMoves();
     for (const i of data?.locked || [])
         if (game.pieces[i])
             lockedPieces.add(game.pieces[i]);
