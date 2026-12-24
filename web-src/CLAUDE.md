@@ -38,8 +38,10 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
 | `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
 | `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`, `sent` = già sul server), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
-| `src/solutions-search.ts` | «Trova le soluzioni» di build.html: cerca (`findSolutions` in `src/solver.ts`, al massimo 1000 o 5 minuti) e manda al server a gruppi di 100 (`POST /figures/solutions`, tabella `figure_solutions`); testo dello stato in `solutionsText` |
-| `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`; nel menu del gioco le aggiunge `addSharedGoals` |
+| `src/solutions-search.ts` | «Trova le soluzioni» di build.html: prende parti della ricerca dal server, ci lavora qualche secondo, manda soluzioni e punto raggiunto (`POST /figures/solutions` e `/figures/search`, `figure-search.js` in SQLServer); testo dello stato in `solutionsText` |
+| `src/cover-search.ts`, `src/search-worker.ts` | La ricerca divisa in parti che si fermano e riprendono (`plan`, `run`, testata in `tests/cover-search.test.mjs`) e il worker che la esegue. Se cambiano l'ordine della ricerca o le righe di `partialProblem`, alzare `SEARCH_VERSION`: le posizioni salvate sul server non varrebbero più |
+| `src/search-view.ts` | «Mostra la ricerca»: i pezzi che la ricerca sta provando, al posto dei cubi |
+| `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
@@ -48,7 +50,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `figures/*.txt` | I disegni delle figure proprie del gioco (`RockHorns` = «Rock n' Roll» 🤘): si cambia il disegno e si lancia `npm run compile && node scripts/add-goal.mjs RockHorns` |
 | `data/profiles.json` | I profili per tutti. **MItch lo cambia direttamente su GitHub**: prima di toccarlo rileggilo sempre da `origin/main` (anche `web/data/` e `webTS/data/`) e non rimettere valori vecchi. Se è stato cambiato a mano in `web/` o `webTS/`, la pubblicazione lo riporta in `web-src/` (`scripts/keep-profiles.mjs`) |
 | `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
-| `tests/` | `game.test.mjs`, `figures.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
+| `tests/` | `game.test.mjs`, `figures.test.mjs`, `cover-search.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
 
 ## Sezioni di `src/app.ts`
 
@@ -118,6 +120,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | **Crea una figura** (`build.html`) | «N / 64», «Parti da…», stato | `count`, `startFrom`, `status` |
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
 | | «Trova le soluzioni» / «Ferma», stato della ricerca | `solve`, `solutions` |
+| | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |
 | | nome, Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
 
 ## Test: lancia solo quelli che servono

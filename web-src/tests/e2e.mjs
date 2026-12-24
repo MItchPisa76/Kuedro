@@ -69,7 +69,7 @@ async function solveWithHints(page) {
 
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
-const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions)?$/;
+const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions|\/search)?$/;
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -1394,8 +1394,8 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   await ctx.route(DB, fakeDb(allGoals));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
-  const onServer = [], down = {}, solutions = {};
-  await ctx.route(FIGURES, fakeFigures(onServer, down, solutions));
+  const onServer = [], down = {}, solutions = {}, searches = {};
+  await ctx.route(FIGURES, fakeFigures(onServer, down, solutions, searches));
   const page = await ctx.newPage();
   trackErrors(page);
   const build = url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"); // as published: next to /web and /webTS
@@ -1471,7 +1471,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   // the link alone, in a browser that has never seen the figure
   const other = await browser.newContext({ viewport: { width: 1000, height: 720 } });
   await other.route(DB, fakeDb(allGoals));
-  await other.route(FIGURES, fakeFigures(onServer));
+  await other.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
   const guest = await other.newPage();
   trackErrors(guest);
   await guest.goto(link);
@@ -1504,21 +1504,44 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   // «Trova le soluzioni»: every one of them to the server, for a new figure only
   await page.goto(build);
   await ready();
-  const solved = (text) => page.waitForFunction((t) => document.getElementById("solutions").textContent.includes(t), text, { timeout: 60000 }).then(() => true, () => false);
+  const solved = (text, p = page) => p.waitForFunction((t) => document.getElementById("solutions").textContent.includes(t), text, { timeout: 60000 }).then(() => true, () => false);
   await page.selectOption("#startFrom", "Cube4x4x4");
   check((await page.isDisabled("#solve")) && (await solved("già nel database")), "build: the solutions of the game's figures are already in its database");
   await page.selectOption("#startFrom", "RockHorns");
   await page.click("#solve");
-  check((await solved("Trovate tutte: 162 soluzioni. Sul server: 162.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
-  check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.textContent("#solve")) === "Trova le soluzioni", "build: the figure went to the server too, with its name");
+  check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
+  check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.isDisabled("#solve")), "build: the figure went to the server too, with its name; nothing else to look for");
   await page.click("#delete");
-  // a figure with a great many: stopped, then left for another one
+  // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
   await page.goto(build + new URL(link).search);
   await ready();
+  await page.check("#watch");
   await page.click("#solve");
-  check((await solved("finora")) && (await page.textContent("#solve")) === "Ferma", "build: the count grows while it looks for them");
+  const pieces = await page.waitForFunction(() => document.querySelectorAll("#looking .tries span").length > 5, null, { timeout: 30000 }).then(() => true, () => false);
+  check(pieces && /Pezzi messi: \d+ di 13 · [\d.]+ prove/.test(await page.textContent("#looking")), `build: «Mostra la ricerca» shows the pieces placed and the tries (${await page.textContent("#looking")})`);
+  await page.mouse.click(550, 300);
+  check((await count()) === "64 / 64" && (await page.textContent("#solve")) === "Ferma", "build: a tap on the pieces tried changes nothing");
+  await page.uncheck("#watch");
+  check(!(await page.isVisible("#looking")), "build: without it the cubes are back");
+  const code = new URL(link).searchParams.get("goal").slice(4), partsOf = () => searches[code].parts;
+  check(await solved("esplorato"), "build: how much was explored");
+  const second = await browser.newContext({ viewport: { width: 1000, height: 720 } });
+  await second.route(DB, fakeDb(allGoals));
+  await second.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
+  const mate = await second.newPage();
+  trackErrors(mate);
+  await mate.goto(build + new URL(link).search);
+  check(await mate.waitForFunction(() => document.getElementById("solve").textContent === "Riprendi la ricerca", null, { timeout: 30000 }).then(() => true, () => false), "build: another computer finds the search already begun");
+  await mate.click("#solve");
+  check(await solved("2 postazioni"), "build: two computers at the same search");
   await page.click("#solve");
-  check((await solved("Ricerca fermata")) && (await solved("Sul server")), "build: «Ferma» ends the search, the ones found are on the server");
+  check((await solved("Si può riprendere")) && (await page.textContent("#solve")) === "Riprendi la ricerca", "build: «Ferma» ends the search here");
+  const done = partsOf().reduce((n, p) => n + p.nodes, 0);
+  check(await mate.waitForFunction(() => !/postazioni/.test(document.getElementById("solutions").textContent), null, { timeout: 30000 }).then(() => true, () => false), "build: the other one goes on alone");
+  await mate.click("#solve");
+  await solved("Si può riprendere", mate);
+  check(partsOf().reduce((n, p) => n + p.nodes, 0) > done && partsOf().every((p) => !p.worker) && solutions[code].size > 100, `build: the work of both is on the server, no part left taken (${solutions[code].size} solutions)`);
+  await second.close();
   await page.selectOption("#startFrom", "empty");
   check((await page.textContent("#solutions")) === "" && (await page.isDisabled("#solve")), "build: another figure, another search");
 

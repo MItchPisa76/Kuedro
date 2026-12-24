@@ -1,8 +1,7 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
-// solutions: POST /figures/solutions.
+// solutions: POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
 import { DB_URL } from "./db.js";
-import type { Solution } from "./game.js";
 import { loadFigures, markSent, type CustomFigure } from "./figures.js";
 
 const URL_FIGURES = DB_URL + "/figures";
@@ -31,16 +30,36 @@ export async function sendFigure({ title, code, solution }: CustomFigure): Promi
   } catch { return false; }
 }
 
-/** Adds solutions (100 at most) to a figure of the server; how many it has now, or null if they did not go. */
-export async function sendSolutions(code: string, solutions: Solution[]): Promise<number | null> {
+/** POST with JSON: the answer, its status alone when refused, or null if there is none. */
+async function post<T>(page: string, body: unknown): Promise<T | number | null> {
   if (DB_URL === "off") return null;
   try {
-    const r = await fetch(URL_FIGURES + "/solutions", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, solutions }), signal: AbortSignal.timeout(30000),
+    const r = await fetch(URL_FIGURES + page, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
     });
-    const total: unknown = r.ok ? (await r.json()).total : null;
-    return typeof total === "number" ? total : null;
+    return r.ok ? ((await r.json()) as T) : r.status;
   } catch { return null; }
+}
+
+/** Adds solutions (texts, 1000 at most) to a figure of the server; how many it has now, or null if they did not go. */
+export async function sendSolutions(code: string, solutions: string[]): Promise<number | null> {
+  const answer = await post<{ total: number }>("/solutions", { code, solutions });
+  return answer && typeof answer === "object" ? answer.total : null;
+}
+
+/** A part of a search to work on, and where to go on from (cover-search.ts). */
+export interface WorkPart { part: number; prefix: string; at: string | null }
+/** How far a part got; nodes: the steps made now. */
+export interface PartReport { part: number; at: string | null; share: number; nodes: number; done: boolean }
+/** A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment. */
+export interface SearchState { parts: number; done: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; full: boolean }
+export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; plan?: string[] }
+
+/** Gives back the parts worked on and takes others; "old": a newer page began this search; null: no answer. */
+export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | { needPlan: true } | "old" | null> {
+  const answer = await post<{ state: SearchState; work: WorkPart[] } | { needPlan: true }>("/search", request);
+  if (answer === 409) return "old";
+  return answer && typeof answer === "object" ? answer : null;
 }
 
 /** The figures saved while the server did not answer: sent now. Stops at the first that does not go. */
