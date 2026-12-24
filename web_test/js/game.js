@@ -197,6 +197,34 @@ export class Game {
         }
         return occ;
     }
+    /** The cells held by more than one piece, in the figure or out of it, with the pieces there. */
+    sharedCells() {
+        return [...this.occupancy()].filter(([, ps]) => ps.length > 1).map(([k, pieces]) => ({ cell: k.split(",").map(Number), pieces }));
+    }
+    /**
+     * The free position nearest to where the piece is, turned as it is: all in the figure or all out of the
+     * box (not under the table), on no other piece. At the same distance in the figure is better. Null: none.
+     */
+    freePosition(piece) {
+        const occ = this.occupancy(piece);
+        let best = null;
+        // the cells of the box and those around it, for the pivot; a piece reaches at most 4 cells from it
+        const reach = PARK_MAX + 4, range = (n) => Array.from({ length: n + 2 * reach }, (_, i) => i - reach);
+        for (const x of range(this.dims[0]))
+            for (const y of range(this.dims[1]))
+                for (const z of range(this.dims[2])) {
+                    const pos = [x, y, z], steps = pos.reduce((s, v, i) => s + Math.abs(v - piece.pos[i]), 0);
+                    if (best && steps >= best.d)
+                        continue;
+                    const inside = this.fits(piece, pos, piece.rot, occ);
+                    const d = steps + (inside ? 0 : 0.5);
+                    if (best && d >= best.d)
+                        continue;
+                    if (inside || piece.worldCells(pos).every((c) => c[1] >= 0 && this.boxDistance(c) >= 1 && !occ.has(key(c))))
+                        best = { pos, d };
+                }
+        return best?.pos ?? null;
+    }
     fits(piece, pos, rot, occ) {
         for (const c of piece.worldCells(pos, rot)) {
             if (!this.inside(c) || occ.has(key(c)))
@@ -385,25 +413,24 @@ export class Game {
 const TURN_AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 /**
  * The turns worth making for this puzzle («Salta le rotazioni inutili»). Returns how many quarter turns
- * around an axis bring the piece to its next useful orientation: 1, 2 when the first one is of no use,
- * 0 when that way there is nothing new. An orientation is of no use when the piece looks the same as now
- * or fits nowhere in the figure (`taken`: cells never free, the pieces fixed at the start).
+ * around an axis bring the piece to its next useful orientation: 1, more when the first ones are of no
+ * use, 0 when all of them are. An orientation is of no use when the piece looks the same as now or fits
+ * nowhere in the empty figure. The pieces already there do not count, not even the fixed ones: near the
+ * end hardly any orientation fits what is left, and turns would look forbidden for no reason.
  * A piece is never left stuck: if skipping would put some useful orientation out of reach, every turn counts.
  */
-export function usefulTurns(game, piece, taken = new Set()) {
-    const free = game.targetCells.filter((c) => !taken.has(key(c)));
-    const freeKeys = new Set(free.map(key));
+export function usefulTurns(game, piece) {
+    const empty = new Map();
     // the look of each orientation: its cells from their lowest corner
     const looks = ROTATIONS.map((_, r) => {
         const cells = piece.worldCells([0, 0, 0], r);
         const mn = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i])));
         return cells.map((c) => key(c.map((v, i) => v - mn[i]))).sort().join("|");
     });
-    const fitting = new Set(looks.filter((_, r) => free.some((pos) => piece.worldCells(pos, r).every((c) => freeKeys.has(key(c))))));
+    const fitting = new Set(looks.filter((_, r) => game.targetCells.some((pos) => game.fits(piece, pos, r, empty))));
     const next = (rot, axis) => {
         let r = rot;
-        // three quarters are one the other way: that is the opposite turn's job
-        for (let quarters = 1; quarters <= 2; quarters++) {
+        for (let quarters = 1; quarters <= 3; quarters++) {
             r = rotateIndex(r, axis);
             if (looks[r] !== looks[rot] && fitting.has(looks[r]))
                 return { rot: r, quarters };

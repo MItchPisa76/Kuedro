@@ -1,14 +1,14 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=d021ea995a"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=d021ea995a";
-import { LEVEL } from "./level-data.js?v=d021ea995a";
-import { $, find, kids } from "./dom.js?v=d021ea995a";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=d021ea995a";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d021ea995a";
-import { dbQuery, firstNumber } from "./db.js?v=d021ea995a";
-import { celebrate } from "./celebrate.js?v=d021ea995a";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=d021ea995a";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=d021ea995a";
+import "./webgl-check.js?v=571e6a9752"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=571e6a9752";
+import { LEVEL } from "./level-data.js?v=571e6a9752";
+import { $, find, kids } from "./dom.js?v=571e6a9752";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=571e6a9752";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=571e6a9752";
+import { dbQuery, firstNumber } from "./db.js?v=571e6a9752";
+import { celebrate } from "./celebrate.js?v=571e6a9752";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=571e6a9752";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=571e6a9752";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -102,7 +102,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=d021ea995a");
+        const data = await get(q.get("goals") || "data/goals.json?v=571e6a9752");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -166,7 +166,7 @@ const store = {
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
     zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 const byName = (s) => s;
@@ -547,7 +547,8 @@ class PieceView {
         this.edgeMat.opacity = bad ? 0.95 : dead ? 0.6 + 0.4 * Math.sin(performance.now() / 140) : selected ? 0.9 : 0;
         this.edges.visible = this.edgeMat.opacity > 0;
         this.frame.visible = selected && settings.selFrame;
-        this.frame.material.color.set(bad ? 0xff3b30 : SEL_COLOR);
+        if (this.frame.visible)
+            this.edges.visible = false; // the frame is on the same lines
     }
     /** The surprise of the party (see «celebration»): a hop in a wave, or every colour of the rainbow. */
     partyLook() {
@@ -751,12 +752,34 @@ function parkScore(cells) {
     const low = q.y < -0.3; // under the piece controls and the tray
     return (off ? 300 : 0) + (low ? 150 : 0) + (c.distanceTo(camera.position) / S) * 10;
 }
+/** A piece let go on top of others goes to the nearest free place (none: back to the tray). Setting freeOnDrop. */
+function offOthers(p) {
+    if (!settings.freeOnDrop || !p.onBoard || isLocked(p))
+        return;
+    const under = overlapped(p);
+    if (!under.length)
+        return;
+    const pos = game.freePosition(p), was = `${pieceLabel(p)} era sopra ${under.map(pieceLabel).join(", ")}`;
+    if (pos) {
+        p.pos = pos;
+        game.emit();
+        toast(`${was}: spostato nel posto libero più vicino.`, 3200);
+    }
+    else {
+        game.toTray(p);
+        toast(`${was}: torna nel vassoio.`, 3200);
+    }
+}
+/** The other pieces p is on top of. */
+const overlapped = (p) => [...new Set(game.sharedCells().filter((s) => s.pieces.includes(p)).flatMap((s) => s.pieces))].filter((q) => q !== p);
 /** Selects p (null: none). False when it may not be taken now (see canSelect). */
 function select(p) {
     if (!canSelect(p))
         return false;
     const prev = selected;
     selected = p;
+    if (prev && prev !== p)
+        offOthers(prev);
     // a piece put down (let go on the board, in place): is there still a solution with it there?
     if (prev && prev !== p && prev.onBoard && prev.state === "ok" && !isLocked(prev))
         checkPutDown(prev);
@@ -1341,6 +1364,7 @@ function showSettings() {
             b.classList.toggle("btn--on", b.dataset.v === settings[k]);
     applyBevel();
     applyScreen();
+    showOverlap();
     applyBackground();
     applyHints();
 }
@@ -1349,7 +1373,7 @@ const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
     $(id).addEventListener("click", () => {
         settings[k] = !settings[k];
@@ -2444,7 +2468,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d021ea995a", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2567,7 +2591,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=d021ea995a", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -2672,7 +2696,8 @@ function refresh() {
     ui.controls.classList.toggle("hidden", !selected);
     if (selected) {
         ui.pieceName.textContent = selected.forms ? "Jolly · " + selected.forms[selected.formIndex].name : "Pezzo " + selected.pretty;
-        const [t, cls] = STATE_TEXT[selected.state];
+        const under = overlapped(selected);
+        const [t, cls] = under.length ? ["sopra " + under.map((q) => (q.isJolly ? "Jolly" : q.pretty)).join(", "), "chip--bad"] : STATE_TEXT[selected.state];
         ui.pieceStatus.textContent = t;
         ui.pieceStatus.className = "chip " + cls;
         ui.jollyForms.classList.toggle("hidden", !selected.isJolly);
@@ -2722,6 +2747,35 @@ function showHoles() {
     ui.holes.dataset.cells = k;
 }
 game.onChange(showHoles);
+// ------------------------------------------------------------------ pieces on top of each other
+// The cells two pieces share, as red cubes seen through the wood (setting showOverlap).
+const overlapMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });
+const overlapMesh = new THREE.Mesh(new THREE.BufferGeometry(), overlapMat);
+// white bars round them: on a red piece the red alone would not show
+const overlapEdges = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true }));
+overlapMesh.renderOrder = 6;
+overlapEdges.renderOrder = 7;
+const overlapGroup = new THREE.Group();
+overlapGroup.position.copy(cellToWorld([0, 0, 0]));
+overlapGroup.add(overlapMesh, overlapEdges);
+overlapGroup.visible = false;
+scene.add(overlapGroup);
+let overlapKey = "";
+function showOverlap() {
+    const cells = settings.showOverlap ? game.sharedCells().map((s) => s.cell) : [];
+    overlapGroup.visible = cells.length > 0;
+    const k = cells.map(String).sort().join("|");
+    if (!cells.length || k === overlapKey)
+        return;
+    overlapKey = k;
+    overlapMesh.geometry.dispose();
+    overlapEdges.geometry.dispose();
+    overlapMesh.geometry = pieceGeometry(cells, [0, 0, 0], S);
+    const lines = pieceEdges(cells, [0, 0, 0], S);
+    overlapEdges.geometry = edgeBars(lines, S * 0.06);
+    lines.dispose();
+}
+game.onChange(showOverlap);
 // ------------------------------------------------------------------ screen options (Settings «Schermo»)
 // Zoom buttons: shown, hidden, or «Intelligente» (hidden once the wheel or two fingers have zoomed,
 // remembered); the «0 / 13» chip can go; the empty cells of the figure are drawn as only
@@ -2845,17 +2899,14 @@ function doRotate(kind) {
  * «Salta le rotazioni inutili» is on: then the orientations the puzzle has no use for are skipped.
  */
 function turnsOf(piece) {
-    if (!settings.skipTurns)
-        return () => 1;
-    const fixed = game.pieces.filter((p) => p !== piece && isLocked(p)).flatMap((p) => p.worldCells().map(String));
-    return usefulTurns(game, piece, new Set(fixed));
+    return settings.skipTurns ? usefulTurns(game, piece) : () => 1;
 }
 /** Turns the piece, or says why it does not. */
 function turnPiece(piece, axis, quarters) {
     if (quarters)
         game.rotate(piece, axis, quarters);
     else
-        toast(`${pieceLabel(piece)}: girarlo così non serve per questa figura.`);
+        toast(`${pieceLabel(piece)}: girato così resta uguale o non entra nella figura.`);
 }
 /** Press-and-hold repeat for move keys. */
 function holdRepeat(el, fn) {
@@ -2942,7 +2993,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=d021ea995a", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -2980,7 +3031,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=d021ea995a", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=571e6a9752", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3157,6 +3208,8 @@ const kuedroTest = {
     },
     /** The piece under (x, y), by name. */
     at: (x, y) => { const h = hitPiece(x, y); return h ? pieceOfHit(h).name : null; },
+    /** The cells held by two pieces, and whether they are shown. */
+    overlaps: () => ({ cells: game.sharedCells().length, shown: overlapGroup.visible }),
     /** The 24 rotation matrices, to tell how far a piece turned. */
     rotations: () => ROTATIONS,
     hint: () => hint && hintGroup.visible && {
@@ -3450,8 +3503,9 @@ function centreOf(piece) {
  * The turns this view offers to a piece grabbed at (x, y): per axis, the arcs the point would follow.
  * The point is taken on a ball round the piece, a little larger than its circle, and not on the piece
  * itself: so the arcs are as long, and as easy to tell apart, for any piece, zoom and grabbed point.
+ * all: the turns of no use too, to say why they are not on offer.
  */
-function turnOptions(piece, x, y) {
+function turnOptions(piece, x, y, all = false) {
     const c = centreOf(piece), at = toScreen(c), { r: right, u: up, f } = camAxes();
     const edge = toScreen(c.clone().add(right));
     const px = Math.hypot(edge.x - at.x, edge.y - at.y); // pixels of one world unit, where the piece is
@@ -3476,7 +3530,7 @@ function turnOptions(piece, x, y) {
             len += Math.hypot(plus[i].x - plus[i - 1].x, plus[i].y - plus[i - 1].y);
         // the way the point starts off: what the drag is compared with
         const v = { x: plus[2].x - plus[0].x, y: plus[2].y - plus[0].y };
-        const useful = arcs.filter((t) => t.quarters > 0);
+        const useful = all ? arcs : arcs.filter((t) => t.quarters > 0);
         if (useful.length && len2(v) > 1e-6)
             opts.push({ axis, v, len, arcs: useful });
     }
@@ -3830,17 +3884,16 @@ window.addEventListener("pointermove", (e) => {
         const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
         if (Math.hypot(dx, dy) < EDGE_PX / settings.sens)
             return;
-        if (!drag.options.length) {
-            // no turn is of use to this piece: said once
-            if (!drag.done)
-                turnPiece(drag.piece, AXES3[0], 0);
-            drag.done = true;
-            return;
-        }
         if (!drag.turn) {
             const best = closest(drag.options, dx, dy);
-            if (!best)
-                return; // not along any of the paths shown yet
+            if (!best) {
+                // not along any of the paths shown yet: when it goes along one left out as of no use, says so (once)
+                if (!drag.told && closest(turnOptions(drag.piece, drag.x0, drag.y0, true), dx, dy)?.o.arcs?.every((t) => !t.quarters)) {
+                    drag.told = true;
+                    turnPiece(drag.piece, AXES3[0], 0);
+                }
+                return;
+            }
             // one quarter turn; until release the only gesture left is the same turn the other way
             const { quarters } = best.o.arcs.find((t) => t.sign === best.sign);
             // both ways from now on, whatever is of use from here: forward and back between the two orientations
@@ -3970,6 +4023,8 @@ function frame(now) {
     updateCamera(dt);
     for (const v of views)
         v.update(dt, v.piece === selected, game.solved);
+    if (overlapGroup.visible)
+        overlapMat.opacity = 0.55 + 0.2 * Math.sin(now / 200);
     if (hintGroup.visible)
         hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
     if (holeMesh.visible)
