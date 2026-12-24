@@ -62,7 +62,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | `pieces on top of each other` | Cubi rossi sulle caselle condivise (`showOverlap`) |
 | `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
 | `moves (screen relative)` | Spostamenti e rotazioni dai bottoni, `refresh()` (stato, progresso, «Risolto!») è appena sopra |
-| `hints` | **Aiuto**: `nextHint`, `showHint`, worker degli aiuti |
+| `hints` | **Aiuto**: livelli `HINT`, `nextHint`, `namePiece` (quale pezzo), `showPlace`/`showHint` (dove va), worker degli aiuti; livello «Mista»: `mixedHintPiece` in `game.ts` |
 | `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
 | `test hooks` | `window.kuedroTest` (usato solo dai test) |
 | `keyboard and menus` | Tastiera, chiusura menu |
@@ -129,6 +129,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `annulla` | bottone ↶ e Ctrl+Z | ~10 s |
 | `volo` | pezzi che volano dalla carta del vassoio al posto e ritorno | ~5 s |
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
+| `aiuto-misto` | livello «Mista» dell'Aiuto | ~10 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione | ~10 s |

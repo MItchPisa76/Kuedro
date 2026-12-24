@@ -6,7 +6,7 @@ import { $, find, kids } from "./dom.js";
 import type { Candidate, Cell, Goal, Level, Piece, RGB, Solution, Step } from "./game.js";
 import type { Profile, SettingValue } from "./profiles.js";
 import type { Mask, Pose, Vec } from "./photo.js";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
@@ -189,7 +189,7 @@ const store = {
 };
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
-// (?shadows=0, ?hints=0..3, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
+// (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
 /** The settings of ⚙, by name. */
@@ -228,7 +228,9 @@ for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.m
     settings[k] = Number.isFinite(v) ? Math.min(40, Math.max(0, Math.round(v))) : SETTINGS[k];
   }
 }
-settings.hints = Math.min(3, Math.max(0, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? 0 : 2);
+// the levels of «Aiuto» (data-level of the buttons in ⚙)
+const HINT = { none: 0, piece: 1, place: 2, put: 3, mixed: 4 } as const;
+settings.hints = Math.min(HINT.mixed, Math.max(HINT.none, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? HINT.none : HINT.place);
 for (const [k, list] of Object.entries(CHOICES)) if (list && !list.includes(byName(settings)[k])) byName(settings)[k] = byName(BASE_SETTINGS)[k];
 const saveSettings = () => {
   const out: Record<string, SettingValue> = {};
@@ -1281,9 +1283,9 @@ function applyBackground() {
   document.body.style.background = $<HTMLInputElement>("bgPick").value; // the page behind the canvas too
 }
 function applyHints() {
-  $<HTMLButtonElement>("hint").classList.toggle("hidden", settings.hints === 0);
+  $<HTMLButtonElement>("hint").classList.toggle("hidden", settings.hints === HINT.none);
   for (const b of kids($("setHints"))) b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
-  if (settings.hints === 0) clearHint();
+  if (settings.hints === HINT.none) clearHint();
 }
 function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
@@ -2524,6 +2526,8 @@ $<HTMLButtonElement>("viewReset").addEventListener("click", () => { orbit.theta 
 // ------------------------------------------------------------------ hints
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution; the stored solution's place comes first.
+// Level «Mista»: a piece laid out of the figure gets its place at once; with none, the first tap names a
+// piece of the tray and the next one shows where it goes.
 const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
 const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
 const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
@@ -2542,8 +2546,8 @@ scene.add(hintGroup);
 const boardKey = (except: Piece | null) =>
   game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
     .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
-/** The hint going on: its piece, the board it was made for, the places found, the one shown. */
-let hint: { piece: Piece; key: string; cands: Candidate[]; at: number; shown: number; busy: boolean; doneKey?: string } | null = null;
+/** The hint going on: its piece, the board it was made for, the places found, the one shown; named: only the piece told so far (level «Mista»). */
+let hint: { piece: Piece; key: string; cands: Candidate[]; at: number; shown: number; busy: boolean; named?: boolean; doneKey?: string } | null = null;
 let hintSeq = 0; // counts the hints shown (the browser test waits on it)
 
 function clearHint() {
@@ -2626,8 +2630,9 @@ function checkPutDown(p: Piece) {
 }
 game.onChange(() => { if (deadPiece && boardKey(null) !== deadKey) { deadPiece = null; deadKey = ""; } });
 
-/** The piece to help with: the selected one, else the next one of the stored solution, else the first left. */
+/** The piece to help with: the selected one, else the next one of the stored solution, else the first left (level «Mista»: see mixedHintPiece). */
 function hintPiece(): Piece | null {
+  if (settings.hints === HINT.mixed) return mixedHintPiece(game, selected);
   // the piece selected is the one the hint is for, always; with none, the next of the solution
   if (selected) return selected;
   const steps = hintFromSolution(game);
@@ -2637,14 +2642,28 @@ function hintPiece(): Piece | null {
 
 const pieceLabel = (p: Piece) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
 
+/** Level «Pezzo»: only which piece to try, not where. */
+function namePiece(p: Piece, c: Candidate, more = "") {
+  hintSeq++;
+  hintGroup.visible = false; // the shape of the hint before, if any
+  const card = trayCards.find((t) => t.piece === p);
+  if (p.onBoard) { if (selected !== p) select(p); }
+  else if (card) { card.el.classList.add("card--hint"); setTimeout(() => card.el.classList.remove("card--hint"), 3000); card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }
+  toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.${more}`, more ? 4000 : undefined);
+}
+
 async function nextHint() {
-  if (settings.hints === 0 || game.solved || (hint && hint.busy)) return;
+  if (settings.hints === HINT.none || game.solved || (hint && hint.busy)) return;
   const p = hintPiece();
   if (!p) return;
+  // «Mista» may help with another piece than the one in hand, which is in its place: let it go
+  if (settings.hints === HINT.mixed && selected && selected !== p) select(null);
   const key = boardKey(p);
   if (!hint || hint.piece !== p || hint.key !== key) hint = { piece: p, key, cands: hintCandidates(game, p), at: -1, shown: 0, busy: false };
   const h = hint;
   if (!h.cands.length) { toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`); return; }
+  // named by the tap before: now the place found then
+  if (settings.hints === HINT.mixed && h.named) { h.named = false; h.shown++; showPlace(h, false); return; }
   h.busy = true;
   toast("Cerco una posizione…", 4000);
   // the next place after the one shown that leads to a solution (once round the list)
@@ -2659,24 +2678,27 @@ async function nextHint() {
   if (found === null) { clearHint(); toast(`${pieceLabel(p)}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.`); return; }
   const lap = found <= h.at;
   h.at = found;
-  h.shown++;
   const c = h.cands[found];
-  if (settings.hints === 1) {
-    // level "Pezzo": only which piece to try, not where
-    hintSeq++;
-    const card = trayCards.find((t) => t.piece === p);
-    if (p.onBoard) { if (selected !== p) select(p); }
-    else if (card) { card.el.classList.add("card--hint"); setTimeout(() => card.el.classList.remove("card--hint"), 3000); card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }
-    toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.`);
+  if (settings.hints === HINT.piece) { namePiece(p, c); return; }
+  if (settings.hints === HINT.mixed && !p.onBoard && !h.shown) {
+    h.named = true;
+    namePiece(p, c, " Tocca ancora «Aiuto» per vedere dove va.");
     return;
   }
+  h.shown++;
+  showPlace(h, lap);
+}
+
+/** Levels «Posizione» and «Metti»: the place found, shown or taken (lap: the places start over). */
+function showPlace(h: NonNullable<typeof hint>, lap: boolean) {
+  const p = h.piece, c = h.cands[h.at];
   // a piece on the board gets selected; one in the tray stays there (its card blinks): the player picks it
   if (p.onBoard && selected !== p) select(p);
   history.begin(); // the form and the place given by the hint: one step to undo
   if (p.isJolly && c.formIndex != null && c.formIndex !== p.formIndex) { game.setJollyForm(c.formIndex); viewOf(p).rebuild(); }
   showHint(c);
   hintSeq++;
-  if (settings.hints === 3) {
+  if (settings.hints === HINT.put) {
     // level "Metti": the piece goes there by itself
     p.pos = c.pos.slice(); p.rot = c.rot; p.onBoard = true;
     if (selected !== p) select(p);
