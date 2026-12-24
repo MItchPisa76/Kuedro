@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
-// solutions: POST /figures/solutions.
+// solutions: POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=2df80af07d";
-import { loadFigures, markSent } from "./figures.js?v=2df80af07d";
+import { DB_URL } from "./db.js?v=cf91375e82";
+import { loadFigures, markSent } from "./figures.js?v=cf91375e82";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -35,20 +35,31 @@ export async function sendFigure({ title, code, solution }) {
         return false;
     }
 }
-/** Adds solutions (100 at most) to a figure of the server; how many it has now, or null if they did not go. */
-export async function sendSolutions(code, solutions) {
+/** POST with JSON: the answer, its status alone when refused, or null if there is none. */
+async function post(page, body) {
     if (DB_URL === "off")
         return null;
     try {
-        const r = await fetch(URL_FIGURES + "/solutions", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, solutions }), signal: AbortSignal.timeout(30000),
+        const r = await fetch(URL_FIGURES + page, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
         });
-        const total = r.ok ? (await r.json()).total : null;
-        return typeof total === "number" ? total : null;
+        return r.ok ? (await r.json()) : r.status;
     }
     catch {
         return null;
     }
+}
+/** Adds solutions (texts, 1000 at most) to a figure of the server; how many it has now, or null if they did not go. */
+export async function sendSolutions(code, solutions) {
+    const answer = await post("/solutions", { code, solutions });
+    return answer && typeof answer === "object" ? answer.total : null;
+}
+/** Gives back the parts worked on and takes others; "old": a newer page began this search; null: no answer. */
+export async function exchangeWork(request) {
+    const answer = await post("/search", request);
+    if (answer === 409)
+        return "old";
+    return answer && typeof answer === "object" ? answer : null;
 }
 /** The figures saved while the server did not answer: sent now. Stops at the first that does not go. */
 export async function sendUnsent() {

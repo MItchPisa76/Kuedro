@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../webTS/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../webTS/css/viewer.css?v=2df80af07d">
+  <link rel="stylesheet" href="../webTS/css/viewer.css?v=cf91375e82">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -34,12 +34,14 @@
       <button id="delete" title="Toglie la figura da quelle salvate; i cubi restano qui" hidden>Elimina</button>
     </div>
     <div class="row">
-      <button id="solve" title="Salva la figura, ne cerca le soluzioni e le mette sul server">Trova le soluzioni</button>
-      <span id="solutions" role="status"></span>
+      <button id="solve" title="Salva la figura, ne cerca le soluzioni e le mette sul server. Si può fermare e riprendere, anche da un altro computer o da più computer insieme">Trova le soluzioni</button>
+      <label title="Al posto dei cubi, i pezzi che la ricerca sta provando"><input type="checkbox" id="watch"> Mostra la ricerca</label>
+      <span id="solutions"></span>
+      <div id="looking" hidden></div>
     </div>
     <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
   </div>
 
-  <script type="module" src="../webTS/js/build.js?v=2df80af07d"></script>
+  <script type="module" src="../webTS/js/build.js?v=cf91375e82"></script>
 </body>
 </html>

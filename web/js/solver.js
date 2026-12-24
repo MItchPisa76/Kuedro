@@ -1,11 +1,8 @@
-// The solutions of a figure, looked for in a worker (count-worker.ts): one (findSolution) or as many as
-// possible (findSolutions). The search starts over a few times with the placements shuffled: an unlucky start
-// can take minutes, another one a few milliseconds; and each start gives solutions unlike the others'.
-import { Game, countCovers, key, partialProblem } from "./game.js?v=68a728df57";
+// Finds one solution of a figure, in a worker (count-worker.ts). The search starts over a few times with
+// the placements shuffled: an unlucky start can take minutes, another one a few milliseconds.
+import { Game, countCovers, partialProblem } from "./game.js?v=943c0ed19a";
 /** Search steps of each start: short ones first, then longer ones (about half a minute in all). */
 const STARTS = [50000, 50000, 100000, 100000, 200000, 200000, 400000, 400000, 800000, 800000];
-/** Search steps of the first start of findSolutions (under a second); each start has twice those of the one before. */
-const FIRST_START = 200000;
 function shuffled(list) {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -14,15 +11,26 @@ function shuffled(list) {
     }
     return a;
 }
-/** The search of one figure, ready to start as many times as needed. */
-function openSolver(level, cells) {
+export function findSolution(level, cells) {
     const game = new Game(level, { name: "", level: 0, solutions: 0, cells, solution: null });
     const { rows, ncol, meta } = partialProblem(game, []);
-    let worker = null;
+    let worker = null, stopped = false;
     try {
-        worker = new Worker(new URL("./count-worker.js?v=68a728df57", import.meta.url), { type: "module" });
+        worker = new Worker(new URL("./count-worker.js?v=943c0ed19a", import.meta.url), { type: "module" });
     }
     catch { /* on the page, below */ }
+    const attempt = (list, maxNodes) => {
+        const w = worker;
+        // no module workers: a shorter search on the page
+        if (!w)
+            return Promise.resolve(countCovers(list, ncol, { maxNodes: maxNodes / 10, limit: 1, keep: true }));
+        return new Promise((resolve) => {
+            w.onmessage = (e) => { if (e.data.done)
+                resolve(e.data); };
+            w.onerror = () => resolve({ complete: false });
+            w.postMessage({ id: 0, rows: list, ncol, maxNodes, limit: 1, keep: true });
+        });
+    };
     /** The solution made of these rows: the cells of each piece. */
     const read = (used) => {
         const sol = {};
@@ -34,77 +42,21 @@ function openSolver(level, cells) {
         }
         return sol;
     };
-    return {
-        inWorker: !!worker,
-        /** Starts from a new shuffle; true if it went through everything. */
-        start({ maxNodes, limit, onFound }) {
-            const order = shuffled(rows.map((_, i) => i)), list = order.map((i) => rows[i]);
-            const tell = (found) => { if (found.length)
-                onFound(found.map((used) => read(used.map((i) => order[i])))); };
-            const w = worker;
-            if (!w) { // no module workers: a shorter search on the page
-                const all = [], { complete } = countCovers(list, ncol, { maxNodes: maxNodes / 10, limit, all });
-                tell(all);
-                return Promise.resolve(complete);
-            }
-            return new Promise((resolve) => {
-                w.onmessage = (e) => {
-                    tell(e.data.found ?? []);
-                    if (e.data.done)
-                        resolve(!!e.data.complete);
-                };
-                w.onerror = () => resolve(false);
-                w.postMessage({ id: 0, rows: list, ncol, maxNodes, limit, all: true });
-            });
-        },
-        close: () => worker?.terminate(),
-    };
-}
-/** Whether a figure can be made, with one of its solutions. */
-export function findSolution(level, cells) {
-    const solver = openSolver(level, cells);
-    let stopped = false;
     const run = async () => {
-        for (const maxNodes of STARTS) {
+        for (const steps of STARTS) {
             if (stopped)
                 break;
-            const found = [];
-            const complete = await solver.start({ maxNodes, limit: 1, onFound: (list) => found.push(...list) });
-            if (found.length)
-                return { state: "found", solution: found[0] };
+            const order = shuffled(rows.map((_, i) => i));
+            const { first, complete } = await attempt(order.map((i) => rows[i]), steps);
+            if (first)
+                return { state: "found", solution: read(first.map((i) => order[i])) };
             if (complete)
                 return { state: "none" };
         }
         return { state: "unknown" };
     };
-    return { result: run().finally(solver.close), stop: () => { stopped = true; solver.close(); } };
-}
-/** The same text for the same solution, whatever the order of its pieces and cells. */
-const solutionKey = (s) => Object.keys(s).sort().map((n) => n + ":" + s[n].map(key).sort().join(" ")).join("|");
-/** Looks for up to `max` different solutions, for `seconds` at most; onFound gets the new ones as they come. */
-export function findSolutions(level, cells, { max, seconds, onFound }) {
-    const solver = openSolver(level, cells), seen = new Set();
-    let stopped = false, timer;
-    const add = (list) => {
-        const fresh = list.filter((s) => {
-            const k = solutionKey(s);
-            return !stopped && seen.size < max && !seen.has(k) && !!seen.add(k);
-        });
-        if (fresh.length)
-            onFound(fresh);
+    return {
+        result: run().finally(() => worker?.terminate()),
+        stop: () => { stopped = true; worker?.terminate(); },
     };
-    const run = async () => {
-        for (let maxNodes = FIRST_START;; maxNodes *= 2) {
-            const complete = await solver.start({ maxNodes, limit: max, onFound: add });
-            if (seen.size >= max)
-                return "max";
-            if (complete)
-                return "all";
-            if (!solver.inWorker)
-                return "time"; // the page cannot wait longer
-        }
-    };
-    const timeOver = new Promise((resolve) => { timer = setTimeout(() => resolve("time"), seconds * 1000); });
-    const close = () => { stopped = true; clearTimeout(timer); solver.close(); };
-    return { result: Promise.race([run(), timeOver]).finally(close), stop: close };
 }

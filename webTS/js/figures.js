@@ -1,6 +1,6 @@
 // The figures made by the player (build.html): how they are written in an address, checked and kept in
 // this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
-import { boxCells, key } from "./game.js?v=2df80af07d";
+import { boxCells, key } from "./game.js?v=cf91375e82";
 /** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
 export const CUBES = 64;
 /** The largest side of a figure, in cubes. */
@@ -42,6 +42,12 @@ export function decodeFigure(code) {
     }
     const cells = boxCells(dims).filter((_, i) => (bytes.charCodeAt(i >> 3) || 0) & (128 >> (i & 7)));
     return cells.length ? normalise(cells) : null;
+}
+/** A solution as the server keeps it (SQLServer figures.js): for each cell of the figure, in the order of its code, the letter of its piece. */
+export function solutionOf(text, cells) {
+    const sol = {};
+    decodeFigure(encodeFigure(cells)).forEach((c, i) => (sol[text[i]] ||= []).push(c));
+    return sol;
 }
 // ---------------------------------------------------------------- checks
 /** The parts of a figure: groups of cubes joined by a face. */
