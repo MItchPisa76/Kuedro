@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=6ff0f895c6";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=6ff0f895c6";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6ff0f895c6";
+import * as THREE from "../vendor/three.module.min.js?v=210ea431ec";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=210ea431ec";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=210ea431ec";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -117,7 +117,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
         target: new THREE.Vector3(), spin: ["1", "si", "sì", "true"].includes(q.get("spin") ?? ""), radius: 10,
     };
     view.dist = clampDist(view.dist);
-    const resetView = () => { view.yaw = HOME.yaw; view.pitch = HOME.pitch; if (!zr.lock)
+    const resetView = () => { stopFling(); view.yaw = HOME.yaw; view.pitch = HOME.pitch; if (!zr.lock)
         view.dist = clampDist(1); render(); changed(); };
     /** The view as URL parameters. */
     const viewParams = () => {
@@ -255,6 +255,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
         camera.near = Math.max(0.1, d - view.radius * 4);
         camera.far = d + view.radius * 20;
         camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(); // pick and toScreen use it before the next frame is drawn
         key.target.position.copy(view.target);
         floor.visible = camera.position.y > 0; // seen from below the floor would only hide the pieces
     }
@@ -297,15 +298,17 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
         renderer.render(scene, camera);
     }
     window.addEventListener("resize", render);
-    /** The first of these objects under a point of the canvas (client coordinates), or null. */
+    /** Where a point of the canvas (client coordinates) first meets one of these objects, or null. */
     const ray = new THREE.Raycaster();
-    function pick(x, y, objects) {
+    function hit(x, y, objects) {
         const r = canvas.getBoundingClientRect();
         placeCamera();
         ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
-        const hit = ray.intersectObjects(objects, true).find((h) => h.object.isMesh);
-        return hit ? hit.object : null;
+        scene.updateMatrixWorld(); // what was added after the last frame is found too
+        return ray.intersectObjects(objects, true).find((h) => h.object.isMesh) ?? null;
     }
+    /** The first of these objects under a point of the canvas, or null. */
+    const pick = (x, y, objects) => hit(x, y, objects)?.object ?? null;
     /** Where a point of the scene is on the page (client coordinates). */
     function toScreen(v) {
         const r = canvas.getBoundingClientRect();
@@ -360,7 +363,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     const setInertia = (on) => { inertia = on ? startInertia : 0; if (!on)
         stopFling(); changed(); };
     const hasInertia = () => inertia > 0;
-    return { THREE, scene, view, render, frame, piece, dispose, resetView, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, getLight, setLight, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
+    return { THREE, scene, view, render, frame, piece, dispose, resetView, hit, pick, toScreen, viewParams, setSpin, isFlinging, setInertia, hasInertia, getBackground, setBackground, getLight, setLight, hasShadows, setShadows, getGap, setGap, getBevel, setBevel, isRound, setRound, getZoomRange, setZoomRange };
 }
 export function colorChoice(button, picker, onChange) {
     const KEY = "kuedro.viewer.color";
