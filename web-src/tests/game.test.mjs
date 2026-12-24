@@ -624,6 +624,52 @@ test("usefulTurns: only the orientations the figure has a use for, and none out 
   assert.deepEqual(axes.map(usefulTurns(flat, X)), [0, 0, 0, 0, 0, 0]);
   // the cube takes every orientation of the L
   assert.deepEqual(axes.map(usefulTurns(cube, piece(cube, "L"))), [1, 1, 1, 1, 1, 1]);
-  // nowhere left to put it: every turn counts
-  assert.deepEqual(axes.map(usefulTurns(flat, L, new Set(flat.targetCells.map(String)))), [1, 1, 1, 1, 1, 1]);
+  // no turn is refused because of the pieces already there: only when all it leads to looks the same or
+  // fits nowhere in the empty figure
+  const look = (p, r) => { const c = p.worldCells([0, 0, 0], r), mn = [0, 1, 2].map((i) => Math.min(...c.map((x) => x[i]))); return c.map((x) => x.map((v, i) => v - mn[i]).join()).sort().join("|"); };
+  for (const goal of GOALS) {
+    const g = new Game(LEVEL, goal);
+    const free = g.pieces.map((p) => { p.rot = 5; return axes.map(usefulTurns(g, p)); });
+    for (const s of hintFromSolution(g).slice(0, 10)) if (!s.piece.isJolly) Object.assign(s.piece, { pos: s.pos, onBoard: true });
+    assert.deepEqual(g.pieces.map((p) => axes.map(usefulTurns(g, p))), free);
+    for (const p of g.pieces)
+      for (let r = 0; r < 24; r++) {
+        p.rot = r;
+        const turns = usefulTurns(g, p);
+        for (const a of axes) {
+          if (turns(a)) continue;
+          for (let q = rotateIndex(r, a); q !== r; q = rotateIndex(q, a))
+            assert.ok(look(p, q) === look(p, r) || !g.targetCells.some((pos) => g.fits(p, pos, q, new Map())), `${goal.name} ${p.name} ${r} ${a}`);
+        }
+      }
+  }
+});
+
+test("a piece on top of others: the shared cells, and the nearest free position", () => {
+  const g = new Game(LEVEL, GOALS.find((x) => x.name === "Square8x8"));
+  const [O, X] = ["O", "X"].map((n) => g.pieces.find((p) => p.name === n));
+  g.placeInFigure(O);
+  Object.assign(X, { rot: g.findSpot(X, new Map()).rot, pos: O.pos.slice(), onBoard: true });
+  g.emit();
+  const shared = g.sharedCells();
+  assert.ok(shared.length > 0 && shared.every((s) => s.pieces.includes(O) && s.pieces.includes(X)));
+  const from = X.pos, pos = g.freePosition(X);
+  const steps = (p) => p.reduce((s, v, i) => s + Math.abs(v - from[i]), 0);
+  X.pos = pos;
+  g.emit();
+  assert.deepEqual(g.sharedCells(), []);
+  assert.ok(X.worldCells().every((c) => g.inside(c)) || X.worldCells().every((c) => g.boxDistance(c) >= 1 && c[1] >= 0));
+  // no nearer place in the figure
+  for (const c of g.targetCells) if (steps(c) < steps(pos)) assert.ok(!g.fits(X, c, X.rot, g.occupancy(X)));
+  // a full figure: the place is out of the box
+  const full = new Game(LEVEL, GOALS.find((x) => x.name === "Cube4x4x4"));
+  apply(full, hintFromSolution(full));
+  const L = full.pieces.find((p) => p.name === "L");
+  const other = full.pieces.find((p) => p.name === "T");
+  L.pos = other.pos.slice();
+  L.rot = other.rot;
+  full.emit();
+  L.pos = full.freePosition(L);
+  full.emit();
+  assert.deepEqual(full.sharedCells(), []);
 });
