@@ -1,9 +1,9 @@
 // Kuedro: the pieces in 3D, one at a time or all together: the 12 pieces and the 16 forms of the jolly
 // (js/level-data.js, from the Unity scene). URL: pezzi.html?piece=X, ?piece=jolly-L3D1, ?piece=tutti.
-import "./webgl-check.js?v=3f639abc5b"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=3f639abc5b";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=3f639abc5b";
-import { $ } from "./dom.js?v=3f639abc5b";
+import "./webgl-check.js?v=e08c909182"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=e08c909182";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=e08c909182";
+import { $ } from "./dom.js?v=e08c909182";
 const params = new URLSearchParams(location.search);
 const JOLLY_FORMS = LEVEL.jollyForms ?? [];
 const ITEMS = [
@@ -94,7 +94,7 @@ $("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin")
 $("spin").classList.toggle("on", view.spin);
 $("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
 $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $("gapRange"), bevel: $("bevelRange"), round: $("roundBtn"), rebuild: () => show(current) });
+lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $("gapRange"), bevel: $("bevelRange"), round: $("roundBtn"), light: $("lightRange"), lightPick: $("lightPick"), rebuild: () => show(current) });
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
     mono = one;

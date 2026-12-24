@@ -1,15 +1,16 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=c04787487f"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=c04787487f";
-import { LEVEL } from "./level-data.js?v=c04787487f";
-import { $, find, kids } from "./dom.js?v=c04787487f";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=c04787487f";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=c04787487f";
-import { History, applySnapshot } from "./history.js?v=c04787487f";
-import { dbQuery, firstNumber } from "./db.js?v=c04787487f";
-import { celebrate } from "./celebrate.js?v=c04787487f";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=c04787487f";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=c04787487f";
+import "./webgl-check.js?v=6ff0f895c6"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=6ff0f895c6";
+import { LEVEL } from "./level-data.js?v=6ff0f895c6";
+import { $, find, kids } from "./dom.js?v=6ff0f895c6";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty } from "./game.js?v=6ff0f895c6";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=6ff0f895c6";
+import { History, applySnapshot } from "./history.js?v=6ff0f895c6";
+import { dbQuery, firstNumber } from "./db.js?v=6ff0f895c6";
+import { celebrate } from "./celebrate.js?v=6ff0f895c6";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=6ff0f895c6";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=6ff0f895c6";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6ff0f895c6";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -103,7 +104,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=c04787487f");
+        const data = await get(q.get("goals") || "data/goals.json?v=6ff0f895c6");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -168,7 +169,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "" };
+    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 const byName = (s) => s;
 // the choices of the settings made of a few words
@@ -191,6 +192,8 @@ for (const [k, d] of Object.entries(SETTINGS)) {
 }
 for (const k of ["sens", "viewSpeed"])
     settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
+settings.light = lightLevel(settings.light);
+settings.lightColor = lightColor(settings.lightColor);
 // the groove between pieces, in % of a cell, one for each kind of piece: laid by the challenge, the one
 // being moved, the ones put down (0 allowed: ?gapMove=0). The old on/off «gap» setting maps to all three.
 {
@@ -678,10 +681,13 @@ const goalThumbs = goals.map((gl) => {
 });
 // ------------------------------------------------------------------ thumbnails scene
 const thumbScene = new THREE.Scene();
-thumbScene.add(new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost));
+const thumbHemi = new THREE.HemisphereLight(rgb(LOOK.ambientSky), rgb(LOOK.ambientGround), Math.PI * LOOK.ambientBoost);
+thumbScene.add(thumbHemi);
 const thumbKey = new THREE.DirectionalLight(0xffffff, Math.PI * 0.9);
 thumbKey.position.set(-2, 3, 4);
 thumbScene.add(thumbKey);
+/** «Luce»: on the board and on the cards' pictures alike (the lamp of the selected piece follows in `frame`). */
+const setLight = lighting([hemi, spot, ...(key ? [key] : []), thumbHemi, thumbKey]);
 const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const thumbHolder = new THREE.Group();
 thumbScene.add(thumbHolder);
@@ -1389,6 +1395,12 @@ function applyBackground() {
         b.classList.toggle("swatch--on", !!settings.bg && b.dataset.bg === now);
     document.body.style.background = $("bgPick").value; // the page behind the canvas too
 }
+function applyLight() {
+    setLight(settings.light, settings.lightColor);
+    selLight.color.set(settings.lightColor);
+    $("lightPick").value = settings.lightColor;
+    $("lightDefault").classList.toggle("btn--on", settings.lightColor === WHITE);
+}
 function applyHints() {
     $("hint").classList.toggle("hidden", settings.hints === HINT.none);
     for (const b of kids($("setHints")))
@@ -1406,7 +1418,7 @@ function showSettings() {
         $(id).value = String(settings[k]);
         $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
     }
-    for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS]) {
+    for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) {
         $(id).value = String(settings[k]);
         $(id + "Out").textContent = settings[k] + "%";
     }
@@ -1417,12 +1429,14 @@ function showSettings() {
     applyScreen();
     showOverlap();
     applyBackground();
+    applyLight();
     applyHints();
 }
 // the rows of ⚙: element id and the setting it shows
 const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
+const LIGHT_SLIDERS = [["setLight", "light"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
 const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
@@ -1446,7 +1460,7 @@ for (const [id, k] of GAP_SLIDERS)
             v.rebuild(); // the tray's pictures too
         buildPreview();
     });
-for (const [id, k] of [...BEVEL_SLIDERS, ...SPEED_SLIDERS])
+for (const [id, k] of [...BEVEL_SLIDERS, ...LIGHT_SLIDERS, ...SPEED_SLIDERS])
     $(id).addEventListener("input", () => { settings[k] = Number($(id).value); saveSettings(); showSettings(); });
 // some browsers send "input" while picking, others only "change" when the picker closes
 for (const ev of ["input", "change"])
@@ -1454,6 +1468,9 @@ for (const ev of ["input", "change"])
 for (const b of kids($("bgSwatches")))
     b.addEventListener("click", () => { settings.bg = b.dataset.bg ?? ""; saveSettings(); applyBackground(); });
 $("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
+for (const ev of ["input", "change"])
+    $("lightPick").addEventListener(ev, () => { settings.lightColor = lightColor($("lightPick").value); saveSettings(); applyLight(); });
+$("lightDefault").addEventListener("click", () => { settings.lightColor = WHITE; saveSettings(); applyLight(); });
 for (const [id, k] of CHOICE_SEGS)
     for (const b of kids($(id)))
         b.addEventListener("click", () => { settings[k] = b.dataset.v ?? ""; saveSettings(); showSettings(); });
@@ -2521,7 +2538,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=c04787487f", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2644,7 +2661,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=c04787487f", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3050,7 +3067,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=c04787487f", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3088,7 +3105,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=c04787487f", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=6ff0f895c6", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3380,6 +3397,8 @@ const kuedroTest = {
     floorDepth: () => { const f = scene.getObjectByName("shadowFloor"); return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
     settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
         clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+    /** The lamps now: the board's key light, the cards' one (intensity and colour). */
+    lamps: () => [key ?? spot, thumbKey].map((l) => ({ intensity: l.intensity, color: "#" + l.color.getHexString() })),
     hintCount: () => hintSeq,
     /** The scene drawn now as a picture, and where the figure's base corners are on it (a photo at an angle). */
     snapshot: () => {
@@ -4223,7 +4242,7 @@ function frame(now) {
         const v = viewOf(selected);
         v.group.getWorldPosition(tmpV);
         selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
-        selLight.intensity = Math.PI * LOOK.selectLight;
+        selLight.intensity = Math.PI * LOOK.selectLight * settings.light / LIGHT.normal;
         selLight.distance = S * 4;
     }
     else
