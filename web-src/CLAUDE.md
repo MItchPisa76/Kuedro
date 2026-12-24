@@ -45,6 +45,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
 | `data/goals.json` | Le 6 figure del database con soluzione salvata e numero di soluzioni (riserva se il database non risponde), più quelle proprie del gioco (senza `ids`: `inDatabase` in `game.ts`), con tutte le soluzioni in `layouts` |
 | `figures/*.txt` | I disegni delle figure proprie del gioco (`RockHorns` = «Corna rock» 🤘): si cambia il disegno e si lancia `npm run compile && node scripts/add-goal.mjs RockHorns` |
+| `data/profiles.json` | I profili per tutti. **MItch lo cambia direttamente su GitHub**: prima di toccarlo rileggilo sempre da `origin/main` (anche `web/data/` e `webTS/data/`) e non rimettere valori vecchi. Se è stato cambiato a mano in `web/` o `webTS/`, la pubblicazione lo riporta in `web-src/` (`scripts/keep-profiles.mjs`) |
 | `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
 | `tests/` | `game.test.mjs`, `figures.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
 

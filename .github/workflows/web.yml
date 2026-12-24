@@ -136,6 +136,14 @@ jobs:
           ref: main
           path: site
 
+      # profiles.json changed by hand in web/ or webTS/ (not in web-src/) after the source: kept, not overwritten
+      - name: Keep the newest profiles.json
+        if: env.TARGET == 'web'
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node web-src/scripts/keep-profiles.mjs
+
       - name: Copy the game into web/ or web_test/ (and webTS/ from main)
         run: |
           # replace the old copy; nothing outside site/$TARGET (and site/webTS) is touched
@@ -146,6 +154,7 @@ jobs:
             rm -rf site/webTS
             mkdir -p site/webTS
             cp -a build/dist-webts/. site/webTS/
+            for d in web webTS; do cp site/web-src/data/profiles.json "site/$d/data/profiles.json"; done
             # the page that makes new figures (only a page: it uses the scripts of web/ and webTS/)
             for d in build buildTS; do mkdir -p "site/$d"; cp build/dist-build/$d/index.html "site/$d/index.html"; done
           fi
@@ -156,7 +165,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A "$TARGET"
-          if [ "$TARGET" = web ]; then git add -A webTS build/index.html buildTS/index.html; fi
+          if [ "$TARGET" = web ]; then git add -A webTS web-src/data/profiles.json build/index.html buildTS/index.html; fi
           if git diff --cached --quiet; then
             echo "Web game unchanged, nothing to publish."
             exit 0

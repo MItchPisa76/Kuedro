@@ -5,30 +5,28 @@
       "help": false,
       "viewSpeed": 1.7,
       "hints": 4,
-      "gapStart": 2,
-      "gapMove": 5,
-      "gapFixed": 17,
-      "bevel": 34,
+      "gapStart": 0,
+      "gapMove": 4,
+      "gapFixed": 2,
+      "bevel": 12,
+      "bevelFixed": 3,
       "bevelRound": true,
-      "emptyCells": "outline"
+      "emptyCells": "outline",
+      "bg": "#ece0c8",
+      "light": 60,
+      "lightColor": "#f9f06b"
     },
-    "color": "multi",
+    "color": "#b5835a",
     "controls": "gesti",
     "panel": [
+      "shadows",
       "color",
-      "gapStart",
-      "gapMove",
-      "gapFixed",
-      "bevelRound",
-      "progress",
-      "emptyCells",
+      "bg",
+      "light",
       "controls",
       "help",
       "zones",
-      "arrows",
-      "outToTray",
-      "skipTurns",
-      "hints"
+      "arrows"
     ]
   }
 }
