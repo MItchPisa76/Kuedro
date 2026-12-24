@@ -1,19 +1,39 @@
-/** A stand-in for the server's /figures and /figures/solutions (SQLServer figures.js): kept in `list` and `solutions` (code -> Set of texts); down.now = true: no such page. */
-export function fakeFigures(list = [], down = {}, solutions = {}) {
+/**
+ * A stand-in for the server's /figures (SQLServer figures.js, figure-search.js). Kept in `list`, `solutions` (code -> Set
+ * of texts) and `searches` (code -> { plan, parts }); down.now = true: no such page.
+ */
+export function fakeFigures(list = [], down = {}, solutions = {}, searches = {}) {
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+  /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
+  const search = ({ code, worker, plan, report, take }) => {
+    if (!searches[code] && !plan) return { needPlan: true };
+    const parts = (searches[code] ||= { parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, nodes: 0, done: false, worker: "" })) }).parts;
+    for (const r of report) if (parts[r.part].worker === worker) Object.assign(parts[r.part], r, { nodes: parts[r.part].nodes + r.nodes });
+    for (const p of parts) if (p.worker === worker) p.worker = "";
+    const work = parts.filter((p) => !p.done && !p.worker).sort((a, b) => a.nodes - b.nodes).slice(0, take);
+    for (const p of work) p.worker = worker;
+    const sum = (f) => parts.reduce((n, p) => n + f(p), 0), done = sum((p) => +p.done);
+    return {
+      state: { parts: parts.length, done, share: sum((p) => p.share) / parts.length, finished: done === parts.length, nodes: sum((p) => p.nodes), solutions: solutions[code]?.size ?? 0, full: false,
+        workers: new Set(parts.map((p) => p.worker).filter(Boolean)).size },
+      work: work.map(({ part, prefix, at }) => ({ part, prefix, at })),
+    };
+  };
   return (route) => {
-    const r = route.request();
+    const r = route.request(), page = new URL(r.url()).pathname;
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
-    if (r.url().endsWith("/solutions")) {
-      const { code, solutions: some } = r.postDataJSON();
-      if (some.length > 100 || r.postData().length > 100000 || !list.some((x) => x.code === code)) return route.fulfill({ status: 400, headers, json: {} });
-      const kept = solutions[code] ||= new Set();
-      for (const s of some) kept.add(JSON.stringify(s));
+    const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
+    if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true } });
+    if (page !== "/figures" && !there) return route.fulfill({ status: 404, headers, json: {} });
+    if (page === "/figures/search") return route.fulfill({ headers, json: search(f) });
+    if (page === "/figures/solutions") {
+      if (f.solutions.length > 1000 || !f.solutions.every((s) => /^[A-Z]{64}$/.test(s))) return route.fulfill({ status: 400, headers, json: {} });
+      const kept = solutions[f.code] ||= new Set();
+      for (const s of f.solutions) kept.add(s);
       return route.fulfill({ headers, json: { total: kept.size } });
     }
-    const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
     if (!there) list.unshift(f);
     return route.fulfill({ status: there ? 200 : 201, headers, json: {} });
   };

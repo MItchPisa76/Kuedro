@@ -44,6 +44,13 @@ export function decodeFigure(code: string): Cell[] | null {
   return cells.length ? normalise(cells) : null;
 }
 
+/** A solution as the server keeps it (SQLServer figures.js): for each cell of the figure, in the order of its code, the letter of its piece. */
+export function solutionOf(text: string, cells: Cell[]): Solution {
+  const sol: Solution = {};
+  decodeFigure(encodeFigure(cells))!.forEach((c, i) => (sol[text[i]] ||= []).push(c));
+  return sol;
+}
+
 // ---------------------------------------------------------------- checks
 
 /** The parts of a figure: groups of cubes joined by a face. */
