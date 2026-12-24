@@ -27,6 +27,9 @@ export type Solution = Record<string, Cell[]>;
 /** A target figure with its stored solution(s). */
 export interface Goal {
   name: string;
+  /** a figure made by the player (figures.ts): the name it was given */
+  title?: string;
+  custom?: boolean;
   level: number;
   /** how many solutions the figure has (from the database) */
   solutions: number;

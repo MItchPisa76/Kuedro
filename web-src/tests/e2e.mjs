@@ -1372,6 +1372,101 @@ section("foto-strati", "Foto a strati: griglie segnate a mano sul cubo", async (
   await ctx.close();
 });
 
+section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, giocata e aperta da un link", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  await ctx.route(DB, fakeDb(allGoals));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+  const page = await ctx.newPage();
+  trackErrors(page);
+  const build = url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"); // as published: next to /web and /webTS
+  const ready = () => page.waitForFunction(() => window.kuedroBuild && document.querySelectorAll("#startFrom option").length > 2, null, { timeout: 15000 });
+  const count = () => page.textContent("#count");
+  const click = async (p, options) => { await page.mouse.click(p.x, p.y, options); };
+  const face = (c, d) => page.evaluate(([c, d]) => window.kuedroBuild.faceAt(c, d), [c, d]);
+  const checked = (state) => page.waitForFunction((s) => window.kuedroBuild.check() === s, state, { timeout: 60000 }).then(() => true, () => false);
+  await page.goto(build);
+  await ready();
+  check((await count()) === "0 / 64" && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: starts from the empty floor, nothing to save yet");
+
+  // cubes: on the floor, on top and on the side of another; a drag turns the view and adds none
+  await click(await page.evaluate(() => window.kuedroBuild.floorAt(6, 6)));
+  await click(await face([6, 0, 6], [0, 1, 0]));
+  await click(await face([6, 0, 6], [0, 0, 1]));
+  const cells = await page.evaluate(() => window.kuedroBuild.cells().map(String).sort());
+  check(cells.join(" ") === "6,0,6 6,0,7 6,1,6", `build: a tap on the floor, on the top and on the side of a cube adds one there (${cells.join(" ")})`);
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(380, 320, { steps: 4 });
+  await page.waitForTimeout(200); // at rest when let go: no inertia
+  await page.mouse.up();
+  check((await count()) === "3 / 64", "build: dragging turns the view, no cube added");
+  await page.click("#reset");
+  await click(await face([6, 1, 6], [0, 1, 0]), { button: "right" });
+  check((await count()) === "2 / 64", "build: the right button removes a cube");
+  await page.click("#modeRemove");
+  await click(await face([6, 0, 7], [0, 1, 0]));
+  check((await count()) === "1 / 64", "build: «Togli» removes the cube touched");
+  await page.keyboard.press("Control+z");
+  await page.click("#undo");
+  check((await count()) === "3 / 64", "build: Ctrl+Z and «Annulla» bring them back");
+  await page.reload();
+  await ready();
+  check((await count()) === "3 / 64", "build: what was being built is there after a reload");
+
+  // a whole figure: a 65th cube is refused, shapes that cannot be made are told
+  await page.selectOption("#startFrom", "Cube4x4x4");
+  check((await count()) === "64 / 64" && (await checked("found")) && (await page.isEnabled("#save")), "build: starting from the game's cube, its solution is found");
+  await click(await face([7, 3, 7], [0, 1, 0]));
+  check((await count()) === "64 / 64" && /già 64/.test(await page.textContent("#status")), "build: no more than 64 cubes");
+  await page.evaluate(() => {
+    const l = [[11, 0, 11]];
+    for (let x = 0; x < 9; x++) for (let z = 0; z < 7; z++) l.push([x, 0, z]);
+    window.kuedroBuild.load(l);
+  });
+  check((await checked("parts")) && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: a cube on its own: impossible, not saved");
+
+  // a slab 8 x 2 x 4: checked, saved with a name, in the list, then played
+  await page.evaluate(() => {
+    const l = [];
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 4; z++) l.push([x, y, z]);
+    window.kuedroBuild.load(l);
+  });
+  check(await checked("found"), "build: a new figure of 64 cubes has a solution");
+  await page.fill("#title", "Mattone <b>");
+  await page.click("#save");
+  check((await page.textContent("#mine")).includes("Mattone <b>") && (await page.isVisible("#delete")), "build: saved among «Le mie figure»");
+  await page.click("#play");
+  await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  const link = page.url();
+  check((await page.textContent("#goalName")) === "Mattone <b>" && /goal=mia-8x2x4-/.test(link), `build: «Gioca» opens the game on the new figure (${link.split("?")[1]})`);
+  await page.click("#goalBtn");
+  check((await page.$$("#goalGrid .card")).length === 7, "build: the menu lists it with the 6 figures");
+  await page.click("#chStart");
+  await page.waitForFunction(() => !document.getElementById("pvPlay").disabled, null, { timeout: 30000 });
+  await page.click("#pvPlay");
+  check(await page.isVisible("#tray .card--placed"), "build: a challenge on the solution found");
+
+  // the link alone, in a browser that has never seen the figure
+  const other = await browser.newContext({ viewport: { width: 1000, height: 720 } });
+  await other.route(DB, fakeDb(allGoals));
+  const guest = await other.newPage();
+  trackErrors(guest);
+  await guest.goto(link);
+  await guest.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  check((await guest.textContent("#goalName")) === "Mattone <b>", "build: the link opens the figure in another browser");
+  await guest.click("#goalBtn");
+  await guest.click("#chStart");
+  check(await guest.waitForFunction(() => !document.getElementById("pvPlay").disabled, null, { timeout: 60000 }).then(() => true, () => false), "build: there too a solution is found for the challenge");
+  await other.close();
+
+  // taken off the list: the cubes stay
+  await page.goto(build + new URL(link).search);
+  await ready();
+  await page.click("#delete");
+  check((await count()) === "64 / 64" && !(await page.isVisible("#mine")) && !(await page.isVisible("#delete")), "build: «Elimina» takes it off the list, the cubes stay");
+  await ctx.close();
+});
+
 section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
 
   // The 3D viewer (viewer.html): a solution chosen by figure and ID, from the database (answered here,
@@ -1533,6 +1628,13 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
         check(to.pathname.endsWith("/webTS/" + want) && to.search === "?" + p.split("?")[1], `no WebGL: ${want} goes to /webTS with its parameters (${to.pathname}${to.search})`);
       }
     }
+    // the page that makes new figures has its own two addresses
+    if (!WEBTS) {
+      await ctx.route("**/buildTS/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>buildTS</title>" }));
+      await page.goto(url.replace(/index\.html$/, "build/?goal=mia-x"));
+      await page.waitForURL("**/buildTS/**", { timeout: 5000 }).catch(() => {});
+      check(new URL(page.url()).pathname === "/buildTS/" && page.url().endsWith("?goal=mia-x"), `no WebGL: /build goes to /buildTS with its parameters (${page.url()})`);
+    }
     await ctx.close();
   }
 });
@@ -1548,7 +1650,7 @@ async function run() {
     console.error(`No section matches ${args.join(" ")}. Sections: ${sections.map((s) => s.name).join(", ")}`);
     process.exit(2);
   }
-  const server = await startServer({ dir, port: 0, quiet: true });
+  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS" } });
   url = `http://localhost:${server.address().port}/index.html`;
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,

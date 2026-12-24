@@ -201,6 +201,7 @@ html, body {
 .card__info b {
   font-size: 13px; color: #fff; background: rgba(40, 34, 24, 0.72); border-radius: 8px; padding: 1px 7px;
 }
+.card__info b:empty { display: none; }
 .card__info small { font-size: 9px; font-weight: 700; color: #3a3226; margin-top: 1px; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
 
 /* solutions still possible, under the figure name */

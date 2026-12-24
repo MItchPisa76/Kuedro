@@ -10,7 +10,7 @@ Il codice è **TypeScript** in `src/*.ts` (strict, `tsconfig.json`). `npm run co
 
 Basta nominare una di queste cose, e si va dritti al punto:
 - il **testo che vedi** (es. «Soluzione da giocare», «Pezzi già messi», «Aiuto», «Controlla»), oppure l'**id** dell'elemento qui sotto;
-- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `embed.js` (widget per altre pagine);
+- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `build.html` (crea una figura), `embed.js` (widget per altre pagine);
 - la **sezione** di `app.ts` (tabella sotto) o la **sezione dei test** (es. «sfida»).
 
 Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuffle` deve…».
@@ -30,17 +30,21 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/db.ts` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
-| `src/webgl-check.ts` | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
+| `src/webgl-check.ts` | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`, `build.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
 | `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
 | `src/count-worker.ts` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
 | `src/view3d.ts` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
 | `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
+| `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
+| `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
+| `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
+| `src/goal-names.ts` | I nomi mostrati delle 6 figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
 | `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
 | `data/goals.json` | Le 6 figure con soluzione salvata e numero di soluzioni (riserva se il database non risponde) |
 | `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
-| `tests/` | `game.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
+| `tests/` | `game.test.mjs`, `figures.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
 
 ## Sezioni di `src/app.ts`
 
@@ -48,7 +52,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 
 | Sezione (testo del marcatore) | Cosa c'è |
 |---|---|
-| `level` | Livello, figure (`loadGoals`), nomi delle figure (`GOAL_NAMES`), impostazioni (`SETTINGS`) |
+| `level` | Livello, figure (`loadGoals` più `customGoals`), impostazioni (`SETTINGS`) |
 | `renderer` | Renderer, luci, ombre, texture |
 | `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O, `partyLook`). Voli: `flyIn`/`leaveTray` (dalla carta del vassoio al posto), `updateHome` (ritorno alla carta), velocità in `FLY` |
 | `celebration` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` (parte in `refresh()`, il giro della vista in `frame`) |
@@ -107,6 +111,9 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma | `jollyPanel`, `jollyGrid`, `jollyClose` |
 | In basso | vassoio dei pezzi | `tray` |
+| **Crea una figura** (`build.html`) | «N / 64», «Parti da…», stato | `count`, `startFrom`, `status` |
+| | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
+| | nome, Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
 
 ## Test: lancia solo quelli che servono
 
@@ -136,6 +143,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione | ~10 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
+| `costruisci` | build.html: cubi, soluzione, salva, gioca, link | ~15 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
 Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.ts`/`photo.ts`); la suite completa la fa la CI sul push.
@@ -153,4 +161,4 @@ Una modifica grafica va fatta in un solo giro: tutti i ritocchi nello stesso com
 ## Pubblicazione
 
 Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
-Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
