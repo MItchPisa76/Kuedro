@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=8ee0e726a7">
+  <link rel="stylesheet" href="css/style.css?v=63ce9a945e">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -73,7 +73,9 @@
         <div class="grow"></div>
         <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
+      <div id="goalTabs" class="goal__tabs hidden" role="tablist" aria-label="Tag delle figure"></div>
       <div id="goalGrid" class="jolly__grid"></div>
+      <div id="goalNone" class="goal__step hidden">Nessuna figura ha i tag scelti nelle impostazioni ⚙.</div>
       <div class="row goal__steps">
         <span class="goal__step" id="goalStep">Figura: <b id="goalChosen"></b></span>
       </div>
@@ -223,6 +225,10 @@
             <button class="btn btn--small" data-v="cubes" title="Ogni cubo che manca ancora, uno per uno">Tutti i cubi</button>
           </span></div>
 
+        <h3>Scelta della figura</h3>
+        <div class="setrow" data-set="tagsOff"><span title="Nel menu ci sono le figure con almeno uno dei tag accesi. I tag si creano e si danno alle figure in «Crea una figura»">Tag disponibili</span><span class="seg" id="setTags"></span></div>
+        <div class="setrow" data-set="tagTabs"><span>Visualizza in tab, una per tag</span><button id="setTagTabs" class="btn btn--small btn--toggle">No</button></div>
+
         <h3>Comandi</h3>
         <div class="setrow" data-set="controls"><span>Muovere i pezzi</span>
           <button id="ctlButtons" class="btn btn--small" title="Muovi e ruota con i bottoni">Bottoni</button>
@@ -312,6 +318,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=8ee0e726a7"></script>
+  <script type="module" src="js/app.js?v=63ce9a945e"></script>
 </body>
 </html>
