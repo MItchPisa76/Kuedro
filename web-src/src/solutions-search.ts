@@ -4,6 +4,7 @@
 // and takes others. What the page shows is in SolutionsState.
 import { SEARCH_VERSION } from "./cover-search.js";
 import type { Placed, SearchAnswer, SearchRequest } from "./search-worker.js";
+import { solutionsWord } from "./solution-counts.js";
 import { exchangeWork, sendSolutions, type PartReport, type SearchState, type WorkPart } from "./shared-figures.js";
 
 /** Milliseconds: the longest go at one part (then another, so no hard part holds up the rest), and the work between two talks with the server. */
@@ -145,15 +146,22 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
   };
 }
 
-/** How far a search is, for the page, without taking part in it; null: never begun, or no answer. */
-export async function searchState(code: string): Promise<SearchState | null> {
+/**
+ * Whether every solution of a figure was looked for. done; open: begun, not finished; full: ended before the last,
+ * the server keeps no more; never: not begun; unknown: the server did not say.
+ */
+export type SearchStatus = { is: "done"; server?: SearchState } | { is: "open" | "full"; server: SearchState } | { is: "never" | "unknown" };
+export function statusOf(server: SearchState): SearchStatus {
+  return { is: server.finished ? "done" : server.full ? "full" : "open", server };
+}
+/** Asks the server how far the search of a figure is, without taking part in it. */
+export async function searchStatus(code: string): Promise<SearchStatus> {
   const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [] });
-  return answer && answer !== "old" && "state" in answer ? answer.state : null;
+  if (!answer || answer === "old") return { is: "unknown" };
+  return "state" in answer ? statusOf(answer.state) : { is: "never" };
 }
 
 // ---------------------------------------------------------------- in words
-const number = (n: number) => n.toLocaleString("it-IT");
-const many = (n: number) => (n === 1 ? "1 soluzione" : `${number(n)} soluzioni`);
 /** "37%", "0,002%": never 100% before the end. */
 function percent(share: number): string {
   const p = Math.min(share * 100, 99.9);
@@ -165,7 +173,7 @@ export function solutionsText({ phase, server, waiting }: SolutionsState): strin
   if (phase === "old") return "C'è una versione più nuova di questa pagina: ricaricala.";
   if (phase === "unable") return "Questo browser non riesce a cercarle.";
   if (!server) return phase === "stopped" ? "Ricerca fermata." : "Comincio a cercare…";
-  const found = `${many(server.solutions)} sul server`;
+  const found = `${solutionsWord(server.solutions)} sul server`;
   if (server.finished) return server.solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
   if (phase === "full") return `${found}: il massimo per una figura.`;
   const so = `${found}, esplorato ${percent(server.share)}.`;
@@ -173,4 +181,15 @@ export function solutionsText({ phase, server, waiting }: SolutionsState): strin
   if (phase === "stopping") return `${so} Mi fermo…`;
   if (phase === "stopped") return `${so} Si può riprendere da qui, anche da un altro computer.`;
   return so + (server.workers > 1 ? ` Stanno cercando ${server.workers} postazioni.` : "");
+}
+
+/** Whether the search is complete, in a few words («Soluzione da giocare» and build.html). */
+export function statusText(status: SearchStatus): string {
+  switch (status.is) {
+    case "done": return "✓ Ricerca completata";
+    case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
+    case "full": return "Ricerca non completata (raggiunto il massimo per una figura)";
+    case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
+    case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
+  }
 }

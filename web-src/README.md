@@ -124,6 +124,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Pezzi messi (0 / 13) | `progress` | Mostra o nasconde l'etichetta dei pezzi messi («13 / 13 · 64/64»). Nascosta di base (`?progress=1` la mostra) |
 | Caselle vuote della figura | `emptyCells` | `outline` Solo contorno, `ghost` Come ora (contorno, figura in trasparenza, griglia sul piano; di base), `cubes` Tutti i cubi (ogni cubo che manca, uno per uno) |
 | Calcolate sul dispositivo | `solLocal` | No (di base): le conta il database, fra le sue soluzioni con i pezzi messi. Sì: le calcola il browser, tutte |
+| In «Soluzione da giocare»: ricerca delle soluzioni completata o no | `searchDone` | Dice se la ricerca di tutte le soluzioni della figura è finita (no di base; con `?admin=1` e in `/build` si vede sempre) |
 
 ### Pezzi ricordati nella sessione
 

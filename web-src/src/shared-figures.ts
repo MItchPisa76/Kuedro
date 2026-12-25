@@ -1,6 +1,6 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
-// solutions: POST /figures/solutions, and /figures/search to share out the search of them.
-// Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
+// solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
+// Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws, but for figureSolutions.
 import { DB_URL } from "./db.js";
 import { loadFigures, markSent, type CustomFigure } from "./figures.js";
 
@@ -45,6 +45,15 @@ async function post<T>(page: string, body: unknown): Promise<T | number | null> 
 export async function sendSolutions(code: string, solutions: string[]): Promise<number | null> {
   const answer = await post<{ total: number }>("/solutions", { code, solutions });
   return answer && typeof answer === "object" ? answer.total : null;
+}
+
+/** The solutions of a figure on the server: how many, and some of them (texts) starting at an index. Throws without an answer. */
+export async function figureSolutions(code: string, from: number): Promise<{ total: number; solutions: string[] }> {
+  if (DB_URL === "off") throw new Error("no database");
+  const r = await fetch(`${URL_FIGURES}/solutions?${new URLSearchParams({ code, from: String(from) })}`, { signal: AbortSignal.timeout(8000) });
+  const answer = r.ok ? ((await r.json()) as { total: number; solutions: string[] }) : null;
+  if (!(answer && answer.total >= 0 && Array.isArray(answer.solutions))) throw new Error("no solutions page");
+  return answer;
 }
 
 /** A part of a search to work on, and where to go on from (cover-search.ts). */

@@ -6,7 +6,7 @@ import { $, find, kids } from "./dom.js";
 import type { Candidate, Cell, Goal, Level, Piece, RGB, Solution, Step } from "./game.js";
 import type { Profile, SettingValue } from "./profiles.js";
 import type { Mask, Pose, Vec } from "./photo.js";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, solutionFromRow, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
@@ -14,6 +14,9 @@ import { GOAL_NAMES } from "./goal-names.js";
 import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js";
 import { sharedFigures } from "./shared-figures.js";
 import { findSolution } from "./solver.js";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
+import { solutionsDb } from "./solutions-db.js";
+import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
@@ -190,7 +193,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -900,15 +903,20 @@ function setJollyPanel(open: boolean) {
 
 // target figure picker: a new figure reloads the page with ?goal=
 const fmt = (n: number) => n.toLocaleString("it-IT");
+const counts = new SolutionCounts(solutionsDb, store);
+/** The number on the card of a figure, or who made it. */
+function showCardCount(el: HTMLElement, gl: Goal) {
+  const { total, origin } = counts.known(gl);
+  find(el, ".card__info b").textContent = total ? fmt(total) : "";
+  find(el, ".card__info small").textContent = total ? (origin === "database" ? "nel database" : total === 1 ? "soluzione" : "soluzioni")
+    : gl.custom ? (gl.shared ? "dei giocatori" : "creata da te") : "";
+}
 const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
   el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
   el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__label"></span>`;
   find(el, ".card__label").textContent = goalLabel(gl);
-  if (gl.solutions) {
-    find(el, ".card__info b").textContent = fmt(gl.solutions);
-    find(el, ".card__info small").textContent = inDatabase(gl) ? "nel database" : "soluzioni";
-  } else if (gl.custom) find(el, ".card__info small").textContent = gl.shared ? "dei giocatori" : "creata da te";
+  showCardCount(el, gl);
   onTap(el, () => {
     if (gl === goal) { setPreview(true); return; } // the figure already loaded: straight to its solution
     store.set("kuedro.goal", gl.name);
@@ -937,6 +945,16 @@ async function addSharedGoals() {
     goalCards.push(goalCard(gl, goals.length - 1));
   }
 }
+/** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
+function showTotals() {
+  goalCards.forEach(({ el }, i) => showCardCount(el, goals[i]));
+  challengeUi();
+  solvedInfoUi();
+}
+/** The numbers of the game's figures, asked to the database when the menu opens. */
+async function updateTotals() {
+  if (await counts.countAll(unityGoals)) showTotals();
+}
 /** The tray of pieces, like the board, only once the game starts: hidden under the figure menu and the solution dialog. */
 function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previewPanel").classList.contains("hidden")) {
   document.body.classList.toggle("menu-open", open);
@@ -944,7 +962,7 @@ function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previ
 function setGoalPanel(open: boolean) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); $("previewPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
-  if (open) addSharedGoals();
+  if (open) { addSharedGoals(); updateTotals(); }
   syncMenu();
   if (open && typeof goalImported === "function") goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);
@@ -1078,7 +1096,8 @@ function shuffleOrder() {
 shuffleOrder();
 const laidSet = () => new Set(preview.order.slice(0, challenge.placed));
 function challengeUi() {
-  $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${goal && goal.solutions ? fmt(goal.solutions) + " " : ""}soluzioni${ownGoal ? "" : " del database"}, già avviata, con dei pezzi da trovare`;
+  const known = goal && counts.known(goal);
+  $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${known?.total ? fmt(known.total) + " " : ""}soluzioni${ownGoal ? "" : " del database"}, già avviata, con dei pezzi da trovare`;
   $("pvCount").textContent = String(challenge.placed);
   $<HTMLButtonElement>("pvLess").disabled = challenge.placed <= 0;
   $<HTMLButtonElement>("pvMore").disabled = challenge.placed >= game.pieces.length;
@@ -1092,8 +1111,10 @@ function challengeUi() {
   $<HTMLInputElement>("pvIndex").max = String(Math.max(1, preview.total));
   $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (ownGoal ? "" : " salvate") : " nel database") : "";
   const missing = game.pieces.filter((_, i) => !laidSet().has(i));
+  $("pvSource").textContent = !known ? "" : preview.busy && !known.answered ? "Soluzioni esistenti: chiedo al database…" : countText(known);
+  $("pvSearch").textContent = searchDoneText();
   $("pvInfo").textContent = preview.busy ? (ownGoal ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
-    || (preview.source === "saved" && !ownGoal ? "Database non raggiungibile: una delle soluzioni salvate con il gioco. " : "")
+    || (preview.source === "saved" && !ownGoal ? `${known?.answered ? "Non è nel database" : "Database non raggiungibile"}: una delle soluzioni salvate con il gioco. ` : "")
     + (missing.length === game.pieces.length ? "Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione."
       : !missing.length ? "Tutti i 13 pezzi già messi: la figura completa, da guardare."
       : `Da trovare (in trasparenza): ${missing.map((p) => (p.isJolly ? "Jolly" : p.pretty)).join(", ")}.`);
@@ -1107,6 +1128,25 @@ function challengeUi() {
     const laid = laidSet().has(jolly.index);
     $("pvJollyInfo").textContent = `Jolly usato: forma ${jf.name} (${preview.jollyForm + 1} di ${jolly.forms.length}), ${laid ? "già messo, in giallo" : "da trovare"}.`;
   }
+}
+// whether every solution of the figure was looked for: a setting for the players, always shown in the admin version
+const showsSearchDone = () => ADMIN || settings.searchDone;
+let searchDone: SearchStatus | null = null; // null: not asked yet
+function searchDoneText(): string {
+  if (!goal || !showsSearchDone()) return "";
+  if (!searchDone) return "Ricerca: chiedo al server…";
+  // the file holds every solution of the game's own figures
+  if (goal.layouts && counts.known(goal).origin === "file") return statusText({ is: "done" });
+  // the search of build.html has its own solutions, apart from the Unity game's table: its number is told too
+  const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(searchDone.server.solutions)} trovate da «Crea una figura»` : "";
+  return statusText(searchDone) + found;
+}
+/** Asked each time the dialog opens: the search may go on elsewhere. */
+async function updateSearchDone() {
+  challengeUi();
+  if (!goal || !showsSearchDone() || !previewOpen()) return;
+  searchDone = await searchStatus(encodeFigure(goal.cells));
+  challengeUi();
 }
 const pieceSolCells = (sol: Solution | null, p: Piece) => sol && sol[p.isJolly ? "J" : p.name];
 function previewMaterial(p: Piece) {
@@ -1166,23 +1206,8 @@ function endChallenge() {
   game.goal = goal;
   countKey = "";
 }
-// The Unity game's database: dbQuery in db.js.
+// The board's counts (section «solutions still possible»); the figures' totals are in `counts`.
 const dbCounts = new Map<string, number>(); // the database's answers to COUNT(*) queries, by SQL
-/** How many solutions of this figure the database holds now (it can differ from the game's saved count). */
-async function dbTotal(): Promise<number> {
-  const sql = countSql(goal!.name);
-  if (dbCounts.has(sql)) return dbCounts.get(sql)!;
-  const n = firstNumber(await dbQuery(sql));
-  if (n >= 0) dbCounts.set(sql, n);
-  return n;
-}
-/** The database's solution of this figure at index i (0-based, LIMIT i,1), or null. */
-async function dbSolutionAt(i: number): Promise<Solution | null> {
-  const name = goal!.name.replace(/'/g, "''");
-  const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${name}' LIMIT ${Math.max(0, Math.floor(i))},1`);
-  const row = Array.isArray(rows) ? rows[0] : null;
-  return row ? solutionFromRow(goal!, row) : null;
-}
 /** The solutions of the Unity game's database for this figure (data/goals.json, from its cache). */
 const storedSolutions = (): (Solution | null)[] => (goal && (goal.stored || (goal.solution ? [goal.solution] : []))) || [];
 /** Shows solution i of the figure in the dialog (null: one at random), from the database or the saved ones. */
@@ -1191,15 +1216,16 @@ async function loadPreview(i: number | null = null) {
   const seq = ++preview.seq;
   preview.busy = true; preview.error = ""; challengeUi();
   let sol: Solution | null = null, index = -1, total = 0, source: Preview["source"] = "db";
-  try {
-    if (goal.ids && goal.solutions && preview.source !== "saved") {
-      total = preview.source === "db" && preview.total ? preview.total : await dbTotal();
-      if (total > 0) {
-        index = i == null ? Math.floor(Math.random() * total) : ((Math.floor(i) % total) + total) % total;
-        sol = await dbSolutionAt(index);
-      }
+  if (preview.source !== "saved") {
+    const known = await counts.count(goal);
+    if (seq !== preview.seq) return;
+    showTotals();
+    if (known.origin === "database") {
+      total = known.total;
+      index = i == null ? Math.floor(Math.random() * total) : ((Math.floor(i) % total) + total) % total;
+      sol = await counts.solution(goal, index);
     }
-  } catch { sol = null; }
+  }
   if (seq !== preview.seq) return;
   if (!sol) {
     // a player's figure from a link comes without a solution: one is looked for here
@@ -1223,7 +1249,7 @@ async function loadPreview(i: number | null = null) {
   if (!total) preview.error = goal.custom ? "Non ho trovato una soluzione di questa figura: si può giocare libera." : "Il database non risponde e non ci sono soluzioni salvate di questa figura.";
   else if (!c) preview.error = "Questa soluzione del database non si adatta ai pezzi.";
   buildPreview();
-  challengeUi();
+  showTotals();
 }
 function setPreview(open: boolean) {
   if (open) {
@@ -1236,7 +1262,7 @@ function setPreview(open: boolean) {
   syncMenu();
   find(document, ".cambar").classList.toggle("hidden", open);
   document.body.classList.toggle("previewing", open); // the count chip would sit on the dialog
-  challengeUi();
+  updateSearchDone();
 }
 const previewOpen = () => !$("previewPanel").classList.contains("hidden");
 $<HTMLButtonElement>("pvPrev").addEventListener("click", () => loadPreview(preview.index - 1));
@@ -1400,13 +1426,14 @@ const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setB
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
     saveSettings();
     if (k === "shadows") applyShadows();
     if (k === "solCount" || k === "solLocal") { countKey = ""; countSolutions(); }
+    if (k === "searchDone") updateSearchDone();
     showSettings();
   });
 for (const [id, k] of GAP_SLIDERS)
@@ -1634,6 +1661,8 @@ const photo = {
   /** cells (keys) hidden in the photos, and the ones with a piece */
   maybe: new Set<string>(), filled: new Set<string>(),
   layouts: [] as Step[][], li: -1, drag: -1, scale: 1, verdict: "" as Verdict,
+  /** the last check laid at least a piece: there is something to play */
+  recognised: false,
   solution: null as PhotoStep[] | null, busy: false, worker: null as Worker | null, seq: 0,
 };
 const lay = () => layers[photo.at];
@@ -1735,7 +1764,7 @@ function drawView() {
 }
 /** Anything marked changed: the last answer no longer holds. */
 function photoChanged() {
-  photo.layouts = []; photo.li = -1; photo.verdict = ""; photo.solution = null;
+  photo.layouts = []; photo.li = -1; photo.verdict = ""; photo.solution = null; photo.recognised = false;
   if (photo.worker) { photo.worker.terminate(); photo.worker = null; photo.busy = false; }
 }
 /** A layer with no photo: a plain grid to mark by hand. */
@@ -2081,7 +2110,8 @@ function photoStatus() {
   $<HTMLButtonElement>("photoNext").classList.toggle("hidden", photo.layouts.length < 2);
   $<HTMLButtonElement>("photoSolve").classList.toggle("hidden", !photo.solution);
   $<HTMLButtonElement>("photoBuild").disabled = photo.busy;
-  $<HTMLButtonElement>("photoPlay").disabled = photo.busy;
+  // it checks by itself what was not checked yet; nothing seen, or an answer with no piece in it: nothing to play
+  $<HTMLButtonElement>("photoPlay").disabled = photo.busy || !n || (!!photo.verdict && !photo.recognised);
 }
 // on a photo the corners are dragged; a tap on a cell turns it on or off
 pc.addEventListener("pointerdown", (e) => {
@@ -2211,6 +2241,7 @@ function checkPhoto(): Promise<Verdict> {
       photo.li = 0;
       layStart(photo.layouts[0] || [], false);
     }
+    photo.recognised = start.steps.length > 0;
     photoStatus();
     goalImported();
     return photo.verdict;
@@ -2243,15 +2274,18 @@ async function playFromPhoto() {
   // not checked since the last change: check first (it lays the pieces seen)
   if (!photo.verdict || photo.verdict === "busy") await checkPhoto();
   if (photo.verdict === "cells") { photoStatus(); return; } // cells no piece covers: to be corrected first
-  startPlay();
+  if (photo.recognised) startPlay();
 }
 $<HTMLButtonElement>("photoPlay").addEventListener("click", () => playFromPhoto());
-/** Under the figures: what was imported from the photos. */
+/** Under the figures: what was imported from the photos. «Gioca» goes on from there: only once pieces were recognised. */
 function goalImported() {
+  const play = $<HTMLButtonElement>("goalPlay");
+  play.disabled = !photo.recognised;
+  play.title = photo.recognised ? "Gioca con i pezzi riconosciuti nelle foto" : "Si accende quando i pezzi sono riconosciuti dalle foto";
   const el = $("goalImported"), n = game.pieces.filter((p) => p.onBoard).length;
   const v = photo.verdict && photo.verdict !== "busy" ? VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] : "";
-  el.textContent = v ? `2 · Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}` : "";
-  el.classList.toggle("hidden", !v);
+  el.textContent = v ? `2 · Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}`
+    : "«Gioca» si accende quando i pezzi sono riconosciuti dalle foto. Senza foto: «Sfida», o ✕ per giocare libero.";
 }
 // the other ways the pieces may lie on the cells built (all the same colour on the real board)
 $<HTMLButtonElement>("photoNext").addEventListener("click", () => {
@@ -2272,7 +2306,11 @@ $<HTMLButtonElement>("photoSolve").addEventListener("click", () => {
 });
 window.addEventListener("resize", () => { if (!$("photoPanel").classList.contains("hidden")) drawPhoto(); });
 
-ui.solvedInfo.textContent = goal && goal.solutions ? `${goalLabel(goal)} · ${fmt(goal.solutions)} soluzioni${ownGoal ? "" : " nel database"}` : "";
+function solvedInfoUi() {
+  const known = goal && counts.known(goal);
+  ui.solvedInfo.textContent = known?.total ? `${goalLabel(goal)} · ${solutionsWord(known.total)}${known.origin === "file" ? "" : " nel database"}` : "";
+}
+solvedInfoUi();
 
 // ------------------------------------------------------------------ solutions still possible
 // Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).

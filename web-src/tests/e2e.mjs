@@ -69,7 +69,7 @@ async function solveWithHints(page) {
 
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
-const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions|\/search)?$/;
+const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions(\?.*)?|\/search)?$/;
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -163,8 +163,9 @@ section("quadrato", "Telefono: scelta del Quadrato, anteprima, conteggio soluzio
   await page.tap("#pvBack");
   check(await page.isVisible("#goalPanel") && !(await page.isVisible("#previewPanel")) && (await page.textContent("#goalChosen")).includes("Quadrato") && await page.isVisible("#photoBtn"),
     "phone: from the solution back to the menu, with the photos to import and «Gioca»");
-  await page.tap("#goalPlay");
-  check(!(await page.isVisible("#goalPanel")), "phone: «Gioca» closes the menu");
+  check((await page.isDisabled("#goalPlay")) && /riconosciuti dalle foto/.test(await page.textContent("#goalImported")), "phone: «Gioca» is off until the photos are recognised, and the menu says so");
+  await page.tap("#goalClose");
+  check(!(await page.isVisible("#goalPanel")), "phone: ✕ closes the menu for a free game");
   check((await page.textContent("#goalName")).includes("Quadrato"), "phone: the square is loaded");
   await page.reload();
   await page.waitForSelector("#tray .card", { state: "attached" });
@@ -186,7 +187,7 @@ section("quadrato", "Telefono: scelta del Quadrato, anteprima, conteggio soluzio
   await page.tap("#settingsClose");
   await solveWithHints(page);
   check(await page.isVisible("#solved"), "phone: the hints solve the square");
-  check(/368\.066/.test(await page.textContent("#solvedInfo")), "phone: the solved banner shows the database count");
+  check(/ 1 soluzione nel database/.test(await page.textContent("#solvedInfo")), "phone: the solved banner shows the database's count, not the file's: " + (await page.textContent("#solvedInfo")));
   await ctx.close();
 });
 
@@ -795,6 +796,9 @@ section("foto", "Da una foto: schema piatto, angoli a mano, celle, Controlla, Ri
   check(verdict === "yes", "photo: «Controlla» finds a whole solution that keeps the pieces of the photo (" + verdict + ")");
   check(JSON.stringify(placed) === JSON.stringify(want) && (await page.isVisible("#photoPanel")),
     `photo: the pieces are laid on exactly the cells of the photo (${placed.length} cells), the answer in the panel`);
+  await page.click("#goalBtn");
+  check(await page.isHidden("#photoPanel") && await page.isEnabled("#goalPlay") && /Dalle foto: 5 pezzi/.test(await page.textContent("#goalImported")), "photo: recognised, «Gioca» of the figure menu is on");
+  await page.click("#photoBtn");
   await page.click("#photoPlay");
   check(!(await page.isVisible("#photoPanel")) && !(await page.isVisible("#goalPanel")), "photo: «Gioca con questi pezzi» closes the menus and starts the game");
   check((await page.textContent("#progress")).trim().startsWith("5 "), "photo: 5 pieces on the board: " + (await page.textContent("#progress")).trim());
@@ -815,6 +819,9 @@ section("foto", "Da una foto: schema piatto, angoli a mano, celle, Controlla, Ri
   await page.click("#photoBuild");
   await page.waitForFunction(() => ["yes", "no", "unknown", "cells"].includes(window.kuedroTest.photo.verdict()), null, { timeout: 30000 });
   check((await page.evaluate(() => window.kuedroTest.photo.verdict())) === "cells", "photo: cells no piece can cover are told apart");
+  check(await page.isDisabled("#photoPlay"), "photo: nothing recognised, «Gioca con questi pezzi» is off");
+  await page.click("#photoChangeGoal");
+  check(await page.isDisabled("#goalPlay"), "photo: and so is «Gioca» of the figure menu");
   await ctx.close();
 });
 
@@ -831,7 +838,36 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     await page.click("#chStart");
     await page.waitForFunction(() => { const p = window.kuedroTest.preview(); return p.open && !p.busy && p.solution; }, null, { timeout: 10000 });
     const total = await page.textContent("#pvTotal"), info = await page.textContent("#pvInfo");
-    check(total === "di 162" && !/database/i.test(info) && !asked.length, `challenge: the rock horns with their 162 solutions, no database (${total}; ${info})`);
+    check(total === "di 162" && !/database/i.test(info) && !asked.some((q) => q.includes("RockHorns")), `challenge: the rock horns with their 162 solutions, no database (${total}; ${info})`);
+    check((await page.textContent("#pvSource")) === "Soluzioni esistenti: 162 · origine dati: file del gioco" && await page.isHidden("#pvSearch"), `challenge: the number and its origin, the file (${await page.textContent("#pvSource")})`);
+    // the same figure on the server: its solutions there win over the file's
+    const code = encodeFigure(goalsJson.find((g) => g.name === "RockHorns").cells);
+    const text = await page.evaluate(() => Object.keys(window.kuedroTest.preview().solution).length);
+    check(text === 13, "challenge: the file's solution is whole");
+    const { decodeFigure } = await import("../js/figures.js"), horns = goalsJson.find((g) => g.name === "RockHorns");
+    const at = new Map(horns.cells.map((c, i) => [c.join(), i]));
+    const kept = horns.layouts.slice(0, 5).map((l) => decodeFigure(code).map((c) => l[at.get(c.join())]).join(""));
+    await page.unroute(FIGURES);
+    await page.route(FIGURES, fakeFigures([{ code, title: "Rock" }], {}, { [code]: new Set(kept) }, { [code]: { parts: [{ part: 0, share: 1, done: true, nodes: 9, worker: "" }, { part: 1, share: 0, done: false, nodes: 0, worker: "" }] } }));
+    await page.goto(url + "?admin=1&goal=RockHorns&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn");
+    await page.click("#chStart");
+    await page.waitForFunction(() => { const p = window.kuedroTest.preview(); return !p.busy && p.source === "db" && p.solution; }, null, { timeout: 10000 });
+    check((await page.textContent("#pvSource")) === "Soluzioni esistenti: 5 · origine dati: database" && (await page.textContent("#pvTotal")) === "di 5 nel database", `challenge: a figure of the file that is in the database too: the database's (${await page.textContent("#pvSource")})`);
+    await page.waitForFunction(() => /non completata \(esplorato 50%\)/.test(document.getElementById("pvSearch").textContent), null, { timeout: 10000 });
+    check(true, "challenge: ?admin=1 tells whether the search is complete");
+    await page.goto(url + "?goal=RockHorns&shadows=0");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn");
+    await page.click("#chStart");
+    await page.waitForFunction(() => { const p = window.kuedroTest.preview(); return !p.busy && p.solution; }, null, { timeout: 10000 });
+    check(await page.isHidden("#pvSearch"), "challenge: the simple game does not, unless its setting is on");
+    await page.goto(url + "?goal=RockHorns&shadows=0&searchDone=1");
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn");
+    await page.click("#chStart");
+    check(await page.waitForFunction(() => /non completata/.test(document.getElementById("pvSearch").textContent), null, { timeout: 10000 }).then(() => true, () => false), "challenge: with the setting searchDone it does");
     await page.click("#pvPlay");
     check(!(await page.isVisible("#previewPanel")), "challenge: the rock horns' solution is played");
     await ctx.close();
@@ -858,6 +894,7 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     await ready();
     let pv = await page.evaluate(() => window.kuedroTest.preview());
     check(pv.source === "db" && pv.total === 4 && (await page.textContent("#pvTotal")).includes("di 4"), `challenge: the dialog counts the database's solutions (${pv.total})`);
+    check((await page.textContent("#pvSource")) === "Soluzioni esistenti: 4 · origine dati: database", "challenge: the database's number, not the file's 676.602");
     // the solution chosen by its number
     await page.fill("#pvIndex", "3");
     await page.press("#pvIndex", "Enter");
@@ -970,6 +1007,7 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     await page.click("#pvRandom"); // the solution shown came from the database before: another one asked
     await page.waitForFunction(() => window.kuedroTest.preview().source === "saved" && !window.kuedroTest.preview().busy, null, { timeout: 15000 });
     check((await page.textContent("#pvInfo")).includes("non raggiungibile"), "challenge: with no database the dialog says so");
+    check(/^Soluzioni esistenti: 4 · origine dati: cache \(letta dal database il /.test(await page.textContent("#pvSource")), `challenge: with no database the number of its last answer (${await page.textContent("#pvSource")})`);
     await page.click("#pvPlay");
     await page.waitForFunction(() => window.kuedroTest.challenge().on, null, { timeout: 15000 });
     const ch3 = await page.evaluate(() => window.kuedroTest.challenge());
@@ -1515,6 +1553,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
   check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.isDisabled("#solve")), "build: the figure went to the server too, with its name; nothing else to look for");
+  check((await page.textContent("#searchDone")) === "✓ Ricerca completata", "build: it says the search is complete");
   await page.click("#delete");
   // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
   await page.goto(build + new URL(link).search);
@@ -1529,6 +1568,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check(!(await page.isVisible("#looking")), "build: without it the cubes are back");
   const code = new URL(link).searchParams.get("goal").slice(4), partsOf = () => searches[code].parts;
   check(await solved("esplorato"), "build: how much was explored");
+  check(/^Ricerca non completata \(esplorato /.test(await page.textContent("#searchDone")), `build: it says the search is not complete (${await page.textContent("#searchDone")})`);
   const second = await browser.newContext({ viewport: { width: 1000, height: 720 } });
   await second.route(DB, fakeDb(allGoals));
   await second.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
