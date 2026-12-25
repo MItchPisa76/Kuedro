@@ -285,17 +285,23 @@ async function askBegun() {
   begun = state;
   showSolutions();
 }
-/** One of the game's figures: its solutions are already in the game's database. */
-const known = () => goals.some((g) => inDatabase(g) && encodeFigure(g.cells) === check.code);
+/** The game's figure with this shape, if any. */
+const gameFigure = () => goals.find((g) => encodeFigure(g.cells) === check.code);
+/** Why the solutions of this figure cannot be looked for, or "". */
+function whyNot(server: SearchState | null): string {
+  if (cubes.size !== CUBES) return `Le soluzioni si cercano con ${CUBES} cubi: ora sono ${cubes.size}.`;
+  if (impossible()) return "Questa figura non ha soluzioni.";
+  return server?.finished ? solutionsText({ phase: "all", server, waiting: false }) : "";
+}
 
 function showSolutions() {
-  const button = $<HTMLButtonElement>("solve"), whole = cubes.size === CUBES && !impossible(), phase = solutions?.state.phase;
-  const server = solutions?.state.server ?? begun;
+  const button = $<HTMLButtonElement>("solve"), server = solutions?.state.server ?? begun, no = searching() ? "" : whyNot(server);
   button.textContent = searching() ? "Ferma" : server && !server.finished ? "Riprendi la ricerca" : "Trova le soluzioni";
-  button.disabled = !whole || known() || phase === "stopping" || (!searching() && !!server?.finished);
-  $("solutions").textContent = solutions ? solutionsText(solutions.state)
+  button.disabled = !!no || solutions?.state.phase === "stopping";
+  const game = gameFigure();
+  $("solutions").textContent = no || (solutions ? solutionsText(solutions.state)
     : begun ? solutionsText({ phase: "stopped", server: begun, waiting: false })
-    : whole && known() ? "Sono già nel database del gioco." : "";
+    : game && inDatabase(game) ? "Il database del gioco ne ha già: qui si cercano da capo." : "");
   showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
@@ -359,11 +365,17 @@ function open(list: Cell[], title: string) {
   frameFigure(true);
 }
 
+/** The name the game gives to this shape, if it has it. */
+function nameInGame(): string {
+  const g = gameFigure();
+  return g ? g.title || GOAL_NAMES[g.name] || "" : "";
+}
+
 /** The figure saved last, on its way to the server: whether it got there. */
 let sending: Promise<boolean> = Promise.resolve(false);
 /** Keeps the figure; false if it could not. */
 function save(): boolean {
-  const title = titleInput.value = cleanTitle(titleInput.value) || freeTitle();
+  const title = titleInput.value = cleanTitle(titleInput.value) || nameInGame() || freeTitle();
   const figure = { title, code: check.code, solution: check.solution };
   const ok = saveFigure(figure);
   saveDraft();
