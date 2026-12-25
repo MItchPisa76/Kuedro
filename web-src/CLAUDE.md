@@ -118,7 +118,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, ricerca completata, Ripristina | `setSolCount`, `setSolLocal`, `setSearchDone`, `setReset` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
-| Jolly | scelta forma | `jollyPanel`, `jollyGrid`, `jollyClose` |
+| Jolly | scelta forma: sta in `.spacer`, accanto alla figura (colonna a destra; su telefono una riga sopra i comandi, girato una colonna a sinistra), e `freeArea()` inquadra la figura nel resto | `jollyPanel`, `jollyGrid`, `jollyClose` |
 | In basso | vassoio dei pezzi | `tray` |
 | **Crea una figura** (`build.html`) | «N / 64», «Parti da…», stato | `count`, `startFrom`, `status` |
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
@@ -146,6 +146,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `telefono-gesti`, `telefono` | apertura su telefono, Bottoni, pezzo fuori, Aiuto, risolvi | ~40 s |
 | `quadrato` | scelta figura, dialogo sfida, conteggi database/locale | ~45 s |
 | `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
+| `jolly` | la scelta della forma non copre la figura (telefono, girato, desktop) | ~15 s |
 | `annulla` | bottone ↶ e Ctrl+Z | ~10 s |
 | `volo` | pezzi che volano dalla carta del vassoio al posto e ritorno | ~5 s |
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |

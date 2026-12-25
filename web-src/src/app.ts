@@ -757,8 +757,17 @@ function freeArea() {
   if (landscapeMQ.matches) {
     // landscape: the controls float on the right, above the tray
     bottom = Math.min(h, ui.tray.getBoundingClientRect().top);
-    if (!ui.controls.classList.contains("hidden")) right = Math.max(w * 0.4, ui.controls.getBoundingClientRect().left - 8);
+    const controls = ui.controls.getBoundingClientRect(); // no width: hidden
+    if (controls.width) right = Math.max(w * 0.4, controls.left - 8);
     left = 56; // camera buttons
+  }
+  const jolly = $("jollyPanel");
+  if (!jolly.classList.contains("hidden")) {
+    // the figure stays in sight while a form is chosen: above the panel (a row) or beside it (a column)
+    const r = jolly.getBoundingClientRect();
+    if (r.width > w * 0.6) bottom = Math.min(bottom, r.top);
+    else if (r.left + r.right > w) right = Math.min(right, r.left - 8);
+    else left = Math.max(left, r.right + 8);
   }
   return { top, bottom: Math.max(top + 120, bottom), left, right };
 }
@@ -898,7 +907,7 @@ const formCards = formThumbs.map((ft, i) => {
 function setJollyPanel(open: boolean) {
   if (open) setGoalPanel(false);
   ui.jollyPanel.classList.toggle("hidden", !open);
-  find(document, ".cambar").classList.toggle("hidden", open || !ui.goalPanel.classList.contains("hidden"));
+  if (open) formCards.find((c) => c.index === game.jolly?.formIndex)?.el.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 // target figure picker: a new figure reloads the page with ?goal=
