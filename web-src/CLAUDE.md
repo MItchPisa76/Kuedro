@@ -10,7 +10,7 @@ Il codice è **TypeScript** in `src/*.ts` (strict, `tsconfig.json`). `npm run co
 
 Basta nominare una di queste cose, e si va dritti al punto:
 - il **testo che vedi** (es. «Soluzione da giocare», «Pezzi già messi», «Aiuto», «Controlla»), oppure l'**id** dell'elemento qui sotto;
-- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `build.html` (crea una figura), `embed.js` (widget per altre pagine);
+- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `build.html` (crea una figura), `db.html` (il database), `embed.js` (widget per altre pagine);
 - la **sezione** di `app.ts` (tabella sotto) o la **sezione dei test** (es. «sfida»).
 
 Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuffle` deve…».
@@ -37,6 +37,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
 | `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
+| `src/db-page.ts` + `db.html` + `css/db.css` | **Il database** (pubblicata in `/db`, usa gli script di `/web`): stato del server e versioni (`showServer`), tabelle, colonne, righe a pagine (`go`), indirizzo `?table=&row=&size=` |
+| `src/db-tables.ts` | Le domande di `/db` al server, senza pagina: solo `SELECT` con `/query` (`rowsSql`, `readRows`), più `GET /version` (`server-info.js` in SQLServer) in `checkServer`; testata su un SQLite vero in `tests/db-tables.test.mjs` (`tests/sqlite-server.mjs`) |
 | `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`, `sent` = già sul server), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
 | `src/solution-counts.ts` | Quante soluzioni ha una figura e da dove viene il numero (`SolutionCounts`, `countText`): vale sempre il **database**, poi la **cache** (ultima risposta, `kuedro.counts` in `localStorage`), poi il **file** `goals.json`; testata in `tests/solution-counts.test.mjs` |
 | `src/solutions-db.ts` | Le domande al database: tabella del gioco Unity (`/query`) per le sue figure, `GET /figures/solutions` per tutte le altre |
@@ -162,6 +164,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |
 | `tag` | tag delle figure: build.html, ⚙ e menu, tab | ~10 s |
+| `database` | db.html: stato del server, tabelle, righe a pagine | ~2 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
 Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.ts`/`photo.ts`); la suite completa la fa la CI sul push.
@@ -179,4 +182,4 @@ Una modifica grafica va fatta in un solo giro: tutti i ritocchi nello stesso com
 ## Pubblicazione
 
 Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
-Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure) e `/db` (il database) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
