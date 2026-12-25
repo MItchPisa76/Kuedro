@@ -211,6 +211,7 @@ html, body {
   max-width: 560px; align-self: center; width: calc(100% - 12px);
 }
 .goal .jolly__grid .card { --card: 96px; }
+.goal__tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .goal__steps { margin-top: 8px; flex-wrap: wrap; gap: 6px; }
 .goal__step { font-size: 13px; opacity: .85; }
 .goal__imported { font-size: 12px; margin-top: 4px; opacity: .85; }
@@ -410,7 +411,7 @@ body.gestures.dragging canvas { cursor: grabbing; }
 }
 #goalPanel.hidden { display: none; }
 #goalPanel .jolly__grid { max-height: none; flex: 0 1 auto; min-height: 60px; overflow-y: auto; }
-#goalPanel > .row, #goalPanel .goal__steps, #goalPanel .goal__photos, #goalPanel .goal__imported { flex: 0 0 auto; }
+#goalPanel > .row, #goalPanel .goal__tabs, #goalPanel .goal__steps, #goalPanel .goal__photos, #goalPanel .goal__imported { flex: 0 0 auto; }
 #goalPanel .jolly__grid .card { --card: clamp(96px, 17vw, 150px); }
 /* The panel's dark veil lies over the canvas, so the figures and their background are lit back up
    (the backdrop is the WebGL canvas plus the panel); the chosen figure is lit the most. */

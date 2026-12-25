@@ -16,6 +16,7 @@ import { sharedFigures } from "./shared-figures.js";
 import { findSolution } from "./solver.js";
 import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
 import { solutionsDb } from "./solutions-db.js";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js";
 import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
@@ -193,7 +194,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -940,6 +941,44 @@ const goalCard = (gl: Goal, i: number) => {
   return { el, index: i };
 };
 const goalCards = goals.map(goalCard);
+// the tags of the figures (tags.ts): which figures the menu shows, all together or in tabs
+let tagBook = keptTags();
+let tagsAsked = false;
+/** Asked to the server only when they matter: with the settings of the start every figure shows, in one grid. */
+async function updateTags() {
+  if (tagsAsked || !(ADMIN || settings.tagsOff || settings.tagTabs)) return;
+  tagsAsked = true;
+  tagBook = (await loadTags()) ?? tagBook;
+  showGoalTags();
+  showTagSetting();
+}
+function showGoalTags() {
+  const menu = tagMenu(tagBook, goals, { off: settings.tagsOff, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
+  goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !menu.shows[i]));
+  $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
+  $("goalTabs").classList.toggle("hidden", !menu.tabs.length);
+  $("goalTabs").replaceChildren(...menu.tabs.map((tag) => {
+    const b = document.createElement("button");
+    b.className = "btn btn--small" + (tag === menu.tab ? " btn--on" : "");
+    b.textContent = tag;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(tag === menu.tab));
+    b.addEventListener("click", () => { store.set("kuedro.tag", tag); showGoalTags(); });
+    return b;
+  }));
+}
+/** ⚙ «Tag disponibili»: a button for each tag. */
+function showTagSetting() {
+  const off = readOff(settings.tagsOff);
+  $("setTags").replaceChildren(...tagBook.tags.map((tag) => {
+    const b = document.createElement("button"), on = !off.includes(tag);
+    b.className = "btn btn--small" + (on ? " btn--on" : "");
+    b.textContent = tag;
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => { settings.tagsOff = toggleOff(settings.tagsOff, tag); saveSettings(); showSettings(); });
+    return b;
+  }));
+}
 let sharedAsked = false;
 /** The other players' figures, from the server: added to the menu the first time it opens. */
 async function addSharedGoals() {
@@ -953,6 +992,7 @@ async function addSharedGoals() {
     goalThumbs.push(goalThumb(gl));
     goalCards.push(goalCard(gl, goals.length - 1));
   }
+  showGoalTags();
 }
 /** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
 function showTotals() {
@@ -971,7 +1011,7 @@ function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previ
 function setGoalPanel(open: boolean) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); $("previewPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
-  if (open) { addSharedGoals(); updateTotals(); }
+  if (open) { showGoalTags(); updateTags(); addSharedGoals(); updateTotals(); }
   syncMenu();
   if (open && typeof goalImported === "function") goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);
@@ -1420,6 +1460,9 @@ function showSettings() {
   }
   for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + "%"; }
   for (const [id, k] of CHOICE_SEGS) for (const b of kids($(id))) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
+  showTagSetting();
+  showGoalTags();
+  updateTags();
   applyBevel();
   applyScreen();
   showOverlap();
@@ -1435,7 +1478,7 @@ const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setB
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];

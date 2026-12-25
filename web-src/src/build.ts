@@ -14,6 +14,7 @@ import {
 } from "./figures.js";
 import { sendFigure, sendUnsent, sharedFigures, type SearchState } from "./shared-figures.js";
 import { searchSolutions, searchStatus, solutionsText, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
+import { createTagsPanel } from "./build-tags.js";
 import { createSearchView } from "./search-view.js";
 import type { Group } from "../vendor/three.module.min.js";
 
@@ -326,6 +327,13 @@ function showSearch() {
 // ------------------------------------------------------------------ panels
 const titleInput = $<HTMLInputElement>("title");
 const impossible = () => check.state === "none" || check.state === "parts";
+const whole = () => cubes.size === CUBES && !impossible();
+const showTags = createTagsPanel({
+  code: () => (whole() ? check.code : ""),
+  goal: () => gameFigure() ?? null,
+  keep: () => { if (!gameFigure() && !loadFigures().some((f) => f.code === check.code)) save(); },
+  say: (text) => say(text),
+});
 
 function status(text: string, err = false) {
   $("status").textContent = text;
@@ -340,10 +348,10 @@ function showState() {
   if (check.state !== "short") status(CHECK_TEXT[check.state], impossible());
   else if (!n) status("Tocca il piano per mettere il primo cubo. Trascina per girare la vista.");
   else status(n === CUBES - 1 ? "Manca 1 cubo." : `Mancano ${CUBES - n} cubi.`);
-  const whole = n === CUBES && !impossible();
-  for (const id of ["save", "play", "link"]) $<HTMLButtonElement>(id).disabled = !whole;
+  for (const id of ["save", "play", "link"]) $<HTMLButtonElement>(id).disabled = !whole();
   $<HTMLButtonElement>("undo").disabled = !past.length;
   showSolutions();
+  showTags();
   showMine();
 }
 
@@ -469,6 +477,7 @@ try {
   goals = (await (await fetch(new URL("../data/goals.json", import.meta.url))).json()) as Goal[];
   for (const g of goals) option(g.name, GOAL_NAMES[g.name] || g.name);
   showSolutions();
+  showTags();
 } catch { /* only the empty floor */ }
 await sendUnsent();
 for (const g of (await sharedFigures()).map(toGoal)) if (g) { goals.push(g); option(g.name, g.title!); }
