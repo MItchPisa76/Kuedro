@@ -59,6 +59,14 @@ body.bare .panel { display: none !important; }
 .build #mine { max-height: 5.5em; overflow-y: auto; }
 .build #mine[hidden] { display: none; }
 .build #mine .chip { padding: 4px 10px; }
+.build #tags { display: contents; }
+.build .tag { display: inline-flex; }
+.build .tag .chip { padding: 4px 10px; }
+.build .tag:has(.tag__away) .chip:first-child { border-radius: 999px 0 0 999px; }
+.build .tag .tag__away { border-radius: 0 999px 999px 0; border-left: 0; padding: 4px 8px; }
+.build #tagName { font: inherit; color: inherit; width: 8em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
+.build #tagAdd { padding: 4px 9px; }
+.build #tagsOff { font-size: 13px; }
 .build #status { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .build button, .build select, .build #title { padding: 6px 7px; font-size: 14px; }

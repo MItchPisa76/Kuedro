@@ -73,7 +73,9 @@
         <div class="grow"></div>
         <button id="goalClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
+      <div id="goalTabs" class="goal__tabs hidden" role="tablist" aria-label="Tag delle figure"></div>
       <div id="goalGrid" class="jolly__grid"></div>
+      <div id="goalNone" class="goal__step hidden">Nessuna figura ha i tag scelti nelle impostazioni ⚙.</div>
       <div class="row goal__steps">
         <span class="goal__step" id="goalStep">Figura: <b id="goalChosen"></b></span>
       </div>
@@ -222,6 +224,10 @@
             <button class="btn btn--small" data-v="ghost" title="Il contorno, la figura in trasparenza e la griglia sul piano">Come ora</button>
             <button class="btn btn--small" data-v="cubes" title="Ogni cubo che manca ancora, uno per uno">Tutti i cubi</button>
           </span></div>
+
+        <h3>Scelta della figura</h3>
+        <div class="setrow" data-set="tagsOff"><span title="Nel menu ci sono le figure con almeno uno dei tag accesi. I tag si creano e si danno alle figure in «Crea una figura»">Tag disponibili</span><span class="seg" id="setTags"></span></div>
+        <div class="setrow" data-set="tagTabs"><span>Visualizza in tab, una per tag</span><button id="setTagTabs" class="btn btn--small btn--toggle">No</button></div>
 
         <h3>Comandi</h3>
         <div class="setrow" data-set="controls"><span>Muovere i pezzi</span>

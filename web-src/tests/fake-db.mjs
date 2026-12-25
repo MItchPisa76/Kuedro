@@ -1,9 +1,9 @@
 /**
  * A stand-in for the server's /figures (SQLServer figures.js, figure-search.js). Kept in `list`, `solutions` (code -> Set
- * of texts) and `searches` (code -> { plan, parts }); down.now = true: no such page.
+ * of texts), `searches` (code -> { plan, parts }) and `book` (figure-tags.js); down.now = true: no such page.
  */
-export function fakeFigures(list = [], down = {}, solutions = {}, searches = {}) {
-  const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+export function fakeFigures(list = [], down = {}, solutions = {}, searches = {}, book = { tags: ["Origin", "Custom"], figures: {} }) {
+  const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE" };
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
   const search = ({ code, worker, plan, report, take }) => {
     if (!searches[code] && !plan) return { needPlan: true };
@@ -23,6 +23,17 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {})
     const r = route.request(), page = new URL(r.url()).pathname;
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (page === "/figures/tags") {
+      const { name, code, tags } = r.postDataJSON() ?? {}, gone = new URL(r.url()).searchParams.get("name");
+      if (r.method() === "POST" && !book.tags.includes(name)) book.tags.push(name);
+      if (r.method() === "PUT") book.figures[code] = book.tags.filter((t) => tags.includes(t));
+      if (r.method() === "DELETE") {
+        book.tags = book.tags.filter((t) => t !== gone);
+        for (const c of Object.keys(book.figures)) book.figures[c] = book.figures[c].filter((t) => t !== gone);
+      }
+      for (const c of Object.keys(book.figures)) if (!book.figures[c].length) delete book.figures[c];
+      return route.fulfill({ headers, json: book });
+    }
     if (r.method() === "GET" && page === "/figures/solutions") {
       const q = new URL(r.url()).searchParams, kept = [...(solutions[q.get("code")] ?? [])], from = +q.get("from");
       return route.fulfill({ headers, json: { total: kept.length, solutions: kept.slice(from, from + 1000) } });
