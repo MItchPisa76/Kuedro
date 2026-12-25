@@ -172,14 +172,37 @@ html, body {
 .card--jolly { border-color: #f0be32; background: rgba(240, 190, 50, 0.16); }
 .card--selected { border-color: var(--sel); border-width: 4px; background: rgba(110, 190, 255, 0.2); }
 
-/* ---------- jolly picker ---------- */
+/* ---------- jolly picker ----------
+   Inside .spacer (the space between the top bar and the dock), never over the figure: freeArea() in app.ts
+   frames the board in what the panel leaves. Narrow screen: one scrolling row above the dock.
+   Wide screen: a column on the right. Phone in landscape: a column on the left (the controls are on the right). */
+.spacer { position: relative; min-height: 0; }
 .jolly {
-  margin: 0 6px 6px 6px; padding: 6px; border-radius: 18px;
+  --form: 64px; --cols: 1; /* size of a form's card, cards side by side in the column */
+  position: absolute; left: 6px; right: 6px; bottom: 6px;
+  display: flex; flex-direction: column; padding: 4px 6px 6px; border-radius: 18px;
   background: rgba(36, 28, 8, 0.28); border: 2px solid rgba(240, 190, 50, 0.85);
-  max-width: 560px; align-self: center; width: calc(100% - 12px);
 }
 .jolly__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 42vh; overflow-y: auto; }
 .jolly__grid .card { --card: 74px; background: rgba(255, 255, 255, 0.16); }
+#jollyGrid { flex-wrap: nowrap; justify-content: flex-start; max-height: none; min-height: 0; overflow: auto hidden; touch-action: pan-x; scrollbar-width: none; }
+#jollyGrid .card { --card: var(--form); }
+#jollyClose { min-width: 34px; width: 34px; height: 34px; margin: 0 0 4px; }
+@media (min-width: 701px), (orientation: landscape) and (max-height: 600px) {
+  .jolly { --cols: 2; --form: 84px; left: auto; bottom: auto; top: 6px; max-height: calc(100% - 12px); width: calc(var(--cols) * (var(--form) + 6px) + 22px); }
+  .jolly .title { font-size: 14px; line-height: 1.15; }
+  #jollyGrid { flex-wrap: wrap; align-content: flex-start; overflow: hidden auto; touch-action: pan-y; scrollbar-width: thin; }
+  /* the view buttons stay in reach, beside the column */
+  #ui:has(#jollyPanel:not(.hidden)) .cambar { right: 224px; }
+}
+
+/* On a phone the figure needs the room of the controls too: they come back when the forms close. */
+@media (max-width: 700px) {
+  #ui:has(#jollyPanel:not(.hidden)) :is(.pads, .gesturehelp) { display: none; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #ui:has(#jollyPanel:not(.hidden)) .controls { display: none; }
+}
 
 /* ---------- target figure picker ---------- */
 .goal {
@@ -244,10 +267,11 @@ html, body {
     margin: 0;
   }
   .key { width: 54px; min-width: 54px; height: 46px; }
-  .jolly, .goal { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
+  .jolly { --form: 60px; left: 62px; right: auto; } /* beside the view buttons */
+  .goal { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: 48%; }
   .jolly__grid { max-height: 52vh; }
   /* the zoom buttons on the left, below the logo and its version */
-  .cambar { top: 68px; left: 8px; right: auto; }
+  .cambar, #ui:has(#jollyPanel:not(.hidden)) .cambar { top: 68px; left: 8px; right: auto; }
   .logo { --logo: 46px; }
 }
 .goal .card--goal .card__label { font-size: 12px; line-height: 1.15; text-align: center; max-width: 92%; }
