@@ -2,13 +2,13 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=40c6ea4bb0"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=40c6ea4bb0";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=40c6ea4bb0";
-import { GOAL_NAMES } from "./goal-names.js?v=40c6ea4bb0";
-import { dbQuery, firstNumber } from "./db.js?v=40c6ea4bb0";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=40c6ea4bb0";
-import { $ } from "./dom.js?v=40c6ea4bb0";
+import "./webgl-check.js?v=3a8cbc21f7"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=3a8cbc21f7";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=3a8cbc21f7";
+import { GOAL_NAMES } from "./goal-names.js?v=3a8cbc21f7";
+import { dbQuery, firstNumber } from "./db.js?v=3a8cbc21f7";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=3a8cbc21f7";
+import { $ } from "./dom.js?v=3a8cbc21f7";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
@@ -234,7 +234,7 @@ function sync() { if (!goalSelect().value)
     return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
 try {
-    goals = readGoals(await (await fetch("data/goals.json?v=40c6ea4bb0")).json());
+    goals = readGoals(await (await fetch("data/goals.json?v=3a8cbc21f7")).json());
 }
 catch {
     goals = [];

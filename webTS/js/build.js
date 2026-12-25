@@ -1,17 +1,17 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=40c6ea4bb0"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=40c6ea4bb0";
-import { createStage, RED, S } from "./view3d.js?v=40c6ea4bb0";
-import { $ } from "./dom.js?v=40c6ea4bb0";
-import { inDatabase, key } from "./game.js?v=40c6ea4bb0";
-import { GOAL_NAMES } from "./goal-names.js?v=40c6ea4bb0";
-import { findSolution } from "./solver.js?v=40c6ea4bb0";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=40c6ea4bb0";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=40c6ea4bb0";
-import { searchSolutions, searchState, solutionsText } from "./solutions-search.js?v=40c6ea4bb0";
-import { createSearchView } from "./search-view.js?v=40c6ea4bb0";
+import "./webgl-check.js?v=3a8cbc21f7"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=3a8cbc21f7";
+import { createStage, RED, S } from "./view3d.js?v=3a8cbc21f7";
+import { $ } from "./dom.js?v=3a8cbc21f7";
+import { inDatabase, key } from "./game.js?v=3a8cbc21f7";
+import { GOAL_NAMES } from "./goal-names.js?v=3a8cbc21f7";
+import { findSolution } from "./solver.js?v=3a8cbc21f7";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=3a8cbc21f7";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=3a8cbc21f7";
+import { searchSolutions, searchStatus, solutionsText, statusOf, statusText } from "./solutions-search.js?v=3a8cbc21f7";
+import { createSearchView } from "./search-view.js?v=3a8cbc21f7";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -257,13 +257,15 @@ const CHECK_TEXT = {
 let solutions = null;
 /** How far the server says the search of this figure is, before taking part in it. */
 let begun = null;
+/** Whether the search is complete, as the server said when the figure was opened; null: not known yet. */
+let asked = null;
 const view = createSearchView(stage, $("looking"));
 const watchBox = $("watch");
 const searching = () => solutions?.state.phase === "searching" || solutions?.state.phase === "stopping";
 /** Another figure: the search ends (what it found still goes to the server). */
 function leaveSolutions() {
     const old = solutions;
-    solutions = begun = null;
+    solutions = begun = asked = null;
     old?.stop();
 }
 /** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
@@ -290,10 +292,11 @@ function solve() {
 }
 /** The search of this figure may have been begun before, or by others. */
 async function askBegun() {
-    const code = check.code, state = await searchState(code);
+    const code = check.code, status = await searchStatus(code);
     if (code !== check.code || solutions)
         return;
-    begun = state;
+    asked = status;
+    begun = "server" in status ? status.server ?? null : null;
     showSolutions();
 }
 /** The game's figure with this shape, if any. */
@@ -314,6 +317,8 @@ function showSolutions() {
     $("solutions").textContent = no || (solutions ? solutionsText(solutions.state)
         : begun ? solutionsText({ phase: "stopped", server: begun, waiting: false })
             : game && inDatabase(game) ? "Il database del gioco ne ha già: qui si cercano da capo." : "");
+    const live = solutions?.state.server, done = live ? statusOf(live) : asked;
+    $("searchDone").textContent = done && cubes.size === CUBES && !impossible() ? statusText(done) : "";
     showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
@@ -484,7 +489,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=40c6ea4bb0", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=3a8cbc21f7", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
     showSolutions();

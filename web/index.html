@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=4bbf27768a">
+  <link rel="stylesheet" href="css/style.css?v=2fb811b622">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -68,9 +68,9 @@
         <span class="goal__step" id="goalStep">1 · Figura: <b id="goalChosen"></b></span>
         <div class="grow"></div>
         <button id="photoBtn" class="btn btn--small" title="Fotografa il gioco vero, anche a metà: i pezzi già messi passano sullo schermo">📷 Importa i pezzi dalle foto</button>
-        <button id="goalPlay" class="btn btn--small btn--accent" title="Chiudi il menu e gioca">▶ Gioca</button>
+        <button id="goalPlay" class="btn btn--small btn--accent" disabled>▶ Gioca</button>
       </div>
-      <div id="goalImported" class="goal__imported hidden"></div>
+      <div id="goalImported" class="goal__imported"></div>
       <div class="goal__challenge">
         <div class="row goal__steps">
           <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
@@ -87,6 +87,8 @@
         <button id="pvClose" class="btn btn--round" aria-label="Chiudi" title="Chiudi e gioca libero">✕</button>
       </div>
       <div id="pvView" class="preview__view" title="Trascina per girare la figura"></div>
+      <div id="pvSource" class="goal__step preview__source"></div>
+      <div id="pvSearch" class="goal__step preview__source"></div>
       <div id="pvInfo" class="goal__imported preview__info"></div>
       <div id="pvJollyRow" class="row goal__steps preview__jolly hidden">
         <div id="pvJollyCard" class="card card--jolly"><span class="card__label"></span></div>
@@ -239,6 +241,7 @@
           </span></div>
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
+        <div class="setrow" data-set="searchDone"><span>In «Soluzione da giocare»: ricerca delle soluzioni completata o no</span><button id="setSearchDone" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
       </div>
     </section>
@@ -306,6 +309,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=4bbf27768a"></script>
+  <script type="module" src="js/app.js?v=2fb811b622"></script>
 </body>
 </html>

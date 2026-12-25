@@ -2,8 +2,9 @@
 // figure-search.js), so it can be stopped, gone on with from another computer, and done by many at once. This page
 // takes some parts, works on them for a few seconds (search-worker.ts), sends what it found and how far it got,
 // and takes others. What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js?v=40c6ea4bb0";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=40c6ea4bb0";
+import { SEARCH_VERSION } from "./cover-search.js?v=3a8cbc21f7";
+import { solutionsWord } from "./solution-counts.js?v=3a8cbc21f7";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=3a8cbc21f7";
 /** Milliseconds: the longest go at one part (then another, so no hard part holds up the rest), and the work between two talks with the server. */
 const SLICE = 1200, ROUND = 7000;
 /** Parts taken at a time: few at first, more if they turn out to be short. */
@@ -16,7 +17,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** The worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=40c6ea4bb0", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=3a8cbc21f7", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -144,14 +145,17 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
         watch: (on) => { watching = on; },
     };
 }
-/** How far a search is, for the page, without taking part in it; null: never begun, or no answer. */
-export async function searchState(code) {
+export function statusOf(server) {
+    return { is: server.finished ? "done" : server.full ? "full" : "open", server };
+}
+/** Asks the server how far the search of a figure is, without taking part in it. */
+export async function searchStatus(code) {
     const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [] });
-    return answer && answer !== "old" && "state" in answer ? answer.state : null;
+    if (!answer || answer === "old")
+        return { is: "unknown" };
+    return "state" in answer ? statusOf(answer.state) : { is: "never" };
 }
 // ---------------------------------------------------------------- in words
-const number = (n) => n.toLocaleString("it-IT");
-const many = (n) => (n === 1 ? "1 soluzione" : `${number(n)} soluzioni`);
 /** "37%", "0,002%": never 100% before the end. */
 function percent(share) {
     const p = Math.min(share * 100, 99.9);
@@ -166,7 +170,7 @@ export function solutionsText({ phase, server, waiting }) {
         return "Questo browser non riesce a cercarle.";
     if (!server)
         return phase === "stopped" ? "Ricerca fermata." : "Comincio a cercare…";
-    const found = `${many(server.solutions)} sul server`;
+    const found = `${solutionsWord(server.solutions)} sul server`;
     if (server.finished)
         return server.solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
     if (phase === "full")
@@ -179,4 +183,14 @@ export function solutionsText({ phase, server, waiting }) {
     if (phase === "stopped")
         return `${so} Si può riprendere da qui, anche da un altro computer.`;
     return so + (server.workers > 1 ? ` Stanno cercando ${server.workers} postazioni.` : "");
+}
+/** Whether the search is complete, in a few words («Soluzione da giocare» and build.html). */
+export function statusText(status) {
+    switch (status.is) {
+        case "done": return "✓ Ricerca completata";
+        case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
+        case "full": return "Ricerca non completata (raggiunto il massimo per una figura)";
+        case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
+        case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
+    }
 }
