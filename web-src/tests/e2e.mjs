@@ -1581,6 +1581,17 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
   check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.isDisabled("#solve")), "build: the figure went to the server too, with its name; nothing else to look for");
   check((await page.textContent("#searchDone")) === "✓ Ricerca completata", "build: it says the search is complete");
+  const lines = (text, p = page) => p.waitForFunction((t) => document.getElementById("statsLines").textContent.includes(t), text, { timeout: 30000 }).then(() => true, () => false);
+  const horn = searches[hornsCode];
+  check((await lines("Soluzioni davvero diverse: 91.")) && (await lines("in 142 il jolly ha la forma di un altro pezzo")) && horn.stats.found === 162 && horn.stats.ms > 0,
+    `build: the statistics tell the solutions really different (${await page.textContent("#statsLines")})`);
+  // a search finished before there were statistics: they come from the solutions kept
+  horn.stats = null;
+  await page.reload();
+  await ready();
+  await page.selectOption("#startFrom", "empty");
+  await page.selectOption("#startFrom", "RockHorns");
+  check((await lines("Soluzioni davvero diverse: 91.")) && horn.stats?.found === 162, "build: the statistics of a search made before are counted from its solutions");
   // more than the server keeps: the search goes to the end all the same, the others are counted
   delete searches[hornsCode];
   delete solutions[hornsCode];
@@ -1591,6 +1602,16 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100).")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
   check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
+  check(await lines("Soluzioni davvero diverse: 91."), "build: the statistics count also the ones not kept");
+  // before there were statistics, and some solutions are not there: it can only be done again
+  searches[hornsCode].stats = null;
+  await page.selectOption("#startFrom", "empty");
+  await page.selectOption("#startFrom", "RockHorns");
+  await page.waitForSelector("#redo:not([hidden])", { state: "attached", timeout: 10000 });
+  await page.click("#stats summary");
+  await page.click("#redo");
+  check((await lines("Soluzioni davvero diverse: 91.")) && searches[hornsCode].stats.found === 162 && (await page.isHidden("#redo")), "build: «Rifai la ricerca da capo» gives them");
+  await page.click("#stats summary");
   delete down.room;
   await page.click("#delete");
   // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
@@ -1605,7 +1626,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.uncheck("#watch");
   check(!(await page.isVisible("#looking")), "build: without it the cubes are back");
   const code = new URL(link).searchParams.get("goal").slice(4), partsOf = () => searches[code].parts;
-  check(await solved("esplorato"), "build: how much was explored");
+  check((await solved("esplorato")) && /Range di combinazioni: \d+ finiti, \d+ in corso, \d+ da fare/.test(await page.textContent("#solutions")), `build: how much was explored, and the ranges (${await page.textContent("#solutions")})`);
   check(/^Ricerca non completata \(esplorato /.test(await page.textContent("#searchDone")), `build: it says the search is not complete (${await page.textContent("#searchDone")})`);
   const second = await browser.newContext({ viewport: { width: 1000, height: 720 } });
   await second.route(DB, fakeDb(allGoals));
@@ -1622,7 +1643,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check(await mate.waitForFunction(() => !/postazioni/.test(document.getElementById("solutions").textContent), null, { timeout: 30000 }).then(() => true, () => false), "build: the other one goes on alone");
   await mate.click("#solve");
   await solved("Si può riprendere", mate);
-  check(partsOf().reduce((n, p) => n + p.nodes, 0) > done && partsOf().every((p) => !p.worker) && solutions[code].size > 100, `build: the work of both is on the server, no part left taken (${solutions[code].size} solutions)`);
+  check(partsOf().reduce((n, p) => n + p.nodes, 0) > done && partsOf().every((p) => p.done || !p.worker) && solutions[code].size > 100, `build: the work of both is on the server, no part left taken (${solutions[code].size} solutions)`);
   await second.close();
   await page.selectOption("#startFrom", "empty");
   check((await solved("ora sono 0")) && (await page.isDisabled("#solve")), "build: another figure, another search; without 64 cubes it says why not");

@@ -26,6 +26,9 @@ export interface Run {
 /** at: where it stopped, null when the part is finished. share: how much of the part is done, 0 to 1 (a guess). nodes: steps made. */
 export interface RunEnd { at: Path | null; share: number; nodes: number }
 
+/** A part cut in smaller ones, each `weight` times as big; what is missing to make the whole was already done. */
+export interface Split { weight: number; parts: { prefix: Path; at: Path | null; share: number }[] }
+
 /** Steps between two calls of pause. */
 const PAUSE_EVERY = 1024;
 
@@ -118,6 +121,40 @@ export class CoverSearch {
     };
     rec();
     return stop ?? { at: null, share: 1, nodes };
+  }
+
+  /**
+   * Cuts what is left of a part stopped at `at`: the branch it is in, and the ones after it. Null when they are fewer than
+   * two or more than `max`. The cut is the nearest to the beginning of the part, so the new parts are the biggest there are.
+   */
+  split(prefix: Path, at: Path, max = 500): Split | null {
+    const { L, R, D, C, S, rowOf } = this, undo: number[] = [];
+    let width = 1, out: Split | null = null, tail = 0;
+    for (let depth = 0; depth < at.length; depth++) {
+      const c = this.hardest(), rows: number[] = [];
+      this.cover(c);
+      undo.push(-c); // a column on its own
+      let node = 0;
+      for (let r = D[c]; r !== c; r = D[r]) { rows.push(rowOf[r]); if (rowOf[r] === at[depth]) node = r; }
+      const nth = rows.indexOf(at[depth]);
+      if (depth >= prefix.length) {
+        width /= rows.length;
+        if (out) tail += nth * width; // how far the first of the new parts is
+        else if (nth < rows.length - 1) {
+          const begin = at.slice(0, depth), rest = rows.slice(nth + 1);
+          if (rest.length + 1 > max) break;
+          out = { weight: width, parts: [{ prefix: at.slice(0, depth + 1), at, share: 0 }, ...rest.map((row) => ({ prefix: [...begin, row], at: null, share: 0 }))] };
+        }
+      }
+      for (let j = R[node]; j !== node; j = R[j]) this.cover(C[j]);
+      undo.push(node);
+    }
+    for (const u of undo.reverse()) {
+      if (u < 0) this.uncover(-u);
+      else for (let j = L[u]; j !== u; j = L[j]) this.uncover(C[j]);
+    }
+    if (out) out.parts[0].share = tail / out.weight;
+    return out;
   }
 
   /** The beginnings of the search at some depth, and the solutions met before it. */
