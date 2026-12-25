@@ -1,0 +1,74 @@
+/* db.html: the database, its tables and their rows. */
+:root { --ink: #3a3226; --soft: #6b5f4c; --paper: #ece0c8; --card: #fffaf0; --line: #d9cbb0; --edge: #b9a888; --good: #2e7d32; --half: #b26a00; --bad: #c8202f; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 1500px; padding: max(12px, env(safe-area-inset-top)) 12px 24px; background: var(--paper); color: var(--ink);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 4px 10px; }
+h1 { font-size: 15px; letter-spacing: 0.1em; margin: 0; }
+h2 { font-size: 17px; margin: 0 0 8px; overflow-wrap: anywhere; }
+a { color: inherit; font-size: 14px; }
+p { margin: 6px 0; }
+p:empty { display: none; }
+.card { background: var(--card); border-radius: 12px; box-shadow: 0 2px 12px rgba(58, 50, 38, 0.14); padding: 12px 14px; }
+button, select, input { font: inherit; color: inherit; border: 1px solid var(--edge); border-radius: 8px; background: #fffdf8; padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover:enabled { background: #fff3dc; }
+button:disabled { opacity: 0.4; cursor: default; }
+
+/* the server */
+#server { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
+.state { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+#light { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--edge); }
+#light.good { background: var(--good); }
+#light.half { background: var(--half); }
+#light.bad { background: var(--bad); }
+#help { flex-basis: 100%; margin: 0; }
+dl { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 4px 0 0; }
+dt { font-size: 12px; color: var(--soft); }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+/* tables on the left, the open one on the right */
+main { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
+#tables { display: flex; flex-direction: column; gap: 6px; }
+#tables button { text-align: left; overflow-wrap: anywhere; }
+#tables small { display: block; color: var(--soft); }
+#tables .on, #tables .on:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+#tables .on small { color: #e5dac5; }
+
+summary { cursor: pointer; font-weight: 600; }
+table { border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+/* one column of the database = one row of this table, side by side to save height */
+.columns { display: block; margin: 6px 0 4px; }
+.columns tbody { display: flex; flex-wrap: wrap; gap: 6px; }
+.columns tr { display: flex; gap: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; }
+.columns th, .columns td { border: 0; padding: 0; }
+.columns td { color: var(--soft); }
+.columns td:empty { display: none; }
+details { max-height: 15em; overflow: auto; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+#range { font-variant-numeric: tabular-nums; padding: 0 4px; }
+.pager label { font-size: 14px; }
+.pager label:first-of-type { margin-left: auto; }
+#jump { display: flex; align-items: center; gap: 6px; }
+#jumpTo { width: 7em; }
+
+#scroller { overflow: auto; max-height: 75vh; margin-top: 8px; }
+#grid { font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0; }
+#grid thead th { position: sticky; top: 0; z-index: 1; background: #f4ead5; white-space: nowrap; }
+#grid thead small { display: block; font-weight: 400; color: var(--soft); }
+#grid tbody th { font-weight: 400; color: var(--soft); text-align: right; }
+#grid .integer, #grid .real { text-align: right; }
+#grid .null { color: var(--soft); font-style: italic; font-size: 12px; }
+#grid td span { display: block; max-width: 26em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#grid .long { cursor: pointer; }
+#grid .whole span { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  #tables { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  #tables button { flex: none; max-width: 70vw; }
+  .pager label:first-of-type { margin-left: 0; }
+}

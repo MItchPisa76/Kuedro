@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — il database</title>
+  <link rel="icon" href="../web/textures/kuedro_logo.png">
+  <link rel="stylesheet" href="../web/css/db.css?v=f90310c4a1">
+</head>
+<body>
+  <header>
+    <h1>KUEDRO · database</h1>
+    <a href="../web/">← Al gioco</a>
+  </header>
+
+  <section id="server" class="card" aria-label="Il server">
+    <div class="state" role="status"><i id="light"></i><b id="state">Mi collego al server…</b></div>
+    <button id="again" title="Controlla di nuovo il server e rilegge le tabelle">↻ Aggiorna</button>
+    <p id="help" hidden></p>
+    <dl>
+      <div class="wide"><dt>Versione del programma (SQLServer)</dt><dd id="program">–</dd></div>
+      <div><dt>In funzione dal</dt><dd id="started">–</dd></div>
+      <div><dt>Versione di SQLite</dt><dd id="sqlite">–</dd></div>
+      <div><dt>Grandezza del database</dt><dd id="bytes">–</dd></div>
+      <div><dt>Indirizzo</dt><dd id="address">–</dd></div>
+      <div><dt>Ultimo controllo</dt><dd id="checked">–</dd></div>
+    </dl>
+  </section>
+
+  <main>
+    <nav class="card" aria-label="Le tabelle">
+      <h2>Tabelle</h2>
+      <p id="tablesNote"></p>
+      <div id="tables"></div>
+    </nav>
+
+    <section id="content" class="card" hidden>
+      <h2 id="name"></h2>
+      <details open>
+        <summary id="columnsTitle">Colonne</summary>
+        <table class="columns"><tbody id="columns"></tbody></table>
+      </details>
+      <div class="pager">
+        <button id="first" title="Prime righe" aria-label="Prime righe">⏮</button>
+        <button id="prev" title="Righe prima" aria-label="Righe prima">◀</button>
+        <span id="range"></span>
+        <button id="next" title="Righe dopo" aria-label="Righe dopo">▶</button>
+        <button id="last" title="Ultime righe" aria-label="Ultime righe">⏭</button>
+        <label>Righe per pagina
+          <select id="size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select>
+        </label>
+        <form id="jump"><label>Vai alla riga <input id="jumpTo" type="number" min="1" step="1"></label> <button>Vai</button></form>
+      </div>
+      <p id="rowsNote" role="status"></p>
+      <div id="scroller"><table id="grid"></table></div>
+    </section>
+  </main>
+
+  <script type="module" src="../web/js/db-page.js?v=f90310c4a1"></script>
+</body>
+</html>
