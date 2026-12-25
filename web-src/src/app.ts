@@ -2293,7 +2293,7 @@ function goalImported() {
   play.title = photo.recognised ? "Gioca con i pezzi riconosciuti nelle foto" : "Si accende quando i pezzi sono riconosciuti dalle foto";
   const el = $("goalImported"), n = game.pieces.filter((p) => p.onBoard).length;
   const v = photo.verdict && photo.verdict !== "busy" ? VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] : "";
-  el.textContent = v ? `2 · Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}`
+  el.textContent = v ? `Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}`
     : "«Gioca» si accende quando i pezzi sono riconosciuti dalle foto. Senza foto: «Sfida», o ✕ per giocare libero.";
 }
 // the other ways the pieces may lie on the cells built (all the same colour on the real board)

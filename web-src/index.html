@@ -75,18 +75,20 @@
       </div>
       <div id="goalGrid" class="jolly__grid"></div>
       <div class="row goal__steps">
-        <span class="goal__step" id="goalStep">1 · Figura: <b id="goalChosen"></b></span>
-        <div class="grow"></div>
-        <button id="photoBtn" class="btn btn--small" title="Fotografa il gioco vero, anche a metà: i pezzi già messi passano sullo schermo">📷 Importa i pezzi dalle foto</button>
-        <button id="goalPlay" class="btn btn--small btn--accent" disabled>▶ Gioca</button>
+        <span class="goal__step" id="goalStep">Figura: <b id="goalChosen"></b></span>
       </div>
-      <div id="goalImported" class="goal__imported"></div>
-      <div class="goal__challenge">
+      <div class="row goal__steps">
+        <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
+        <div class="grow"></div>
+        <button id="chStart" class="btn btn--small btn--accent" title="Scegli la soluzione del database da giocare e quanti pezzi trovare già messi">🧩 Sfida</button>
+      </div>
+      <div class="goal__photos">
         <div class="row goal__steps">
-          <span class="goal__step" id="chInfo">Sfida: una soluzione del database già avviata, con dei pezzi da trovare</span>
+          <button id="photoBtn" class="btn btn--small" title="Fotografa il gioco vero, anche a metà: i pezzi già messi passano sullo schermo">📷 Importa i pezzi dalle foto</button>
           <div class="grow"></div>
-          <button id="chStart" class="btn btn--small btn--accent" title="Scegli la soluzione del database da giocare e quanti pezzi trovare già messi">🧩 Sfida</button>
+          <button id="goalPlay" class="btn btn--small btn--accent" disabled>▶ Gioca</button>
         </div>
+        <div id="goalImported" class="goal__imported"></div>
       </div>
     </section>
 
