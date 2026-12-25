@@ -2,9 +2,9 @@
 // figure-search.js), so it can be stopped, gone on with from another computer, and done by many at once. This page
 // takes some parts, works on them for a few seconds (search-worker.ts), sends what it found and how far it got,
 // and takes others. What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js?v=63ce9a945e";
-import { solutionsWord } from "./solution-counts.js?v=63ce9a945e";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=63ce9a945e";
+import { SEARCH_VERSION } from "./cover-search.js?v=e8342481cf";
+import { solutionsWord } from "./solution-counts.js?v=e8342481cf";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=e8342481cf";
 /** Milliseconds: the longest go at one part (then another, so no hard part holds up the rest), and the work between two talks with the server. */
 const SLICE = 1200, ROUND = 7000;
 /** Parts taken at a time: few at first, more if they turn out to be short. */
@@ -13,11 +13,13 @@ const FIRST_TAKE = 8, MAX_TAKE = 64;
 const WAIT = 4000, RETRY = 8000;
 /** Solutions sent at a time: the server's limit. */
 const BATCH = 1000;
+/** No room for more solutions, on a server that cannot go on counting them. */
+const stuck = (server) => server.full && server.saved === undefined;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** The worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=63ce9a945e", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=e8342481cf", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -86,9 +88,9 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
             const plan = await worker.plan;
             if (!(await ready))
                 return "off";
-            let take = FIRST_TAKE, report = [], first = true, withPlan = false;
+            let take = FIRST_TAKE, report = [], extra = 0, first = true, withPlan = false;
             for (;;) {
-                const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take: stopping ? 0 : take, report, ...(withPlan ? { plan } : {}) }));
+                const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take: stopping ? 0 : take, report, extra, ...(withPlan ? { plan } : {}) }));
                 if (answer === null)
                     return state.server ? "stopped" : "off";
                 if (answer === "old")
@@ -101,10 +103,11 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                 }
                 withPlan = false;
                 report = [];
+                extra = 0;
                 set({ server: answer.state });
                 if (answer.state.finished)
                     return "all";
-                if (answer.state.full)
+                if (stuck(answer.state))
                     return "full";
                 if (stopping)
                     return "stopped";
@@ -119,9 +122,12 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                     onFirst(done.solutions[0]);
                 }
                 // the solutions before the report: a part is done only when what it gave is safe
-                for (let i = 0; i < done.solutions.length; i += BATCH)
-                    if ((await insist(() => sendSolutions(code, done.solutions.slice(i, i + BATCH)))) === null)
+                for (let i = 0; i < done.solutions.length; i += BATCH) {
+                    const dropped = await insist(() => sendSolutions(code, done.solutions.slice(i, i + BATCH)));
+                    if (dropped === null)
                         return "stopped";
+                    extra += dropped;
+                }
                 report = done.reports;
             }
         }
@@ -146,11 +152,11 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
     };
 }
 export function statusOf(server) {
-    return { is: server.finished ? "done" : server.full ? "full" : "open", server };
+    return { is: server.finished ? "done" : stuck(server) ? "full" : "open", server };
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code) {
-    const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [] });
+    const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [], extra: 0 });
     if (!answer || answer === "old")
         return { is: "unknown" };
     return "state" in answer ? statusOf(answer.state) : { is: "never" };
@@ -170,11 +176,12 @@ export function solutionsText({ phase, server, waiting }) {
         return "Questo browser non riesce a cercarle.";
     if (!server)
         return phase === "stopped" ? "Ricerca fermata." : "Comincio a cercare…";
-    const found = `${solutionsWord(server.solutions)} sul server`;
+    const { solutions, saved = solutions } = server, many = (server.atLeast ? "almeno " : "") + solutionsWord(solutions);
+    const found = solutions > saved ? `${many} (sul server le prime ${saved.toLocaleString("it-IT")})` : `${many} sul server`;
     if (server.finished)
-        return server.solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
+        return solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
     if (phase === "full")
-        return `${found}: il massimo per una figura.`;
+        return `${found}: per andare oltre il server va aggiornato.`;
     const so = `${found}, esplorato ${percent(server.share)}.`;
     if (waiting)
         return `${so} Il server non risponde, riprovo…`;
@@ -189,7 +196,7 @@ export function statusText(status) {
     switch (status.is) {
         case "done": return "✓ Ricerca completata";
         case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
-        case "full": return "Ricerca non completata (raggiunto il massimo per una figura)";
+        case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
         case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
         case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
     }
