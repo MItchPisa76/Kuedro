@@ -17,8 +17,8 @@ const WAIT = 4000, RETRY = 8000;
 const BATCH = 1000;
 
 /**
- * searching, stopping (the last part is being sent), stopped; all: everything was searched; full: the server keeps
- * no more solutions; off: the server never answered; old: a newer page began this search; unable: no workers here.
+ * searching, stopping (the last part is being sent), stopped; all: everything was searched; full: a server not
+ * updated keeps no more solutions and stops there; off: the server never answered; old: a newer page began this search; unable: no workers here.
  */
 export type Phase = "searching" | "stopping" | "stopped" | "all" | "full" | "off" | "old" | "unable";
 export interface SolutionsState {
@@ -41,6 +41,9 @@ export interface SearchEvents {
   /** the pieces placed at this moment, and the steps since the look before */
   onLook: (placed: Placed[], nodes: number) => void;
 }
+
+/** No room for more solutions, on a server that cannot go on counting them. */
+const stuck = (server: SearchState) => server.full && server.saved === undefined;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -105,9 +108,9 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     try {
       const plan = await worker.plan;
       if (!(await ready)) return "off";
-      let take = FIRST_TAKE, report: PartReport[] = [], first = true, withPlan = false;
+      let take = FIRST_TAKE, report: PartReport[] = [], extra = 0, first = true, withPlan = false;
       for (;;) {
-        const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take: stopping ? 0 : take, report, ...(withPlan ? { plan } : {}) }));
+        const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take: stopping ? 0 : take, report, extra, ...(withPlan ? { plan } : {}) }));
         if (answer === null) return state.server ? "stopped" : "off";
         if (answer === "old") return "old";
         if ("needPlan" in answer) {
@@ -117,17 +120,21 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
         }
         withPlan = false;
         report = [];
+        extra = 0;
         set({ server: answer.state });
         if (answer.state.finished) return "all";
-        if (answer.state.full) return "full";
+        if (stuck(answer.state)) return "full";
         if (stopping) return "stopped";
         if (!answer.work.length) { await pause(WAIT); continue; } // the others have them all
         const done = await work(answer.work, worker);
         take = Math.min(MAX_TAKE, done.tried >= answer.work.length ? answer.work.length * 2 : done.tried + 1);
         if (done.solutions.length && first) { first = false; onFirst(done.solutions[0]); }
         // the solutions before the report: a part is done only when what it gave is safe
-        for (let i = 0; i < done.solutions.length; i += BATCH)
-          if ((await insist(() => sendSolutions(code, done.solutions.slice(i, i + BATCH)))) === null) return "stopped";
+        for (let i = 0; i < done.solutions.length; i += BATCH) {
+          const dropped = await insist(() => sendSolutions(code, done.solutions.slice(i, i + BATCH)));
+          if (dropped === null) return "stopped";
+          extra += dropped;
+        }
         report = done.reports;
       }
     } catch { return "unable"; } finally { worker.close(); }
@@ -148,15 +155,15 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
 
 /**
  * Whether every solution of a figure was looked for. done; open: begun, not finished; full: ended before the last,
- * the server keeps no more; never: not begun; unknown: the server did not say.
+ * a server not updated goes no further; never: not begun; unknown: the server did not say.
  */
 export type SearchStatus = { is: "done"; server?: SearchState } | { is: "open" | "full"; server: SearchState } | { is: "never" | "unknown" };
 export function statusOf(server: SearchState): SearchStatus {
-  return { is: server.finished ? "done" : server.full ? "full" : "open", server };
+  return { is: server.finished ? "done" : stuck(server) ? "full" : "open", server };
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code: string): Promise<SearchStatus> {
-  const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [] });
+  const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [], extra: 0 });
   if (!answer || answer === "old") return { is: "unknown" };
   return "state" in answer ? statusOf(answer.state) : { is: "never" };
 }
@@ -173,9 +180,10 @@ export function solutionsText({ phase, server, waiting }: SolutionsState): strin
   if (phase === "old") return "C'è una versione più nuova di questa pagina: ricaricala.";
   if (phase === "unable") return "Questo browser non riesce a cercarle.";
   if (!server) return phase === "stopped" ? "Ricerca fermata." : "Comincio a cercare…";
-  const found = `${solutionsWord(server.solutions)} sul server`;
-  if (server.finished) return server.solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
-  if (phase === "full") return `${found}: il massimo per una figura.`;
+  const { solutions, saved = solutions } = server, many = (server.atLeast ? "almeno " : "") + solutionsWord(solutions);
+  const found = solutions > saved ? `${many} (sul server le prime ${saved.toLocaleString("it-IT")})` : `${many} sul server`;
+  if (server.finished) return solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
+  if (phase === "full") return `${found}: per andare oltre il server va aggiornato.`;
   const so = `${found}, esplorato ${percent(server.share)}.`;
   if (waiting) return `${so} Il server non risponde, riprovo…`;
   if (phase === "stopping") return `${so} Mi fermo…`;
@@ -188,7 +196,7 @@ export function statusText(status: SearchStatus): string {
   switch (status.is) {
     case "done": return "✓ Ricerca completata";
     case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
-    case "full": return "Ricerca non completata (raggiunto il massimo per una figura)";
+    case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
     case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
     case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
   }

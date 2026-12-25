@@ -1,20 +1,23 @@
 /**
  * A stand-in for the server's /figures (SQLServer figures.js, figure-search.js). Kept in `list`, `solutions` (code -> Set
- * of texts), `searches` (code -> { plan, parts }) and `book` (figure-tags.js); down.now = true: no such page.
+ * of texts), `searches` (code -> { plan, parts }) and `book` (figure-tags.js); down.now = true: no such page;
+ * down.room: how many solutions it keeps for a figure.
  */
 export function fakeFigures(list = [], down = {}, solutions = {}, searches = {}, book = { tags: ["Origin", "Custom"], figures: {} }) {
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE" };
+  const room = () => down.room ?? Infinity; // the solutions it keeps for a figure
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
-  const search = ({ code, worker, plan, report, take }) => {
+  const search = ({ code, worker, plan, report, extra, take }) => {
     if (!searches[code] && !plan) return { needPlan: true };
-    const parts = (searches[code] ||= { parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, nodes: 0, done: false, worker: "" })) }).parts;
+    const parts = (searches[code] ||= { extra: 0, parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, nodes: 0, done: false, worker: "" })) }).parts;
+    if (report.some((r) => parts[r.part].worker === worker)) searches[code].extra += extra;
     for (const r of report) if (parts[r.part].worker === worker) Object.assign(parts[r.part], r, { nodes: parts[r.part].nodes + r.nodes });
     for (const p of parts) if (p.worker === worker) p.worker = "";
     const work = parts.filter((p) => !p.done && !p.worker).sort((a, b) => a.nodes - b.nodes).slice(0, take);
     for (const p of work) p.worker = worker;
     const sum = (f) => parts.reduce((n, p) => n + f(p), 0), done = sum((p) => +p.done);
     return {
-      state: { parts: parts.length, done, share: sum((p) => p.share) / parts.length, finished: done === parts.length, nodes: sum((p) => p.nodes), solutions: solutions[code]?.size ?? 0, full: false,
+      state: { parts: parts.length, done, share: sum((p) => p.share) / parts.length, finished: done === parts.length, nodes: sum((p) => p.nodes), solutions: (solutions[code]?.size ?? 0) + searches[code].extra, saved: solutions[code]?.size ?? 0, full: (solutions[code]?.size ?? 0) >= room(),
         workers: new Set(parts.map((p) => p.worker).filter(Boolean)).size },
       work: work.map(({ part, prefix, at }) => ({ part, prefix, at })),
     };
@@ -46,8 +49,9 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     if (page === "/figures/solutions") {
       if (f.solutions.length > 1000 || !f.solutions.every((s) => /^[A-Z]{64}$/.test(s))) return route.fulfill({ status: 400, headers, json: {} });
       const kept = solutions[f.code] ||= new Set();
-      for (const s of f.solutions) kept.add(s);
-      return route.fulfill({ headers, json: { total: kept.size } });
+      let dropped = 0;
+      for (const s of f.solutions) if (kept.size < room()) kept.add(s); else if (!kept.has(s)) dropped++;
+      return route.fulfill({ headers, json: { total: kept.size, dropped } });
     }
     if (!there) list.unshift(f);
     return route.fulfill({ status: there ? 200 : 201, headers, json: {} });
