@@ -1,9 +1,9 @@
 // Kuedro: the pieces in 3D, one at a time or all together: the 12 pieces and the 16 forms of the jolly
 // (js/level-data.js, from the Unity scene). URL: pezzi.html?piece=X, ?piece=jolly-L3D1, ?piece=tutti.
-import "./webgl-check.js?v=3a8cbc21f7"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=3a8cbc21f7";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=3a8cbc21f7";
-import { $ } from "./dom.js?v=3a8cbc21f7";
+import "./webgl-check.js?v=fea29334b8"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=fea29334b8";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=fea29334b8";
+import { $ } from "./dom.js?v=fea29334b8";
 const params = new URLSearchParams(location.search);
 const JOLLY_FORMS = LEVEL.jollyForms ?? [];
 const ITEMS = [
