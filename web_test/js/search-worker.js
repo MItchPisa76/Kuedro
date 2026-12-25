@@ -1,8 +1,9 @@
 // The worker of «Trova le soluzioni» (solutions-search.ts): it runs one part of the search at a time, for a while.
-import { Game, partialProblem } from "./game.js?v=f90310c4a1";
-import { LEVEL } from "./level-data.js?v=f90310c4a1";
-import { decodeFigure } from "./figures.js?v=f90310c4a1";
-import { CoverSearch, pathOf, pathText } from "./cover-search.js?v=f90310c4a1";
+import { Game, partialProblem } from "./game.js?v=3f98eeb322";
+import { LEVEL } from "./level-data.js?v=3f98eeb322";
+import { decodeFigure } from "./figures.js?v=3f98eeb322";
+import { CoverSearch, pathOf, pathText } from "./cover-search.js?v=3f98eeb322";
+import { createCounter, noTally } from "./solution-tally.js?v=3f98eeb322";
 /** Milliseconds between two looks. */
 const LOOK_EVERY = 150;
 const worker = self;
@@ -16,6 +17,7 @@ function open(code) {
     const cellsOf = rows.map((row) => row.filter((c) => c < columns.length));
     return {
         search: new CoverSearch(rows, ncol),
+        count: createCounter(columns),
         placed: (row) => ({ name: names[row], cells: cellsOf[row].map((c) => columns[c]) }),
         /** The letters of a solution, as the server keeps it (figures.ts solutionOf). */
         text: (path) => {
@@ -34,7 +36,13 @@ worker.onmessage = ({ data }) => {
         worker.postMessage({ type: "plan", plan: job.search.plan().map(pathText) });
         return;
     }
-    const { search, placed, text } = job, solutions = [];
+    if (data.type === "split") {
+        const cut = job.search.split(pathOf(data.prefix), pathOf(data.at));
+        const parts = cut?.parts.map((p) => ({ prefix: pathText(p.prefix), at: p.at && pathText(p.at), share: Math.min(1, p.share) }));
+        worker.postMessage({ type: "split", split: cut && { weight: cut.weight, parts: parts } });
+        return;
+    }
+    const { search, count, placed, text } = job, solutions = [], tally = noTally();
     const start = performance.now();
     let looked = 0, steps = 0;
     const end = search.run({
@@ -50,5 +58,7 @@ worker.onmessage = ({ data }) => {
             return now - start > data.ms;
         },
     });
-    worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions });
+    for (const s of solutions)
+        count(s, tally);
+    worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions, tally });
 };
