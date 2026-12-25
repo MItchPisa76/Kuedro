@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=3a8cbc21f7">
+  <link rel="stylesheet" href="css/style.css?v=fea29334b8">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -55,7 +55,17 @@
       </div>
     </div>
 
-    <div class="spacer"></div>
+    <!-- the free space between the top bar and the dock: the jolly's forms open on one side of it, off the figure -->
+    <div class="spacer">
+      <section id="jollyPanel" class="jolly hidden" aria-label="Forme del jolly">
+        <div class="row">
+          <div class="title">Jolly: scegli la forma</div>
+          <div class="grow"></div>
+          <button id="jollyClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+        </div>
+        <div id="jollyGrid" class="jolly__grid"></div>
+      </section>
+    </div>
 
     <section id="goalPanel" class="panel goal hidden" aria-label="Figure da comporre">
       <div class="row">
@@ -246,15 +256,6 @@
       </div>
     </section>
 
-    <section id="jollyPanel" class="jolly hidden" aria-label="Forme del jolly">
-      <div class="row">
-        <div class="title">Jolly: scegli la forma</div>
-        <div class="grow"></div>
-        <button id="jollyClose" class="btn btn--round" aria-label="Chiudi">✕</button>
-      </div>
-      <div id="jollyGrid" class="jolly__grid"></div>
-    </section>
-
     <section class="dock">
       <div id="controls" class="controls hidden">
         <div class="row controls__head">
@@ -309,6 +310,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=3a8cbc21f7"></script>
+  <script type="module" src="js/app.js?v=fea29334b8"></script>
 </body>
 </html>
