@@ -1580,6 +1580,17 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
   check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.isDisabled("#solve")), "build: the figure went to the server too, with its name; nothing else to look for");
   check((await page.textContent("#searchDone")) === "✓ Ricerca completata", "build: it says the search is complete");
+  // more than the server keeps: the search goes to the end all the same, the others are counted
+  delete searches[hornsCode];
+  delete solutions[hornsCode];
+  down.room = 100;
+  await page.selectOption("#startFrom", "empty");
+  await page.selectOption("#startFrom", "RockHorns");
+  await page.waitForFunction(() => !document.getElementById("solve").disabled, null, { timeout: 10000 });
+  await page.click("#solve");
+  check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100).")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
+  check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
+  delete down.room;
   await page.click("#delete");
   // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
   await page.goto(build + new URL(link).search);
@@ -1677,6 +1688,7 @@ section("tag", "I tag delle figure: build.html li crea, li dà e li toglie; ⚙ 
   check((await said("«Custom» tolto")) && (await given()) === "Facili", "tags: a tap takes a tag off the figure");
   await page.selectOption("#startFrom", "Cube4x4x4");
   await chip("Origin");
+  await until(() => window.kuedroBuild.check() === "found"); // the check of the figure does not wipe the message
   check((await said("almeno un tag")) && (await given()) === "Origin", "tags: a figure keeps at least one");
   await chip("Facili");
   check((await said("«Facili» dato")) && book.figures[cubeCode]?.join() === "Origin,Facili", "tags: the game's figures take tags too");

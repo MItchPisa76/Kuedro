@@ -41,10 +41,10 @@ async function post<T>(page: string, body: unknown): Promise<T | number | null> 
   } catch { return null; }
 }
 
-/** Adds solutions (texts, 1000 at most) to a figure of the server; how many it has now, or null if they did not go. */
+/** Adds solutions (texts, 1000 at most) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
 export async function sendSolutions(code: string, solutions: string[]): Promise<number | null> {
-  const answer = await post<{ total: number }>("/solutions", { code, solutions });
-  return answer && typeof answer === "object" ? answer.total : null;
+  const answer = await post<{ total: number; dropped?: number }>("/solutions", { code, solutions });
+  return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
 }
 
 /** The solutions of a figure on the server: how many, and some of them (texts) starting at an index. Throws without an answer. */
@@ -60,9 +60,14 @@ export async function figureSolutions(code: string, from: number): Promise<{ tot
 export interface WorkPart { part: number; prefix: string; at: string | null }
 /** How far a part got; nodes: the steps made now. */
 export interface PartReport { part: number; at: string | null; share: number; nodes: number; done: boolean }
-/** A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment. */
-export interface SearchState { parts: number; done: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; full: boolean }
-export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; plan?: string[] }
+/**
+ * A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment.
+ * solutions: the ones found; saved: the ones it keeps, fewer when it is full (a server not updated does not say, and stops there).
+ * atLeast: some more were found, before the server counted them.
+ */
+export interface SearchState { parts: number; done: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; atLeast?: boolean; full: boolean }
+/** extra: the solutions found in these parts that the server had no room for: they are only counted. */
+export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[] }
 
 /** Gives back the parts worked on and takes others; "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | { needPlan: true } | "old" | null> {
