@@ -1444,6 +1444,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
     window.kuedroBuild.load(l);
   });
   check((await checked("parts")) && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: a cube on its own: impossible, not saved");
+  check((await page.isDisabled("#solve")) && /non ha soluzioni/.test(await page.textContent("#solutions")), "build: and no solutions to look for, it says why");
 
   // a slab 8 x 2 x 4: checked, saved with a name, in the list, then played
   await page.evaluate(() => {
@@ -1506,7 +1507,10 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await ready();
   const solved = (text, p = page) => p.waitForFunction((t) => document.getElementById("solutions").textContent.includes(t), text, { timeout: 60000 }).then(() => true, () => false);
   await page.selectOption("#startFrom", "Cube4x4x4");
-  check((await page.isDisabled("#solve")) && (await solved("già nel database")), "build: the solutions of the game's figures are already in its database");
+  check((await page.isEnabled("#solve")) && (await solved("Il database del gioco ne ha già")), "build: the solutions of the game's figures can be looked for too");
+  await page.click("#solve");
+  check((await page.textContent("#solve")) === "Ferma" && (await page.inputValue("#title")) === "Cubo 4×4×4", "build: and the figure keeps the game's name");
+  await page.click("#delete");
   await page.selectOption("#startFrom", "RockHorns");
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
@@ -1543,7 +1547,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check(partsOf().reduce((n, p) => n + p.nodes, 0) > done && partsOf().every((p) => !p.worker) && solutions[code].size > 100, `build: the work of both is on the server, no part left taken (${solutions[code].size} solutions)`);
   await second.close();
   await page.selectOption("#startFrom", "empty");
-  check((await page.textContent("#solutions")) === "" && (await page.isDisabled("#solve")), "build: another figure, another search");
+  check((await solved("ora sono 0")) && (await page.isDisabled("#solve")), "build: another figure, another search; without 64 cubes it says why not");
 
   // taken off the list: the cubes stay
   await page.goto(build + new URL(link).search);
