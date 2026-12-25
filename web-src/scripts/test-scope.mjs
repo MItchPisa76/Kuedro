@@ -23,7 +23,7 @@ const GRAPHIC = [
 /** With [grafica] in the commit message the pages' markup counts too (no code: src/, webts/, tests/ ...). */
 const GRAPHIC_HTML = /^web-src\/[^/]+\.html$/;
 /** Copies published by the CI itself: never a reason to test. */
-const PUBLISHED = /^(web|web_test|webTS|build|buildTS)\//;
+const PUBLISHED = /^(web|web_test|webTS|build|buildTS|db)\//;
 
 /**
  * "rapidi" when every changed file of the game is graphics, else "completi".

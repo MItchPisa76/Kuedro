@@ -159,6 +159,14 @@ Il server e la chiave sono quelli del gioco (`src/db.ts`, condiviso con `app.ts`
 I 12 pezzi e le 16 forme del jolly (`src/level-data.ts`), uno alla volta o tutti insieme: `pezzi.html?piece=X`, `?piece=jolly-L3D1`, `?piece=tutti`.
 La vista si gira come nel visualizzatore delle soluzioni (la scena è in `src/view3d.ts`, comune alle due pagine, lo stile in `css/viewer.css`). In «Tutti» un tocco su un pezzo lo apre da solo; «Colori» passa al rosso del gioco vero.
 
+## Il database (`/db`)
+
+La pagina è `db.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/db/ (solo da `main`; script e stili sono quelli di `/web`). Si può solo guardare: manda soltanto `SELECT`.
+
+- In alto lo stato della connessione (ricontrollato ogni 30 secondi), la versione del programma SQLServer con il suo ultimo commit, da quando è in funzione, la versione di SQLite e la grandezza del database. La versione del programma viene da `GET /version`: un server non ancora aggiornato non ce l'ha, e la pagina lo dice; il resto funziona lo stesso.
+- Le tabelle con il numero di righe e, per quella aperta, le colonne (tipo, chiave, obbligatoria) e le righe a pagine, con «Vai alla riga». Un testo lungo si apre toccandolo.
+- Parametri: `?table=solutions&row=1001&size=50`, più `db=` e `dbkey=` come nel gioco.
+
 ## Creare una figura (`/build` e `/buildTS`)
 
 La pagina è `build.html` nel sorgente e ha due indirizzi suoi, fuori da `/web`: https://mitchpisa76.github.io/Kuedro/build/ e, senza WebGL, https://mitchpisa76.github.io/Kuedro/buildTS/ (`/build` ci passa da sola). Lì c'è solo la pagina: script e stili sono quelli di `/web` e `/webTS` (`scripts/build.mjs`, `dist-build/`). Si pubblica solo da `main`. Si costruisce cubo per cubo su un piano di 16 × 16:

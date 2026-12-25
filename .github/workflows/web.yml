@@ -6,7 +6,8 @@
 # The same push to main also publishes the version without WebGL (dist-webts/, the 2D canvas renderer in
 # web-src/webts/) into webTS/: https://mitchpisa76.github.io/Kuedro/webTS/ (where /web sends a browser
 # that has no WebGL).
-# It also publishes the page that makes new figures into build/ and buildTS/ (/build and /buildTS).
+# It also publishes the page that makes new figures into build/ and buildTS/ (/build and /buildTS), and the
+# page that shows the database into db/ (/db).
 # A push to any other branch (or "Run workflow" on it) publishes into web_test/ on main instead, to try
 # a change before it is merged: https://mitchpisa76.github.io/Kuedro/web_test/ (the last one wins).
 # It uses the workflow's own token: a commit pushed with it does not start another run.
@@ -155,8 +156,8 @@ jobs:
             mkdir -p site/webTS
             cp -a build/dist-webts/. site/webTS/
             for d in web webTS; do cp site/web-src/data/profiles.json "site/$d/data/profiles.json"; done
-            # the page that makes new figures (only a page: it uses the scripts of web/ and webTS/)
-            for d in build buildTS; do mkdir -p "site/$d"; cp build/dist-build/$d/index.html "site/$d/index.html"; done
+            # the pages with an address of their own (only pages: they use the scripts of web/ and webTS/)
+            for d in build buildTS db; do mkdir -p "site/$d"; cp build/dist-build/$d/index.html "site/$d/index.html"; done
           fi
 
       - name: Commit and push
@@ -165,7 +166,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A "$TARGET"
-          if [ "$TARGET" = web ]; then git add -A webTS web-src/data/profiles.json build/index.html buildTS/index.html; fi
+          if [ "$TARGET" = web ]; then git add -A webTS web-src/data/profiles.json build/index.html buildTS/index.html db/index.html; fi
           if git diff --cached --quiet; then
             echo "Web game unchanged, nothing to publish."
             exit 0

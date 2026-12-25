@@ -14,16 +14,17 @@ const list = async (dir) => (await readdir(here + dir)).map((f) => dir + "/" + f
 
 await build("dist/", false);
 await build("dist-webts/", true);
-// the page that makes new figures has its own addresses, /build and /buildTS, next to the game: only the
+// pages with their own addresses, next to the game: /build and /buildTS (new figures), /db (the database). Only the
 // page is there, its scripts and styles are the ones of /web and /webTS
-await buildPage("build", "web", "dist/");
-await buildPage("buildTS", "webTS", "dist-webts/");
+await buildPage("build.html", "build", "web", "dist/");
+await buildPage("build.html", "buildTS", "webTS", "dist-webts/");
+await buildPage("db.html", "db", "web", "dist/");
 
-/** build.html as dist-build/<name>/index.html, using the copy of the game published at /<game> (built in `from`). */
-async function buildPage(name, game, from) {
+/** A page as dist-build/<name>/index.html, using the copy of the game published at /<game> (built in `from`). */
+async function buildPage(page, name, game, from) {
   // the same ?v= as the game's own pages
   const v = /\?v=(\w+)/.exec(await readFile(here + from + "index.html", "utf8"))[1];
-  const html = (await readFile(here + "build.html", "utf8"))
+  const html = (await readFile(here + page, "utf8"))
     .replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="../${game}/$2?v=${v}"`)
     .replace(/href="(textures\/[^"]+)"/g, `href="../${game}/$1"`)
     .replace('href="index.html"', `href="../${game}/"`);
