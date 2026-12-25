@@ -23,6 +23,10 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {})
     const r = route.request(), page = new URL(r.url()).pathname;
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (r.method() === "GET" && page === "/figures/solutions") {
+      const q = new URL(r.url()).searchParams, kept = [...(solutions[q.get("code")] ?? [])], from = +q.get("from");
+      return route.fulfill({ headers, json: { total: kept.length, solutions: kept.slice(from, from + 1000) } });
+    }
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
     const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
     if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true } });
@@ -63,6 +67,11 @@ export function fakeDb(goals, { log = [] } = {}) {
     // like the real server: no key, no answer
     if (!body.key) { route.fulfill({ status: 400, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: '{"message":"NOT AUTHORIZED - NEED KEY"}' }); return; }
     log.push(sql);
+    if (sql.endsWith("GROUP BY goal")) {
+      const all = [...rowsOf].map(([goal, rows]) => ({ goal, n: String(rows.length) }));
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(all)).toString("base64")) });
+      return;
+    }
     const goal = (sql.match(/goal='([^']*)'/) || [])[1];
     const conds = [...sql.matchAll(/AND (hash_\w+)='(\d+)'/g)].map((m) => [m[1], m[2]]);
     const rows = (rowsOf.get(goal) || []).filter((r) => conds.every(([c, h]) => r[c] === h));

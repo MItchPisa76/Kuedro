@@ -13,7 +13,7 @@ import {
   loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal,
 } from "./figures.js";
 import { sendFigure, sendUnsent, sharedFigures, type SearchState } from "./shared-figures.js";
-import { searchSolutions, searchState, solutionsText, type SolutionsSearch } from "./solutions-search.js";
+import { searchSolutions, searchStatus, solutionsText, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createSearchView } from "./search-view.js";
 import type { Group } from "../vendor/three.module.min.js";
 
@@ -252,6 +252,8 @@ const CHECK_TEXT: Record<Exclude<Check, "short">, string> = {
 let solutions: SolutionsSearch | null = null;
 /** How far the server says the search of this figure is, before taking part in it. */
 let begun: SearchState | null = null;
+/** Whether the search is complete, as the server said when the figure was opened; null: not known yet. */
+let asked: SearchStatus | null = null;
 const view = createSearchView(stage, $("looking"));
 const watchBox = $<HTMLInputElement>("watch");
 const searching = () => solutions?.state.phase === "searching" || solutions?.state.phase === "stopping";
@@ -259,7 +261,7 @@ const searching = () => solutions?.state.phase === "searching" || solutions?.sta
 /** Another figure: the search ends (what it found still goes to the server). */
 function leaveSolutions() {
   const old = solutions;
-  solutions = begun = null;
+  solutions = begun = asked = null;
   old?.stop();
 }
 /** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
@@ -280,9 +282,10 @@ function solve() {
 }
 /** The search of this figure may have been begun before, or by others. */
 async function askBegun() {
-  const code = check.code, state = await searchState(code);
+  const code = check.code, status = await searchStatus(code);
   if (code !== check.code || solutions) return;
-  begun = state;
+  asked = status;
+  begun = "server" in status ? status.server ?? null : null;
   showSolutions();
 }
 /** The game's figure with this shape, if any. */
@@ -302,6 +305,8 @@ function showSolutions() {
   $("solutions").textContent = no || (solutions ? solutionsText(solutions.state)
     : begun ? solutionsText({ phase: "stopped", server: begun, waiting: false })
     : game && inDatabase(game) ? "Il database del gioco ne ha già: qui si cercano da capo." : "");
+  const live = solutions?.state.server, done = live ? statusOf(live) : asked;
+  $("searchDone").textContent = done && cubes.size === CUBES && !impossible() ? statusText(done) : "";
   showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
