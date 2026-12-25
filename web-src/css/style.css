@@ -211,7 +211,8 @@ html, body {
   max-width: 560px; align-self: center; width: calc(100% - 12px);
 }
 .goal .jolly__grid .card { --card: 96px; }
-.goal__tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.goal__tabs { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; }
+.goal__tabs .btn { flex: 0 0 auto; }
 .goal__steps { margin-top: 8px; flex-wrap: wrap; gap: 6px; }
 .goal__step { font-size: 13px; opacity: .85; }
 .goal__imported { font-size: 12px; margin-top: 4px; opacity: .85; }

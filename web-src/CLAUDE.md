@@ -44,6 +44,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/cover-search.ts`, `src/search-worker.ts` | La ricerca divisa in parti che si fermano e riprendono (`plan`, `run`, testata in `tests/cover-search.test.mjs`) e il worker che la esegue. Se cambiano l'ordine della ricerca o le righe di `partialProblem`, alzare `SEARCH_VERSION`: le posizioni salvate sul server non varrebbero più |
 | `src/search-view.ts` | «Mostra la ricerca»: i pezzi che la ricerca sta provando, al posto dei cubi |
 | `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
+| `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`tagMenu`); testata in `tests/tags.test.mjs` |
+| `src/build-tags.ts` | Il riquadro «TAG» di build.html: creare, dare, togliere, eliminare |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
@@ -95,6 +97,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
 | Fine partita | «Risolto!», frase a sorpresa, info, «Come vuoi ricominciare?»: «Con gli stessi N pezzi», − «Con N pezzi in meno» +, «Da vuoto» (`restart()`; «Gioca ancora» se si era partiti da vuoto), Chiudi | `solved`, `solvedCheer`, `solvedInfo`, `againAsk`, `againSame`, `againLess`, `againFewer`, `againMore`, `again`, `solvedClose`; fuochi: canvas `.party` |
 | Menu figure | griglia figure, ✕, «▶ Gioca» (attivo solo con dei pezzi riconosciuti dalle foto: `photo.recognised`), «📷 Importa…», «🧩 Sfida» | `goalPanel`, `goalGrid`, `goalClose`, `goalPlay`, `photoBtn`, `chStart`, `chInfo` |
+| | tab dei tag, «Nessuna figura…» | `goalTabs`, `goalNone` (`showGoalTags`) |
 | Dialogo **Soluzione da giocare** | pannello, vista 3D, info | `previewPanel` (centrato, la vista 3D si stringe per primi: CSS `#previewPanel`), `pvView`, `pvInfo`, `pvGoal` |
 | | ◀ numero ▶ / totale, 🎲 | `pvPrev`, `pvIndex`, `pvNext`, `pvTotal`, `pvRandom` |
 | | «Soluzioni esistenti: N · origine dati: …», ricerca completata o no | `pvSource`, `pvSearch` (sempre con `?admin=1`, altrimenti con l'impostazione `searchDone`) |
@@ -114,6 +117,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
+| | scelta della figura: tag disponibili, visualizza in tab | `setTags` (`tagsOff`: i tag spenti, `showTagSetting`), `setTagTabs` (`tagTabs`) |
 | | bottoni zoom, «0 / 13», caselle vuote | `setZoomBtns`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
 | | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, ricerca completata, Ripristina | `setSolCount`, `setSolLocal`, `setSearchDone`, `setReset` |
@@ -124,6 +128,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
 | | «Trova le soluzioni» / «Ferma», stato della ricerca, completata o no | `solve`, `solutions`, `searchDone` |
 | | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |
+| | TAG: tag della figura, ✕ elimina il tag per tutti, «Crea tag» | `tags`, `tagName`, `tagAdd`, `tagsOff` |
 | | nome, Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
 
 ## Test: lancia solo quelli che servono
@@ -156,6 +161,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione | ~10 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |
+| `tag` | tag delle figure: build.html, ⚙ e menu, tab | ~10 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
 Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.ts`/`photo.ts`); la suite completa la fa la CI sul push.
