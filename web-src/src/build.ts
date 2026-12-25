@@ -13,7 +13,7 @@ import {
   loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal,
 } from "./figures.js";
 import { sendFigure, sendUnsent, sharedFigures, type SearchState } from "./shared-figures.js";
-import { searchSolutions, searchStatus, solutionsText, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
+import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createTagsPanel } from "./build-tags.js";
 import { createSearchView } from "./search-view.js";
 import type { Group } from "../vendor/three.module.min.js";
@@ -266,12 +266,16 @@ function leaveSolutions() {
   solutions = begun = asked = null;
   old?.stop();
 }
-/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
-function solve() {
+/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. restart: from the beginning, for the statistics. */
+function solve(restart = false) {
   if (searching()) { solutions!.stop(); return; }
   save();
   const mine: SolutionsSearch = solutions = searchSolutions(check.code, sending, {
-    onChange: () => { if (solutions === mine) showSolutions(); },
+    onChange: () => {
+      if (solutions !== mine) return;
+      showSolutions();
+      if (mine.state.phase === "all") void countDoubles(mine.state.server!, (server) => { mine.state.server = server; });
+    },
     onFirst: (text) => {
       // this search is longer than the check: it can find what that one did not
       if (solutions !== mine || check.state !== "unknown") return;
@@ -279,7 +283,7 @@ function solve() {
       showState();
     },
     onLook: (placed, nodes) => { if (solutions === mine) view.look(placed, nodes); },
-  });
+  }, restart);
   showSolutions();
 }
 /** The search of this figure may have been begun before, or by others. */
@@ -288,6 +292,14 @@ async function askBegun() {
   if (code !== check.code || solutions) return;
   asked = status;
   begun = "server" in status ? status.server ?? null : null;
+  showSolutions();
+  if (begun) void countDoubles(begun, (server) => { begun = server; });
+}
+/** A search finished before the server kept statistics: they are counted now, if they can be. */
+async function countDoubles(server: SearchState, keep: (counted: SearchState) => void) {
+  const code = check.code, counted = await countSaved(code, server);
+  if (!counted || code !== check.code) return;
+  keep(counted);
   showSolutions();
 }
 /** The game's figure with this shape, if any. */
@@ -309,6 +321,9 @@ function showSolutions() {
     : game && inDatabase(game) ? "Il database del gioco ne ha già: qui si cercano da capo." : "");
   const live = solutions?.state.server, done = live ? statusOf(live) : asked;
   $("searchDone").textContent = done && cubes.size === CUBES && !impossible() ? statusText(done) : "";
+  $("stats").hidden = !server || cubes.size !== CUBES;
+  $("statsLines").replaceChildren(...(server ? statsLines(server) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  $("redo").hidden = !server || searching() || !needsRestart(server);
   showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
@@ -425,7 +440,8 @@ $("modeAdd").addEventListener("click", () => setMode("add"));
 $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
-$("solve").addEventListener("click", solve);
+$("solve").addEventListener("click", () => solve());
+$("redo").addEventListener("click", () => solve(true));
 watchBox.addEventListener("change", showSearch);
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept

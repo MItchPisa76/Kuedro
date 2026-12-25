@@ -3,15 +3,18 @@ import { Game, partialProblem, type Cell } from "./game.js";
 import { LEVEL } from "./level-data.js";
 import { decodeFigure } from "./figures.js";
 import { CoverSearch, pathOf, pathText } from "./cover-search.js";
+import { createCounter, noTally, type Tally } from "./solution-tally.js";
+import type { PartSplit } from "./shared-figures.js";
 
-/** open: the figure to work on (answer: plan). run: goes on with a part for `ms` (answers: look, if `watch`, then end). */
-export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; watch: boolean };
+/** open: the figure to work on (answer: plan). run: goes on with a part for `ms` (answers: look, if `watch`, then end). split: cuts what is left of a part (answer: split). */
+export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; watch: boolean } | { type: "split"; prefix: string; at: string };
 /** A piece the search has placed: the nth of the `of` ways tried there. */
 export interface Placed { name: string; cells: Cell[]; nth: number; of: number }
 export type SearchAnswer =
   | { type: "plan"; plan: string[] }
   | { type: "look"; placed: Placed[]; nodes: number }
-  | { type: "end"; at: string | null; share: number; nodes: number; solutions: string[] };
+  | { type: "end"; at: string | null; share: number; nodes: number; solutions: string[]; tally: Tally }
+  | { type: "split"; split: PartSplit | null };
 
 /** Milliseconds between two looks. */
 const LOOK_EVERY = 150;
@@ -28,6 +31,7 @@ function open(code: string) {
   const cellsOf = rows.map((row) => row.filter((c) => c < columns.length));
   return {
     search: new CoverSearch(rows, ncol),
+    count: createCounter(columns),
     placed: (row: number) => ({ name: names[row], cells: cellsOf[row].map((c) => columns[c]) }),
     /** The letters of a solution, as the server keeps it (figures.ts solutionOf). */
     text: (path: number[]) => {
@@ -45,7 +49,13 @@ worker.onmessage = ({ data }) => {
     worker.postMessage({ type: "plan", plan: job.search.plan().map(pathText) });
     return;
   }
-  const { search, placed, text } = job!, solutions: string[] = [];
+  if (data.type === "split") {
+    const cut = job!.search.split(pathOf(data.prefix), pathOf(data.at));
+    const parts = cut?.parts.map((p) => ({ prefix: pathText(p.prefix), at: p.at && pathText(p.at), share: Math.min(1, p.share) }));
+    worker.postMessage({ type: "split", split: cut && { weight: cut.weight, parts: parts! } });
+    return;
+  }
+  const { search, count, placed, text } = job!, solutions: string[] = [], tally = noTally();
   const start = performance.now();
   let looked = 0, steps = 0;
   const end = search.run({
@@ -61,5 +71,6 @@ worker.onmessage = ({ data }) => {
       return now - start > data.ms;
     },
   });
-  worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions });
+  for (const s of solutions) count(s, tally);
+  worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions, tally });
 };

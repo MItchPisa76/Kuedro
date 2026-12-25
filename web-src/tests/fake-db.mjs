@@ -7,18 +7,33 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE" };
   const room = () => down.room ?? Infinity; // the solutions it keeps for a figure
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
-  const search = ({ code, worker, plan, report, extra, take }) => {
-    if (!searches[code] && !plan) return { needPlan: true };
-    const parts = (searches[code] ||= { extra: 0, parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, nodes: 0, done: false, worker: "" })) }).parts;
-    if (report.some((r) => parts[r.part].worker === worker)) searches[code].extra += extra;
-    for (const r of report) if (parts[r.part].worker === worker) Object.assign(parts[r.part], r, { nodes: parts[r.part].nodes + r.nodes });
-    for (const p of parts) if (p.worker === worker) p.worker = "";
-    const work = parts.filter((p) => !p.done && !p.worker).sort((a, b) => a.nodes - b.nodes).slice(0, take);
+  const search = ({ code, worker, plan, report, extra, take, restart, tally }) => {
+    const redo = restart && searches[code]?.stats === null;
+    if ((!searches[code] || redo) && !plan) return { needPlan: true };
+    if (!searches[code] || redo) searches[code] = {
+      extra: 0, stats: { found: 0, twins: 0, different: 0, shapes: 0, ms: 0 },
+      parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, weight: 1, nodes: 0, done: false, worker: "" })),
+    };
+    const s = searches[code], { parts } = s, size = solutions[code]?.size ?? 0;
+    const mine = report.filter((r) => parts[r.part].worker === worker && !parts[r.part].done);
+    if (mine.length) s.extra += extra;
+    for (const { part, split, tally: found, nodes, ...r } of mine) {
+      const p = parts[part];
+      Object.assign(p, r, { nodes: p.nodes + nodes });
+      if (s.stats) for (const k of Object.keys(s.stats)) s.stats[k] += found[k];
+      if (!split) continue;
+      for (const q of split.parts) parts.push({ ...q, part: parts.length, weight: p.weight * split.weight, nodes: 0, done: false, worker: "" });
+      Object.assign(p, { done: true, share: 1, weight: p.weight * (1 - split.weight * split.parts.length) });
+    }
+    const sum = (f) => parts.reduce((n, p) => n + f(p), 0), done = sum((p) => +p.done), finished = done === parts.length;
+    if (tally && finished && s.stats === null && tally.found === size) s.stats = { ...tally, ms: null };
+    const work = parts.filter((p) => !p.done && (!p.worker || p.worker === worker)).sort((a, b) => (b.worker === worker) - (a.worker === worker) || !a.at - !b.at).slice(0, take);
+    for (const p of parts) if (!p.done && p.worker === worker) p.worker = "";
     for (const p of work) p.worker = worker;
-    const sum = (f) => parts.reduce((n, p) => n + f(p), 0), done = sum((p) => +p.done);
+    const busy = parts.filter((p) => !p.done && p.worker);
     return {
-      state: { parts: parts.length, done, share: sum((p) => p.share) / parts.length, finished: done === parts.length, nodes: sum((p) => p.nodes), solutions: (solutions[code]?.size ?? 0) + searches[code].extra, saved: solutions[code]?.size ?? 0, full: (solutions[code]?.size ?? 0) >= room(),
-        workers: new Set(parts.map((p) => p.worker).filter(Boolean)).size },
+      state: { parts: parts.length, done, busy: busy.length, share: sum((p) => p.share * (p.weight ?? 1)) / sum((p) => p.weight ?? 1), finished, nodes: sum((p) => p.nodes),
+        solutions: size + (s.extra || 0), saved: size, full: size >= room(), stats: s.stats, workers: new Set(busy.map((p) => p.worker)).size },
       work: work.map(({ part, prefix, at }) => ({ part, prefix, at })),
     };
   };

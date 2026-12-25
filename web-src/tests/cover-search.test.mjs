@@ -35,6 +35,27 @@ test("a search in parts, stopped and gone on with elsewhere, finds every solutio
   assert.ok(plan.length >= 200);
 });
 
+test("a part cut in smaller ones finds the same solutions, and its share adds up", () => {
+  const { rows, ncol } = problem(horns), search = new CoverSearch(rows, ncol), found = [];
+  let cuts = 0;
+  const left = search.plan().map((prefix) => ({ prefix, at: null, weight: 1, share: 0 }));
+  while (left.length) {
+    const p = left.pop();
+    let steps = 0;
+    const end = search.run({ prefix: p.prefix, at: p.at, onSolution: (s) => found.push(s.slice().sort((a, b) => a - b).join()), pause: () => ++steps > 0 });
+    if (!end.at) continue;
+    const split = search.split(p.prefix, end.at);
+    if (!split) { left.push({ ...p, at: end.at }); continue; }
+    cuts++;
+    const done = 1 - split.weight * split.parts.length + split.weight * split.parts[0].share;
+    assert.ok(done > -1e-9 && Math.abs(done - end.share) < 1e-9, `${done} is ${end.share}`);
+    left.push(...split.parts.map((s) => ({ ...s, weight: p.weight * split.weight })));
+  }
+  assert.ok(cuts > 5, `${cuts} cuts`);
+  assert.equal(found.length, 162);
+  assert.equal(new Set(found).size, 162);
+});
+
 test("small and impossible searches", () => {
   const rows = [[0, 1], [2, 3], [0, 2], [1, 3], [0], [1, 2, 3]];
   assert.equal(inParts({ rows, ncol: 4 }, 1024).found.length, countCovers(rows, 4).count);

@@ -2,6 +2,7 @@
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws, but for figureSolutions.
 import { DB_URL } from "./db.js";
+import type { Tally } from "./solution-tally.js";
 import { loadFigures, markSent, type CustomFigure } from "./figures.js";
 
 const URL_FIGURES = DB_URL + "/figures";
@@ -58,18 +59,23 @@ export async function figureSolutions(code: string, from: number): Promise<{ tot
 
 /** A part of a search to work on, and where to go on from (cover-search.ts). */
 export interface WorkPart { part: number; prefix: string; at: string | null }
-/** How far a part got; nodes: the steps made now. */
-export interface PartReport { part: number; at: string | null; share: number; nodes: number; done: boolean }
+/** A part cut in smaller ones, each `weight` times as big (cover-search.ts split). */
+export interface PartSplit { weight: number; parts: { prefix: string; at: string | null; share: number }[] }
+/** How far a part got; nodes: the steps made now; split: what to put in its place;
+ * tally: the solutions found now; ms: the time it took one processor. */
+export interface PartReport { part: number; at: string | null; share: number; nodes: number; done: boolean; split?: PartSplit; tally: Tally & { ms: number } }
 /**
  * A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment.
- * solutions: the ones found; saved: the ones it keeps, fewer when it is full (a server not updated does not say, and stops there).
- * atLeast: some more were found, before the server counted them.
+ * busy: the parts somebody is working on (a server not updated does not say). solutions: the ones found; saved: the ones it keeps, fewer when it is full (a server not updated does not say, and stops there).
+ * atLeast: some more were found, before the server counted them. stats: of all the solutions and the time of all the processors;
+ * null: the search began before they were kept, undefined: a server not updated.
  */
-export interface SearchState { parts: number; done: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; atLeast?: boolean; full: boolean }
-/** extra: the solutions found in these parts that the server had no room for: they are only counted. */
-export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[] }
+export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; atLeast?: boolean; full: boolean; stats?: (Tally & { ms: number | null }) | null }
+/** extra: the solutions found in these parts that the server had no room for: they are only counted. restart: from the beginning,
+ * if the search has no statistics. tally: the solutions the server keeps of a finished search that has none. */
+export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[]; restart?: boolean; tally?: Tally }
 
-/** Gives back the parts worked on and takes others; "old": a newer page began this search; null: no answer. */
+/** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | { needPlan: true } | "old" | null> {
   const answer = await post<{ state: SearchState; work: WorkPart[] } | { needPlan: true }>("/search", request);
   if (answer === 409) return "old";
