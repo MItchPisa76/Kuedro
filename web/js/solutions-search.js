@@ -2,8 +2,8 @@
 // figure-search.js), so it can be stopped, gone on with from another computer, and done by many at once. This page
 // takes some parts, works on them for a few seconds (search-worker.ts), sends what it found and how far it got,
 // and takes others. What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js?v=943c0ed19a";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=943c0ed19a";
+import { SEARCH_VERSION } from "./cover-search.js?v=4bbf27768a";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=4bbf27768a";
 /** Milliseconds: the longest go at one part (then another, so no hard part holds up the rest), and the work between two talks with the server. */
 const SLICE = 1200, ROUND = 7000;
 /** Parts taken at a time: few at first, more if they turn out to be short. */
@@ -16,7 +16,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** The worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=943c0ed19a", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=4bbf27768a", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)

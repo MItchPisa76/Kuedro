@@ -2,7 +2,7 @@
 // its triangles joined into faces, and the long faces cut into pieces about one cell wide.
 // The renderer sorts the faces far to near by their middle: that works when the faces are of similar
 // size (the cells of the pieces), not with a face five cells long beside a one-cell face.
-import { mergeTriangles } from "./raster.js?v=cf91375e82";
+import { mergeTriangles } from "./raster.js?v=40c6ea4bb0";
 /**
  * pos: x, y, z per vertex; uv: u, v per vertex or null; index: 3 vertex ids per triangle or null (then the
  * vertices go 3 by 3). maxPolys: no cutting above this many faces (huge meshes stay as they are).
