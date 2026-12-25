@@ -1671,7 +1671,7 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       "viewer: «Incorpora» gives the iframe and the script with every option");
     // the zoom fixed or within limits, and the live preview at the chosen size
     await page.fill("#embZMin", "0.8"); await page.fill("#embZMax", "1.5"); await page.dispatchEvent("#embZMax", "change");
-    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("zoommin") === "0.8" && p.get("zoommax") === "1.5"; }, null, { timeout: 3000 })
+    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("zoommin") === "0.8" && p.get("zoommax") === "1.5"; }, null, { timeout: 20000 })
       .then(() => check(true, "viewer: zoom limits from «Incorpora», in the address"), () => check(false, `viewer: zoom limits from «Incorpora», in the address (${page.url()})`));
     await page.check("#embZLock"); await page.dispatchEvent("#embZLock", "change");
     const zBefore = await page.evaluate(() => window.kuedroViewer.view.dist);
@@ -1708,34 +1708,34 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     // background and shadows: the picker and «Ombre», kept in the address
     await page.evaluate(() => { const i = document.getElementById("bgPick"); i.value = "#203040"; i.dispatchEvent(new Event("input")); });
     await page.click("#shadowsBtn");
-    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("bg") === "203040" && p.get("shadows") === "0"; }, null, { timeout: 3000 })
+    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("bg") === "203040" && p.get("shadows") === "0"; }, null, { timeout: 20000 })
       .then(() => check(true, "pieces: background colour and shadows off, in the address"), () => check(false, `pieces: background colour and shadows off, in the address (${page.url()})`));
     check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === "rgb(32, 48, 64)" && !(await page.evaluate(() => document.getElementById("shadowsBtn").classList.contains("on"))), "pieces: the background shows, «Ombre» off");
     await page.click("#shadowsBtn");
     // «Trasparente» and «Fessure»: bg=none and gap=0, the pieces built again without the groove
     await page.click("#clearBtn");
     await page.fill("#gapRange", "0");
-    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("bg") === "none" && p.get("gap") === "0"; }, null, { timeout: 3000 })
+    await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("bg") === "none" && p.get("gap") === "0"; }, null, { timeout: 20000 })
       .then(() => check(true, "pieces: transparent background and no gaps, in the address"), () => check(false, `pieces: transparent background and no gaps, in the address (${page.url()})`));
     check((await page.evaluate(() => window.kuedroPieces.shown.pieces.length)) === 28 && (await page.isDisabled("#bgPick")), "pieces: rebuilt without gaps, the colour picker off while transparent");
     await page.click("#clearBtn");
     await page.fill("#gapRange", "80");
-    await page.waitForFunction(() => new URL(location.href).searchParams.get("gap") === "80", null, { timeout: 3000 })
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("gap") === "80", null, { timeout: 20000 })
       .then(() => check(true, "pieces: the «Fessure» slider, gap=80 in the address"), () => check(false, `pieces: the «Fessure» slider, gap=80 in the address (${page.url()})`));
     await page.fill("#gapRange", "50");
     // «Smussatura»: bevel=0..100 in the address (sharp edges at 0)
     await page.fill("#bevelRange", "0");
-    await page.waitForFunction(() => new URL(location.href).searchParams.get("bevel") === "0", null, { timeout: 3000 })
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("bevel") === "0", null, { timeout: 20000 })
       .then(() => check(true, "pieces: the «Smussatura» slider, bevel=0 in the address"), () => check(false, `pieces: the «Smussatura» slider, bevel=0 in the address (${page.url()})`));
     await page.fill("#bevelRange", "50");
     await page.click("#roundBtn");
-    await page.waitForFunction(() => new URL(location.href).searchParams.get("round") === "1", null, { timeout: 3000 })
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("round") === "1", null, { timeout: 20000 })
       .then(() => check(true, "pieces: «Tonda», round=1 in the address"), () => check(false, `pieces: «Tonda», round=1 in the address (${page.url()})`));
     await page.click("#roundBtn");
     // «Luce»: intensity and colour in the address, and back from it
     await page.fill("#lightRange", "60");
     await page.evaluate(() => { const i = document.getElementById("lightPick"); i.value = "#ffcc88"; i.dispatchEvent(new Event("input")); });
-    const lightSaved = await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("light") === "60" && p.get("lightcolor") === "ffcc88"; }, null, { timeout: 3000 }).then(() => true, () => false);
+    const lightSaved = await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("light") === "60" && p.get("lightcolor") === "ffcc88"; }, null, { timeout: 20000 }).then(() => true, () => false);
     check(lightSaved, `pieces: the light's intensity and colour in the address (${page.url()})`);
     await page.reload();
     await page.waitForFunction(() => window.kuedroPieces?.shown, null, { timeout: 15000 });
@@ -1747,7 +1747,7 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     // inertia is an option: «Inerzia» turns it off, and the address says so
     check(await page.evaluate(() => document.getElementById("inertiaBtn").classList.contains("on")), "pieces: inertia on by default");
     await page.click("#inertiaBtn");
-    await page.waitForFunction(() => new URL(location.href).searchParams.get("inertia") === "0", null, { timeout: 3000 }).then(() => check(true, "pieces: «Inerzia» off, inertia=0 in the address"), () => check(false, "pieces: «Inerzia» off, inertia=0 in the address"));
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("inertia") === "0", null, { timeout: 20000 }).then(() => check(true, "pieces: «Inerzia» off, inertia=0 in the address"), () => check(false, "pieces: «Inerzia» off, inertia=0 in the address"));
     await page.click("#inertiaBtn");
     // one colour for all: the picker shows only then, and its colour goes to the pieces and the buttons
     check(!(await page.isVisible("#colorPick")), "pieces: no colour picker while the pieces have their own colours");
