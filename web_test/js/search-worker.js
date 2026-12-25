@@ -1,8 +1,8 @@
 // The worker of «Trova le soluzioni» (solutions-search.ts): it runs one part of the search at a time, for a while.
-import { Game, partialProblem } from "./game.js?v=943c0ed19a";
-import { LEVEL } from "./level-data.js?v=943c0ed19a";
-import { decodeFigure } from "./figures.js?v=943c0ed19a";
-import { CoverSearch, pathOf, pathText } from "./cover-search.js?v=943c0ed19a";
+import { Game, partialProblem } from "./game.js?v=4bbf27768a";
+import { LEVEL } from "./level-data.js?v=4bbf27768a";
+import { decodeFigure } from "./figures.js?v=4bbf27768a";
+import { CoverSearch, pathOf, pathText } from "./cover-search.js?v=4bbf27768a";
 /** Milliseconds between two looks. */
 const LOOK_EVERY = 150;
 const worker = self;
