@@ -1,23 +1,24 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=fea29334b8"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=fea29334b8";
-import { LEVEL } from "./level-data.js?v=fea29334b8";
-import { $, find, kids } from "./dom.js?v=fea29334b8";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=fea29334b8";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=fea29334b8";
-import { History, applySnapshot } from "./history.js?v=fea29334b8";
-import { dbQuery, firstNumber } from "./db.js?v=fea29334b8";
-import { GOAL_NAMES } from "./goal-names.js?v=fea29334b8";
-import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js?v=fea29334b8";
-import { sharedFigures } from "./shared-figures.js?v=fea29334b8";
-import { findSolution } from "./solver.js?v=fea29334b8";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=fea29334b8";
-import { solutionsDb } from "./solutions-db.js?v=fea29334b8";
-import { searchStatus, statusText } from "./solutions-search.js?v=fea29334b8";
-import { celebrate } from "./celebrate.js?v=fea29334b8";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=fea29334b8";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=fea29334b8";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=fea29334b8";
+import "./webgl-check.js?v=30858f824b"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=30858f824b";
+import { LEVEL } from "./level-data.js?v=30858f824b";
+import { $, find, kids } from "./dom.js?v=30858f824b";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=30858f824b";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=30858f824b";
+import { History, applySnapshot } from "./history.js?v=30858f824b";
+import { dbQuery, firstNumber } from "./db.js?v=30858f824b";
+import { GOAL_NAMES } from "./goal-names.js?v=30858f824b";
+import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js?v=30858f824b";
+import { sharedFigures } from "./shared-figures.js?v=30858f824b";
+import { findSolution } from "./solver.js?v=30858f824b";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=30858f824b";
+import { solutionsDb } from "./solutions-db.js?v=30858f824b";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=30858f824b";
+import { searchStatus, statusText } from "./solutions-search.js?v=30858f824b";
+import { celebrate } from "./celebrate.js?v=30858f824b";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=30858f824b";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=30858f824b";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=30858f824b";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -111,7 +112,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=fea29334b8");
+        const data = await get(q.get("goals") || "data/goals.json?v=30858f824b");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -170,7 +171,7 @@ const store = {
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
     zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 const byName = (s) => s;
@@ -962,6 +963,45 @@ const goalCard = (gl, i) => {
     return { el, index: i };
 };
 const goalCards = goals.map(goalCard);
+// the tags of the figures (tags.ts): which figures the menu shows, all together or in tabs
+let tagBook = keptTags();
+let tagsAsked = false;
+/** Asked to the server only when they matter: with the settings of the start every figure shows, in one grid. */
+async function updateTags() {
+    if (tagsAsked || !(ADMIN || settings.tagsOff || settings.tagTabs))
+        return;
+    tagsAsked = true;
+    tagBook = (await loadTags()) ?? tagBook;
+    showGoalTags();
+    showTagSetting();
+}
+function showGoalTags() {
+    const menu = tagMenu(tagBook, goals, { off: settings.tagsOff, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
+    goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !menu.shows[i]));
+    $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
+    $("goalTabs").classList.toggle("hidden", !menu.tabs.length);
+    $("goalTabs").replaceChildren(...menu.tabs.map((tag) => {
+        const b = document.createElement("button");
+        b.className = "btn btn--small" + (tag === menu.tab ? " btn--on" : "");
+        b.textContent = tag;
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(tag === menu.tab));
+        b.addEventListener("click", () => { store.set("kuedro.tag", tag); showGoalTags(); });
+        return b;
+    }));
+}
+/** ⚙ «Tag disponibili»: a button for each tag. */
+function showTagSetting() {
+    const off = readOff(settings.tagsOff);
+    $("setTags").replaceChildren(...tagBook.tags.map((tag) => {
+        const b = document.createElement("button"), on = !off.includes(tag);
+        b.className = "btn btn--small" + (on ? " btn--on" : "");
+        b.textContent = tag;
+        b.setAttribute("aria-pressed", String(on));
+        b.addEventListener("click", () => { settings.tagsOff = toggleOff(settings.tagsOff, tag); saveSettings(); showSettings(); });
+        return b;
+    }));
+}
 let sharedAsked = false;
 /** The other players' figures, from the server: added to the menu the first time it opens. */
 async function addSharedGoals() {
@@ -977,6 +1017,7 @@ async function addSharedGoals() {
         goalThumbs.push(goalThumb(gl));
         goalCards.push(goalCard(gl, goals.length - 1));
     }
+    showGoalTags();
 }
 /** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
 function showTotals() {
@@ -1003,6 +1044,8 @@ function setGoalPanel(open) {
     }
     ui.goalPanel.classList.toggle("hidden", !open);
     if (open) {
+        showGoalTags();
+        updateTags();
         addSharedGoals();
         updateTotals();
     }
@@ -1505,6 +1548,9 @@ function showSettings() {
     for (const [id, k] of CHOICE_SEGS)
         for (const b of kids($(id)))
             b.classList.toggle("btn--on", b.dataset.v === settings[k]);
+    showTagSetting();
+    showGoalTags();
+    updateTags();
     applyBevel();
     applyScreen();
     showOverlap();
@@ -1518,7 +1564,7 @@ const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS = [["setLight", "light"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setProgress", "progress"]];
+const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
     $(id).addEventListener("click", () => {
         settings[k] = !settings[k];
@@ -2625,7 +2671,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=fea29334b8", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=30858f824b", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2669,7 +2715,7 @@ function goalImported() {
     play.title = photo.recognised ? "Gioca con i pezzi riconosciuti nelle foto" : "Si accende quando i pezzi sono riconosciuti dalle foto";
     const el = $("goalImported"), n = game.pieces.filter((p) => p.onBoard).length;
     const v = photo.verdict && photo.verdict !== "busy" ? VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] : "";
-    el.textContent = v ? `2 · Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}`
+    el.textContent = v ? `Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}`
         : "«Gioca» si accende quando i pezzi sono riconosciuti dalle foto. Senza foto: «Sfida», o ✕ per giocare libero.";
 }
 // the other ways the pieces may lie on the cells built (all the same colour on the real board)
@@ -2756,7 +2802,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=fea29334b8", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=30858f824b", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3162,7 +3208,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=fea29334b8", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=30858f824b", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3200,7 +3246,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=fea29334b8", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=30858f824b", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

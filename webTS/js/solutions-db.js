@@ -1,9 +1,9 @@
 // The solutions of a figure in the server's database: the Unity game's table (POST /query) for its figures, the
 // table of the solutions found from build.html (GET /figures/solutions) for all the others.
-import { dbQuery, firstNumber } from "./db.js?v=fea29334b8";
-import { encodeFigure, solutionOf } from "./figures.js?v=fea29334b8";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=fea29334b8";
-import { figureSolutions } from "./shared-figures.js?v=fea29334b8";
+import { dbQuery, firstNumber } from "./db.js?v=30858f824b";
+import { encodeFigure, solutionOf } from "./figures.js?v=30858f824b";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=30858f824b";
+import { figureSolutions } from "./shared-figures.js?v=30858f824b";
 const PAST_ALL = 1e9; // from here on there are no solutions: only the total comes back
 async function foundTotal(goal) {
     return (await figureSolutions(encodeFigure(goal.cells), PAST_ALL)).total;
