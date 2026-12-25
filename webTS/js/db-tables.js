@@ -2,7 +2,7 @@
 // a table a few at a time, and how the server is. Only SELECTs, sent with POST /query (db.ts), so all but the version of
 // the program works with a server not updated too. The builders of the SQL and the readers of the answers are tested on a
 // real SQLite in tests/db-tables.test.mjs.
-import { DB_URL, dbQuery, firstNumber } from "./db.js?v=d9cd50dc58";
+import { DB_URL, dbQuery, firstNumber } from "./db.js?v=7192a0c041";
 export const TEXT_MAX = 2000;
 /** A name of the database, quoted for SQL. */
 const quoted = (name) => '"' + name.replace(/"/g, '""') + '"';

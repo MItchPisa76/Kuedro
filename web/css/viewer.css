@@ -52,6 +52,10 @@ body.bare .panel { display: none !important; }
 .build #solutions { font-size: 13px; flex: 1 1 14em; }
 .build #looking { font-size: 13px; flex: 1 1 100%; font-variant-numeric: tabular-nums; }
 .build #looking[hidden] { display: none; }
+.build details { font-size: 13px; flex: 1 1 100%; }
+.build summary { cursor: pointer; }
+.build details p, .build details ul { margin: 4px 0; line-height: 1.4; }
+.build details ul { padding-left: 18px; }
 .build .tries { display: flex; flex-wrap: wrap; gap: 3px 9px; align-content: flex-start; min-height: 3.2em; margin-top: 4px; }
 .build .tries span { white-space: nowrap; }
 .build .tries i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; border: 1px solid rgba(0, 0, 0, 0.25); }

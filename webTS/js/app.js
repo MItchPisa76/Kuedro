@@ -1,24 +1,24 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=d9cd50dc58"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=d9cd50dc58";
-import { LEVEL } from "./level-data.js?v=d9cd50dc58";
-import { $, find, kids } from "./dom.js?v=d9cd50dc58";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=d9cd50dc58";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d9cd50dc58";
-import { History, applySnapshot } from "./history.js?v=d9cd50dc58";
-import { dbQuery, firstNumber } from "./db.js?v=d9cd50dc58";
-import { GOAL_NAMES } from "./goal-names.js?v=d9cd50dc58";
-import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js?v=d9cd50dc58";
-import { sharedFigures } from "./shared-figures.js?v=d9cd50dc58";
-import { findSolution } from "./solver.js?v=d9cd50dc58";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=d9cd50dc58";
-import { solutionsDb } from "./solutions-db.js?v=d9cd50dc58";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=d9cd50dc58";
-import { searchStatus, statusText } from "./solutions-search.js?v=d9cd50dc58";
-import { celebrate } from "./celebrate.js?v=d9cd50dc58";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=d9cd50dc58";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=d9cd50dc58";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=d9cd50dc58";
+import "./webgl-check.js?v=7192a0c041"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=7192a0c041";
+import { LEVEL } from "./level-data.js?v=7192a0c041";
+import { $, find, kids } from "./dom.js?v=7192a0c041";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=7192a0c041";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=7192a0c041";
+import { History, applySnapshot } from "./history.js?v=7192a0c041";
+import { dbQuery, firstNumber } from "./db.js?v=7192a0c041";
+import { GOAL_NAMES } from "./goal-names.js?v=7192a0c041";
+import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js?v=7192a0c041";
+import { sharedFigures } from "./shared-figures.js?v=7192a0c041";
+import { findSolution } from "./solver.js?v=7192a0c041";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=7192a0c041";
+import { solutionsDb } from "./solutions-db.js?v=7192a0c041";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=7192a0c041";
+import { searchStatus, statusText } from "./solutions-search.js?v=7192a0c041";
+import { celebrate } from "./celebrate.js?v=7192a0c041";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=7192a0c041";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=7192a0c041";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=7192a0c041";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -112,7 +112,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=d9cd50dc58");
+        const data = await get(q.get("goals") || "data/goals.json?v=7192a0c041");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -2671,7 +2671,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d9cd50dc58", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=7192a0c041", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2802,7 +2802,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=d9cd50dc58", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=7192a0c041", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3208,7 +3208,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=d9cd50dc58", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=7192a0c041", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3246,7 +3246,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=d9cd50dc58", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=7192a0c041", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

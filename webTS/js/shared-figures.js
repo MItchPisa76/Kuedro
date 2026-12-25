@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws, but for figureSolutions.
-import { DB_URL } from "./db.js?v=d9cd50dc58";
-import { loadFigures, markSent } from "./figures.js?v=d9cd50dc58";
+import { DB_URL } from "./db.js?v=7192a0c041";
+import { loadFigures, markSent } from "./figures.js?v=7192a0c041";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -64,7 +64,7 @@ export async function figureSolutions(code, from) {
         throw new Error("no solutions page");
     return answer;
 }
-/** Gives back the parts worked on and takes others; "old": a newer page began this search; null: no answer. */
+/** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request) {
     const answer = await post("/search", request);
     if (answer === 409)

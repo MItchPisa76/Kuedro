@@ -1,18 +1,18 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=d9cd50dc58"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=d9cd50dc58";
-import { createStage, RED, S } from "./view3d.js?v=d9cd50dc58";
-import { $ } from "./dom.js?v=d9cd50dc58";
-import { inDatabase, key } from "./game.js?v=d9cd50dc58";
-import { GOAL_NAMES } from "./goal-names.js?v=d9cd50dc58";
-import { findSolution } from "./solver.js?v=d9cd50dc58";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=d9cd50dc58";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=d9cd50dc58";
-import { searchSolutions, searchStatus, solutionsText, statusOf, statusText } from "./solutions-search.js?v=d9cd50dc58";
-import { createTagsPanel } from "./build-tags.js?v=d9cd50dc58";
-import { createSearchView } from "./search-view.js?v=d9cd50dc58";
+import "./webgl-check.js?v=7192a0c041"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=7192a0c041";
+import { createStage, RED, S } from "./view3d.js?v=7192a0c041";
+import { $ } from "./dom.js?v=7192a0c041";
+import { inDatabase, key } from "./game.js?v=7192a0c041";
+import { GOAL_NAMES } from "./goal-names.js?v=7192a0c041";
+import { findSolution } from "./solver.js?v=7192a0c041";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=7192a0c041";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=7192a0c041";
+import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=7192a0c041";
+import { createTagsPanel } from "./build-tags.js?v=7192a0c041";
+import { createSearchView } from "./search-view.js?v=7192a0c041";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -270,16 +270,21 @@ function leaveSolutions() {
     solutions = begun = asked = null;
     old?.stop();
 }
-/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
-function solve() {
+/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. restart: from the beginning, for the statistics. */
+function solve(restart = false) {
     if (searching()) {
         solutions.stop();
         return;
     }
     save();
     const mine = solutions = searchSolutions(check.code, sending, {
-        onChange: () => { if (solutions === mine)
-            showSolutions(); },
+        onChange: () => {
+            if (solutions !== mine)
+                return;
+            showSolutions();
+            if (mine.state.phase === "all")
+                void countDoubles(mine.state.server, (server) => { mine.state.server = server; });
+        },
         onFirst: (text) => {
             // this search is longer than the check: it can find what that one did not
             if (solutions !== mine || check.state !== "unknown")
@@ -289,7 +294,7 @@ function solve() {
         },
         onLook: (placed, nodes) => { if (solutions === mine)
             view.look(placed, nodes); },
-    });
+    }, restart);
     showSolutions();
 }
 /** The search of this figure may have been begun before, or by others. */
@@ -299,6 +304,16 @@ async function askBegun() {
         return;
     asked = status;
     begun = "server" in status ? status.server ?? null : null;
+    showSolutions();
+    if (begun)
+        void countDoubles(begun, (server) => { begun = server; });
+}
+/** A search finished before the server kept statistics: they are counted now, if they can be. */
+async function countDoubles(server, keep) {
+    const code = check.code, counted = await countSaved(code, server);
+    if (!counted || code !== check.code)
+        return;
+    keep(counted);
     showSolutions();
 }
 /** The game's figure with this shape, if any. */
@@ -321,6 +336,9 @@ function showSolutions() {
             : game && inDatabase(game) ? "Il database del gioco ne ha già: qui si cercano da capo." : "");
     const live = solutions?.state.server, done = live ? statusOf(live) : asked;
     $("searchDone").textContent = done && cubes.size === CUBES && !impossible() ? statusText(done) : "";
+    $("stats").hidden = !server || cubes.size !== CUBES;
+    $("statsLines").replaceChildren(...(server ? statsLines(server) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+    $("redo").hidden = !server || searching() || !needsRestart(server);
     showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
@@ -442,7 +460,8 @@ $("modeAdd").addEventListener("click", () => setMode("add"));
 $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
-$("solve").addEventListener("click", solve);
+$("solve").addEventListener("click", () => solve());
+$("redo").addEventListener("click", () => solve(true));
 watchBox.addEventListener("change", showSearch);
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
@@ -502,7 +521,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=d9cd50dc58", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=7192a0c041", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
     showSolutions();
