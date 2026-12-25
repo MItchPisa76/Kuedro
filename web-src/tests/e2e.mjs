@@ -1688,6 +1688,7 @@ section("tag", "I tag delle figure: build.html li crea, li dà e li toglie; ⚙ 
   check((await said("«Custom» tolto")) && (await given()) === "Facili", "tags: a tap takes a tag off the figure");
   await page.selectOption("#startFrom", "Cube4x4x4");
   await chip("Origin");
+  await until(() => window.kuedroBuild.check() === "found"); // the check of the figure does not wipe the message
   check((await said("almeno un tag")) && (await given()) === "Origin", "tags: a figure keeps at least one");
   await chip("Facili");
   check((await said("«Facili» dato")) && book.figures[cubeCode]?.join() === "Origin,Facili", "tags: the game's figures take tags too");

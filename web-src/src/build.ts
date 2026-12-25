@@ -95,6 +95,7 @@ function undo() {
   changed();
 }
 function changed() {
+  told = false;
   frameFigure();
   saveDraft();
   startCheck();
@@ -340,12 +341,15 @@ function status(text: string, err = false) {
   $("status").classList.toggle("err", err);
 }
 /** A message in the place of the state, until the next change. */
-const say = (text: string) => status(text);
+const say = (text: string) => { status(text); told = true; };
+/** A message is showing: the result of the check, which comes when it comes, does not wipe it unless it is bad news. */
+let told = false;
 
 function showState() {
   const n = cubes.size;
   $("count").textContent = `${n} / ${CUBES}`;
-  if (check.state !== "short") status(CHECK_TEXT[check.state], impossible());
+  if (told && !impossible()) { /* the message stays */ }
+  else if (check.state !== "short") status(CHECK_TEXT[check.state], impossible());
   else if (!n) status("Tocca il piano per mettere il primo cubo. Trascina per girare la vista.");
   else status(n === CUBES - 1 ? "Manca 1 cubo." : `Mancano ${CUBES - n} cubi.`);
   for (const id of ["save", "play", "link"]) $<HTMLButtonElement>(id).disabled = !whole();
