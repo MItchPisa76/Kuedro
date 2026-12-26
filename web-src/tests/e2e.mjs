@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../scripts/serve.mjs";
 import { fakeDb, fakeFigures } from "./fake-db.mjs";
-import { sampleDatabase, serverAnswer } from "./sqlite-server.mjs";
+import { sampleDatabase, searchDatabase, serverAnswer } from "./sqlite-server.mjs";
 import { encodeFigure } from "../js/figures.js";
 
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
@@ -2394,6 +2394,32 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
   }
 });
 
+section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, indirizzo", async () => {
+  const db = searchDatabase(), ctx = await browser.newContext({ viewport: { width: 390, height: 800 } }), asked = [];
+  await ctx.route(DB, (r) => {
+    const sql = Buffer.from(r.request().postDataJSON().query, "base64").toString();
+    asked.push(sql);
+    return r.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: serverAnswer(db, sql) });
+  });
+  const page = await ctx.newPage();
+  trackErrors(page);
+  await page.goto(url.replace(/index\.html$/, "stats/") + "?goal=" + encodeURIComponent("Città"));
+  await page.waitForSelector("#path .bar", { timeout: 10000 });
+  check((await page.textContent("#stationsTitle")) === "Ci hanno lavorato 3 postazioni" && (await page.$$("#stations .station")).length === 3, "charts: how many stations worked on the search, a bar each");
+  check((await page.$$("#path .bar")).length === 20 && /30 tratti esplorati non ne hanno/.test(await page.textContent("#pathNote")) && (await page.isHidden("#pathKey")), "charts: the solutions are in the first 40% of the way: " + (await page.textContent("#pathNote")));
+  check(/primo 20%/.test(await page.textContent("#growNote")), "charts: where half of them are");
+  await page.focus("#path svg");
+  await page.keyboard.press("ArrowRight");
+  check(/^200 soluzioni/.test(await page.textContent(".tip")), "charts: the values of a column with the arrow keys: " + (await page.textContent(".tip")));
+  await page.selectOption("#measure", "tries");
+  check(new URL(page.url()).searchParams.get("by") === "tries", "charts: the measure of the way is in the address");
+  await page.selectOption("#goal", "Onda");
+  await page.waitForFunction(() => /1 postazione$/.test(document.getElementById("stationsTitle").textContent));
+  check(/non finita/.test(await page.textContent("#tiles")) && new URL(page.url()).searchParams.get("goal") === "Onda", "charts: another figure, not finished");
+  check((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && asked.every((q) => /^SELECT /.test(q)), "charts: they fit a phone, and the page only reads");
+  await ctx.close();
+});
+
 section("database", "db.html: stato del server, tabelle, colonne e righe a pagine", async () => {
   const VERSION = "https://kuedro.myqnapcloud.com:3004/version", headers = { "Access-Control-Allow-Origin": "*" };
   const db = sampleDatabase(130), server = { up: true, updated: true, database: true }, asked = [];
@@ -2486,7 +2512,7 @@ async function run() {
     console.error(`No section matches ${args.join(" ")}. Sections: ${sections.map((s) => s.name).join(", ")}`);
     process.exit(2);
   }
-  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS", "/db/": here + "dist-build/db", "/viewer/": here + "dist-build/viewer", "/viewerTS/": here + "dist-build/viewerTS" } });
+  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS", "/db/": here + "dist-build/db", "/stats/": here + "dist-build/stats", "/viewer/": here + "dist-build/viewer", "/viewerTS/": here + "dist-build/viewerTS" } });
   url = `http://localhost:${server.address().port}/index.html`;
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
