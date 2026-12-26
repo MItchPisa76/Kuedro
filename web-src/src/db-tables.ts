@@ -2,6 +2,7 @@
 // a table a few at a time, and how the server is. Only SELECTs, sent with POST /query (db.ts), so all but the version of
 // the program works with a server not updated too. The builders of the SQL and the readers of the answers are tested on a
 // real SQLite in tests/db-tables.test.mjs.
+import { conditions, quoted, type Filters } from "./column-filters.js";
 import { DB_URL, dbQuery, firstNumber, type DbRow } from "./db.js";
 
 export interface Column { name: string; type: string; notNull: boolean; key: boolean; preset: string | null }
@@ -14,9 +15,6 @@ export interface Row { rowid: number | null; cells: Cell[] }
 export type Place = { at: "first" | "last" } | { at: "after" | "before"; rowid: number } | { at: "index"; index: number };
 
 export const TEXT_MAX = 2000;
-
-/** A name of the database, quoted for SQL. */
-const quoted = (name: string): string => '"' + name.replace(/"/g, '""') + '"';
 
 /** One row for each column of each table (the tables SQLite keeps for itself are left out). */
 export const TABLES_SQL =
@@ -37,22 +35,26 @@ export function readTables(rows: DbRow[]): Table[] {
   return [...tables.values()];
 }
 
-export const countSql = (table: Table): string => `SELECT COUNT(*) AS n FROM ${quoted(table.name)}`;
+const whereSql = (all: string[]): string => (all.length ? " WHERE " + all.map((c) => `(${c})`).join(" AND ") : "");
+
+export const countSql = (table: Table, filters: Filters = {}): string => `SELECT COUNT(*) AS n FROM ${quoted(table.name)}${whereSql(conditions(table.columns, filters))}`;
 
 /**
- * Some rows of a table. Each value comes as its type, its length and its bytes in hexadecimal: the server's answer has no
+ * Some rows of a table, among the ones the filters let through. Each value comes as its type, its length and its bytes in hexadecimal: the server's answer has no
  * nulls and only plain letters, this way they come through too. "last" and "before" give the rows from the last one up.
  */
-export function rowsSql(table: Table, place: Place, size: number): string {
+export function rowsSql(table: Table, place: Place, size: number, filters: Filters = {}): string {
   if (!table.byRowid && place.at !== "first" && place.at !== "index") throw new Error("no rowid");
   const values = table.columns.map(({ name }, i) => {
     const c = quoted(name);
     return `typeof(${c}) AS t${i}, length(${c}) AS l${i}, hex(CAST(substr(${c}, 1, ${TEXT_MAX}) AS BLOB)) AS v${i}`;
   });
   if (table.byRowid) values.unshift("_rowid_ AS id");
-  const where = place.at === "after" ? ` WHERE _rowid_ > ${place.rowid}` : place.at === "before" ? ` WHERE _rowid_ < ${place.rowid}` : "";
+  const where = conditions(table.columns, filters);
+  if (place.at === "after") where.push(`_rowid_ > ${place.rowid}`);
+  if (place.at === "before") where.push(`_rowid_ < ${place.rowid}`);
   const order = table.byRowid ? ` ORDER BY _rowid_${backwards(place) ? " DESC" : ""}` : "";
-  return `SELECT ${values.join(", ")} FROM ${quoted(table.name)}${where}${order} LIMIT ${size}` + (place.at === "index" ? ` OFFSET ${place.index}` : "");
+  return `SELECT ${values.join(", ")} FROM ${quoted(table.name)}${whereSql(where)}${order} LIMIT ${size}` + (place.at === "index" ? ` OFFSET ${place.index}` : "");
 }
 const backwards = (place: Place): boolean => place.at === "last" || place.at === "before";
 
@@ -75,8 +77,8 @@ const textOf = (hex: string): string => new TextDecoder().decode(Uint8Array.from
 const LONG = { timeout: 120000 };
 
 export const loadTables = async (): Promise<Table[]> => readTables(await dbQuery(TABLES_SQL));
-export const countRows = async (table: Table): Promise<number> => firstNumber(await dbQuery(countSql(table), LONG));
-export const loadRows = async (table: Table, place: Place, size: number): Promise<Row[]> => readRows(table, place, await dbQuery(rowsSql(table, place, size), LONG));
+export const countRows = async (table: Table, filters?: Filters): Promise<number> => firstNumber(await dbQuery(countSql(table, filters), LONG));
+export const loadRows = async (table: Table, place: Place, size: number, filters?: Filters): Promise<Row[]> => readRows(table, place, await dbQuery(rowsSql(table, place, size, filters), LONG));
 
 /** The program running on the server (SQLServer server-info.js); commit and date are null if it does not know them. */
 export interface Program { version: string; commit: string | null; date: string | null; started: string; node: string }

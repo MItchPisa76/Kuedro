@@ -1,18 +1,18 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=3f98eeb322"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=3f98eeb322";
-import { createStage, RED, S } from "./view3d.js?v=3f98eeb322";
-import { $ } from "./dom.js?v=3f98eeb322";
-import { inDatabase, key } from "./game.js?v=3f98eeb322";
-import { GOAL_NAMES } from "./goal-names.js?v=3f98eeb322";
-import { findSolution } from "./solver.js?v=3f98eeb322";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=3f98eeb322";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=3f98eeb322";
-import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=3f98eeb322";
-import { createTagsPanel } from "./build-tags.js?v=3f98eeb322";
-import { createSearchView } from "./search-view.js?v=3f98eeb322";
+import "./webgl-check.js?v=83336ff720"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=83336ff720";
+import { createStage, RED, S } from "./view3d.js?v=83336ff720";
+import { $ } from "./dom.js?v=83336ff720";
+import { inDatabase, key } from "./game.js?v=83336ff720";
+import { GOAL_NAMES } from "./goal-names.js?v=83336ff720";
+import { findSolution } from "./solver.js?v=83336ff720";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=83336ff720";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=83336ff720";
+import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=83336ff720";
+import { createTagsPanel } from "./build-tags.js?v=83336ff720";
+import { createSearchView } from "./search-view.js?v=83336ff720";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -521,7 +521,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=3f98eeb322", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=83336ff720", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
     showSolutions();
