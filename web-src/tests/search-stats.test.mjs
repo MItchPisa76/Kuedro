@@ -8,7 +8,10 @@ import { serverAnswer } from "./sqlite-server.mjs";
 globalThis.location ??= { search: "" }; // db.ts reads the address of the page
 const { SEARCHES_SQL, byYield, growing, inOrder, inRichest, rangesSql, readRanges, readSearches, stations, stretches } = await import("../js/search-stats.js");
 const { ticks } = await import("../js/charts.js");
-const { CoverSearch, pathText } = await import("../js/cover-search.js");
+const { pathText } = await import("../js/cover-search.js");
+const { searchOf } = await import("../js/figure-search.js");
+const { normalise } = await import("../js/figures.js");
+const horns = normalise(JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8")).find((g) => g.name === "RockHorns").cells);
 
 const range = (part, prefix, more = {}) => ({ part, prefix, share: 1, done: true, worker: "a", weight: 1, nodes: 10, found: 0, ms: 5, ...more });
 
@@ -26,12 +29,9 @@ test("the rows of the server, a name with an accent and a search without statist
 });
 
 test("the ranges cut later go back to their place on the way of the search", () => {
-  // every way to pair 6 things: a small search, with pieces cut again and again
-  const rows = [];
-  for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) rows.push([a, b]);
-  const search = new CoverSearch(rows, 8), whole = [];
+  const { search } = searchOf(horns), whole = [];
   search.run({ prefix: [], at: null, onSolution: (p) => whole.push(pathText(p)), pause: () => false });
-  const plan = search.plan(5, 10), ranges = plan.map((p, i) => ({ ...range(i, pathText(p)), rows: p }));
+  const plan = search.plan(), ranges = plan.map((p, i) => ({ ...range(i, pathText(p)), rows: p }));
   let next = ranges.length;
   // each range keeps its first solution and is cut there, as long as it can be
   for (const r of ranges) {
