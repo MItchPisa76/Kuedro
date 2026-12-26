@@ -118,21 +118,28 @@ export function loadFigures(): CustomFigure[] {
 function store(list: CustomFigure[]): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; }
 }
-/** Keeps a figure, in the place of the one with the same title or the same shape. */
+/** Keeps a figure, in the place of the one with the same shape. */
 export function saveFigure(fig: CustomFigure): boolean {
   const list = loadFigures();
-  const same = (f: CustomFigure) => f.title === fig.title || f.code === fig.code;
-  const at = list.findIndex(same), others = list.filter((f) => !same(f));
-  others.splice(at < 0 ? others.length : at, 0, fig);
-  return store(others);
+  const at = list.findIndex((f) => f.code === fig.code);
+  list.splice(at < 0 ? list.length : at, 1, fig);
+  return store(list);
 }
-/** The server has this figure: not to be sent again. */
-export const markSent = (code: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, sent: true } : f)));
+/** The server has this figure, by this name: not to be sent again. */
+export const markSent = (code: string, title: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, title, sent: true } : f)));
 export const deleteFigure = (code: string): boolean => store(loadFigures().filter((f) => f.code !== code));
-/** A title no figure has yet: «Figura 1», «Figura 2»... */
-export function freeTitle(): string {
-  const used = new Set(loadFigures().map((f) => f.title));
+/** A title no figure has yet: «Figura 1», «Figura 2»... used: the ones of the others. */
+export function freeTitle(used: Set<string>): string {
   let n = 1;
   while (used.has(`Figura ${n}`)) n++;
   return `Figura ${n}`;
+}
+/** This title, or «Titolo (2)», «Titolo (3)»... when another figure has it: the solutions go by the name of their figure. */
+export function uniqueTitle(title: string, used: Set<string>): string {
+  let name = title;
+  for (let n = 2; used.has(name); n++) {
+    const end = ` (${n})`;
+    name = title.slice(0, TITLE_MAX - end.length) + end;
+  }
+  return name;
 }
