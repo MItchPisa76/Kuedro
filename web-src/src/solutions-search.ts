@@ -212,6 +212,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     await ready; // even if it did not go: a busy server may have the figure already, and says so if not
     let more = true, withPlan = false, last = false;
     for (;;) {
+      if (stopping && !state.server) return "stopped"; // before it began: nothing to give back
       // more than one each, so as to ask seldom; but not when others could be waiting for them
       const finished = [...held.values()].filter((p) => p.done).length;
       const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 2, finished * 2, held.size - finished)) : cores;
