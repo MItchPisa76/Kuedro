@@ -2,7 +2,7 @@
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
 import * as THREE from "../vendor/three.module.min.js";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js";
 import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js";
 import type { Cell, RGB } from "./game.js";
 
@@ -81,7 +81,10 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
     const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32, round });
     const g = GAP * gap / GAP_DEFAULT;
     const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
-    if (logo) for (const d of logoDecals(cells, [0, 0, 0], S, g)) mesh.add(d);
+    if (logo) {
+      for (const d of logoDecals(cells, [0, 0, 0], S, g)) mesh.add(d);
+      logoLoaded.then(render);
+    }
     mesh.castShadow = mesh.receiveShadow = true;
     const group = new THREE.Group();
     group.add(mesh, new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, g), gap ? edgeMat : thinEdgeMat));
@@ -503,5 +506,7 @@ export function embedPanel(button: HTMLElement, params: () => Record<string, str
     $(btn).addEventListener("click", (e) => copy(id, e.currentTarget as HTMLElement));
   $("embClose").addEventListener("click", () => { box.hidden = true; });
   button.addEventListener("click", () => { box.hidden = !box.hidden; if (!box.hidden) { showZoom(); fill(); } });
-  return { refresh: () => { if (!box.hidden) { showZoom(); fill(); } } };
+  // the view has settled: not over a zoom limit being written
+  const writing = () => ["embZMin", "embZMax"].some((id) => $(id) === document.activeElement);
+  return { refresh: () => { if (!box.hidden) { if (!writing()) showZoom(); fill(); } } };
 }

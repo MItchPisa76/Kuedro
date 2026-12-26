@@ -1980,7 +1980,12 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     check(frame.startsWith("<iframe src=") && frame.includes("ui=0") && frame.includes("hide=X%2CT") && script.includes('data-kuedro="viewer"') && script.includes('data-explode="30"') && script.includes("js/embed.js"),
       "viewer: «Incorpora» gives the iframe and the script with every option");
     // the zoom fixed or within limits, and the live preview at the chosen size
-    await page.fill("#embZMin", "0.8"); await page.fill("#embZMax", "1.5"); await page.dispatchEvent("#embZMax", "change");
+    await page.fill("#embZMin", "0.8");
+    // the view settles while the limits are being written (its address is written again): what is typed stays
+    await page.evaluate(() => { for (const key of ["ArrowUp", "ArrowDown"]) window.dispatchEvent(new KeyboardEvent("keydown", { key })); });
+    await page.waitForTimeout(400);
+    check((await page.inputValue("#embZMin")) === "0.8", "viewer: a limit being written is not erased when the view settles");
+    await page.fill("#embZMax", "1.5"); await page.dispatchEvent("#embZMax", "change");
     await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("zoommin") === "0.8" && p.get("zoommax") === "1.5"; }, null, { timeout: 20000 })
       .then(() => check(true, "viewer: zoom limits from «Incorpora», in the address"), () => check(false, `viewer: zoom limits from «Incorpora», in the address (${page.url()})`));
     await page.check("#embZLock"); await page.dispatchEvent("#embZLock", "change");
@@ -2072,6 +2077,27 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     await page.mouse.click(at.x, at.y);
     sh = await page.evaluate(() => window.kuedroPieces.shown);
     check(sh.current === "F" && sh.pieces.length === 1, `pieces: a tap on one shows it alone (${sh.current})`);
+    await ctx.close();
+  }
+  // the logo is drawn whole and by itself (nobody touches the page): gold lines on the far and on the near half of the
+  // top face of a dark square piece, and lines only, not a plain plate
+  {
+    const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+    const page = await ctx.newPage();
+    trackErrors(page);
+    await page.goto(url.replace(/index\.html$/, "pezzi.html?piece=O&ui=0&color=202020&shadows=0&yaw=45&pitch=70"));
+    const goldRows = () => page.evaluate(() => {
+      const c = document.querySelector("canvas"), t = document.createElement("canvas");
+      t.width = c.width; t.height = c.height;
+      const g = t.getContext("2d");
+      g.drawImage(c, 0, 0);
+      const d = g.getImageData(0, 0, t.width, t.height).data;
+      const gold = (from, to) => { let n = 0; for (let i = from * t.width * 4; i < to * t.width * 4; i += 4) if (d[i] > 80 && d[i] < 200 && d[i + 2] < d[i] * 0.6) n++; return n; };
+      return { far: gold(100, 190), near: gold(205, 290) };
+    });
+    let rows;
+    for (let i = 0; i < 40; i++) { rows = await goldRows(); if (rows.near > 200 && rows.far > 200) break; await page.waitForTimeout(100); }
+    check(rows.far > 200 && rows.near > 200 && rows.far < 4000, `pieces: the logo drawn whole on the square piece (${JSON.stringify(rows)})`);
     await ctx.close();
   }
   // A browser without WebGL: /web goes to /webTS (same page, same parameters), and /webTS plays there

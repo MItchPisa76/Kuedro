@@ -5,7 +5,7 @@
 //   lights, a simple specular, emissive), sorted far to near (painter's algorithm), back faces culled;
 // - line segments (outlines, grids);
 // - the shadows on a ShadowMaterial floor (each piece projected on its plane, from the lights that cast);
-// - small textured planes (the logo on the square piece) with their image, tinted by the light.
+// - decals (the logo on the square piece: a map and a negative polygonOffset) with their image, tinted by the light.
 // Not drawn: normal maps, the rounded-edge shading of the wood shader, shadows on the pieces themselves.
 import * as THREE from "three";
 import { DepthBuffer } from "./depth.js";
@@ -120,6 +120,8 @@ export class CanvasRenderer {
   private clipBuf: number[] = [];
   private depth = new DepthBuffer(2);
   // the opaque faces of this render, written in the depth buffer only if a line needs it
+  /** the faces drawn of the meshes that carry others (a piece with its logo), for the decals on them */
+  private hostFaces = new WeakMap<THREE.Object3D, { box: THREE.Box3; z: number }[]>();
   private depthJobs: { pts: number[]; ws: number[] }[] = [];
 
   constructor({ canvas, alpha = false }: { canvas?: HTMLCanvasElement; alpha?: boolean; [k: string]: unknown } = {}) {
@@ -297,18 +299,9 @@ export class CanvasRenderer {
       return;
     }
     if (it.kind === "tex") {
-      const t = it.tex!;
-      const m = affineFromTriangles(p.slice(0, 6), t.uv.map((v, i) => v * (i % 2 ? t.h : t.w)));
-      if (!m) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(p[0], p[1]);
-      for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-      ctx.closePath();
-      ctx.clip();
-      ctx.transform(...m);
-      ctx.drawImage(t.image, 0, 0, t.w, t.h);
-      ctx.restore();
+      // triangle by triangle: the image meets exactly along their edges, whatever the perspective
+      const uv = it.tex!.uv, corners = (from: number[], i: number) => [0, i, i + 2].flatMap((k) => [from[k], from[k + 1]]);
+      for (let i = 2; i + 3 < p.length; i += 2) this.drawTexTriangle(corners(p, i), corners(uv, i), it.tex!);
       return;
     }
     ctx.beginPath();
@@ -337,6 +330,24 @@ export class CanvasRenderer {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+  }
+
+  /** The part uv of an image on the screen triangle p, half a pixel wider so no seam shows beside the next one. */
+  private drawTexTriangle(p: number[], uv: number[], t: { image: CanvasImageSource; w: number; h: number }) {
+    const m = affineFromTriangles(p, uv.map((v, i) => v * (i % 2 ? t.h : t.w)));
+    if (!m) return;
+    const ctx = this.ctx, cx = (p[0] + p[2] + p[4]) / 3, cy = (p[1] + p[3] + p[5]) / 3;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 2) {
+      const dx = p[i] - cx, dy = p[i + 1] - cy, k = 1 + 1 / (Math.hypot(dx, dy) || 1);
+      ctx.lineTo(cx + dx * k, cy + dy * k);
+    }
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(...m);
+    ctx.drawImage(t.image, 0, 0, t.w, t.h);
+    ctx.restore();
   }
 
   private layer(): HTMLCanvasElement {
@@ -477,6 +488,13 @@ export class CanvasRenderer {
     return prep;
   }
 
+  /** The depth of the nearest drawn face of `host` under a part of a decal, or null. */
+  private depthUnder(host: THREE.Object3D | null, part: THREE.Box3): number | null {
+    let z: number | null = null;
+    for (const f of (host && this.hostFaces.get(host)) || []) if ((z === null || f.z < z) && f.box.intersectsBox(part)) z = f.z;
+    return z;
+  }
+
   private addMesh(mesh: THREE.Mesh, mat: THREE.Material, items: Item[], seq: number, L: Lights, camPos: THREE.Vector3, camDir: THREE.Vector3, ortho: boolean, box: { x: number; y: number; w: number; h: number }): number {
     const prep = mesh.geometry ? this.prepared(mesh.geometry) : null;
     if (!prep) return seq;
@@ -502,10 +520,16 @@ export class CanvasRenderer {
     const side = (mat as THREE.MeshBasicMaterial).side ?? THREE.FrontSide;
     const layer = mat.depthTest === false ? 1 + mesh.renderOrder : mesh.renderOrder < 0 ? -1 : 0;
     const flip = mesh.matrixWorld.determinant() < 0 ? -1 : 1;
-    // a small textured plane (the logo): its image, tinted by the light
+    // a decal (the logo): its image, tinted by the light
     const map = (mat as THREE.MeshStandardMaterial).map;
     const img = map?.image as (CanvasImageSource & { width: number; height: number; complete?: boolean }) | undefined;
-    const textured = !!(img && prep.uv && prep.polys.length <= 2 && img.width > 0 && (img as HTMLImageElement).complete !== false);
+    const decal = !!map && mat.polygonOffset && mat.polygonOffsetFactor < 0;
+    const textured = !!(img && prep.uv && decal && img.width > 0 && (img as HTMLImageElement).complete !== false);
+    if (decal && !textured) return seq; // its image has not arrived yet: no plain plate in its place
+    const faces: { box: THREE.Box3; z: number }[] | null = mesh.children.length ? [] : null;
+    if (faces) this.hostFaces.set(mesh, faces);
+    /** The box in the world of a face's corners, each moved a little towards its middle (k). */
+    const boxOf = (vs: number[], k = 0) => new THREE.Box3().setFromPoints(vs.map((v) => new THREE.Vector3(W[v * 3], W[v * 3 + 1], W[v * 3 + 2]).lerp(ctr, k)));
     const n = new THREE.Vector3(), ctr = new THREE.Vector3();
     const clip: number[] = [];
     // one colour per face: the pieces cut from it share the colour of its first piece seen
@@ -537,11 +561,13 @@ export class CanvasRenderer {
       if (textured && s.pts.length === vs.length * 2) {
         const image = tinted(img!, c), uv = prep.uv!;
         items.push({
-          layer, z: s.z, seq: seq++, kind: "tex", alpha, color: "", pts: s.pts,
-          tex: { image, uv: vs.slice(0, 3).flatMap((v) => [uv[v * 2], 1 - uv[v * 2 + 1]]), w: image.width, h: image.height },
+          // at the depth of the faces it lies on, and after them (smaller, so that it does not touch those beside)
+          layer, z: this.depthUnder(mesh.parent, boxOf(vs, 0.05).expandByScalar(0.02)) ?? s.z, seq: seq++, kind: "tex", alpha, color: "", pts: s.pts,
+          tex: { image, uv: vs.flatMap((v) => [uv[v * 2], 1 - uv[v * 2 + 1]]), w: image.width, h: image.height },
         });
         continue;
       }
+      faces?.push({ box: boxOf(vs), z: s.z });
       items.push({ layer, z: s.z, seq: seq++, kind: "poly", pts: s.pts, color: cssColor(c[0], c[1], c[2]), alpha, seal: alpha >= 1 });
     }
     return seq;
