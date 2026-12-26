@@ -1561,6 +1561,31 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   await page.waitForFunction(() => { const p = window.kuedroTest.preview(); return p.open && !p.busy && p.solution; }, null, { timeout: 15000 });
   check((await page.textContent("#pvSource")) === "Soluzioni esistenti: 1 · origine dati: database" && asked.includes("SELECT * FROM solutionsNT WHERE goal='Il mio cubo' LIMIT 0,1") && !asked.some((q) => /FROM solutions /.test(q)),
     `sources: the solutions of a figure of goalsNT are read from solutionsNT (${await page.textContent("#pvSource")}; ${asked.join(" | ")})`);
+  // viewer.html: the figures of goalsNT in a group of their own, with the solutions of solutionsNT
+  {
+    const viewer = url.replace(/index\.html$/, "viewer.html"), loaded = () => page.evaluate(() => window.kuedroViewer.loaded);
+    await page.goto(viewer + "?goal=Cube4x4x4&id=0");
+    await page.waitForFunction(() => window.kuedroViewer?.loaded && document.querySelectorAll("#goal optgroup").length === 2, null, { timeout: 15000 });
+    const names = await page.$$eval("#goal optgroup:last-child option", (l) => l.map((o) => o.textContent).join());
+    check(names === "Il mio cubo,Corna,Mattone d'oro" && (await loaded()).table === "goals", `sources: viewer.html, «Forma» has the figures of goalsNT too (${names})`);
+    asked.length = 0;
+    await page.selectOption("#goal", { label: "Corna" });
+    await page.waitForFunction(() => window.kuedroViewer.loaded.goal === "Corna", null, { timeout: 15000 });
+    await page.click("#next");
+    await page.waitForFunction(() => window.kuedroViewer.loaded.id === 1, null, { timeout: 15000 });
+    const got = await loaded(), q = new URL(page.url()).searchParams;
+    check(got.cells === 64 && got.pieces.length === 13 && q.get("table") === "goalsNT" && q.get("goal") === "Corna" && asked.includes("SELECT * FROM solutionsNT WHERE goal='Corna' LIMIT 1,1") && !asked.some((s) => /FROM solutions /.test(s)),
+      `sources: viewer.html shows a solution of solutionsNT (${asked.join(" | ")})`);
+    await page.reload();
+    await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+    check((await loaded()).goal === "Corna" && (await loaded()).id === 1, "sources: viewer.html opens it again from the address");
+    await page.selectOption("#goal", { label: "Mattone d'oro" });
+    await page.waitForFunction(() => document.getElementById("status").classList.contains("err"), null, { timeout: 15000 });
+    check(/nessuna soluzione/.test(await page.textContent("#status")) && !(await page.$("#pieces .chip")), "sources: viewer.html, a figure without solutions is told, no pieces of another");
+    await page.goto(viewer + "?goal=Corna&table=goalsNT&db=off");
+    await page.waitForFunction(() => document.getElementById("status").classList.contains("err"), null, { timeout: 15000 });
+    check(/non si possono leggere/.test(await page.textContent("#status")) && new URL(page.url()).searchParams.get("goal") === "Corna", "sources: viewer.html without the server says so, the address stays");
+  }
   // build.html: both groups to start from
   await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"));
   await page.waitForFunction(() => document.querySelectorAll("#startFrom optgroup").length === 2, null, { timeout: 15000 }).catch(() => {});
@@ -1953,7 +1978,7 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       await page.goto(viewer + "?goal=RockHorns&id=161");
       await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
       const own = await page.evaluate(() => window.kuedroViewer.loaded), said = await page.textContent("#status");
-      check(own.where === "saved" && own.cells === 64 && asked.length === n && /161 di 162/.test(said) && !/database/.test(said), `viewer: the rock horns' last solution, without the database (${said})`);
+      check(own.where === "saved" && own.cells === 64 && !asked.slice(n).some((q) => /FROM solutions/.test(q)) && /161 di 162/.test(said) && !/database/.test(said), `viewer: the rock horns' last solution, without the database (${said})`);
     }
     // every option in the address, kept there, and the embed panel's link, iframe and script with them
     await page.goto(viewer + "?goal=Pyramid2&id=0&db=off&explode=30&hide=X,T&yaw=40&pitch=20&zoom=1.3&color=2050c0");

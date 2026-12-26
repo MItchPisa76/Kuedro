@@ -152,6 +152,7 @@ Una pagina a parte mostra in 3D una soluzione scelta per **forma** e **ID**: `vi
 L'ID è quello del gioco Unity (`SolutionId`): la posizione della soluzione tra quelle della forma nel database, 0 è la prima (`SELECT * FROM solutions WHERE goal='...' LIMIT id,1`, dopo un `COUNT(*)` per sapere fin dove si arriva).
 Il server e la chiave sono quelli del gioco (`src/db.ts`, condiviso con `app.ts`); `?db=URL` usa un altro server, `?db=off` solo le soluzioni salvate con il gioco in `data/goals.json` (di solito solo l'ID 0).
 
+- «Forma» ha due gruppi: le figure del gioco (tabella `goals`, soluzioni in `solutions`) e quelle create (`goalsNT`, soluzioni in `solutionsNT`; `&table=goalsNT` nell'indirizzo). Le create compaiono quando il server risponde.
 - Trascinare gira la vista, rotella o due dita fanno lo zoom; anche le frecce e + / −.
 - ◀ ▶ passano all'ID vicino, «A caso» ne prende uno a caso. L'indirizzo segue la scelta, quindi si può condividere.
 - Per ogni pezzo, il quadratino ne sceglie il colore (vale più di «Colori»; «Azzera colori» toglie quelli scelti) e il nome lo nasconde o lo mostra (per vedere dentro il cubo); «Esplodi» allontana i pezzi dal centro; «Gira» fa girare la figura da sola; «Colori» passa dai colori di Unity al rosso del gioco vero (`?color=rosso`).
@@ -194,6 +195,7 @@ Ogni scelta delle due pagine sta nell'indirizzo, che la pagina tiene aggiornato 
 | parametro | pagina | valori |
 |---|---|---|
 | `goal`, `id` | viewer | la forma e l'ID della soluzione |
+| `table` | viewer | `goalsNT`: `goal` è una figura creata (tabella `goalsNT`), con le soluzioni di `solutionsNT`; senza, una del gioco |
 | `explode` | viewer | 0–100, quanto sono allontanati i pezzi |
 | `hide` | viewer | pezzi nascosti, per esempio `X,T,J` |
 | `piececolors` | viewer | il colore di singoli pezzi, per esempio `X-ff0000,J-2050c0`; gli altri seguono `color` |
