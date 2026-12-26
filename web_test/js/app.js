@@ -1,24 +1,26 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=7276d3d790"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=7276d3d790";
-import { LEVEL } from "./level-data.js?v=7276d3d790";
-import { $, find, kids } from "./dom.js?v=7276d3d790";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=7276d3d790";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=7276d3d790";
-import { History, applySnapshot } from "./history.js?v=7276d3d790";
-import { dbQuery, firstNumber } from "./db.js?v=7276d3d790";
-import { GOAL_NAMES } from "./goal-names.js?v=7276d3d790";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js?v=7276d3d790";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=7276d3d790";
-import { findSolution } from "./solver.js?v=7276d3d790";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=7276d3d790";
-import { createSolutionsDb } from "./solutions-db.js?v=7276d3d790";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=7276d3d790";
-import { searchStatus, statusText } from "./solutions-search.js?v=7276d3d790";
-import { celebrate } from "./celebrate.js?v=7276d3d790";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=7276d3d790";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=7276d3d790";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=7276d3d790";
+import "./webgl-check.js?v=6641365ecc"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=6641365ecc";
+import { LEVEL } from "./level-data.js?v=6641365ecc";
+import { $, find, kids } from "./dom.js?v=6641365ecc";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=6641365ecc";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=6641365ecc";
+import { History, applySnapshot } from "./history.js?v=6641365ecc";
+import { dbQuery, firstNumber } from "./db.js?v=6641365ecc";
+import { GOAL_NAMES } from "./goal-names.js?v=6641365ecc";
+import { codeOfName, customGoals, encodeFigure, isCustomName, printFor } from "./figures.js?v=6641365ecc";
+import { decodePrint } from "./face-print.js?v=6641365ecc";
+import { printDecals } from "./print-decals.js?v=6641365ecc";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=6641365ecc";
+import { findSolution } from "./solver.js?v=6641365ecc";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=6641365ecc";
+import { createSolutionsDb } from "./solutions-db.js?v=6641365ecc";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=6641365ecc";
+import { searchStatus, statusText } from "./solutions-search.js?v=6641365ecc";
+import { celebrate } from "./celebrate.js?v=6641365ecc";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=6641365ecc";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=6641365ecc";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6641365ecc";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -114,7 +116,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=7276d3d790");
+        const data = await get(q.get("goals") || "data/goals.json?v=6641365ecc");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -174,7 +176,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE, logoColor: LOGO_GOLD };
+    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 const byName = (s) => s;
 // the choices of the settings made of a few words
@@ -374,6 +376,9 @@ function applyBevel() {
 }
 // Kuedro logo engraved in gold on the square piece (like the real set): material.js, shared with the viewers
 const LOGO_PIECE = "O";
+// the print on the sides of the figure, if it has one (chosen in build.html): each piece in its place carries its part
+const figurePrint = goal && decodePrint(printFor(encodeFigure(goal.cells), goal.name, location.search));
+const facePrint = figurePrint && printDecals(figurePrint, game.targetCells);
 /** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
 const pieceColor = (p) => mono || (p.forms ? p.forms[p.formIndex].color : p.color);
 const rotQuat = ROTATIONS.map((m) => {
@@ -400,6 +405,9 @@ class PieceView {
     thumbMesh;
     thumbRadius = 1;
     logos;
+    /** its part of the print on the figure, and where the piece was when it was put on ("": none) */
+    prints = [];
+    printedAt = "";
     /** the groove the geometry was built with */
     gap = 0;
     targetPos;
@@ -522,6 +530,30 @@ class PieceView {
         }
         this.group.visible = !this.inTray;
     }
+    /** The part of the figure's print on the piece: only while it rests in its place, whatever the solution. */
+    showPrint() {
+        if (!facePrint)
+            return;
+        const p = this.piece;
+        const rests = settings.facePrint && p.onBoard && p.state === "ok" && !this.swings.length
+            && this.group.position.distanceTo(this.targetPos) < S * 0.1 && this.group.quaternion.angleTo(this.targetQuat) < 0.1;
+        const at = rests ? [p.pos, p.rot, p.formIndex, this.gap].join() : "";
+        if (at === this.printedAt)
+            return;
+        this.printedAt = at;
+        for (const m of this.prints) {
+            m.removeFromParent();
+            m.geometry.dispose();
+        }
+        this.prints = rests ? facePrint.on(p.worldCells(), p.pos, S, this.gap) : [];
+        for (const m of this.prints) {
+            m.quaternion.copy(rotQuat[p.rot]).invert();
+            this.mesh.add(m);
+        }
+    }
+    /** The square piece's own logo gives way to the print of the figure, on the board and in the tray. */
+    showLogos() { for (const d of this.logos)
+        d.visible = !(facePrint && settings.facePrint); }
     /** The groove this piece should have now: by what it is (laid by the challenge, held, put down). */
     gapKind() { return isLocked(this.piece) ? "start" : this.piece === selected ? "move" : "fixed"; }
     rebuild() {
@@ -545,6 +577,7 @@ class PieceView {
                     parent.add(d);
                     this.logos.push(d);
                 }
+        this.showLogos();
         // centre the thumbnail on the piece's bounding box
         g.computeBoundingBox();
         const ctr = g.boundingBox.getCenter(new THREE.Vector3());
@@ -564,6 +597,7 @@ class PieceView {
             this.hopY = 0;
         } // the party's hop, undone before moving on
         if (!p.onBoard) {
+            this.showPrint();
             this.updateHome(dt);
             return;
         }
@@ -590,6 +624,7 @@ class PieceView {
             this.rate = FLY.move;
             this.group.scale.setScalar(1);
         }
+        this.showPrint();
         const bad = p.state === "outside" || p.state === "overlap";
         let em = LOOK.emission;
         if (selected)
@@ -963,6 +998,7 @@ const goalCard = (gl, i) => {
             q.set("title", goalLabel(gl)); // one of the server's is not kept here: the address holds it
         else
             q.delete("title");
+        q.delete("print"); // it was of the figure left
         location.search = q.toString();
     });
     ui.goalGrid.appendChild(el);
@@ -1285,8 +1321,13 @@ function buildPreview() {
         const cells = pieceSolCells(preview.sol, p);
         if (!cells)
             return;
-        if (laid.has(i))
-            inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p)));
+        if (laid.has(i)) {
+            const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p));
+            if (facePrint && settings.facePrint)
+                for (const m of facePrint.on(cells, [0, 0, 0], S, pieceGap("start")))
+                    mesh.add(m);
+            inner.add(mesh);
+        }
         else {
             inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], LOOK.gap * S * 2), previewGhost));
             inner.add(new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, LOOK.gap * S * 2), previewLine));
@@ -1591,6 +1632,8 @@ function showSettings() {
     showGoalTags();
     updateTags();
     applyBevel();
+    for (const v of views)
+        v.showLogos();
     applyScreen();
     showOverlap();
     applyBackground();
@@ -1604,7 +1647,7 @@ const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS = [["setLight", "light"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
     $(id).addEventListener("click", () => {
         settings[k] = !settings[k];
@@ -1617,6 +1660,8 @@ for (const [id, k] of TOGGLES)
         }
         if (k === "searchDone")
             updateSearchDone();
+        if (k === "facePrint")
+            buildPreview();
         showSettings();
     });
 for (const [id, k] of GAP_SLIDERS)
@@ -2714,7 +2759,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=7276d3d790", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2845,7 +2890,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=7276d3d790", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3251,7 +3296,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=7276d3d790", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3289,7 +3334,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=7276d3d790", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3581,6 +3626,10 @@ const kuedroTest = {
     floorDepth: () => { const f = scene.getObjectByName("shadowFloor"); return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
     settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
         clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+    /** The pieces on the board with a part of the figure's print, by name. */
+    printed: () => views.filter((v) => v.prints.length).map((v) => (v.piece.isJolly ? "J" : v.piece.name)),
+    /** Whether the square piece shows its own logo. */
+    logoShown: () => views.some((v) => v.logos.some((d) => d.visible)),
     /** The colour of the Kuedro logo on the square piece. */
     logoColor: () => "#" + logoMaterial().color.getHexString(),
     /** The lamps now: the board's key light, the cards' one (intensity and colour). */

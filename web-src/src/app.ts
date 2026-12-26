@@ -20,6 +20,7 @@ import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
 import { createSolutionsDb } from "./solutions-db.js";
 import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js";
 import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
+import { REACTIONS, reactionPose, type ReactionKind } from "./reactions.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js";
@@ -200,7 +201,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -435,6 +436,8 @@ class PieceView {
   material: THREE.MeshStandardMaterial;
   edgeMat: THREE.LineBasicMaterial;
   group: THREE.Group;
+  /** what is drawn, inside `group`: a reaction moves this one, so the piece's pose is never touched */
+  body: THREE.Group;
   mesh: THREE.Mesh;
   edges: THREE.LineSegments;
   /** the thick frame that tells the selected piece (setting selFrame) */
@@ -465,6 +468,8 @@ class PieceView {
   /** the party's hop, undone at the next frame */
   hopY = 0;
   partyColored = false;
+  /** the answer to the check after it was put down, t seconds after its start (reactions.ts) */
+  reaction: { kind: ReactionKind; t: number; mark: HTMLElement } | null = null;
 
   constructor(piece: Piece) {
     this.piece = piece;
@@ -477,7 +482,9 @@ class PieceView {
     this.edges = new THREE.LineSegments(undefined, this.edgeMat);
     this.frame = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SEL_COLOR }));
     this.frame.visible = false;
-    this.group.add(this.mesh, this.edges, this.frame);
+    this.body = new THREE.Group();
+    this.body.add(this.mesh, this.edges, this.frame);
+    this.group.add(this.body);
     this.group.visible = false;
     scene.add(this.group);
     // thumbnail copy (shares geometry and material)
@@ -547,9 +554,50 @@ class PieceView {
     this.targetQuat.copy(this.swings.length ? at((s) => s.now) : own);
   }
 
+  /** The piece answers the check: a solution is still there («good») or none is left («bad»). */
+  react(kind: ReactionKind) {
+    this.endReaction();
+    const mark = document.createElement("div");
+    mark.className = `reaction reaction--${kind}`;
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = REACTIONS[kind].mark;
+    document.body.appendChild(mark);
+    this.reaction = { kind, t: 0, mark };
+  }
+  endReaction() {
+    if (!this.reaction) return;
+    this.reaction.mark.remove();
+    this.reaction = null;
+    this.body.position.set(0, 0, 0);
+    this.body.quaternion.identity();
+    this.body.scale.setScalar(1);
+    this.setColor(pieceColor(this.piece));
+  }
+  /** One step of the reaction, over the pose of `group`; gives how much light it adds. */
+  playReaction(dt: number): number {
+    if (!this.reaction) return 0;
+    const { kind, mark } = this.reaction;
+    const pose = reactionPose(kind, (this.reaction.t += dt), stillMQ.matches);
+    if (!pose) { this.endReaction(); return 0; }
+    // up and tilting as seen on the screen, round the middle of the piece, in the axes of `group`
+    const back = this.group.quaternion.clone().invert(), middle = this.thumbMesh.position.clone().negate();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const toward = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion).applyQuaternion(back);
+    this.body.quaternion.setFromAxisAngle(toward, pose.tilt);
+    this.body.scale.setScalar(pose.scale);
+    this.body.position.copy(right.multiplyScalar(pose.side * S)).add(new THREE.Vector3(0, pose.lift * S, 0)).applyQuaternion(back)
+      .add(middle).sub(middle.clone().multiplyScalar(pose.scale).applyQuaternion(this.body.quaternion));
+    this.material.emissive.set(REACTIONS[kind].color);
+    const at = toScreen(this.group.localToWorld(middle.clone()));
+    mark.style.left = at.x + "px";
+    mark.style.top = at.y + "px";
+    return pose.glow * 0.55;
+  }
+
   /** Taken off the board: it flies back to its card, then its picture takes over. */
   updateHome(dt: number) {
     this.wait = 0;
+    this.endReaction();
     this.swings = [];
     this.slide.set(0, 0, 0);
     if (!this.inTray) {
@@ -644,7 +692,9 @@ class PieceView {
     const dead = deadPiece === p;
     if (dead) em += 0.35 + 0.3 * Math.sin(performance.now() / 140);
     if (solved) em += LOOK.solvedPulse * (1 + Math.sin(performance.now() / 180));
+    if (selected || solved) this.endReaction(); // taken again, or the party
     this.partyLook();
+    em += this.playReaction(dt);
     this.material.emissiveIntensity = em;
     this.material.opacity = bad ? 0.72 : 1;
     this.material.depthWrite = !bad;
@@ -681,6 +731,7 @@ class PieceView {
 /** The party going on: { surprise, start, seconds }, or null. */
 let party: { surprise: Surprise; start: number; seconds: number; stop: () => void } | null = null;
 let partyReady = false; // no party for a figure already finished when the page opens
+const stillMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** Seconds since the party started, or null when there is none. */
 function partyTime() {
   if (!party) return null;
@@ -1554,7 +1605,7 @@ const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setB
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -2863,8 +2914,9 @@ function placeWorks(piece: Piece, cells: Cell[]): Promise<boolean | null> {
 }
 
 /**
- * After a piece is put down: a solution with every piece placed as now? If surely none (the whole
- * search done), the piece glows until the board changes. Not known within the steps: nothing said.
+ * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
+ * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
+ * Not known within the steps: nothing said.
  */
 let deadWorker: Worker | null = null, deadSeq = 0;
 function checkPutDown(p: Piece) {
@@ -2873,7 +2925,9 @@ function checkPutDown(p: Piece) {
   const { rows, ncol } = coverProblem(game);
   const done = (count: number, complete: boolean) => {
     if (seq !== deadSeq || boardKey(null) !== key || !p.onBoard) return;
-    if (count === 0 && complete) {
+    if (count === 0 && !complete) return;
+    if (settings.reactions) viewOf(p).react(count > 0 ? "good" : "bad");
+    if (count === 0) {
       deadPiece = p; deadKey = key;
       toast(`${pieceLabel(p)}: messo così non c'è più nessuna soluzione.`, 4000);
     }
@@ -3086,6 +3140,11 @@ const kuedroTest = {
   /** Puts a piece at a cell and turn, as a move would (it stays selected if it was). */
   put: (name: string, pos: Cell, rot: number) => { const p = pieceNamed(name); p.pos = pos.slice(); p.rot = rot; p.onBoard = true; game.emit(); },
   dead: () => (deadPiece ? deadPiece.name : null),
+  /** The piece's answer going on, and how far it is drawn from its place (cells). */
+  reaction: (name: string) => {
+    const v = viewOf(pieceNamed(name)), middle = v.thumbMesh.position.clone().negate();
+    return v.reaction && { kind: v.reaction.kind, mark: v.reaction.mark.textContent, moved: v.body.localToWorld(middle.clone()).distanceTo(v.group.localToWorld(middle)) / S };
+  },
   gapOf: (name: string) => viewOf(pieceNamed(name)).gap / S,
   bevelOf: (name: string) => viewOf(pieceNamed(name)).material.userData.bevel.value,
   /** What the board shows of the figure: the see-through figure, the floor grid, the empty cubes drawn. */
@@ -3852,7 +3911,7 @@ function atRest() {
   lastOrbit = sig;
   const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
     && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
-  return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
+  return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.reaction && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
 }
 let last = performance.now();
 function frame(now: number) {
