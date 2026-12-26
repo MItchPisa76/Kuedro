@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../webTS/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../webTS/css/viewer.css?v=14e5f7a15d">
+  <link rel="stylesheet" href="../webTS/css/viewer.css?v=948adaf363">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -48,7 +48,8 @@
         <ul id="statsLines"></ul>
       </details>
       <details id="method"><summary>Come funziona la ricerca</summary>
-        <p>Si mette un pezzo alla volta. A ogni passo si guarda quale casella vuota, o quale pezzo ancora da mettere, ha meno possibilità, e si prova lì ogni pezzo in ogni posizione e forma che ci sta. Se una casella o un pezzo resta senza possibilità si torna indietro e si prova la successiva. Così si esaminano tutte le combinazioni, senza saltarne e senza ripeterne (è la «copertura esatta» con i «dancing links» di Knuth).</p>
+        <p>Si mettono i 12 pezzi fissi, uno alla volta, e il jolly resta per ultimo: basta che i 5 cubi liberi alla fine siano attaccati. A ogni passo si guarda quale casella vuota, o quale pezzo ancora da mettere, ha meno possibilità, e si prova lì ogni pezzo in ogni posizione; una casella può anche restare libera, per il jolly. Se una casella o un pezzo resta senza possibilità, o se resta un buco che nessun pezzo può riempire, si torna indietro e si prova la successiva. Così si esaminano tutte le combinazioni, senza saltarne e senza ripeterne (è la «copertura esatta» con i «dancing links» di Knuth).</p>
+        <p><b>Jolly</b>: di ogni soluzione si segna che forma hanno i 5 cubi liberi. Quelle con una forma che il jolly non ha si contano a parte e nel gioco non si usano; se un giorno il jolly la prende, le sue soluzioni ci sono già.</p>
         <p><b>Prove</b>: ogni volta che si mette un pezzo e si guarda come andare avanti. <b>Range</b>: la ricerca è divisa in gruppi di combinazioni che cominciano con gli stessi pezzi. Ogni computer ne riceve alcuni dal server, li finisce e ne chiede altri. Quando non ce ne sono più di liberi, i più lunghi si dividono.</p>
         <p><b>Doppioni</b>: un pezzo simmetrico non ne crea, perché ogni gruppo di caselle si prova una volta sola per pezzo. Ne crea il jolly quando ha la forma di L, N, P, U, V, W o Z: scambiato con quel pezzo dà la stessa costruzione. Se la figura è simmetrica, anche la stessa soluzione girata conta come un'altra.</p>
       </details>
@@ -70,6 +71,6 @@
     <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
   </div>
 
-  <script type="module" src="../webTS/js/build.js?v=14e5f7a15d"></script>
+  <script type="module" src="../webTS/js/build.js?v=948adaf363"></script>
 </body>
 </html>

@@ -1,11 +1,12 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
 // for all the others those found from build.html: `solutionsNT`, made like that one, or the first table,
 // `figure_solutions`, where a solution is a text (figures.ts solutionOf).
-import { dbQuery, firstNumber } from "./db.js?v=14e5f7a15d";
-import { LEVEL } from "./level-data.js?v=14e5f7a15d";
-import { encodeFigure, solutionOf } from "./figures.js?v=14e5f7a15d";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=14e5f7a15d";
-import { codeOf, newGoals } from "./goal-sources.js?v=14e5f7a15d";
+import { dbQuery, firstNumber } from "./db.js?v=948adaf363";
+import { LEVEL } from "./level-data.js?v=948adaf363";
+import { encodeFigure, solutionOf } from "./figures.js?v=948adaf363";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=948adaf363";
+import { JOLLYS_SQL } from "./jolly-shapes.js?v=948adaf363";
+import { codeOf, newGoals } from "./goal-sources.js?v=948adaf363";
 const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;
 const inFirst = (code) => `FROM ${FIRST} WHERE code='${code}'`;
 async function foundTotal(goal) {
@@ -34,9 +35,9 @@ async function groupTotals() {
         throw new Error("bad answer");
     return new Map(rows.map((r) => [String(r.goal), Number(r.n)]));
 }
-// ---------------------------------------------------------------- solutionsNT: by the id of the figure in goalsNT, not by its name (textOfHex in db.ts says why)
+// ---------------------------------------------------------------- solutionsNT: only with a shape the jolly has (jolly-shapes.ts); by the id of the figure in goalsNT, not by its name (textOfHex in db.ts says why)
 const HASHES = [...LEVEL.pieces.map((p) => p.name), "J"].map((n) => "hash_" + n).join(", ");
-const isOf = (goal) => `goal=(SELECT name FROM goalsNT WHERE id=${goal.row})`;
+const isOf = (goal) => `goal=(SELECT name FROM goalsNT WHERE id=${goal.row}) AND ${JOLLYS_SQL}`;
 /** How many solutions a figure of goalsNT has; throws if the database does not say. */
 export async function newTotal(goal) {
     const n = firstNumber(await dbQuery(`SELECT COUNT(*) AS n FROM ${NEW} WHERE ${isOf(goal)}`));
@@ -51,7 +52,7 @@ export async function newRow(goal, index) {
 }
 /** The number of each figure, by its id in goalsNT. */
 async function newTotals() {
-    const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name) AS n FROM goalsNT`);
+    const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name AND ${JOLLYS_SQL}) AS n FROM goalsNT`);
     if (!Array.isArray(rows))
         throw new Error("bad answer");
     return new Map(rows.map((r) => [Number(r.id), Number(r.n)]));

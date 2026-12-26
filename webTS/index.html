@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=14e5f7a15d">
+  <link rel="stylesheet" href="css/style.css?v=948adaf363">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -174,13 +174,13 @@
           <div class="setrow"><span>Stai modificando</span><b id="adEditing"></b></div>
           <div class="setrow"><span>Profilo</span><select id="adProfiles" aria-label="Profili salvati"></select>
             <button id="adLoad" class="btn btn--small" title="Metti queste impostazioni nel pannello">Carica</button>
-            <button id="adDelete" class="btn btn--small" title="Elimina il profilo salvato in questo browser">Elimina</button></div>
+            <button id="adDelete" class="btn btn--small" title="Elimina il profilo da questo browser o, se è lì, dal database">Elimina</button></div>
           <div class="setrow"><span>Nome</span><input id="adName" class="admin__name" type="text" placeholder="es. scuola" aria-label="Nome del profilo">
             <button id="adSave" class="btn btn--small btn--accent" title="Salva le impostazioni di ora e le righe spuntate con questo nome">Salva profilo</button></div>
           <div class="setrow"><span>Condividi</span>
-            <button id="adPublish" class="btn btn--small btn--accent" title="Copia il file dei profili e apre GitHub per metterlo nel sito">Pubblica per tutti</button>
+            <button id="adPublish" class="btn btn--small btn--accent" title="Salva il profilo nel database: vale subito per tutti">Pubblica per tutti</button>
             <button id="adLink" class="btn btn--small" title="Copia il link del gioco con questo profilo">Copia link</button>
-            <button id="adExport" class="btn btn--small" title="Scarica il file dei profili condivisi con questo: messo in web-src/data/profiles.json vale per tutti">Scarica profiles.json</button></div>
+            <button id="adExport" class="btn btn--small" title="Scarica tutti i profili in un file: è la riserva del gioco (web-src/data/profiles.json su GitHub) per quelli che non sono nel database">Scarica profiles.json</button></div>
           <div class="setrow"><span>Questa figura</span><b id="adLevel"></b></div>
           <div id="adStatus" class="admin__help">Ogni modifica si salva da sola nel profilo. Spunta ☑ le righe che i giocatori con il profilo possono ancora cambiare; le altre restano come le hai messe. Con 📌 una riga diventa fissa per questa figura: vale solo quando la si gioca, per tutti.</div>
         </div>
@@ -332,6 +332,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=14e5f7a15d"></script>
+  <script type="module" src="js/app.js?v=948adaf363"></script>
 </body>
 </html>
