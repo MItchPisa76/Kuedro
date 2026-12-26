@@ -2016,7 +2016,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100)")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
   page.off("request", note);
-  check(sent[0] >= 20 && sent.length < 14, `build: the solutions are sent when they are as many as asked, the last ones at the end (${sent})`);
+  check(sent.every((n) => n <= 20) && sent.filter((n) => n === 20).length > 5, `build: the solutions are sent as many at a time as asked, the last ones at the end (${sent})`);
   check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
   check(await lines("Soluzioni davvero diverse: 91."), "build: the statistics count also the ones not kept");
   delete down.room;

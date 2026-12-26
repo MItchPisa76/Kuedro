@@ -288,7 +288,7 @@ const view = createSearchView(stage, $("looking"));
 const watchBox = $<HTMLInputElement>("watch"), everyBox = $<HTMLSelectElement>("watchEvery");
 /** How many solutions to gather before sending them to the server. */
 const collectBox = $<HTMLInputElement>("collect");
-const collected = () => Math.min(Number(collectBox.max), Math.max(1, Math.round(Number(collectBox.value)) || Number(collectBox.defaultValue)));
+const collected = () => Math.min(Number(collectBox.max), Math.max(Number(collectBox.min), Math.round(Number(collectBox.value)) || Number(collectBox.defaultValue)));
 /** Keeps a choice in this browser, and takes the one of the last time. */
 function remember(box: HTMLInputElement | HTMLSelectElement, name: string) {
   const usual = box.value;
