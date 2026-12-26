@@ -1594,6 +1594,44 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   await ctx.close();
 });
 
+section("serigrafia", "un disegno sulle facce della figura: scelto in build.html, sui pezzi al loro posto, spento da ⚙", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  await ctx.route(DB, fakeDb(allGoals));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+  await ctx.route(FIGURES, fakeFigures([], {}, {}, {}));
+  const page = await ctx.newPage();
+  trackErrors(page);
+  await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/") + "?advanced=1");
+  await page.waitForFunction(() => window.kuedroBuild && document.querySelectorAll("#startFrom option").length > 2, null, { timeout: 15000 });
+  await page.selectOption("#startFrom", "Cube4x4x4");
+  const printed = () => page.evaluate(() => window.kuedroBuild.printed());
+  check((await printed()) === 0, "print: none until a side is chosen");
+  await page.click('#printSides [data-side="front"]');
+  const one = await printed();
+  await page.click('#printSides [data-side="top"]');
+  check(one === 16 && (await printed()) === 28, `print: the cubes of the sides chosen carry it (${one}, ${await printed()})`);
+  await page.selectOption("#printWhat", "text");
+  await page.fill("#printText", "CIAO");
+  await page.reload();
+  await page.waitForFunction(() => window.kuedroBuild?.printed() === 28, null, { timeout: 15000 });
+  check((await page.inputValue("#printText")) === "CIAO", "print: still there after a reload");
+  await page.click("#play");
+  await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  check(new URL(page.url()).searchParams.get("print") === "front.top~CIAO", `print: in the address of the game (${page.url()})`);
+  const inGame = () => page.evaluate(() => ({ printed: window.kuedroTest.printed(), logo: window.kuedroTest.logoShown() }));
+  const empty = await inGame();
+  check(!empty.printed.length && !empty.logo, "print: the pieces in the tray are plain, the square one too");
+  await page.evaluate(() => window.kuedroTest.layStored());
+  const { solution } = allGoals.find((g) => g.name === "Cube4x4x4");
+  const wanted = Object.keys(solution).filter((n) => solution[n].some((c) => c[2] === 3 || c[1] === 3)).sort().join();
+  const all = await page.waitForFunction((w) => window.kuedroTest.printed().sort().join() === w, wanted, { timeout: 15000 }).then(() => true, () => false);
+  check(all, `print: in place, the pieces on the two sides carry it (${wanted}; ${(await inGame()).printed})`);
+  await page.evaluate(() => document.getElementById("setFacePrint").click());
+  await page.waitForFunction(() => !window.kuedroTest.printed().length, null, { timeout: 5000 });
+  check((await inGame()).logo, "print: turned off in ⚙, the logo on the square piece is back");
+  await ctx.close();
+});
+
 section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, giocata e aperta da un link", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   const onServer = [], down = {}, solutions = {}, searches = {};

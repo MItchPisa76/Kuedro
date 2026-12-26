@@ -270,7 +270,7 @@ float kTurn(float x) {
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
 /** The logo's picture: white, see-through where there is no ink. */
-export const LOGO_IMAGE = "textures/kuedro_logo_engraved.png";
+export const LOGO_IMAGE = new URL("../textures/kuedro_logo_engraved.png", import.meta.url).href; // also for a page outside the game's folder (/build)
 let logoMat: THREE.MeshStandardMaterial | null = null;
 const inks = new Set<THREE.MeshStandardMaterial>(); // the other prints with the logo's look (inkMaterial)
 let logoSeen: () => void;
@@ -332,6 +332,7 @@ export function setLogoColor(v: string) {
 export function inkMaterial(map: THREE.Texture): { material: THREE.MeshStandardMaterial; dispose: () => void } {
   const material = logoMaterial().clone();
   material.map = map;
+  addShine(material, LOGO_SHINE); // a clone does not take the shader with it
   inks.add(material);
   return { material, dispose: () => { inks.delete(material); material.dispose(); } };
 }

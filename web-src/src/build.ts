@@ -97,7 +97,7 @@ function showPrint() {
   print?.dispose();
   const choice = decodePrint(printBox.code());
   print = choice && cubes.size ? printDecals(choice, cells(), stage.render) : null;
-  if (print) for (const { cell, group } of cubes.values()) group.children[0].add(...print.on([cell], cell, S, GAP));
+  if (print) for (const { cell, group } of cubes.values()) for (const m of print.on([cell], cell, S, GAP)) group.children[0].add(m);
   stage.render();
 }
 

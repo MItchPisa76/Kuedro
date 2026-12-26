@@ -101,7 +101,8 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 |---|---|---|
 | Ombre | `shadows` | Ombre dei pezzi e sul piano (sì di base) |
 | Colore dei pezzi, Multicolore | `color` | Tinta di tutti i pezzi o colori di Unity |
-| Colore della serigrafia (pezzo 2×2) | `logoColor` | Il colore del logo Kuedro sul pezzo quadrato, sulla scatola e nel vassoio, per esempio `logoColor=ffffff`; «Oro» torna a quello di base |
+| Colore della serigrafia | `logoColor` | Il colore del logo Kuedro sul pezzo quadrato, sulla scatola e nel vassoio, e della serigrafia sulle facce, per esempio `logoColor=ffffff`; «Oro» torna a quello di base |
+| Serigrafia sulle facce | `facePrint` | Sì (di base): se la figura ha una serigrafia, scelta in «Crea una figura», ogni pezzo ne porta la sua parte quando è al suo posto, e il logo sul pezzo quadrato non si vede. Nel link la serigrafia è `print=front.top` (le facce: `front`, `back`, `left`, `right`, `top`, `bottom`) con il logo, `print=front~CIAO` con un testo |
 | Sfondo | `bg` | Colore dello sfondo: selettore o campioni (beige, sabbia, crema, bianco, grigio verde, azzurro, scuro); `bg=ffffff`. «Predefinito»: beige `#ece0c8` |
 | Luce: intensità | `light` | 20–200% (100 di base): tutte le luci insieme, sulla scatola e sulle carte del vassoio |
 | Luce: colore | `lightColor` | Il colore della luce, per esempio `lightColor=ffd9a0` (calda); «Bianca» torna alla luce di base |

@@ -1283,7 +1283,7 @@ function buildPreview() {
     if (!cells) return;
     if (laid.has(i)) {
       const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p));
-      if (facePrint && settings.facePrint) mesh.add(...facePrint.on(cells, [0, 0, 0], S, pieceGap("start")));
+      if (facePrint && settings.facePrint) for (const m of facePrint.on(cells, [0, 0, 0], S, pieceGap("start"))) mesh.add(m);
       inner.add(mesh);
     }
     else {
@@ -1538,6 +1538,7 @@ function showSettings() {
   showGoalTags();
   updateTags();
   applyBevel();
+  for (const v of views) v.showLogos();
   applyScreen();
   showOverlap();
   applyBackground();
@@ -1561,7 +1562,7 @@ for (const [id, k] of TOGGLES)
     if (k === "shadows") applyShadows();
     if (k === "solCount" || k === "solLocal") { countKey = ""; countSolutions(); }
     if (k === "searchDone") updateSearchDone();
-    if (k === "facePrint") { for (const v of views) v.showLogos(); buildPreview(); }
+    if (k === "facePrint") buildPreview();
     showSettings();
   });
 for (const [id, k] of GAP_SLIDERS)
@@ -3113,7 +3114,7 @@ const kuedroTest = {
   settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
   /** The pieces on the board with a part of the figure's print, by name. */
-  printed: () => views.filter((v) => v.prints.length).map((v) => v.piece.name),
+  printed: () => views.filter((v) => v.prints.length).map((v) => (v.piece.isJolly ? "J" : v.piece.name)),
   /** Whether the square piece shows its own logo. */
   logoShown: () => views.some((v) => v.logos.some((d) => d.visible)),
   /** The colour of the Kuedro logo on the square piece. */
