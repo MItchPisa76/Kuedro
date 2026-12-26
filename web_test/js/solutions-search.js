@@ -3,11 +3,11 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=7728d52947";
-import { isJollys } from "./jolly-shapes.js?v=7728d52947";
-import { solutionsWord } from "./solution-counts.js?v=7728d52947";
-import { addTally, noTally } from "./solution-tally.js?v=7728d52947";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=7728d52947";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=0b79d55e93";
+import { isJollys } from "./jolly-shapes.js?v=0b79d55e93";
+import { solutionsWord } from "./solution-counts.js?v=0b79d55e93";
+import { addTally, noTally } from "./solution-tally.js?v=0b79d55e93";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=0b79d55e93";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -52,20 +52,20 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=7728d52947", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=0b79d55e93", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
                 resolve(data);
             else if (data.type === "look")
-                onLook(data.placed, data.nodes);
+                onLook(data.look);
         };
         w.onerror = () => reject(new Error("worker"));
         w.postMessage(request);
     });
     return {
         plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-        run: (part, watch) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, watch }, "end"),
+        run: (part, looks) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, looks }, "end"),
         split: (part) => ask({ type: "split", prefix: part.prefix, at: part.at }, "split").then((a) => a.split),
         close: () => w.terminate(),
     };
@@ -88,7 +88,14 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
     let found = [];
     /** The worker whose pieces are shown: one that has something to do. */
     let shown = null;
-    let watching = false, stopping = false, ended = false, first = true, idle = 0;
+    /** Every how many milliseconds they are shown (0: never), and when they were the last time. */
+    let every = 0, looked = -Infinity;
+    const look = (l) => {
+        looked = performance.now();
+        onLook({ ...l, nodes: here.nodes + l.nodes });
+    };
+    const looksOf = (worker) => every && (shown ??= worker) === worker ? { wait: Math.max(0, looked + every - performance.now()), every } : null;
+    let stopping = false, ended = false, first = true, idle = 0;
     /** news: there may be parts for the workers. need: a worker has nothing to do, or it is time to stop. */
     const news = createSignal(), need = createSignal();
     const set = (change) => { Object.assign(state, change); onChange(); };
@@ -144,7 +151,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
             }
             const p = mine, begun = performance.now();
             p.busy = true;
-            const got = await worker.run(p, (shown ??= worker) === worker && watching);
+            const got = await worker.run(p, looksOf(worker));
             if (held.get(p.part) === p) { // else the server took it back meanwhile: somebody else does it
                 const ms = Math.round(performance.now() - begun);
                 Object.assign(p, { at: got.at, share: got.share, nodes: p.nodes + got.nodes, done: got.at === null, time: p.time + ms, ms: p.ms + ms });
@@ -260,7 +267,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
             if (!jobs.length && !stopping) {
                 start(workers[0]);
                 for (let i = 1; i < cores; i++) {
-                    const worker = openWorker(code, onLook);
+                    const worker = openWorker(code, look);
                     workers.push(worker);
                     worker.plan.then(() => start(worker), () => { broken = true; need.ring(); });
                 }
@@ -289,7 +296,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
         const awake = keepAwake();
         addEventListener("pagehide", leave);
         try {
-            workers.push(openWorker(code, onLook));
+            workers.push(openWorker(code, look));
             return await search();
         }
         catch {
@@ -315,7 +322,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
             need.ring();
             set({ phase: "stopping" });
         },
-        watch: (on) => { watching = on; },
+        watch: (ms) => { every = ms; },
     };
 }
 export function statusOf(server) {

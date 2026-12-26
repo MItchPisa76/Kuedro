@@ -1,10 +1,13 @@
 // «Mostra la ricerca» of build.html: the pieces the search has placed at this moment, in the place of the cubes, and
-// the choices it is trying. A picture every now and then: the search itself makes many thousands of steps a second.
-import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=7728d52947";
-import { S } from "./view3d.js?v=7728d52947";
-import { key } from "./game.js?v=7728d52947";
+// the choices it is trying: solid the pieces of the range it is in, which stay until it is finished, see-through the
+// ones that change. A picture every now and then: the search itself makes many thousands of steps a second.
+import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=0b79d55e93";
+import { S } from "./view3d.js?v=0b79d55e93";
+import { key } from "./game.js?v=0b79d55e93";
 const PIECES = LEVEL.pieces.length + 1; // and the jolly
 const colorOf = (name) => LEVEL.pieces.find((p) => p.name === name)?.color ?? JOLLY_COLOR;
+/** How solid the pieces that change are. */
+const CHANGING = 0.55;
 const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
 export function createSearchView(stage, box) {
     const { THREE } = stage;
@@ -20,13 +23,25 @@ export function createSearchView(stage, box) {
     const words = document.createElement("div"), waits = document.createElement("div"), tries = document.createElement("div");
     tries.className = "tries";
     box.append(words, waits, tries);
-    let steps = 0;
+    /** A line with the pieces and the choice each one is at; nothing if there are none. */
+    function line(title, placed) {
+        if (!placed.length)
+            return [];
+        const el = document.createElement("div");
+        el.append(Object.assign(document.createElement("b"), { textContent: title }), ...placed.map(({ name, nth, of }) => {
+            const chip = document.createElement("span"), dot = document.createElement("i");
+            dot.style.background = css(colorOf(name));
+            chip.append(dot, `${name} ${nth}/${of}`);
+            chip.title = `Pezzo ${name}: prova ${nth} di ${of} possibili in quel punto`;
+            return chip;
+        }));
+        return [el];
+    }
     function clear() {
         stage.dispose([...shown.values()]);
         root.clear();
         shown.clear();
         empty.clear();
-        steps = 0;
         words.textContent = waits.textContent = tries.textContent = "";
     }
     return {
@@ -53,18 +68,20 @@ export function createSearchView(stage, box) {
         /** Why the picture stands still, or "". */
         wait(text) { if (root.visible)
             waits.textContent = text; },
-        look(placed, nodes) {
+        look({ placed, fixed, nodes }) {
             if (!root.visible)
                 return;
             const now = new Set(), full = new Set();
-            for (const { name, cells } of placed) {
-                const id = name + cells.map(key).join(" ");
+            for (const [i, { name, cells }] of placed.entries()) {
+                const changes = i >= fixed, id = (changes ? "~" : "") + name + cells.map(key).join(" ");
                 now.add(id);
                 for (const c of cells)
                     full.add(key(c));
                 if (shown.has(id))
                     continue;
-                const { group } = stage.piece(cells, colorOf(name), name.charCodeAt(0));
+                const { group, mat } = stage.piece(cells, colorOf(name), name.charCodeAt(0));
+                if (changes)
+                    Object.assign(mat, { transparent: true, opacity: CHANGING });
                 shown.set(id, group);
                 root.add(group);
             }
@@ -76,15 +93,8 @@ export function createSearchView(stage, box) {
                 }
             for (const [k, cube] of empty)
                 cube.visible = !full.has(k);
-            steps += nodes;
-            words.textContent = `Pezzi messi: ${placed.length} di ${PIECES} · ${steps.toLocaleString("it-IT")} prove`;
-            tries.replaceChildren(...placed.map(({ name, nth, of }) => {
-                const chip = document.createElement("span"), dot = document.createElement("i");
-                dot.style.background = css(colorOf(name));
-                chip.append(dot, `${name === "J" ? "Jolly" : name} ${nth}/${of}`);
-                chip.title = `Pezzo ${name === "J" ? "jolly" : name}: prova ${nth} di ${of} possibili in quel punto`;
-                return chip;
-            }));
+            words.textContent = `Pezzi messi: ${placed.length} di ${PIECES} · ${nodes.toLocaleString("it-IT")} prove`;
+            tries.replaceChildren(...line("Fissi in questo range:", placed.slice(0, fixed)), ...line("Cambiano:", placed.slice(fixed)));
             stage.render();
         },
     };
