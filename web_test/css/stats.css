@@ -1,0 +1,61 @@
+/* stats.html: the charts of the searches (src/charts.ts). Colours, cards and controls come from db.css. */
+:root { --blue: #257de0; --grid: #e6dcc7; }
+body { max-width: 1100px; }
+header { justify-content: flex-start; gap: 18px; }
+header h1 { flex: 1; }
+header a { white-space: nowrap; }
+.choose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 12px; }
+.choose select { max-width: 100%; }
+#note { flex-basis: 100%; margin: 0; color: var(--soft); }
+#charts { display: grid; gap: 12px; transition: opacity 0.2s; }
+#charts.old { opacity: 0.5; }
+#charts section { min-width: 0; }
+#charts section > p { color: var(--soft); max-width: 75ch; }
+#charts details { margin-top: 8px; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin: 0; }
+.tiles div { background: var(--card); border-radius: 12px; box-shadow: 0 2px 12px rgba(58, 50, 38, 0.14); padding: 10px 14px; }
+.tiles dd { font-size: 25px; font-weight: 600; line-height: 1.25; }
+.tiles small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
+
+.chart { min-height: 250px; margin-top: 10px; }
+.chart svg { display: block; touch-action: pan-y; }
+.chart text { font: 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--soft); }
+.chart .tick { font-variant-numeric: tabular-nums; }
+.chart .value { fill: var(--ink); }
+.chart .grid { stroke: var(--grid); }
+.chart .axis { stroke: var(--edge); }
+.chart .bar { fill: var(--blue); }
+.chart .bar.on { filter: brightness(1.2); }
+.chart .done { fill: var(--soft); }
+.chart .line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .wash { fill: var(--blue); opacity: 0.1; }
+.chart .even { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .cross { stroke: var(--edge); }
+.chart .dot { fill: var(--blue); stroke: var(--card); stroke-width: 2; }
+.key { font-size: 13px; }
+.key i { display: inline-block; width: 18px; height: 12px; margin: 0 3px -1px 0; }
+.key i.done { height: 5px; margin-bottom: 3px; background: linear-gradient(90deg, var(--line), var(--soft)); }
+.key i.blue { height: 2px; margin-bottom: 4px; background: var(--blue); }
+.key i.even { height: 0; margin: 0 3px 4px 14px; border-top: 2px dashed var(--soft); }
+
+/* a bar for each station */
+.station { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 0; }
+.station div { display: flex; align-items: center; gap: 8px; }
+.station i { flex: none; height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.station.nobody i { background: var(--edge); }
+.station b { font-weight: 400; white-space: nowrap; }
+
+.scroll { overflow: auto; max-height: 50vh; margin-top: 6px; }
+.scroll table { font-variant-numeric: tabular-nums; }
+.scroll th + th, .scroll td { text-align: right; }
+
+.tip { position: fixed; z-index: 5; max-width: 260px; padding: 7px 11px; border-radius: 8px; background: var(--ink); color: #e5dac5; font-size: 13px; pointer-events: none; }
+.tip b { display: block; color: #fff; font-size: 15px; }
+.tip span { display: block; }
+
+@media (max-width: 760px) {
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tiles dd { font-size: 21px; }
+  .station { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

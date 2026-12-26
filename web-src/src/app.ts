@@ -23,7 +23,7 @@ import { findSolution } from "./solver.js";
 import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
 import { createSolutionsDb } from "./solutions-db.js";
 import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js";
-import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
+import { ownSolutions, searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
 import { REACTIONS, reactionPose, type ReactionKind } from "./reactions.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, fileProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, importOldAdminChoices } from "./profiles.js";
@@ -1366,7 +1366,7 @@ function searchDoneText(): string {
   // the file holds every solution of the game's own figures
   if (goal.layouts && counts.known(goal).origin === "file") return statusText({ is: "done" });
   // the search of build.html has its own solutions, apart from the Unity game's table: its number is told too
-  const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(searchDone.server.solutions)} trovate da «Crea una figura»` : "";
+  const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(ownSolutions(searchDone.server))} trovate da «Crea una figura»` : "";
   return statusText(searchDone) + found;
 }
 /** Asked each time the dialog opens: the search may go on elsewhere. */

@@ -3,10 +3,10 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { FIRST_VERSION, SEARCH_VERSION, missing } from "./figure-search.js?v=053bf2275e";
-import { solutionsWord } from "./solution-counts.js?v=053bf2275e";
-import { addTally, noTally } from "./solution-tally.js?v=053bf2275e";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=053bf2275e";
+import { FIRST_VERSION, SEARCH_VERSION, missing } from "./figure-search.js?v=5a87a0020c";
+import { solutionsWord } from "./solution-counts.js?v=5a87a0020c";
+import { addTally, noTally } from "./solution-tally.js?v=5a87a0020c";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=5a87a0020c";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -30,7 +30,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=053bf2275e", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=5a87a0020c", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -311,7 +311,7 @@ export function statusText(status) {
     }
 }
 /** Seconds as "45 s", "12 min", "3 h 20 min". */
-function duration(ms) {
+export function duration(ms) {
     const s = Math.round(ms / 1000), min = Math.round(s / 60);
     if (s < 120)
         return `${number(s)} s`;
