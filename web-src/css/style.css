@@ -497,7 +497,13 @@ body.gestures.dragging canvas { cursor: grabbing; }
   .wip span { display: none; }
 }
 @media (orientation: landscape) and (max-height: 600px) { .wip { top: 27px; transform: none; } }
-/* the narrowest phones: in the strip between the top bar's buttons and the version (long on /webTS) */
+/* the narrowest phones: in the strip between the top bar's buttons and the version */
 @media (max-width: 380px) and (orientation: portrait) {
   .wip { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 40px); padding: 1px 6px; transform: none; }
+}
+/* .wip--short (/webTS, set by scripts/build.mjs): its longer version text leaves that strip only, on every phone */
+@media (max-width: 700px) and (orientation: portrait) {
+  .wip--short { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 40px); padding: 1px 6px; border-bottom-width: 3px; transform: none; }
+  .wip--short b { font-size: 11px; }
+  .wip--short span { display: none; }
 }

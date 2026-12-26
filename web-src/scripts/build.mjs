@@ -53,6 +53,8 @@ const rewrite = async (file, fn) => writeFile(out + file, fn(await readFile(out 
 const pkg = JSON.parse(await readFile(here + "package.json", "utf8"));
 const label = `v${pkg.version} · ${new Date().toISOString().slice(0, 10)}${canvas ? " · senza WebGL" : ""}`;
 await rewrite("index.html", (s) => s.replace(/(<small id="version">)[^<]*(<\/small>)/, `$1${label}$2`));
+// the version text of /webTS is longer: a shorter "work in progress" sticker beside it (.wip--short in style.css)
+if (canvas) await rewrite("index.html", (s) => s.replace('class="wip"', 'class="wip wip--short"'));
 for (const page of PAGES)
   await rewrite(page, (s) => s.replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="$2?v=${v}"`));
 const scripts = [...(await readdir(out + "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f), ...(canvas ? ["vendor/three.module.min.js"] : [])];
