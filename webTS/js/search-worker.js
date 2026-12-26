@@ -1,8 +1,8 @@
-import { LEVEL } from "./level-data.js?v=2bf22528b2";
-import { decodeFigure } from "./figures.js?v=2bf22528b2";
-import { pathOf, pathText } from "./cover-search.js?v=2bf22528b2";
-import { searchOf } from "./figure-search.js?v=2bf22528b2";
-import { createCounter, noTally } from "./solution-tally.js?v=2bf22528b2";
+import { LEVEL } from "./level-data.js?v=201b93773f";
+import { decodeFigure } from "./figures.js?v=201b93773f";
+import { pathOf, pathText } from "./cover-search.js?v=201b93773f";
+import { searchOf } from "./figure-search.js?v=201b93773f";
+import { createCounter, noTally } from "./solution-tally.js?v=201b93773f";
 /** Milliseconds between two looks. */
 const LOOK_EVERY = 150;
 const worker = self;

@@ -1,24 +1,24 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=718be5cdfd"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=718be5cdfd";
-import { LEVEL } from "./level-data.js?v=718be5cdfd";
-import { $, find, kids } from "./dom.js?v=718be5cdfd";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=718be5cdfd";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=718be5cdfd";
-import { History, applySnapshot } from "./history.js?v=718be5cdfd";
-import { dbQuery, firstNumber } from "./db.js?v=718be5cdfd";
-import { GOAL_NAMES } from "./goal-names.js?v=718be5cdfd";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js?v=718be5cdfd";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=718be5cdfd";
-import { findSolution } from "./solver.js?v=718be5cdfd";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=718be5cdfd";
-import { createSolutionsDb } from "./solutions-db.js?v=718be5cdfd";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=718be5cdfd";
-import { searchStatus, statusText } from "./solutions-search.js?v=718be5cdfd";
-import { celebrate } from "./celebrate.js?v=718be5cdfd";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=718be5cdfd";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=718be5cdfd";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=718be5cdfd";
+import "./webgl-check.js?v=ae8fcba61e"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=ae8fcba61e";
+import { LEVEL } from "./level-data.js?v=ae8fcba61e";
+import { $, find, kids } from "./dom.js?v=ae8fcba61e";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=ae8fcba61e";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=ae8fcba61e";
+import { History, applySnapshot } from "./history.js?v=ae8fcba61e";
+import { dbQuery, firstNumber } from "./db.js?v=ae8fcba61e";
+import { GOAL_NAMES } from "./goal-names.js?v=ae8fcba61e";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js?v=ae8fcba61e";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=ae8fcba61e";
+import { findSolution } from "./solver.js?v=ae8fcba61e";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=ae8fcba61e";
+import { createSolutionsDb } from "./solutions-db.js?v=ae8fcba61e";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=ae8fcba61e";
+import { searchStatus, statusText } from "./solutions-search.js?v=ae8fcba61e";
+import { celebrate } from "./celebrate.js?v=ae8fcba61e";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=ae8fcba61e";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=ae8fcba61e";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=ae8fcba61e";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -112,7 +112,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=718be5cdfd");
+        const data = await get(q.get("goals") || "data/goals.json?v=ae8fcba61e");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -1082,18 +1082,20 @@ function setGoalPanel(open) {
         goalImported();
     find(document, ".cambar").classList.toggle("hidden", open);
 }
-/** The Kuedro logo (and the version under it) goes away while the figure menu or the solution dialog lies over it:
- *  on a short screen they reach the top bar, and the logo showed through their see-through background. */
+/** The Kuedro logo (with the version) and the "work in progress" sticker go away while the figure menu or the solution
+ *  dialog lies over them: on a short screen they reach the top bar, and showed through their see-through background. */
 function syncLogo() {
-    const logo = $("brandLogo"), r = logo.getBoundingClientRect();
-    const covered = ["goalPanel", "previewPanel"].some((id) => {
-        const p = $(id);
-        if (p.classList.contains("hidden"))
-            return false;
-        const q = p.getBoundingClientRect();
-        return q.top < r.bottom && q.bottom > r.top && q.left < r.right && q.right > r.left;
-    });
-    logo.classList.toggle("logo--covered", covered);
+    for (const [id, coveredClass] of [["brandLogo", "logo--covered"], ["wip", "wip--covered"]]) {
+        const el = $(id), r = el.getBoundingClientRect();
+        const covered = ["goalPanel", "previewPanel"].some((panel) => {
+            const p = $(panel);
+            if (p.classList.contains("hidden"))
+                return false;
+            const q = p.getBoundingClientRect();
+            return q.top < r.bottom && q.bottom > r.top && q.left < r.right && q.right > r.left;
+        });
+        el.classList.toggle(coveredClass, covered);
+    }
 }
 const logoWatch = new ResizeObserver(syncLogo); // also fires when a panel shows or hides
 for (const id of ["goalPanel", "previewPanel"])
@@ -2709,7 +2711,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=718be5cdfd", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=ae8fcba61e", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2840,7 +2842,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=718be5cdfd", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=ae8fcba61e", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3246,7 +3248,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=718be5cdfd", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=ae8fcba61e", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3284,7 +3286,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=718be5cdfd", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=ae8fcba61e", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
