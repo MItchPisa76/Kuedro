@@ -37,10 +37,18 @@
       <label>Livello <input id="level" type="number" min="0" max="9999" step="1" inputmode="numeric" title="Il posto della figura tra i livelli, uguale per tutti" disabled></label>
       <label>Autore <input id="author" type="text" maxlength="30" title="Chi ha fatto la figura: lo vedono tutti" autocomplete="off" disabled></label>
     </div>
-    <div class="row">
+    <div class="row search">
       <button id="solve" title="Salva la figura, ne cerca le soluzioni e le mette sul server. Si può fermare e riprendere, anche da un altro computer o da più computer insieme">Trova le soluzioni</button>
       <button id="clear" title="Toglie dal server, per tutti, le soluzioni trovate di questa figura e la sua ricerca, che si può rifare da capo" hidden>Azzera soluzioni</button>
       <label title="Al posto dei cubi, i pezzi che la ricerca sta provando"><input type="checkbox" id="watch"> Mostra la ricerca</label>
+      <label title="Ogni quanto cambia l'immagine di «Mostra la ricerca»">ogni <select id="watchEvery">
+        <option value="100">0,1 s</option>
+        <option value="200" selected>0,2 s</option>
+        <option value="500">0,5 s</option>
+        <option value="1000">1 s</option>
+        <option value="2000">2 s</option>
+        <option value="5000">5 s</option>
+      </select></label>
       <span id="solutions"></span>
       <span id="searchDone"></span>
       <div id="looking" hidden></div>

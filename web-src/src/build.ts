@@ -282,7 +282,9 @@ let begun: SearchState | null = null;
 /** Whether the search is complete, as the server said when the figure was opened; null: not known yet. */
 let asked: SearchStatus | null = null;
 const view = createSearchView(stage, $("looking"));
-const watchBox = $<HTMLInputElement>("watch");
+const watchBox = $<HTMLInputElement>("watch"), everyBox = $<HTMLSelectElement>("watchEvery");
+/** Where the choice of how often the picture changes is kept. */
+const EVERY = "kuedro.watchEvery";
 const searching = () => solutions?.state.phase === "searching" || solutions?.state.phase === "stopping";
 
 /** Another figure: the search ends (what it found still goes to the server). */
@@ -307,7 +309,7 @@ function solve() {
       Object.assign(check, { state: "found", solution: solutionOf(text, normalise(cells())) });
       showState();
     },
-    onLook: (placed, nodes) => { if (solutions === mine) view.look(placed, nodes); },
+    onLook: (look) => { if (solutions === mine) view.look(look); },
   });
   showSolutions();
 }
@@ -373,12 +375,13 @@ function showSolutions() {
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
 function showSearch() {
   const on = watchBox.checked && searching();
-  solutions?.watch(on);
+  solutions?.watch(on ? Number(everyBox.value) : 0);
   if (on === view.visible) return;
   if (on) {
     const list = cells(), lowest = [0, 1, 2].map((i) => Math.min(...list.map((c) => c[i])));
     view.open(normalise(list), toWorld(lowest));
   } else view.close();
+  document.body.classList.toggle("watching", on);
   cubesGroup.visible = !on;
   showGhost(null);
   stage.render();
@@ -542,6 +545,12 @@ $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(
 $("solve").addEventListener("click", () => solve());
 clearButton.addEventListener("click", clearSolutions);
 watchBox.addEventListener("change", showSearch);
+try { everyBox.value = localStorage.getItem(EVERY) ?? everyBox.value; } catch { /* the usual one */ }
+if (!everyBox.value) everyBox.value = "200"; // a choice there is no more
+everyBox.addEventListener("change", () => {
+  try { localStorage.setItem(EVERY, everyBox.value); } catch { /* not kept */ }
+  showSearch();
+});
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
 $("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });

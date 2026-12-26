@@ -8,21 +8,22 @@ import { isJollys, jollyNamer } from "./jolly-shapes.js";
 import { createCounter, noTally, type Tally } from "./solution-tally.js";
 import type { PartSplit } from "./shared-figures.js";
 
-/** open: the figure to work on (answer: plan). run: goes on with a part for `ms` (answers: look, if `watch`, then end). split: cuts what is left of a part (answer: split). */
-export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; watch: boolean } | { type: "split"; prefix: string; at: string };
+/** open: the figure to work on (answer: plan). run: goes on with a part for `ms` (answers: looks, if `looks`, then end). split: cuts what is left of a part (answer: split). */
+export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; looks: Looks | null } | { type: "split"; prefix: string; at: string };
+/** When to show the pieces tried: the first time after `wait` milliseconds, then every `every`. */
+export interface Looks { wait: number; every: number }
 /** A piece the search has placed: the nth of the `of` ways tried there. */
 export interface Placed { name: string; cells: Cell[]; nth: number; of: number }
+/** fixed: how many of the first pieces are the ones of the part, the same until it is finished. nodes: steps of this run. */
+export interface Look { placed: Placed[]; fixed: number; nodes: number }
 /** A solution (figures.ts solutionOf) and the shape its jolly has (jolly-shapes.ts). */
 export interface Found { text: string; jolly: string }
 /** tally: only of the solutions where the jolly has a shape of its own. */
 export type SearchAnswer =
   | { type: "plan"; plan: string[] }
-  | { type: "look"; placed: Placed[]; nodes: number }
+  | { type: "look"; look: Look }
   | { type: "end"; at: string | null; share: number; nodes: number; solutions: Found[]; tally: Tally }
   | { type: "split"; split: PartSplit | null };
-
-/** Milliseconds between two looks. */
-const LOOK_EVERY = 150;
 
 const worker = self as unknown as { onmessage: ((e: MessageEvent<SearchRequest>) => void) | null; postMessage(m: SearchAnswer): void };
 
@@ -61,16 +62,16 @@ worker.onmessage = ({ data }) => {
   }
   const { search, count, jolly, placed, text } = job!, solutions: Found[] = [], tally = noTally();
   const start = performance.now();
-  let looked = 0, steps = 0;
+  const prefix = pathOf(data.prefix), { looks } = data;
+  let next = looks ? start + looks.wait : Infinity;
   const end = search.run({
-    prefix: pathOf(data.prefix), at: data.at === null ? null : pathOf(data.at),
+    prefix, at: data.at === null ? null : pathOf(data.at),
     onSolution: (path) => { const found = text(path); solutions.push({ text: found, jolly: jolly(found) }); },
     pause: (nodes, tries) => {
       const now = performance.now();
-      if (data.watch && now - looked > LOOK_EVERY) {
-        worker.postMessage({ type: "look", placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), nodes: nodes - steps });
-        looked = now;
-        steps = nodes;
+      if (looks && now >= next) {
+        worker.postMessage({ type: "look", look: { placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), fixed: prefix.length, nodes } });
+        next = now + looks.every;
       }
       return now - start > data.ms;
     },

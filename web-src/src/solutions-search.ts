@@ -5,7 +5,7 @@
 // What the page shows is in SolutionsState.
 import { SEARCH_VERSION, STRATEGY } from "./cover-search.js";
 import { isJollys } from "./jolly-shapes.js";
-import type { Found, Placed, SearchAnswer, SearchRequest } from "./search-worker.js";
+import type { Found, Look, Looks, SearchAnswer, SearchRequest } from "./search-worker.js";
 import { decodeFigure } from "./figures.js";
 import { solutionsWord } from "./solution-counts.js";
 import { addTally, noTally, type Tally } from "./solution-tally.js";
@@ -51,15 +51,15 @@ export interface Here { nodes: number; unsent: number; saving: boolean; still: b
 export interface SolutionsSearch {
   state: SolutionsState;
   stop: () => void;
-  /** Whether onLook gets the pieces tried. */
-  watch: (on: boolean) => void;
+  /** Every how many milliseconds onLook gets the pieces tried; 0: never. */
+  watch: (every: number) => void;
 }
 export interface SearchEvents {
   onChange: () => void;
   /** the first solution found here with a shape the jolly has (figures.ts solutionOf) */
   onFirst: (text: string) => void;
-  /** the pieces placed at this moment, and the steps since the look before */
-  onLook: (placed: Placed[], nodes: number) => void;
+  /** the pieces placed at this moment; nodes: all the steps made here */
+  onLook: (look: Look) => void;
 }
 
 /** No room for more solutions, on a server that cannot go on counting them. */
@@ -89,14 +89,14 @@ function openWorker(code: string, onLook: SearchEvents["onLook"]) {
   const ask = <T extends SearchAnswer["type"]>(request: SearchRequest, type: T) => new Promise<Extract<SearchAnswer, { type: T }>>((resolve, reject) => {
     w.onmessage = ({ data }: MessageEvent<SearchAnswer>) => {
       if (data.type === type) resolve(data as Extract<SearchAnswer, { type: T }>);
-      else if (data.type === "look") onLook(data.placed, data.nodes);
+      else if (data.type === "look") onLook(data.look);
     };
     w.onerror = () => reject(new Error("worker"));
     w.postMessage(request);
   });
   return {
     plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-    run: (part: WorkPart, watch: boolean) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, watch }, "end"),
+    run: (part: WorkPart, looks: Looks | null) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, looks }, "end"),
     split: (part: WorkPart) => ask({ type: "split", prefix: part.prefix, at: part.at! }, "split").then((a) => a.split),
     close: () => w.terminate(),
   };
@@ -143,7 +143,15 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
   let found: Found[] = [];
   /** The worker whose pieces are shown: one that has something to do. */
   let shown: SearchWorker | null = null;
-  let watching = false, stopping = false, ended = false, first = true, idle = 0;
+  /** Every how many milliseconds they are shown (0: never), and when they were the last time. */
+  let every = 0, looked = -Infinity;
+  const look = (l: Look) => {
+    looked = performance.now();
+    onLook({ ...l, nodes: here.nodes + l.nodes });
+  };
+  const looksOf = (worker: SearchWorker): Looks | null =>
+    every && (shown ??= worker) === worker ? { wait: Math.max(0, looked + every - performance.now()), every } : null;
+  let stopping = false, ended = false, first = true, idle = 0;
   /** news: there may be parts for the workers. need: a worker has nothing to do, or it is time to stop. */
   const news = createSignal(), need = createSignal();
   const set = (change: Partial<SolutionsState>) => { Object.assign(state, change); onChange(); };
@@ -189,7 +197,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       }
       const p = mine, begun = performance.now();
       p.busy = true;
-      const got = await worker.run(p, (shown ??= worker) === worker && watching);
+      const got = await worker.run(p, looksOf(worker));
       if (held.get(p.part) === p) { // else the server took it back meanwhile: somebody else does it
         const ms = Math.round(performance.now() - begun);
         Object.assign(p, { at: got.at, share: got.share, nodes: p.nodes + got.nodes, done: got.at === null, time: p.time + ms, ms: p.ms + ms });
@@ -285,7 +293,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       if (!jobs.length && !stopping) {
         start(workers[0]);
         for (let i = 1; i < cores; i++) {
-          const worker = openWorker(code, onLook);
+          const worker = openWorker(code, look);
           workers.push(worker);
           worker.plan.then(() => start(worker), () => { broken = true; need.ring(); });
         }
@@ -309,7 +317,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     const leave = () => { if (held.size) freeWork({ code, version: SEARCH_VERSION, worker: me, take: 0, report: [], extra: 0 }); };
     const awake = keepAwake();
     addEventListener("pagehide", leave);
-    try { workers.push(openWorker(code, onLook)); return await search(); } catch { return "unable"; } finally {
+    try { workers.push(openWorker(code, look)); return await search(); } catch { return "unable"; } finally {
       ended = true;
       removeEventListener("pagehide", leave);
       awake.end();
@@ -328,7 +336,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       need.ring();
       set({ phase: "stopping" });
     },
-    watch: (on) => { watching = on; },
+    watch: (ms) => { every = ms; },
   };
 }
 
