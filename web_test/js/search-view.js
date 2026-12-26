@@ -1,8 +1,8 @@
 // «Mostra la ricerca» of build.html: the pieces the search has placed at this moment, in the place of the cubes, and
 // the choices it is trying. A picture every now and then: the search itself makes many thousands of steps a second.
-import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=fa3d861f8f";
-import { S } from "./view3d.js?v=fa3d861f8f";
-import { key } from "./game.js?v=fa3d861f8f";
+import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=9f5f6632d9";
+import { S } from "./view3d.js?v=9f5f6632d9";
+import { key } from "./game.js?v=9f5f6632d9";
 const PIECES = LEVEL.pieces.length + 1; // and the jolly
 const colorOf = (name) => LEVEL.pieces.find((p) => p.name === name)?.color ?? JOLLY_COLOR;
 const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
@@ -43,7 +43,7 @@ export function createSearchView(stage, box) {
             }
             root.visible = true;
             box.hidden = false;
-            words.textContent = "Aspetto dal server i range da provare…";
+            words.textContent = "Aspetto il primo passo…";
         },
         close() {
             clear();
