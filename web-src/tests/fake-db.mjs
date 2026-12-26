@@ -41,7 +41,10 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (page === "/figures/goal") { // kept with the figure
       const { code = new URL(r.url()).searchParams.get("code"), ...change } = r.postDataJSON() ?? {}, f = list.find((x) => x.code === code);
-      if (f) f.goal = { id: 1, level: 7, author: "", created: 0, ...f.goal, ...change };
+      if (f) {
+        const opts = Object.fromEntries(Object.entries({ ...f.goal?.opts, ...change.opts }).filter(([, v]) => v !== null));
+        f.goal = { id: 1, level: 7, author: "", created: 0, ...f.goal, ...change, opts };
+      }
       return route.fulfill({ headers, json: { goal: f?.goal ?? null } });
     }
     if (page === "/figures/tags") {

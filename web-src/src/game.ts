@@ -40,6 +40,8 @@ export interface Goal {
   /** the database's id of each cell, same order as cells */
   ids?: number[];
   solution: Solution | null;
+  /** its fixed options, when its table has them (level-options.ts) */
+  opts?: Record<string, boolean | number | string>;
   stored?: (Solution | null)[];
   /** the game's own figures (not in the database): every solution, written as in layoutOf */
   layouts?: string[];

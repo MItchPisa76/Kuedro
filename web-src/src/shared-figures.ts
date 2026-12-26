@@ -3,7 +3,7 @@
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
 import { DB_URL } from "./db.js";
 import type { Tally } from "./solution-tally.js";
-import { loadFigures, markSent, type CustomFigure } from "./figures.js";
+import { loadFigures, markPrintSent, markSent, type CustomFigure } from "./figures.js";
 
 const URL_FIGURES = DB_URL + "/figures";
 
@@ -59,8 +59,8 @@ export async function resetSolutions(code: string): Promise<number | null> {
   return answer && typeof answer === "object" ? answer.removed : null;
 }
 
-/** What the server's table goalsNT says of a figure, besides its shape. created: seconds. */
-export interface GoalInfo { id: number; level: number | null; author: string; created: number }
+/** What the server's table goalsNT says of a figure, besides its shape. created: seconds; opts: its fixed options, by name (a server not updated does not say). */
+export interface GoalInfo { id: number; level: number | null; author: string; created: number; opts?: Record<string, unknown> }
 /** That of a figure, or null: not there, or no answer. */
 export async function figureGoal(code: string): Promise<GoalInfo | null> {
   if (DB_URL === "off") return null;
@@ -69,10 +69,17 @@ export async function figureGoal(code: string): Promise<GoalInfo | null> {
     return r.ok ? ((await r.json()) as { goal: GoalInfo | null }).goal : null;
   } catch { return null; }
 }
-/** Changes its level or its author, for everyone: how it is now, or null if it did not go. */
-export async function changeGoal(code: string, change: Partial<Pick<GoalInfo, "level" | "author">>): Promise<GoalInfo | null> {
+/** Changes its level, its author or some of its options (null takes one off), for everyone: how it is now, or null if it did not go. */
+export async function changeGoal(code: string, change: Partial<Pick<GoalInfo, "level" | "author" | "opts">>): Promise<GoalInfo | null> {
   const answer = await post<{ goal: GoalInfo | null }>("/goal", { code, ...change }, "PUT");
   return answer && typeof answer === "object" ? answer.goal : null;
+}
+
+/** Sends the print of a figure that is on the server ("" takes it off), for everyone; false if it did not take it: no answer, or not updated. */
+export async function sendPrint(code: string, print: string): Promise<boolean> {
+  const { opts } = (await changeGoal(code, { opts: { print: print || null } })) ?? {}, taken = !!opts && (opts.print ?? "") === print;
+  if (taken) markPrintSent(code, print);
+  return taken;
 }
 
 /** A part of a search to work on, and where to go on from (cover-search.ts). */
@@ -101,7 +108,10 @@ export async function exchangeWork(request: WorkRequest): Promise<{ state: Searc
   return answer && typeof answer === "object" ? answer : null;
 }
 
-/** The figures saved while the server did not answer: sent now. Stops at the first that does not go. */
+/** The figures and the prints saved while the server did not take them: sent now. Stops at the first that does not go. */
 export async function sendUnsent(): Promise<void> {
-  for (const f of loadFigures()) if (!f.sent && (await sendFigure(f)) === null) return;
+  for (const f of loadFigures()) {
+    if (!f.sent && (await sendFigure(f)) === null) return;
+    if ((f.print ?? "") !== (f.printSent ?? "") && !(await sendPrint(f.code, f.print ?? ""))) return;
+  }
 }
