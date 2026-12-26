@@ -20,6 +20,8 @@ const WAIT = 1500, RETRY = 8000, SOON = 100;
 const LONG = 5000;
 /** Solutions sent at a time: the server's limit. */
 const BATCH = 1000;
+/** Solutions not sent yet past which the workers wait for the server, when it is slower than they are. */
+const MAX_UNSENT = 20000;
 
 /** Processors to use: all but one, so the computer stays usable; ?cores= says how many. */
 function processors(): number {
@@ -110,7 +112,7 @@ interface HeldPart extends WorkPart {
 }
 const hold = (p: WorkPart): HeldPart => ({ ...p, share: 0, done: false, nodes: 0, tally: noTally(), ms: 0, told: p.at, busy: false, time: 0, cut: false, split: null });
 
-/** ready: whether the server has the figure, once known. */
+/** ready: settled when the figure was sent to the server. */
 export function searchSolutions(code: string, ready: Promise<boolean>, { onChange, onFirst, onLook }: SearchEvents): SolutionsSearch {
   const state: SolutionsState = { phase: "searching", server: null, waiting: false };
   const me = randomName(), held = new Map<number, HeldPart>();
@@ -138,7 +140,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     while (!stopping && !ended) {
       const free = (p: HeldPart) => held.get(p.part) === p && !p.done && !p.busy && !p.split;
       if (!mine || !free(mine)) mine = [...held.values()].find(free);
-      if (state.waiting || !mine) {
+      if (state.waiting || !mine || found.length >= MAX_UNSENT) {
         const more = news.next;
         idle++;
         need.ring();
@@ -207,9 +209,10 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
   /** Takes part in the search until it ends: how it ended. */
   async function search(): Promise<Phase> {
     const plan = await workers[0].plan;
-    if (!(await ready)) return "off";
+    await ready; // even if it did not go: a busy server may have the figure already, and says so if not
     let more = true, withPlan = false, last = false;
     for (;;) {
+      if (stopping && !state.server) return "stopped"; // before it began: nothing to give back
       // more than one each, so as to ask seldom; but not when others could be waiting for them
       const finished = [...held.values()].filter((p) => p.done).length;
       const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 2, finished * 2, held.size - finished)) : cores;
