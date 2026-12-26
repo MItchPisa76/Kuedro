@@ -2010,8 +2010,13 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   delete down.outdated;
   // more than the server keeps: the search goes to the end all the same, the others are counted
   down.room = 100;
+  await page.fill("#collect", "20");
+  const sent = [], note = (r) => { if (r.method() === "POST" && /\/figures\/solutions$/.test(r.url())) sent.push(r.postDataJSON().solutions.length); };
+  page.on("request", note);
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100)")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
+  page.off("request", note);
+  check(sent[0] >= 20 && sent.length < 14, `build: the solutions are sent when they are as many as asked, the last ones at the end (${sent})`);
   check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
   check(await lines("Soluzioni davvero diverse: 91."), "build: the statistics count also the ones not kept");
   delete down.room;

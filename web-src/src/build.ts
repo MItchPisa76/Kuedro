@@ -286,8 +286,16 @@ let begun: SearchState | null = null;
 let asked: SearchStatus | null = null;
 const view = createSearchView(stage, $("looking"));
 const watchBox = $<HTMLInputElement>("watch"), everyBox = $<HTMLSelectElement>("watchEvery");
-/** Where the choice of how often the picture changes is kept. */
-const EVERY = "kuedro.watchEvery";
+/** How many solutions to gather before sending them to the server. */
+const collectBox = $<HTMLInputElement>("collect");
+const collected = () => Math.min(Number(collectBox.max), Math.max(1, Math.round(Number(collectBox.value)) || Number(collectBox.defaultValue)));
+/** Keeps a choice in this browser, and takes the one of the last time. */
+function remember(box: HTMLInputElement | HTMLSelectElement, name: string) {
+  const usual = box.value;
+  try { box.value = localStorage.getItem(name) ?? usual; } catch { /* the usual one */ }
+  if (!box.value) box.value = usual; // a choice there is no more
+  box.addEventListener("change", () => { try { localStorage.setItem(name, box.value); } catch { /* not kept */ } });
+}
 const searching = () => solutions?.state.phase === "searching" || solutions?.state.phase === "stopping";
 
 /** Another figure: the search ends (what it found still goes to the server). */
@@ -312,6 +320,7 @@ function solve() {
       Object.assign(check, { state: "found", solution: solutionOf(text, normalise(cells())) });
       showState();
     },
+    collect: collected,
     onLook: (look) => { if (solutions === mine) view.look(look); },
   });
   showSolutions();
@@ -548,12 +557,10 @@ $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(
 $("solve").addEventListener("click", () => solve());
 clearButton.addEventListener("click", clearSolutions);
 watchBox.addEventListener("change", showSearch);
-try { everyBox.value = localStorage.getItem(EVERY) ?? everyBox.value; } catch { /* the usual one */ }
-if (!everyBox.value) everyBox.value = "200"; // a choice there is no more
-everyBox.addEventListener("change", () => {
-  try { localStorage.setItem(EVERY, everyBox.value); } catch { /* not kept */ }
-  showSearch();
-});
+everyBox.addEventListener("change", showSearch);
+remember(everyBox, "kuedro.watchEvery");
+collectBox.addEventListener("change", () => { collectBox.value = String(collected()); });
+remember(collectBox, "kuedro.collect");
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
 $("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });
