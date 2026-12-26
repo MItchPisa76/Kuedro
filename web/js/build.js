@@ -1,20 +1,23 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=eb86c87a0f"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=eb86c87a0f";
-import { createStage, RED, S } from "./view3d.js?v=eb86c87a0f";
-import { $ } from "./dom.js?v=eb86c87a0f";
-import { inDatabase, key } from "./game.js?v=eb86c87a0f";
-import { GOAL_NAMES } from "./goal-names.js?v=eb86c87a0f";
-import { findSolution } from "./solver.js?v=eb86c87a0f";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=eb86c87a0f";
-import { goalsOf } from "./goal-sources.js?v=eb86c87a0f";
-import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=eb86c87a0f";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=eb86c87a0f";
-import { createGoalBoxes } from "./build-goal.js?v=eb86c87a0f";
-import { createTagsPanel } from "./build-tags.js?v=eb86c87a0f";
-import { createSearchView } from "./search-view.js?v=eb86c87a0f";
+import "./webgl-check.js?v=0ab3116643"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=0ab3116643";
+import { createStage, GAP, RED, S } from "./view3d.js?v=0ab3116643";
+import { $ } from "./dom.js?v=0ab3116643";
+import { inDatabase, key } from "./game.js?v=0ab3116643";
+import { GOAL_NAMES } from "./goal-names.js?v=0ab3116643";
+import { findSolution } from "./solver.js?v=0ab3116643";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=0ab3116643";
+import { goalsOf } from "./goal-sources.js?v=0ab3116643";
+import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=0ab3116643";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=0ab3116643";
+import { createGoalBoxes } from "./build-goal.js?v=0ab3116643";
+import { createPrintBox } from "./build-print.js?v=0ab3116643";
+import { createTagsPanel } from "./build-tags.js?v=0ab3116643";
+import { decodePrint } from "./face-print.js?v=0ab3116643";
+import { printDecals } from "./print-decals.js?v=0ab3116643";
+import { createSearchView } from "./search-view.js?v=0ab3116643";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -57,6 +60,27 @@ function centred(list) {
     const dx = Math.floor((MAX_SIDE - dims[0]) / 2), dz = Math.floor((MAX_SIDE - dims[2]) / 2);
     return at.map(([x, y, z]) => [x + dx, y, z + dz]);
 }
+// ------------------------------------------------------------------ the print on its sides
+const printBox = createPrintBox(() => { showPrint(); saveDraft(); });
+let print = null;
+/** Puts the print on the cubes as they are now: each one has the part of the picture that falls on it. */
+function showPrint() {
+    for (const { group } of cubes.values()) {
+        const old = group.getObjectsByProperty("name", "print");
+        for (const m of old) {
+            m.removeFromParent();
+            m.geometry.dispose();
+        }
+    }
+    print?.dispose();
+    const choice = decodePrint(printBox.code());
+    print = choice && cubes.size ? printDecals(choice, cells(), stage.render) : null;
+    if (print)
+        for (const { cell, group } of cubes.values())
+            for (const m of print.on([cell], cell, S, GAP))
+                group.children[0].add(m);
+    stage.render();
+}
 // ------------------------------------------------------------------ changes, undo, draft
 const DRAFT = "kuedro.build.draft";
 const past = [];
@@ -76,6 +100,7 @@ function undo() {
 function changed() {
     told = false;
     frameFigure();
+    showPrint();
     startCheck();
     followTitle();
     saveDraft();
@@ -85,17 +110,17 @@ function changed() {
 /** What is being built is kept, so a reload does not lose it. */
 function saveDraft() {
     try {
-        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed }));
+        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed, print: printBox.code() }));
     }
     catch { /* not kept */ }
 }
 function loadDraft() {
     try {
         const d = JSON.parse(localStorage.getItem(DRAFT) || "{}");
-        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true };
+        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true, print: String(d.print ?? "") };
     }
     catch {
-        return { cells: [], title: "", typed: false };
+        return { cells: [], title: "", typed: false, print: "" };
     }
 }
 // ------------------------------------------------------------------ the view
@@ -435,6 +460,7 @@ function showMine() {
 function open(list, title = "") {
     const code = encodeFigure(list);
     setTitle(gameTitle(code) || title, code);
+    printBox.set(loadFigures().find((f) => f.code === code)?.print);
     change(() => setCells(centred(list)));
     frameFigure(true);
 }
@@ -477,7 +503,7 @@ function save() {
     const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
     const wanted = written || knownTitle() || freeTitle(others), own = wanted === gameTitle(code);
     const title = own ? wanted : uniqueTitle(wanted, others); // the game's name is of its figure, even if another one took it
-    const figure = { title, code, solution: check.solution }, rename = own || (named.typed && !!written);
+    const figure = { title, code, solution: check.solution, print: printBox.code() }, rename = own || (named.typed && !!written);
     setTitle(title, code);
     const ok = saveFigure(figure);
     saveDraft();
@@ -514,9 +540,12 @@ function gameUrl(figure) {
     const q = new URLSearchParams(location.search);
     q.delete("goal");
     q.delete("title");
+    q.delete("print");
     if (figure) {
         q.set("goal", goalName(check.code));
         q.set("title", cleanTitle(titleInput.value) || "Figura");
+        if (printBox.code())
+            q.set("print", printBox.code());
     }
     const u = new URL(GAME);
     u.search = q.toString();
@@ -579,6 +608,7 @@ startFrom.addEventListener("change", () => {
 // ------------------------------------------------------------------ start
 window.kuedroBuild = {
     cells, code: () => check.code, check: () => check.state,
+    printed: () => [...cubes.values()].filter(({ group }) => group.getObjectByName("print")).length,
     load: (list) => open(list),
     floorAt: (x, z) => stage.toScreen(toWorld([x, 0, z]).setY(0)),
     faceAt: (c, d) => stage.toScreen(toWorld(c).add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(S * 0.47))),
@@ -586,14 +616,15 @@ window.kuedroBuild = {
 {
     const q = new URLSearchParams(location.search), asked = q.get("goal");
     const linked = asked && isCustomName(asked) ? decodeFigure(codeOfName(asked)) : null;
-    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false } : loadDraft();
+    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false, print: printFor(encodeFigure(linked), asked, location.search) } : loadDraft();
     setTitle(first.title, encodeFigure(first.cells), first.typed);
+    printBox.set(first.print);
     setCells(centred(first.cells).slice(0, CUBES));
     setMode("add");
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=eb86c87a0f", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=0ab3116643", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);

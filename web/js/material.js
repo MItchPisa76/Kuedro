@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=eb86c87a0f";
+import * as THREE from "../vendor/three.module.min.js?v=0ab3116643";
 // ------------------------------------------------------------------ geometry
 const FACES = [
     { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -250,7 +250,10 @@ float kTurn(float x) {
 // ------------------------------------------------------------------ logo
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
+/** The logo's picture: white, see-through where there is no ink. */
+export const LOGO_IMAGE = new URL("../textures/kuedro_logo_engraved.png", import.meta.url).href; // also for a page outside the game's folder (/build)
 let logoMat = null;
+const inks = new Set(); // the other prints with the logo's look (inkMaterial)
 let logoSeen;
 /** The logo's picture has arrived: a page that draws only when something changes draws again. */
 export const logoLoaded = new Promise((done) => { logoSeen = done; });
@@ -278,7 +281,7 @@ function addShine(m, s) {
 export function logoMaterial() {
     if (logoMat)
         return logoMat;
-    const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png", () => logoSeen());
+    const tex = new THREE.TextureLoader().load(LOGO_IMAGE, () => logoSeen());
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 8;
     logoMat = new THREE.MeshStandardMaterial({
@@ -297,10 +300,20 @@ export function logoColor(v) {
 }
 /** Paints the logo, on every piece at once: gold shines like metal, any other colour is a plain print (as metal it would look darker than chosen). */
 export function setLogoColor(v) {
-    const m = logoMaterial(), color = logoColor(v);
-    m.color.set(color);
-    m.emissive.set(color);
-    m.metalness = color === LOGO_GOLD ? 0.75 : 0;
+    const color = logoColor(v);
+    for (const m of [logoMaterial(), ...inks]) {
+        m.color.set(color);
+        m.emissive.set(color);
+        m.metalness = color === LOGO_GOLD ? 0.75 : 0;
+    }
+}
+/** The logo's look and colour for another picture (print-decals.ts); dispose when it is no longer used. */
+export function inkMaterial(map) {
+    const material = logoMaterial().clone();
+    material.map = map;
+    addShine(material, LOGO_SHINE); // a clone does not take the shader with it
+    inks.add(material);
+    return { material, dispose: () => { inks.delete(material); material.dispose(); } };
 }
 /**
  * Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes.
