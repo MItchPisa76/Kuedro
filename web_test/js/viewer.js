@@ -3,25 +3,32 @@
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // The figures made with build.html (table goalsNT) have their solutions in solutionsNT: &table=goalsNT.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=25aace9685"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=25aace9685";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=25aace9685";
-import { GOAL_NAMES } from "./goal-names.js?v=25aace9685";
-import { dbQuery, firstNumber } from "./db.js?v=25aace9685";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=25aace9685";
-import { newGoals } from "./goal-sources.js?v=25aace9685";
-import { PieceColors } from "./piece-colors.js?v=25aace9685";
-import { colorHex, parseColor } from "./material.js?v=25aace9685";
-import { $ } from "./dom.js?v=25aace9685";
+import "./webgl-check.js?v=f0a09415c8"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=f0a09415c8";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=f0a09415c8";
+import { GOAL_NAMES } from "./goal-names.js?v=f0a09415c8";
+import { dbQuery, firstNumber } from "./db.js?v=f0a09415c8";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=f0a09415c8";
+import { newGoals } from "./goal-sources.js?v=f0a09415c8";
+import { newRow, newTotal } from "./solutions-db.js?v=f0a09415c8";
+import { PieceColors } from "./piece-colors.js?v=f0a09415c8";
+import { colorHex, parseColor } from "./material.js?v=f0a09415c8";
+import { $ } from "./dom.js?v=f0a09415c8";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
 const fmt = (n) => Number(n).toLocaleString("it-IT");
-// ------------------------------------------------------------------ figures of «Forma», by table
-/** The tables of figures and those of their solutions, with the group's name in «Forma». */
 const TABLES = {
-    goals: { solutions: "solutions", group: "Figure del gioco (goals)" },
-    goalsNT: { solutions: "solutionsNT", group: "Figure create (goalsNT)" },
+    goals: {
+        group: "Figure del gioco (goals)",
+        total: async (goal) => firstNumber(await dbQuery(countSql(goal.name))),
+        row: async (goal, index) => (await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${index},1`))[0] ?? null,
+    },
+    goalsNT: {
+        group: "Figure create (goalsNT)",
+        total: (goal) => newTotal(goal),
+        row: (goal, index) => newRow(goal, index),
+    },
 };
 const choices = new Map();
 const choiceKey = (table, name) => (table === "goals" ? name : `${table}:${name}`);
@@ -45,12 +52,14 @@ const createdGoals = async () => [...(await newGoals()).values()].map((g) => ({ 
 const counts = new Map(); // key of the figure -> solutions in the database
 /** The solutions saved with the game. */
 const savedOf = (goal) => goal.stored || (goal.solution ? [goal.solution] : []);
-async function dbCount({ key, table, goal }) {
+/** The number is asked once, and again when it does not reach `id`: those of solutionsNT grow while a search goes on. */
+async function dbCount({ key, table, goal }, id = 0) {
     if (!inDatabase(goal))
         return savedOf(goal).length;
-    if (counts.has(key))
-        return counts.get(key);
-    const n = firstNumber(await dbQuery(countSql(goal.name, [], TABLES[table].solutions)));
+    const known = counts.get(key);
+    if (known !== undefined && id < known)
+        return known;
+    const n = await TABLES[table].total(goal);
     if (!(n >= 0))
         throw new Error("bad count");
     counts.set(key, n);
@@ -65,15 +74,14 @@ async function fetchSolution(choice, id) {
     }
     let failure;
     try {
-        const total = await dbCount(choice);
+        const total = await dbCount(choice, id);
         if (!total)
             return { error: "Di questa forma non c'è ancora nessuna soluzione nel database: si cercano con «Trova le soluzioni» in «Crea una figura».", total };
         if (id >= total)
             return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
-        const rows = await dbQuery(`SELECT * FROM ${TABLES[table].solutions} WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
-        const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
+        const row = await TABLES[table].row(goal, id), sol = row && solutionFromRow(goal, row);
         if (sol)
-            return { sol, total, where: "database", row: rows[0] };
+            return { sol, total, where: "database", row };
         return { error: "Il database ha risposto, ma questa riga non si legge.", total };
     }
     catch (err) {
@@ -303,7 +311,7 @@ const created = createdGoals();
 created.catch(() => { }); // told below, if it was asked for
 let gameGoals = [];
 try {
-    gameGoals = readGoals(await (await fetch("data/goals.json?v=25aace9685")).json());
+    gameGoals = readGoals(await (await fetch("data/goals.json?v=f0a09415c8")).json());
 }
 catch { /* told below */ }
 if (wantsCreated) {
