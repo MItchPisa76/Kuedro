@@ -34,7 +34,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
 | `src/count-worker.ts` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
 | `src/view3d.ts` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
-| `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`) |
+| `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`); «Forma» ha le figure di `goals` e di `goalsNT` (`&table=goalsNT`; `TABLES`, `addChoices`) |
+| `src/piece-colors.ts` | I colori scelti pezzo per pezzo in viewer.html (`PieceColors`, `?piececolors=`; quadratini in `#pieces`, «Azzera colori» `pieceColorsReset`), testata in `tests/piece-colors.test.mjs` |
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
 | `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
 | `src/db-page.ts` + `db.html` + `css/db.css` | **Il database** (pubblicata in `/db`, usa gli script di `/web`): stato del server e versioni (`showServer`), tabelle, colonne, righe a pagine (`go`), filtri (`showHead`, `setFilters`), indirizzo `?table=&row=&size=&filter.COLONNA=` |
