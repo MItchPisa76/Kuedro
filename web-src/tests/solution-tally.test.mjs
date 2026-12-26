@@ -1,27 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, partialProblem } from "../js/game.js";
 import { LEVEL } from "../js/level-data.js";
-import { CoverSearch } from "../js/cover-search.js";
+import { normalise } from "../js/figures.js";
+import { searchOf } from "../js/figure-search.js";
+import { isJollys, jollyNamer } from "../js/jolly-shapes.js";
 import { addTally, createCounter, noTally } from "../js/solution-tally.js";
 
 const goals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 
-/** The solutions of a figure as texts, `most` at least if there are. */
+/** The solutions of a figure as texts, `most` at least if there are; only with a shape the jolly has. */
 function solutionsOf(goal, most = Infinity) {
-  const game = new Game(LEVEL, { ...goal, solution: null }), { rows, ncol, meta } = partialProblem(game, []), texts = [];
-  const name = (r) => (game.pieces[meta[r].pi].isJolly ? "J" : game.pieces[meta[r].pi].name);
-  const search = new CoverSearch(rows, ncol);
+  const cells = normalise(goal.cells), { search, rows, meta } = searchOf(cells), nameOf = jollyNamer(cells), texts = [];
   for (const prefix of search.plan()) {
     if (texts.length >= most) break;
     search.run({ prefix, at: null, pause: () => texts.length >= most, onSolution: (path) => {
-      const letters = [];
-      for (const r of path) for (const c of rows[r]) if (c < 64) letters[c] = name(r);
-      texts.push(letters.join(""));
+      const letters = Array(64).fill("J");
+      for (const r of path) for (const c of rows[r]) if (c < 64) letters[c] = LEVEL.pieces[meta[r].pi].name;
+      if (isJollys(nameOf(letters.join("")))) texts.push(letters.join(""));
     } });
   }
-  return { cells: game.targetCells, texts };
+  return { cells, texts };
 }
 
 test("all the solutions of a figure: the jolly swapped with a piece like it makes doubles, symmetric pieces do not", () => {

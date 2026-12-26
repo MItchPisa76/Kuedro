@@ -5,6 +5,7 @@ import { dbQuery, firstNumber, type DbRow } from "./db.js";
 import { LEVEL } from "./level-data.js";
 import { encodeFigure, solutionOf } from "./figures.js";
 import { countSql, inDatabase, solutionFromRow, type Goal, type Solution } from "./game.js";
+import { JOLLYS_SQL } from "./jolly-shapes.js";
 import { codeOf, newGoals, type NewGoal } from "./goal-sources.js";
 import type { Database } from "./solution-counts.js";
 
@@ -39,9 +40,9 @@ async function groupTotals(): Promise<Map<string, number>> {
 }
 
 
-// ---------------------------------------------------------------- solutionsNT: by the id of the figure in goalsNT, not by its name (textOfHex in db.ts says why)
+// ---------------------------------------------------------------- solutionsNT: only with a shape the jolly has (jolly-shapes.ts); by the id of the figure in goalsNT, not by its name (textOfHex in db.ts says why)
 const HASHES = [...LEVEL.pieces.map((p) => p.name), "J"].map((n) => "hash_" + n).join(", ");
-const isOf = (goal: NewGoal) => `goal=(SELECT name FROM goalsNT WHERE id=${goal.row})`;
+const isOf = (goal: NewGoal) => `goal=(SELECT name FROM goalsNT WHERE id=${goal.row}) AND ${JOLLYS_SQL}`;
 /** How many solutions a figure of goalsNT has; throws if the database does not say. */
 export async function newTotal(goal: NewGoal): Promise<number> {
   const n = firstNumber(await dbQuery(`SELECT COUNT(*) AS n FROM ${NEW} WHERE ${isOf(goal)}`));
@@ -55,7 +56,7 @@ export async function newRow(goal: NewGoal, index: number): Promise<DbRow | null
 }
 /** The number of each figure, by its id in goalsNT. */
 async function newTotals(): Promise<Map<number, number>> {
-  const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name) AS n FROM goalsNT`);
+  const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name AND ${JOLLYS_SQL}) AS n FROM goalsNT`);
   if (!Array.isArray(rows)) throw new Error("bad answer");
   return new Map(rows.map((r) => [Number(r.id), Number(r.n)]));
 }
