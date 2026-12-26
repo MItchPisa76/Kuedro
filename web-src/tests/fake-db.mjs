@@ -7,10 +7,9 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE" };
   const room = () => down.room ?? Infinity; // the solutions it keeps for a figure
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
-  const search = ({ code, worker, plan, report, extra, take, restart, tally }) => {
-    const redo = restart && searches[code]?.stats === null;
-    if ((!searches[code] || redo) && !plan) return { needPlan: true };
-    if (!searches[code] || redo) searches[code] = {
+  const search = ({ code, worker, plan, report, extra, take }) => {
+    if (!searches[code] && !plan) return { needPlan: true };
+    if (!searches[code]) searches[code] = {
       extra: 0, stats: { found: 0, twins: 0, different: 0, shapes: 0, ms: 0 },
       parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, weight: 1, nodes: 0, done: false, worker: "" })),
     };
@@ -26,7 +25,6 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       Object.assign(p, { done: true, share: 1, weight: p.weight * (1 - split.weight * split.parts.length) });
     }
     const sum = (f) => parts.reduce((n, p) => n + f(p), 0), done = sum((p) => +p.done), finished = done === parts.length;
-    if (tally && finished && s.stats === null && tally.found === size) s.stats = { ...tally, ms: null };
     const work = parts.filter((p) => !p.done && (!p.worker || p.worker === worker)).sort((a, b) => (b.worker === worker) - (a.worker === worker) || !a.at - !b.at).slice(0, take);
     for (const p of parts) if (!p.done && p.worker === worker) p.worker = "";
     for (const p of work) p.worker = worker;
@@ -41,6 +39,11 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     const r = route.request(), page = new URL(r.url()).pathname;
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (page === "/figures/goal") { // kept with the figure
+      const { code = new URL(r.url()).searchParams.get("code"), ...change } = r.postDataJSON() ?? {}, f = list.find((x) => x.code === code);
+      if (f) f.goal = { id: 1, level: 7, author: "", created: 0, ...f.goal, ...change };
+      return route.fulfill({ headers, json: { goal: f?.goal ?? null } });
+    }
     if (page === "/figures/tags") {
       const { name, code, tags } = r.postDataJSON() ?? {}, gone = new URL(r.url()).searchParams.get("name");
       if (r.method() === "POST" && !book.tags.includes(name)) book.tags.push(name);
@@ -52,9 +55,11 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       for (const c of Object.keys(book.figures)) if (!book.figures[c].length) delete book.figures[c];
       return route.fulfill({ headers, json: book });
     }
-    if (r.method() === "GET" && page === "/figures/solutions") {
-      const q = new URL(r.url()).searchParams, kept = [...(solutions[q.get("code")] ?? [])], from = +q.get("from");
-      return route.fulfill({ headers, json: { total: kept.length, solutions: kept.slice(from, from + 1000) } });
+    if (r.method() === "DELETE" && page === "/figures/solutions") {
+      const code = new URL(r.url()).searchParams.get("code"), removed = solutions[code]?.size ?? 0;
+      delete solutions[code];
+      delete searches[code];
+      return route.fulfill({ headers, json: { removed } });
     }
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
     const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
@@ -76,7 +81,9 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
 // A stand-in for the game's database server in the browser tests: answers the few queries the page
 // asks (COUNT(*) and LIMIT i,1 on the solutions table, with hash_X='..' conditions) from the solutions
 // saved in data/goals.json, the rows as JSON in base64 like the real server.
-export function fakeDb(goals, { log = [] } = {}) {
+// nt: the tables goalsNT and solutionsNT ({ goals: rows, solutions: rows }); without it the answer is no list, as from a server that lacks them.
+// first: the table figure_solutions (code -> Set of texts).
+export function fakeDb(goals, { log = [], nt, first = {} } = {}) {
   const rowsOf = new Map();
   for (const g of goals) {
     if (!g.ids) continue; // the game's own figures are not in the database
@@ -97,6 +104,21 @@ export function fakeDb(goals, { log = [] } = {}) {
     // like the real server: no key, no answer
     if (!body.key) { route.fulfill({ status: 400, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: '{"message":"NOT AUTHORIZED - NEED KEY"}' }); return; }
     log.push(sql);
+    if (sql.includes("FROM figure_solutions")) {
+      const kept = [...(first[sql.match(/code='([^']*)'/)[1]] ?? [])], at = sql.match(/LIMIT (\d+),(\d+)$/);
+      const rows = at ? kept.slice(+at[1], +at[1] + +at[2]).map((solution) => ({ solution })) : [{ n: String(kept.length) }];
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
+      return;
+    }
+    if (/goalsNT|solutionsNT/.test(sql)) {
+      const name = (sql.match(/goal='((?:[^']|'')*)'/) || [])[1]?.replace(/''/g, "'"), at = sql.match(/LIMIT (\d+),1$/);
+      const its = nt?.solutions.filter((r) => r.goal === name);
+      const rows = !nt ? null : sql.includes("FROM goalsNT") ? nt.goals
+        : sql.endsWith("GROUP BY goal") ? [...new Set(nt.solutions.map((r) => r.goal))].map((goal) => ({ goal, n: String(nt.solutions.filter((r) => r.goal === goal).length) }))
+        : at ? its.slice(+at[1], +at[1] + 1) : [{ n: String(its.length) }];
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
+      return;
+    }
     if (sql.endsWith("GROUP BY goal")) {
       const all = [...rowsOf].map(([goal, rows]) => ({ goal, n: String(rows.length) }));
       route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(all)).toString("base64")) });

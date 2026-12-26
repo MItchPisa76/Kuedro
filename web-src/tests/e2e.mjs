@@ -70,7 +70,7 @@ async function solveWithHints(page) {
 
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
-const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions(\?.*)?|\/search|\/tags(\?.*)?)?$/;
+const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures([/?].*)?$/;
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -874,8 +874,11 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     const { decodeFigure } = await import("../js/figures.js"), horns = goalsJson.find((g) => g.name === "RockHorns");
     const at = new Map(horns.cells.map((c, i) => [c.join(), i]));
     const kept = horns.layouts.slice(0, 5).map((l) => decodeFigure(code).map((c) => l[at.get(c.join())]).join(""));
+    const first = { [code]: new Set(kept) };
+    await page.unroute(DB);
+    await page.route(DB, fakeDb(goalsJson, { log: asked, first }));
     await page.unroute(FIGURES);
-    await page.route(FIGURES, fakeFigures([{ code, title: "Rock" }], {}, { [code]: new Set(kept) }, { [code]: { parts: [{ part: 0, share: 1, done: true, nodes: 9, worker: "" }, { part: 1, share: 0, done: false, nodes: 0, worker: "" }] } }));
+    await page.route(FIGURES, fakeFigures([{ code, title: "Rock" }], {}, first, { [code]: { parts: [{ part: 0, share: 1, done: true, nodes: 9, worker: "" }, { part: 1, share: 0, done: false, nodes: 0, worker: "" }] } }));
     await page.goto(url + "?admin=1&goal=RockHorns&shadows=0");
     await page.waitForSelector("#tray .card", { state: "attached" });
     if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn");
@@ -1455,11 +1458,79 @@ section("foto-strati", "Foto a strati: griglie segnate a mano sul cubo", async (
   await ctx.close();
 });
 
+section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT e figures", async () => {
+  const cube = goalsJson.find((g) => g.name === "Cube4x4x4"), horns = goalsJson.find((g) => g.name === "RockHorns");
+  const slab = [];
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 4; z++) slab.push([x, y, z]);
+  /** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
+  const rowOf = (name, cells, level) => {
+    const low = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i]))), at = cells.map((c) => c.map((v, i) => v - low[i]));
+    const [X, Y, Z] = [0, 1, 2].map((i) => Math.max(...at.map((c) => c[i])) + 1), full = new Set(at.map(String)), ids = new Map();
+    const seeds = Array.from({ length: Y }, (_, p) => Array.from({ length: Z }, (_, z) => Array.from({ length: X }, (_, x) => {
+      const k = `${x},${Y - 1 - p},${z}`;
+      return full.has(k) ? (ids.set(k, ids.size + 1), ids.size) : 0;
+    })));
+    return { row: { name, level: String(level), hashSeeds: JSON.stringify(seeds) }, idOf: (c) => ids.get(String(c.map((v, i) => v - low[i]))) };
+  };
+  const solutionRow = (goal, { idOf }, sol) => ({ goal, ...Object.fromEntries(Object.entries(sol).map(([n, cs]) =>
+    ["hash_" + n, cs.map(idOf).sort((a, b) => a - b).map((i) => String(i).padStart(2, "0")).join("").padEnd(10, "0")])) });
+  const brick = rowOf("Mattone d'oro", slab, 9), same = rowOf("Il mio cubo", cube.cells, 7), rock = rowOf("Corna", horns.cells, 8);
+  const nt = { goals: [brick.row, same.row, rock.row], solutions: [solutionRow("Il mio cubo", same, cube.solution), solutionRow("Corna", rock, horns.solution), solutionRow("Corna", rock, horns.solution)] };
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 760 } }), asked = [];
+  await ctx.route(DB, fakeDb(goalsJson, { nt, log: asked }));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+  const other = slab.map(([x, y, z]) => [z, x, y]);
+  await ctx.route(FIGURES, fakeFigures([{ code: encodeFigure(slab), title: "Vecchio nome" }, { code: encodeFigure(other), title: "Solo vecchia" }]));
+  const page = await ctx.newPage();
+  trackErrors(page);
+  const shown = () => page.$$eval("#goalGrid .card", (l) => l.filter((e) => e.offsetParent).map((e) => e.querySelector(".card__label").textContent).join());
+  const becomes = async (want, text) => {
+    for (let i = 0; i < 100 && (await shown()) !== want; i++) await page.waitForTimeout(100);
+    check((await shown()) === want, `sources: ${text} (${await shown()})`);
+  };
+  const openMenu = async (query) => {
+    await page.goto(url + "?advanced=1&shadows=0&" + query);
+    await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+    if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn");
+  };
+  const tap = async (source) => {
+    await page.click("#settingsBtn");
+    await page.click(`#setSources button:text-is("${source}")`);
+    await page.click("#settingsClose");
+    await page.click("#goalBtn");
+  };
+  const game = "Quadrato 8×8,Triangolo,Cubo 4×4×4,Piramide,Prisma 6×6×2,Tre cubi,Rock n' Roll";
+  await openMenu("goal=Cube4x4x4");
+  await becomes(game + ",Mattone d'oro", "at first goals and goalsNT, a figure in both once");
+  await tap("figures");
+  await becomes(game + ",Mattone d'oro,Solo vecchia", "with figures, those only there");
+  await tap("figures");
+  await tap("goals");
+  await becomes("Il mio cubo,Corna,Mattone d'oro", "goalsNT alone, in the order of the levels");
+  await tap("goalsNT");
+  await becomes("Il mio cubo,Corna,Mattone d'oro", "one source at least stays on");
+  // the solutions come from the table of the figure's source
+  asked.length = 0;
+  await page.click('#goalGrid .card:has(.card__label:text-is("Il mio cubo"))');
+  await page.waitForURL(/goal=mia-/, { timeout: 15000 });
+  await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  if (!(await page.isVisible("#previewPanel"))) { if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn"); await page.click("#chStart"); }
+  await page.waitForFunction(() => { const p = window.kuedroTest.preview(); return p.open && !p.busy && p.solution; }, null, { timeout: 15000 });
+  check((await page.textContent("#pvSource")) === "Soluzioni esistenti: 1 · origine dati: database" && asked.includes("SELECT * FROM solutionsNT WHERE goal='Il mio cubo' LIMIT 0,1") && !asked.some((q) => /FROM solutions /.test(q)),
+    `sources: the solutions of a figure of goalsNT are read from solutionsNT (${await page.textContent("#pvSource")}; ${asked.join(" | ")})`);
+  // build.html: both groups to start from
+  await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"));
+  await page.waitForFunction(() => document.querySelectorAll("#startFrom optgroup").length === 2, null, { timeout: 15000 }).catch(() => {});
+  const groups = await page.$$eval("#startFrom optgroup", (l) => l.map((g) => g.label + ": " + [...g.children].map((o) => o.textContent).join()));
+  check(groups.length === 2 && groups[0].startsWith("Figure del gioco (goals): Quadrato") && groups[1] === "Figure create (goalsNT): Il mio cubo,Corna,Mattone d'oro", `sources: «Parti da…» in build.html has goals and goalsNT (${groups.join(" / ")})`);
+  await ctx.close();
+});
+
 section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, giocata e aperta da un link", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
-  await ctx.route(DB, fakeDb(allGoals));
-  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   const onServer = [], down = {}, solutions = {}, searches = {};
+  await ctx.route(DB, fakeDb(allGoals, { first: solutions }));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   await ctx.route(FIGURES, fakeFigures(onServer, down, solutions, searches));
   const page = await ctx.newPage();
   trackErrors(page);
@@ -1508,7 +1579,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
     for (let x = 0; x < 9; x++) for (let z = 0; z < 7; z++) l.push([x, 0, z]);
     window.kuedroBuild.load(l);
   });
-  check((await checked("parts")) && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: a cube on its own: impossible, not saved");
+  check((await checked("parts")) && (await page.isDisabled("#level")) && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: a cube on its own: impossible, not saved");
   check((await page.isDisabled("#solve")) && /non ha soluzioni/.test(await page.textContent("#solutions")), "build: and no solutions to look for, it says why");
 
   // a slab 8 x 2 x 4: checked, saved with a name, in the list, then played
@@ -1523,12 +1594,27 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await page.textContent("#mine")).includes("Mattone <b>") && (await page.isVisible("#delete")), "build: saved among «Le mie figure»");
   const told = (text) => page.waitForFunction((t) => document.getElementById("status").textContent.includes(t), text, { timeout: 5000 }).then(() => true, () => false);
   check((await told("anche sul server")) && onServer.length === 1 && onServer[0].title === "Mattone <b>" && Object.keys(onServer[0].solution).length === 13, "build: «Salva» sends it to the server too, with its solution");
+  // its level, on the server
+  const level = (v) => page.waitForFunction((v) => document.getElementById("level").value === v && !document.getElementById("level").disabled, v, { timeout: 5000 }).then(() => true, () => false);
+  check(await level("7"), "build: once it is on the server its level shows");
+  await page.fill("#level", "12");
+  await page.press("#level", "Enter");
+  check((await told("Livello 12 salvato")) && onServer[0].goal.level === 12, "build: and it can be changed");
+  await page.fill("#level", "-3");
+  await page.press("#level", "Enter");
+  check((await told("numero intero")) && (await level("12")) && onServer[0].goal.level === 12, "build: not to something that is no level");
+  await page.fill("#author", "Anna");
+  await page.press("#author", "Enter");
+  check((await told("Autore «Anna» salvato")) && onServer[0].goal.author === "Anna" && (await level("12")), "build: its author too");
   await page.click("#play");
   await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   const link = page.url();
   check((await page.textContent("#goalName")) === "Mattone <b>" && /goal=mia-8x2x4-/.test(link), `build: «Gioca» opens the game on the new figure (${link.split("?")[1]})`);
   await page.click("#goalBtn");
-  check((await page.$$("#goalGrid .card")).length === 8, "build: the menu lists it with the 7 figures");
+  // the server's copy of the same figure comes later, and stays hidden
+  await page.waitForFunction(() => document.querySelectorAll("#goalGrid .card").length > 8, null, { timeout: 10000 });
+  const shown = await page.$$eval("#goalGrid .card", (l) => l.filter((e) => e.offsetParent).length);
+  check(shown === 8, `build: the menu lists it with the 7 figures (${shown})`);
   await page.click("#chStart");
   await page.waitForFunction(() => !document.getElementById("pvPlay").disabled, null, { timeout: 30000 });
   await page.click("#pvPlay");
@@ -1536,7 +1622,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
 
   // the link alone, in a browser that has never seen the figure
   const other = await browser.newContext({ viewport: { width: 1000, height: 720 } });
-  await other.route(DB, fakeDb(allGoals));
+  await other.route(DB, fakeDb(allGoals, { first: solutions }));
   await other.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
   const guest = await other.newPage();
   trackErrors(guest);
@@ -1562,7 +1648,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await guest.textContent("#goalName")) === "Rock n' Roll", "build: the link of a figure the game already has opens the game's own");
   await guest.click("#goalBtn");
   await guest.waitForFunction(() => [...document.querySelectorAll("#goalGrid .card")].some((c) => c.textContent.includes("Mattone")), null, { timeout: 15000 });
-  const names = await guest.$$eval("#goalGrid .card__label", (l) => l.map((e) => e.textContent));
+  const names = await guest.$$eval("#goalGrid .card__label", (l) => l.filter((e) => e.offsetParent).map((e) => e.textContent));
   check(names.filter((n) => n === "Rock n' Roll").length === 1, `build: a figure of the game kept on the server is in the menu once (${names})`);
   onServer.shift();
   await other.close();
@@ -1585,33 +1671,18 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   const horn = searches[hornsCode];
   check((await lines("Soluzioni davvero diverse: 91.")) && (await lines("in 142 il jolly ha la forma di un altro pezzo")) && horn.stats.found === 162 && horn.stats.ms > 0,
     `build: the statistics tell the solutions really different (${await page.textContent("#statsLines")})`);
-  // a search finished before there were statistics: they come from the solutions kept
-  horn.stats = null;
-  await page.reload();
-  await ready();
-  await page.selectOption("#startFrom", "empty");
-  await page.selectOption("#startFrom", "RockHorns");
-  check((await lines("Soluzioni davvero diverse: 91.")) && horn.stats?.found === 162, "build: the statistics of a search made before are counted from its solutions");
+  // «Azzera soluzioni»: asked twice, then the search starts from the beginning
+  await page.click("#clear");
+  check((await page.textContent("#clear")).startsWith("Sicuro?") && solutions[hornsCode].size === 162, "build: «Azzera soluzioni» asks again before doing it");
+  await page.click("#clear");
+  await page.waitForFunction(() => /^Tolte 162 soluzioni/.test(document.getElementById("status").textContent), null, { timeout: 10000 }).catch(() => {});
+  check(!solutions[hornsCode] && !searches[hornsCode] && (await page.isHidden("#clear")) && (await page.isEnabled("#solve")) && (await page.isHidden("#stats")), `build: then the solutions are gone and can be looked for again (${await page.textContent("#status")})`);
   // more than the server keeps: the search goes to the end all the same, the others are counted
-  delete searches[hornsCode];
-  delete solutions[hornsCode];
   down.room = 100;
-  await page.selectOption("#startFrom", "empty");
-  await page.selectOption("#startFrom", "RockHorns");
-  await page.waitForFunction(() => !document.getElementById("solve").disabled, null, { timeout: 10000 });
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100).")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
   check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
   check(await lines("Soluzioni davvero diverse: 91."), "build: the statistics count also the ones not kept");
-  // before there were statistics, and some solutions are not there: it can only be done again
-  searches[hornsCode].stats = null;
-  await page.selectOption("#startFrom", "empty");
-  await page.selectOption("#startFrom", "RockHorns");
-  await page.waitForSelector("#redo:not([hidden])", { state: "attached", timeout: 10000 });
-  await page.click("#stats summary");
-  await page.click("#redo");
-  check((await lines("Soluzioni davvero diverse: 91.")) && searches[hornsCode].stats.found === 162 && (await page.isHidden("#redo")), "build: «Rifai la ricerca da capo» gives them");
-  await page.click("#stats summary");
   delete down.room;
   await page.click("#delete");
   // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
@@ -1629,7 +1700,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await solved("esplorato")) && /Range di combinazioni: \d+ finiti, \d+ in corso, \d+ da fare/.test(await page.textContent("#solutions")), `build: how much was explored, and the ranges (${await page.textContent("#solutions")})`);
   check(/^Ricerca non completata \(esplorato /.test(await page.textContent("#searchDone")), `build: it says the search is not complete (${await page.textContent("#searchDone")})`);
   const second = await browser.newContext({ viewport: { width: 1000, height: 720 } });
-  await second.route(DB, fakeDb(allGoals));
+  await second.route(DB, fakeDb(allGoals, { first: solutions }));
   await second.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
   const mate = await second.newPage();
   trackErrors(mate);
@@ -1831,7 +1902,8 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     await page.waitForTimeout(300);
     check((await page.evaluate(() => window.kuedroViewer.view.dist)) === zBefore && (await page.inputValue("#embFrame")).includes("zoomlock=1"), "viewer: a fixed zoom does not change with the wheel, and goes in the iframe");
     await page.fill("#embW", "420"); await page.fill("#embH", "300");
-    await page.waitForFunction(() => (document.getElementById("embPrevFrame").getAttribute("src") || "").includes("ui=0"), null, { timeout: 5000 }).catch(() => {});
+    // the option set last: on a slow machine the preview has already loaded once without it
+    await page.waitForFunction(() => (document.getElementById("embPrevFrame").getAttribute("src") || "").includes("zoomlock=1"), null, { timeout: 20000 }).catch(() => {});
     const pv = await page.evaluate(() => { const b = document.getElementById("embPrev"); return [b.offsetWidth, b.offsetHeight, document.getElementById("embPrevFrame").getAttribute("src") || ""]; });
     check(pv[0] === 420 && pv[1] === 300 && pv[2].includes("zoomlock=1") && pv[2].includes("ui=0"), `viewer: the preview at the size chosen, with the options (${pv[0]}×${pv[1]})`);
     await page.uncheck("#embZLock"); await page.dispatchEvent("#embZLock", "change");

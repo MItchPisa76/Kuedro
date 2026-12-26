@@ -30,8 +30,9 @@ export interface Goal {
   /** a figure made by the player (figures.ts): the name it was given */
   title?: string;
   custom?: boolean;
-  /** made by another player: from the server (shared-figures.ts) */
+  /** made by another player: from the server (goal-sources.ts), and from which table */
   shared?: boolean;
+  source?: "goalsNT" | "figures";
   level: number;
   /** how many solutions the figure has (from the database) */
   solutions: number;
@@ -1063,10 +1064,10 @@ export function placedHashes(game: Game): [string, string][] {
   return out;
 }
 /** The SQL that counts the database's solutions of the figure holding these [column, hash] pairs. */
-export function countSql(goalName: string, hashes: [string, string][] = []): string {
+export function countSql(goalName: string, hashes: [string, string][] = [], table = "solutions"): string {
   const name = String(goalName).replace(/'/g, "''");
   const cond = hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
-  return `SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'${cond}`;
+  return `SELECT COUNT(*) AS n FROM ${table} WHERE goal='${name}'${cond}`;
 }
 
 /**
