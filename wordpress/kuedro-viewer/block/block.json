@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "kuedro/viewer",
+  "title": "Kuedro 3D",
+  "category": "embed",
+  "icon": "screenoptions",
+  "description": "Una figura o un pezzo di Kuedro in 3D, dal codice di «Incorpora» nel viewer.",
+  "keywords": ["kuedro", "3d", "puzzle"],
+  "attributes": {
+    "code": { "type": "string", "default": "" },
+    "view": { "type": "number", "default": 0 },
+    "width": { "type": "string", "default": "" },
+    "height": { "type": "string", "default": "" }
+  },
+  "supports": { "html": false, "align": ["wide", "full"], "spacing": { "margin": true } },
+  "editorScript": "file:./editor.js"
+}
