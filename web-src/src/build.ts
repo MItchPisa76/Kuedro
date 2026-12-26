@@ -414,7 +414,8 @@ function showMine() {
 
 /** Opens a figure to change it; «Annulla» goes back to the one before. Without a title it takes the one it is known by. */
 function open(list: Cell[], title = "") {
-  setTitle(title, encodeFigure(list));
+  const code = encodeFigure(list);
+  setTitle(gameTitle(code) || title, code);
   change(() => setCells(centred(list)));
   frameFigure(true);
 }
@@ -427,14 +428,21 @@ function setTitle(title: string, code: string, typed = false) {
   Object.assign(named, { code, typed });
 }
 const titleOf = (g: Goal) => g.title || GOAL_NAMES[g.name] || "";
-/** The name this shape is known by, here or in the game, or "". */
+/** The name of the game's own figure with this shape, or "". It wins over one it was saved by, here or on the server. */
+function gameTitle(code: string): string {
+  const own = goals.find((g) => !g.custom && encodeFigure(g.cells) === code);
+  return own ? titleOf(own) : "";
+}
+/** The name this shape is known by, in the game or here, or "". */
 function knownTitle(): string {
+  const own = gameTitle(check.code);
+  if (own) return own;
   const mine = loadFigures().find((f) => f.code === check.code), g = gameFigure();
   return mine?.title ?? (g ? titleOf(g) : "");
 }
 /** The box follows the shape, unless it holds a name of the player's for it. */
 function followTitle() {
-  if (titleInput.value && (named.typed || named.code === check.code)) return;
+  if (titleInput.value && (named.typed || (named.code === check.code && !gameTitle(check.code)))) return;
   setTitle(knownTitle(), check.code);
 }
 /** The names of all the other figures. */
@@ -448,8 +456,9 @@ let sending: Promise<boolean> = Promise.resolve(false);
 /** Keeps the figure; false if it could not. */
 function save(): boolean {
   const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
-  const title = uniqueTitle(written || knownTitle() || freeTitle(others), others);
-  const figure = { title, code, solution: check.solution }, rename = named.typed && !!written;
+  const wanted = written || knownTitle() || freeTitle(others), own = wanted === gameTitle(code);
+  const title = own ? wanted : uniqueTitle(wanted, others); // the game's name is of its figure, even if another one took it
+  const figure = { title, code, solution: check.solution }, rename = own || (named.typed && !!written);
   setTitle(title, code);
   const ok = saveFigure(figure);
   saveDraft();
