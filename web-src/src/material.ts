@@ -269,7 +269,10 @@ float kTurn(float x) {
 // ------------------------------------------------------------------ logo
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
+/** The logo's picture: white, see-through where there is no ink. */
+export const LOGO_IMAGE = "textures/kuedro_logo_engraved.png";
 let logoMat: THREE.MeshStandardMaterial | null = null;
+const inks = new Set<THREE.MeshStandardMaterial>(); // the other prints with the logo's look (inkMaterial)
 let logoSeen: () => void;
 /** The logo's picture has arrived: a page that draws only when something changes draws again. */
 export const logoLoaded = new Promise<void>((done) => { logoSeen = done; });
@@ -277,7 +280,7 @@ export const logoLoaded = new Promise<void>((done) => { logoSeen = done; });
 export const LOGO_GOLD = "#dba34d";
 export function logoMaterial(): THREE.MeshStandardMaterial {
   if (logoMat) return logoMat;
-  const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png", () => logoSeen());
+  const tex = new THREE.TextureLoader().load(LOGO_IMAGE, () => logoSeen());
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 8;
   logoMat = new THREE.MeshStandardMaterial({
@@ -295,10 +298,19 @@ export function logoColor(v: string | null | undefined): string {
 }
 /** Paints the logo, on every piece at once: gold shines like metal, any other colour is a plain print (as metal it would look darker than chosen). */
 export function setLogoColor(v: string) {
-  const m = logoMaterial(), color = logoColor(v);
-  m.color.set(color);
-  m.emissive.set(color);
-  m.metalness = color === LOGO_GOLD ? 0.75 : 0;
+  const color = logoColor(v);
+  for (const m of [logoMaterial(), ...inks]) {
+    m.color.set(color);
+    m.emissive.set(color);
+    m.metalness = color === LOGO_GOLD ? 0.75 : 0;
+  }
+}
+/** The logo's look and colour for another picture (print-decals.ts); dispose when it is no longer used. */
+export function inkMaterial(map: THREE.Texture): { material: THREE.MeshStandardMaterial; dispose: () => void } {
+  const material = logoMaterial().clone();
+  material.map = map;
+  inks.add(material);
+  return { material, dispose: () => { inks.delete(material); material.dispose(); } };
 }
 
 /**

@@ -11,7 +11,9 @@ import { homography, project, sampleCell, splitColours, cameraFromBase, analyse,
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js";
+import { codeOfName, customGoals, encodeFigure, isCustomName, printFor } from "./figures.js";
+import { decodePrint } from "./face-print.js";
+import { printDecals } from "./print-decals.js";
 import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource, type Source } from "./goal-sources.js";
 import { findSolution } from "./solver.js";
 import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
@@ -199,7 +201,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD };
+  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
 type SettingKey = keyof Settings;
@@ -408,6 +410,10 @@ function applyBevel() {
 // Kuedro logo engraved in gold on the square piece (like the real set): material.js, shared with the viewers
 const LOGO_PIECE = "O";
 
+// the print on the sides of the figure, if it has one (chosen in build.html): each piece in its place carries its part
+const figurePrint = goal && decodePrint(printFor(encodeFigure(goal.cells), goal.name, location.search));
+const facePrint = figurePrint && printDecals(figurePrint, game.targetCells);
+
 /** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
 const pieceColor = (p: Piece): RGB => mono || (p.forms ? p.forms[p.formIndex].color : p.color);
 
@@ -438,6 +444,9 @@ class PieceView {
   thumbMesh: THREE.Mesh;
   thumbRadius = 1;
   logos: THREE.Mesh[];
+  /** its part of the print on the figure, and where the piece was when it was put on ("": none) */
+  prints: THREE.Mesh[] = [];
+  printedAt = "";
   /** the groove the geometry was built with */
   gap = 0;
   targetPos: THREE.Vector3;
@@ -559,6 +568,22 @@ class PieceView {
     this.group.visible = !this.inTray;
   }
 
+  /** The part of the figure's print on the piece: only while it rests in its place, whatever the solution. */
+  showPrint() {
+    if (!facePrint) return;
+    const p = this.piece;
+    const rests = settings.facePrint && p.onBoard && p.state === "ok" && !this.swings.length
+      && this.group.position.distanceTo(this.targetPos) < S * 0.1 && this.group.quaternion.angleTo(this.targetQuat) < 0.1;
+    const at = rests ? [p.pos, p.rot, p.formIndex, this.gap].join() : "";
+    if (at === this.printedAt) return;
+    this.printedAt = at;
+    for (const m of this.prints) { m.removeFromParent(); m.geometry.dispose(); }
+    this.prints = rests ? facePrint.on(p.worldCells(), p.pos, S, this.gap) : [];
+    for (const m of this.prints) { m.quaternion.copy(rotQuat[p.rot]).invert(); this.mesh.add(m); }
+  }
+  /** The square piece's own logo gives way to the print of the figure, on the board and in the tray. */
+  showLogos() { for (const d of this.logos) d.visible = !(facePrint && settings.facePrint); }
+
   /** The groove this piece should have now: by what it is (laid by the challenge, held, put down). */
   gapKind(): GapKind { return isLocked(this.piece) ? "start" : this.piece === selected ? "move" : "fixed"; }
 
@@ -579,6 +604,7 @@ class PieceView {
     if (p.name === LOGO_PIECE && !p.isJolly)
       for (const parent of [this.mesh, this.thumbMesh])
         for (const d of logoDecals(p.cells, p.pivot, S, this.gap)) { parent.add(d); this.logos.push(d); }
+    this.showLogos();
     // centre the thumbnail on the piece's bounding box
     g.computeBoundingBox();
     const ctr = g.boundingBox!.getCenter(new THREE.Vector3());
@@ -596,7 +622,7 @@ class PieceView {
     const p = this.piece;
     this.material.userData.bevel.value = pieceBevel(p.onBoard && this.gapKind() === "fixed" ? "fixed" : "other");
     if (this.hopY) { this.group.position.y -= this.hopY; this.hopY = 0; } // the party's hop, undone before moving on
-    if (!p.onBoard) { this.updateHome(dt); return; }
+    if (!p.onBoard) { this.showPrint(); this.updateHome(dt); return; }
     if (Math.abs(pieceGap(this.gapKind()) - this.gap) > 1e-9) this.rebuild(); // held, put down or laid: its own groove
     if (this.wait > 0) { this.wait -= dt; this.group.visible = false; return; }
     this.group.visible = true;
@@ -610,6 +636,7 @@ class PieceView {
     if (this.slide.lengthSq() > 0) this.group.position.lerp(this.targetPos, hand);
     if (this.rate !== FLY.move && this.group.position.distanceTo(this.targetPos) < S * 0.02) { this.rate = FLY.move; this.group.scale.setScalar(1); }
 
+    this.showPrint();
     const bad = p.state === "outside" || p.state === "overlap";
     let em = LOOK.emission;
     if (selected) em += LOOK.selectBoost;
@@ -943,6 +970,7 @@ const goalCard = (gl: Goal, i: number) => {
     q.set("goal", gl.name);
     if (gl.custom) q.set("title", goalLabel(gl)); // one of the server's is not kept here: the address holds it
     else q.delete("title");
+    q.delete("print"); // it was of the figure left
     location.search = q.toString();
   });
   ui.goalGrid.appendChild(el);
@@ -1253,7 +1281,11 @@ function buildPreview() {
   game.pieces.forEach((p, i) => {
     const cells = pieceSolCells(preview.sol, p);
     if (!cells) return;
-    if (laid.has(i)) inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p)));
+    if (laid.has(i)) {
+      const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p));
+      if (facePrint && settings.facePrint) mesh.add(...facePrint.on(cells, [0, 0, 0], S, pieceGap("start")));
+      inner.add(mesh);
+    }
     else {
       inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], LOOK.gap * S * 2), previewGhost));
       inner.add(new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, LOOK.gap * S * 2), previewLine));
@@ -1521,7 +1553,7 @@ const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setB
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -1529,6 +1561,7 @@ for (const [id, k] of TOGGLES)
     if (k === "shadows") applyShadows();
     if (k === "solCount" || k === "solLocal") { countKey = ""; countSolutions(); }
     if (k === "searchDone") updateSearchDone();
+    if (k === "facePrint") { for (const v of views) v.showLogos(); buildPreview(); }
     showSettings();
   });
 for (const [id, k] of GAP_SLIDERS)
@@ -3079,6 +3112,10 @@ const kuedroTest = {
   floorDepth: () => { const f = scene.getObjectByName("shadowFloor") as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
   settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+  /** The pieces on the board with a part of the figure's print, by name. */
+  printed: () => views.filter((v) => v.prints.length).map((v) => v.piece.name),
+  /** Whether the square piece shows its own logo. */
+  logoShown: () => views.some((v) => v.logos.some((d) => d.visible)),
   /** The colour of the Kuedro logo on the square piece. */
   logoColor: () => "#" + logoMaterial().color.getHexString(),
   /** The lamps now: the board's key light, the cards' one (intensity and colour). */
