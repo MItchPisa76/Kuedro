@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=f0a09415c8";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=f0a09415c8";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=f0a09415c8";
+import * as THREE from "../vendor/three.module.min.js?v=4e97f829d2";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=4e97f829d2";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=4e97f829d2";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -473,8 +473,10 @@ export function syncUrl(own, stage, color) {
  * puts it in any HTML page (embed.js). params(): the current options. button opens the panel.
  */
 export function embedPanel(button, params, stage) {
-    const base = new URL(".", location.href).href; // the folder of the pages
-    const page = location.pathname.split("/").pop() || "index.html";
+    // a page of the game's folder (pezzi.html) or one with an address of its own (/viewer/, /viewerTS/)
+    const [folder, file] = location.pathname.split("/").slice(-2), alone = !file || file === "index.html";
+    const page = new URL(alone ? "." : file, location.href).href, kind = alone ? folder.replace(/TS$/, "") : file.replace(/\.html$/, "");
+    const game = new URL("..", import.meta.url).href; // where embed.js is
     const box = document.createElement("div");
     box.id = "embed";
     box.className = "panel";
@@ -520,12 +522,12 @@ export function embedPanel(button, params, stage) {
         const p = new URLSearchParams(params());
         if ($("embBare").checked)
             p.set("ui", "0");
-        const src = base + page + "?" + p;
+        const src = page + "?" + p;
         const w = Math.max(100, Number($("embW").value) || 640), h = Math.max(100, Number($("embH").value) || 480);
-        $("embLink").value = base + page + "?" + new URLSearchParams(params());
+        $("embLink").value = page + "?" + new URLSearchParams(params());
         $("embFrame").value = `<iframe src="${esc(src)}" width="${w}" height="${h}" style="border:0" loading="lazy" allowfullscreen title="Kuedro 3D"></iframe>`;
-        const data = [`data-kuedro="${page.replace(/\.html$/, "")}"`, ...[...p].map(([k, v]) => `data-${k}="${esc(v)}"`), `data-width="${w}"`, `data-height="${h}"`];
-        $("embScript").value = `<div ${data.join(" ")}></div>\n<script src="${base}js/embed.js" defer></script>`;
+        const data = [`data-kuedro="${kind}"`, ...[...p].map(([k, v]) => `data-${k}="${esc(v)}"`), `data-width="${w}"`, `data-height="${h}"`];
+        $("embScript").value = `<div ${data.join(" ")}></div>\n<script src="${game}js/embed.js" defer></script>`;
         if (resize)
             sizePreview(w, h);
         // the preview page again only when its options change (and not at every step of a drag)

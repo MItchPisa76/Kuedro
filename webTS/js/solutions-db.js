@@ -1,11 +1,11 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
 // for all the others those found from build.html: `solutionsNT`, made like that one, or the first table,
 // `figure_solutions`, where a solution is a text (figures.ts solutionOf).
-import { dbQuery, firstNumber } from "./db.js?v=92354acaee";
-import { LEVEL } from "./level-data.js?v=92354acaee";
-import { encodeFigure, solutionOf } from "./figures.js?v=92354acaee";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=92354acaee";
-import { codeOf, newGoals } from "./goal-sources.js?v=92354acaee";
+import { dbQuery, firstNumber } from "./db.js?v=14e5f7a15d";
+import { LEVEL } from "./level-data.js?v=14e5f7a15d";
+import { encodeFigure, solutionOf } from "./figures.js?v=14e5f7a15d";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=14e5f7a15d";
+import { codeOf, newGoals } from "./goal-sources.js?v=14e5f7a15d";
 const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;
 const inFirst = (code) => `FROM ${FIRST} WHERE code='${code}'`;
 async function foundTotal(goal) {

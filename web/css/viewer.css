@@ -27,16 +27,23 @@ button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .chip.off { opacity: 0.35; }
 /* viewer.html: the square chooses the piece's colour, the name hides or shows it */
 .chip--piece { gap: 0; padding: 0; border: 1px solid #b9a888; background: #fffaf0; overflow: hidden; }
-.chip--piece input[type=color] { appearance: none; width: 30px; height: 28px; padding: 5px 3px 5px 7px; border: 0; border-radius: 0; background: none; }
+#piecesHelp { flex: 1 1 100%; font-size: 13px; margin-bottom: -4px; }
+#piecesHelp b { font-size: inherit; letter-spacing: 0; margin: 0; }
+.chip--piece input[type=color] { appearance: none; width: 36px; height: 30px; padding: 4px 3px 4px 6px; border: 0; border-radius: 0; background: none; }
 .chip--piece input::-webkit-color-swatch-wrapper { padding: 0; }
 .chip--piece input::-webkit-color-swatch { border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px; }
 .chip--piece input::-moz-color-swatch { border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px; }
-.chip--piece button { border: 0; border-radius: 0; background: none; padding: 3px 9px 3px 4px; min-height: 28px; font-weight: 600; }
+.chip--piece input[type=color]:hover { background: #ffe2a8; }
+.chip--piece button { border: 0; border-left: 1px solid #dccfb4; border-radius: 0; background: none; padding: 3px 10px 3px 8px; min-height: 30px; font-weight: 600; }
 input[type=range] { width: 130px; }
 a.nav { font-size: 13px; color: var(--ink); text-decoration: underline; margin-left: auto; }
 .group { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex: 1 1 100%; }
 .group b { font-size: 12px; letter-spacing: 0.08em; margin-right: 4px; min-width: 3.6em; }
 .chip.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+.group[hidden] { display: none; }
+#side .group { gap: 8px 10px; }
+#side .gap { flex: 1; }
+@media (max-width: 480px) { #side { padding: 8px 10px; } #tabs button { padding: 6px 8px; font-size: 14px; } }
 #info { font-size: 13px; flex: 1 1 auto; }
 input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; cursor: pointer; }
 input[type=color][hidden] { display: none; }
@@ -74,11 +81,11 @@ body.bare .panel { display: none !important; }
 .build #mine { max-height: 5.5em; overflow-y: auto; }
 .build #mine[hidden] { display: none; }
 .build #mine .chip { padding: 4px 10px; }
-.build #tags, .build #printSides { display: contents; }
-.build #printSides .chip { padding: 4px 10px; }
-.build #printWhat { padding: 4px 8px; }
-.build #printText { font: inherit; color: inherit; width: 11em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
-.build #printText[hidden] { display: none; }
+.build #tags, #printSides { display: contents; }
+#printSides .chip { padding: 4px 10px; }
+#printWhat { padding: 4px 8px; }
+#printText { font: inherit; color: inherit; width: 11em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
+#printText[hidden] { display: none; }
 .build .tag { display: inline-flex; }
 .build .tag .chip { padding: 4px 10px; }
 .build .tag:has(.tag__away) .chip:first-child { border-radius: 999px 0 0 999px; }
