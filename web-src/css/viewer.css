@@ -48,8 +48,9 @@ body.bare .panel { display: none !important; }
 .build #count { font-size: 17px; font-variant-numeric: tabular-nums; }
 .build .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 100%; }
 .build #title { font: inherit; color: inherit; flex: 1 1 9em; min-width: 0; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 6px 9px; }
-.build #level { font: inherit; color: inherit; width: 4.5em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 5px 7px; }
-.build #level:disabled { opacity: 0.45; }
+.build #level, .build #author { font: inherit; color: inherit; width: 4.5em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 5px 7px; }
+.build #author { width: 11em; }
+.build #level:disabled, .build #author:disabled { opacity: 0.45; }
 .build button:disabled { opacity: 0.45; cursor: default; }
 .build #solutions { font-size: 13px; flex: 1 1 14em; }
 .build #looking { font-size: 13px; flex: 1 1 100%; font-variant-numeric: tabular-nums; }

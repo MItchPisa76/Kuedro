@@ -1528,10 +1528,13 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check(await level("7"), "build: once it is on the server its level shows");
   await page.fill("#level", "12");
   await page.press("#level", "Enter");
-  check((await told("Livello 12 salvato")) && onServer[0].level === 12, "build: and it can be changed");
+  check((await told("Livello 12 salvato")) && onServer[0].goal.level === 12, "build: and it can be changed");
   await page.fill("#level", "-3");
   await page.press("#level", "Enter");
-  check((await told("numero intero")) && (await level("12")) && onServer[0].level === 12, "build: not to something that is no level");
+  check((await told("numero intero")) && (await level("12")) && onServer[0].goal.level === 12, "build: not to something that is no level");
+  await page.fill("#author", "Anna");
+  await page.press("#author", "Enter");
+  check((await told("Autore «Anna» salvato")) && onServer[0].goal.author === "Anna" && (await level("12")), "build: its author too");
   await page.click("#play");
   await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   const link = page.url();

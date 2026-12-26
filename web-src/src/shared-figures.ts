@@ -57,20 +57,21 @@ export async function figureSolutions(code: string, from: number): Promise<{ tot
   return answer;
 }
 
-const levelIn = (answer: unknown): number | null => {
-  const level = (answer as { level?: unknown } | null)?.level;
-  return typeof level === "number" ? level : null;
-};
-/** The level of a figure (server's table goalsNT), or null: not there, or no answer. */
-export async function figureLevel(code: string): Promise<number | null> {
+/** What the server's table goalsNT says of a figure, besides its shape. created: seconds. */
+export interface GoalInfo { id: number; level: number | null; author: string; created: number }
+/** That of a figure, or null: not there, or no answer. */
+export async function figureGoal(code: string): Promise<GoalInfo | null> {
   if (DB_URL === "off") return null;
   try {
-    const r = await fetch(`${URL_FIGURES}/level?${new URLSearchParams({ code })}`, { signal: AbortSignal.timeout(15000) });
-    return r.ok ? levelIn(await r.json()) : null;
+    const r = await fetch(`${URL_FIGURES}/goal?${new URLSearchParams({ code })}`, { signal: AbortSignal.timeout(15000) });
+    return r.ok ? ((await r.json()) as { goal: GoalInfo | null }).goal : null;
   } catch { return null; }
 }
-/** Changes it, for everyone: the level now, or null if it did not go. */
-export const setFigureLevel = async (code: string, level: number): Promise<number | null> => levelIn(await post("/level", { code, level }, "PUT"));
+/** Changes its level or its author, for everyone: how it is now, or null if it did not go. */
+export async function changeGoal(code: string, change: Partial<Pick<GoalInfo, "level" | "author">>): Promise<GoalInfo | null> {
+  const answer = await post<{ goal: GoalInfo | null }>("/goal", { code, ...change }, "PUT");
+  return answer && typeof answer === "object" ? answer.goal : null;
+}
 
 /** A part of a search to work on, and where to go on from (cover-search.ts). */
 export interface WorkPart { part: number; prefix: string; at: string | null }

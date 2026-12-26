@@ -48,7 +48,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/search-view.ts` | «Mostra la ricerca»: i pezzi che la ricerca sta provando, al posto dei cubi |
 | `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
 | `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`tagMenu`); testata in `tests/tags.test.mjs` |
-| `src/build-level.ts` | «Livello» di build.html: quello della figura sul server (`GET` e `PUT /figures/level`, tabella `goalsNT`) |
+| `src/build-goal.ts` | «Livello» e «Autore» di build.html: quelli della figura sul server (`GET` e `PUT /figures/goal`, tabella `goalsNT`) |
 | `src/build-tags.ts` | Il riquadro «TAG» di build.html: creare, dare, togliere, eliminare |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
@@ -133,7 +133,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | «Trova le soluzioni» / «Ferma», stato della ricerca, completata o no | `solve`, `solutions`, `searchDone` |
 | | «Statistiche della ricerca», «Rifai la ricerca da capo», «Come funziona la ricerca» | `stats` (`statsLines`), `redo`, `method` |
 | | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |
-| | «Livello» | `level` |
+| | «Livello», «Autore» | `level`, `author` |
 | | TAG: tag della figura, ✕ elimina il tag per tutti, «Crea tag» | `tags`, `tagName`, `tagAdd`, `tagsOff` |
 | | nome, Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
 

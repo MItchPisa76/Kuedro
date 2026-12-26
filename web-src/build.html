@@ -28,11 +28,14 @@
     </div>
     <div class="row">
       <input id="title" type="text" maxlength="30" placeholder="Nome della figura" aria-label="Nome della figura" autocomplete="off">
-      <label id="levelBox" title="Il posto della figura tra i livelli, uguale per tutti"><span>Livello</span> <input id="level" type="number" min="0" max="9999" step="1" inputmode="numeric" disabled></label>
       <button id="save" title="Tiene la figura in questo browser e la mette sul server, dove la vedono tutti">Salva</button>
       <button id="play" class="primary" title="Salva la figura e giocala">▶ Gioca</button>
       <button id="link" title="Un link che apre il gioco con questa figura">Copia link</button>
       <button id="delete" title="Toglie la figura da quelle salvate; i cubi restano qui" hidden>Elimina</button>
+    </div>
+    <div class="row">
+      <label>Livello <input id="level" type="number" min="0" max="9999" step="1" inputmode="numeric" title="Il posto della figura tra i livelli, uguale per tutti" disabled></label>
+      <label>Autore <input id="author" type="text" maxlength="30" title="Chi ha fatto la figura: lo vedono tutti" autocomplete="off" disabled></label>
     </div>
     <div class="row">
       <button id="solve" title="Salva la figura, ne cerca le soluzioni e le mette sul server. Si può fermare e riprendere, anche da un altro computer o da più computer insieme">Trova le soluzioni</button>
