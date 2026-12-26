@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../scripts/serve.mjs";
-import { fakeDb, fakeFigures } from "./fake-db.mjs";
+import { fakeDb, fakeFigures, fakeProfiles } from "./fake-db.mjs";
 import { sampleDatabase, serverAnswer } from "./sqlite-server.mjs";
 import { encodeFigure } from "../js/figures.js";
 
@@ -74,6 +74,7 @@ async function solveWithHints(page) {
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
 const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures([/?].*)?$/;
+const SHARED = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/profiles(\?.*)?$/;
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -81,7 +82,7 @@ async function settle(page, timeout = 20000) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.waitForFunction(() => window.kuedroTest.settled(), null, { timeout }).catch(() => {});
 }
-// the shared profiles of the tests: the real file changes from the admin («Pubblica per tutti»), the tests must not
+// the shared profiles of the tests: the real file may change, the tests must not
 const PROFILES = { semplice: { name: "semplice", settings: { hints: 1, zones: false, arrows: false, solLocal: false, zoomBtns: "auto" }, color: "multi", controls: "gesti", panel: ["color", "help"] } };
 /** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
 const rowOf = (name, cells, level, opts = "") => {
@@ -93,12 +94,12 @@ const rowOf = (name, cells, level, opts = "") => {
   })));
   return { row: { name, level: String(level), hashSeeds: JSON.stringify(seeds), opts }, idOf: (c) => ids.get(String(c.map((v, i) => v - low[i]))) };
 };
-async function open(options, query = "") {
+async function open(options, query = "", expected = null) {
   const ctx = await browser.newContext(options);
   await ctx.route(DB, fakeDb(allGoals));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   const page = await ctx.newPage();
-  trackErrors(page);
+  trackErrors(page, expected);
   await page.goto(url + full(query));
   await page.waitForSelector("#tray .card", { state: "attached" });
   return { ctx, page };
@@ -1208,8 +1209,7 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
     const simple = () => page.evaluate(() => ({ progress: !document.getElementById("progress").classList.contains("hidden") && document.getElementById("progress").offsetParent !== null,
       color: document.getElementById("colorPick").value, multi: document.getElementById("colorMulti").classList.contains("btn--on"), controls: window.kuedroTest.controls() }));
     const pick = (hex) => page.$eval("#colorPick", (e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, hex);
-    ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "simple"));
-    await ctx.route("https://github.com/**", (r) => r.fulfill({ body: "ok" }));
+    ({ ctx, page } = await open({ viewport: { width: 1100, height: 760 } }, "simple", /404.*\/profiles/)); // a server not updated, below
     // a choice of the player in the simple game, and changes made with the admin of before (kept with the full game's)
     await pick("#00ff00");
     await page.evaluate(() => localStorage.setItem("kuedro.settings", JSON.stringify({ progress: true })));
@@ -1233,19 +1233,37 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
     await go("?advanced=1");
     s = await simple();
     check(s.progress && s.controls === "gesti", `admin: the full game is left alone (${JSON.stringify(s)})`);
-    // published for everyone: the file with the profile, and GitHub's page
+    // published for everyone: in the server's table, seen by who never was here; without the server it stays in this browser
+    const table = {}, server = { status: 404 }, said = (re) => page.waitForFunction((t) => new RegExp(t).test(document.getElementById("adStatus").textContent), re.source, { timeout: 5000 }).then(() => true, () => false);
+    await ctx.route(SHARED, fakeProfiles(table, server));
     await go("?admin=1");
     await page.click("#settingsBtn");
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
-    const popup = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
     await page.click("#adPublish");
-    const gh = await popup;
-    const file = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
-    let sent = null;
-    try { sent = JSON.parse(file).semplice; } catch { /* checked below */ }
-    check(!!gh && sent?.color === "#3366cc" && sent.panel.includes("sens"), "admin: «Pubblica per tutti» copies the file and opens GitHub");
-    await gh?.close();
-    await page.bringToFront();
+    check(await said(/server va aggiornato/) && !table.semplice, "admin: «Pubblica per tutti» with a server not updated says so");
+    server.status = 0;
+    await page.click("#adPublish");
+    check(await said(/vale per tutti/) && table.semplice?.color === "#3366cc" && table.semplice.panel.includes("sens"), "admin: «Pubblica per tutti» puts the profile in the database");
+    check((await page.evaluate(() => localStorage.getItem("kuedro.profiles"))) === "{}", "admin: then the copy of this browser gives way");
+    {
+      const other = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+      await other.route(DB, fakeDb(allGoals));
+      await other.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+      await other.route(SHARED, fakeProfiles(table));
+      const player = await other.newPage();
+      trackErrors(player);
+      await player.goto(url);
+      await player.waitForSelector("#tray .card", { state: "attached" });
+      check((await player.$eval("#colorPick", (e) => e.value)) === "#3366cc", "database: another player's simple game has the published profile, over the file's");
+      await other.close();
+    }
+    // taken off the database at the second press: the file's comes back
+    await page.click("#adDelete");
+    check(await said(/tocca ancora/) && !!table.semplice, "admin: «Elimina» asks again for a profile of everyone");
+    await page.click("#adDelete");
+    check(await said(/Eliminato .* dal database/) && !table.semplice, "admin: «Elimina» takes it off the database");
+    s = await simple();
+    check(s.multi, `admin: and the file's profile holds again (${JSON.stringify(s)})`);
+    await pick("#3366cc");
     await page.click("#setReset");
     await go("");
     s = await simple();
@@ -2434,11 +2452,12 @@ async function run() {
     args: WEBTS ? ["--disable-gpu", "--disable-accelerated-2d-canvas"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   {
-    // every page of every test: no figures of other players (never the real server), and for webts no WebGL
+    // every page of every test: no figures or profiles of other players (never the real server), and for webts no WebGL
     const newContext = browser.newContext.bind(browser);
     browser.newContext = async (...a) => {
       const ctx = await newContext(...a);
       await ctx.route(FIGURES, fakeFigures());
+      await ctx.route(SHARED, fakeProfiles());
       if (WEBTS) await ctx.addInitScript(noWebGL);
       return ctx;
     };

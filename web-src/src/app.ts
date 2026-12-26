@@ -4,7 +4,8 @@ import * as THREE from "../vendor/three.module.min.js";
 import { LEVEL } from "./level-data.js";
 import { $, find, kids } from "./dom.js";
 import type { Candidate, Cell, Goal, Level, Piece, RGB, Solution, Step } from "./game.js";
-import type { Profile, SettingValue } from "./profiles.js";
+import type { Profile, ProfileMap, SettingValue } from "./profiles.js";
+import { tableProfiles, sendProfile, removeProfile, type Refusal } from "./profiles-db.js";
 import type { Mask, Pose, Vec } from "./photo.js";
 import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js";
 import { homography, project, sampleCell, splitColours, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js";
@@ -25,7 +26,7 @@ import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.
 import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
 import { REACTIONS, reactionPose, type ReactionKind } from "./reactions.js";
 import { celebrate, type Surprise } from "./celebrate.js";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
+import { findProfile, fileProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, importOldAdminChoices } from "./profiles.js";
 import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js";
 import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js";
 
@@ -1758,7 +1759,11 @@ if (ADMIN) {
     box.addEventListener("change", () => saveEditing());
     r.prepend(box);
   }
-  const shared = await sharedProfiles();
+  let [inTable, inFile] = await Promise.all([tableProfiles(), fileProfiles()]);
+  /** The profiles everyone has: the server's table, and the file for the ones it lacks. */
+  let shared: ProfileMap = {};
+  function setTable(table: ProfileMap) { inTable = table; shared = { ...inFile, ...table }; }
+  setTable(inTable);
   const all = (): Record<string, Profile> => ({ ...shared, ...localProfiles() });
   const status = (t: string) => { $("adStatus").textContent = t; };
   /** The profile the changes go into. */
@@ -1819,7 +1824,7 @@ if (ADMIN) {
       status(`«${editing}» ripristinato.`);
     },
   };
-  // once published, the copy of this browser is no longer needed: from then on it follows the shared file
+  // once published, the copy of this browser is no longer needed: from then on it follows the shared one
   if (shared[editing] && JSON.stringify(localProfiles()[editing]) === JSON.stringify(shared[editing])) deleteLocalProfile(editing);
   tick(profile?.panel || DEFAULT_PANEL);
   setEditing(editing);
@@ -1828,21 +1833,36 @@ if (ADMIN) {
     status(`Caricato «${editing}»: le modifiche vanno lì.`);
   });
   $<HTMLButtonElement>("adSave").addEventListener("click", () => {
-    const name = $<HTMLInputElement>("adName").value.trim().replace(/[^\w\- àèéìòù]/gi, "").slice(0, 40);
+    const name = $<HTMLInputElement>("adName").value.trim().replace(/[^\w\- àèéìòù]/gi, "").slice(0, 40).trim();
     if (!name) { status("Scrivi un nome per il profilo."); return; }
     setEditing(name);
     saveEditing();
   });
-  $<HTMLButtonElement>("adDelete").addEventListener("click", () => {
+  /** Why the server did not take a change, for the admin. */
+  const WHY: Record<Refusal, string> = {
+    old: "il server va aggiornato e riavviato (non ha ancora la tabella watermarksNT)", refused: "non hai il permesso",
+    invalid: "il server non accetta questo nome o un valore", silent: "il server non risponde",
+  };
+  let toDelete = ""; // a profile of everyone goes away at the second press
+  $("adProfiles").addEventListener("change", () => { toDelete = ""; });
+  $<HTMLButtonElement>("adDelete").addEventListener("click", async () => {
     const n = $<HTMLSelectElement>("adProfiles").value;
-    if (!localProfiles()[n]) { status("Si eliminano solo i profili di questo browser: quelli condivisi stanno in data/profiles.json."); return; }
-    deleteLocalProfile(n);
-    if (n === editing) edit(shared[n] ? n : DEFAULT_PROFILE); else fillList();
-    status(`Eliminato «${n}» da questo browser.`);
+    const gone = (text: string) => { if (n === editing) edit(all()[n] ? n : DEFAULT_PROFILE); else fillList(); status(text); };
+    if (localProfiles()[n]) {
+      deleteLocalProfile(n);
+      gone(`Eliminato «${n}» da questo browser.` + (shared[n] ? " Resta quello di tutti." : ""));
+    } else if (!inTable[n]) status(`«${n}» sta in data/profiles.json: si toglie solo da lì, su GitHub.`);
+    else if (toDelete !== n) { toDelete = n; status(`«${n}» è di tutti: tocca ancora «Elimina» per toglierlo dal database.`); return; }
+    else {
+      const now = await removeProfile(n);
+      if (typeof now === "string") status(`«${n}» non è stato eliminato: ${WHY[now]}.`);
+      else { setTable(now); gone(`Eliminato «${n}» dal database.` + (inFile[n] ? " Ora vale quello di data/profiles.json." : "")); }
+    }
+    toDelete = "";
   });
   $<HTMLButtonElement>("adLink").addEventListener("click", () => {
     const p = currentProfile(editing);
-    // the shared file's name when it holds this very profile, otherwise the profile itself in the link
+    // the name when everyone has this very profile, otherwise the profile itself in the link
     const same = shared[editing] && JSON.stringify(shared[editing]) === JSON.stringify(p);
     const url = new URL(location.pathname, location.href);
     url.search = "?profile=" + (same ? encodeURIComponent(editing) : encodeProfile(p)); // base64url: nothing to escape
@@ -1851,7 +1871,7 @@ if (ADMIN) {
     $("adStatus").dataset.link = url.href;
     navigator.clipboard?.writeText(url.href).then(() => status("Link copiato: " + url.href), () => {});
   });
-  /** The shared file with the profile being edited in it. */
+  /** The file of the profiles, with all those of everyone and the one being edited in it. */
   const newSharedFile = () => JSON.stringify({ ...shared, [editing]: currentProfile(editing) }, null, 2) + "\n";
   function download() {
     const a = document.createElement("a");
@@ -1859,17 +1879,23 @@ if (ADMIN) {
     a.download = "profiles.json"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  // the site is static: the shared file changes with a commit, made by who can write in the repository
-  $<HTMLButtonElement>("adPublish").addEventListener("click", async () => {
-    let copied = false;
-    try { await navigator.clipboard.writeText(newSharedFile()); copied = true; } catch { download(); }
-    window.open(SHARED_EDIT_URL, "_blank", "noopener");
-    status(copied ? "File copiato. Nella pagina di GitHub: seleziona tutto, incolla, «Commit changes». Dopo i test vale per tutti."
-      : "Scaricato profiles.json: copia il suo contenuto nella pagina di GitHub al posto di quello che c'è, poi «Commit changes».");
+  $<HTMLButtonElement>("adPublish").addEventListener("click", async (e) => {
+    const button = e.currentTarget as HTMLButtonElement, p = currentProfile(editing), text = JSON.stringify(p);
+    button.disabled = true;
+    status(`Salvo «${p.name}» nel database…`);
+    const now = await sendProfile(p);
+    button.disabled = false;
+    if (typeof now === "string") { status(`«${p.name}» non è nel database: ${WHY[now]}. Le modifiche restano in questo browser.`); return; }
+    setTable(now);
+    // the copy of this browser gives way, unless it was changed meanwhile
+    if (JSON.stringify(localProfiles()[p.name]) === text) deleteLocalProfile(p.name);
+    clearOwnChoices(p.name, OWN_KEYS);
+    fillList();
+    status(`«${p.name}» è nel database: vale per tutti, da adesso.`);
   });
   $<HTMLButtonElement>("adExport").addEventListener("click", () => {
     download();
-    status("Scaricato profiles.json: mettilo in web-src/data/ perché valga per tutti.");
+    status("Scaricato profiles.json: è la copia di riserva, per i profili che non sono nel database (web-src/data/ su GitHub).");
   });
 }
 

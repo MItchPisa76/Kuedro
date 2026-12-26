@@ -86,6 +86,19 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
   };
 }
 
+/** A stand-in for the server's /profiles (SQLServer watermarks-nt.js). table: name -> profile; state.status: refuses with it. */
+export function fakeProfiles(table = {}, state = {}) {
+  const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,PUT,DELETE" };
+  return (route) => {
+    const r = route.request();
+    if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (state.status) return route.fulfill({ status: state.status, headers, json: {} });
+    if (r.method() === "PUT") { const { profile } = r.postDataJSON(); table[profile.name] = profile; }
+    if (r.method() === "DELETE") delete table[new URL(r.url()).searchParams.get("name")];
+    return route.fulfill({ headers, json: table });
+  };
+}
+
 /** The tables goalsNT and solutionsNT with these rows, in a real SQLite. */
 function ntDatabase({ goals, solutions }) {
   const db = new DatabaseSync(":memory:"), hashes = [..."XTUWZVNFYLPOJ"].map((p) => "hash_" + p);
