@@ -11,7 +11,7 @@ Il codice è **TypeScript** in `src/*.ts` (strict, `tsconfig.json`). `npm run co
 Basta nominare una di queste cose, e si va dritti al punto:
 - il **testo che vedi** (es. «Soluzione da giocare», «Pezzi già messi», «Aiuto», «Controlla»), oppure l'**id** dell'elemento qui sotto;
 - la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `build.html` (crea una figura), `db.html` (il database), `stats.html` (i grafici della ricerca), `embed.js` (widget per altre pagine);
-- la **sezione** di `app.ts` (tabella sotto) o la **sezione dei test** (es. «sfida»).
+- il **modulo** del gioco (`src/app/`, tabella sotto) o la **sezione dei test** (es. «sfida»).
 
 Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuffle` deve…».
 
@@ -20,14 +20,14 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | File | Cosa contiene |
 |---|---|
 | `index.html` | Tutta l'interfaccia del gioco (barra, menu figure, dialogo sfida, foto, impostazioni, vassoio) |
-| `src/app.ts` | Il gioco nel browser: scena three.js, UI, sfida, foto, conteggi, aiuti, gesti. Sezioni sotto |
+| `src/app.ts` + `src/app/` | Il gioco nel browser: `app.ts` è solo l'elenco dei moduli di `src/app/`, nell'ordine in cui si caricano. Tabella sotto |
 | `src/game.ts` | Logica pura (Node, testata in `tests/game.test.mjs`): pezzi, 24 rotazioni, `Game`, `solve`, `countCovers`, `hintCandidates`, `findLayouts`, `partialProblem`, `challengeFrom`, hash e `countSql` per il database |
 | `src/history.ts` | Annulla: `History` (la figura prima di ogni mossa; `begin`/`end` = un gesto solo, `join` = parte della mossa precedente), testata in `tests/history.test.mjs` |
 | `src/photo.ts` | Riconoscimento da foto: omografia, celle, maschera pezzi, angoli, pose camera (`findCorners`, `fitOrbit`, `carve`, `analyse`) |
 | `src/material.ts` | Legno: geometria dei pezzi con bordi arrotondati, texture faggio, colori (`parseColor`), logo Kuedro sul pezzo quadrato (`logoDecals`, gioco e viewer) e quanto brilla (`LOGO_SHINE`, anche per `/webTS`) |
 | `src/light.ts` | La luce: `lighting(lampade)` scala e colora insieme tutte le luci di una scena (gioco, carte del vassoio, viewer), limiti in `LIGHT` |
-| `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app.ts`, sezione `celebration`) |
-| `src/reactions.ts` | La risposta del pezzo appena lasciato e controllato (`checkPutDown` in `app.ts`): `good` (saltello, ✓) se c'è ancora una soluzione, `bad` (scossa, ✗) se non ce n'è più; movimenti, durata e colori in `REACTIONS`, la esegue `PieceView.react`/`playReaction`, segno in `.reaction` (`css/style.css`); testata in `tests/reactions.test.mjs` |
+| `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app/piece-view.ts`, la festa in corso è in `app/party.ts`) |
+| `src/reactions.ts` | La risposta del pezzo appena lasciato e controllato (`checkPutDown` in `app/put-down.ts`): `good` (saltello, ✓) se c'è ancora una soluzione, `bad` (scossa, ✗) se non ce n'è più; movimenti, durata e colori in `REACTIONS`, la esegue `PieceView.react`/`playReaction`, segno in `.reaction` (`css/style.css`); testata in `tests/reactions.test.mjs` |
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/profiles-db.ts` | I profili per tutti sul server (tabella `watermarksNT`, `/profiles`, `watermarks-nt.js` in SQLServer): `tableProfiles` (con l'ultima risposta in `localStorage`, `kuedro.profiles.db`), `sendProfile` («Pubblica per tutti»), `removeProfile` |
@@ -61,12 +61,12 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`tagMenu`); testata in `tests/tags.test.mjs` |
 | `src/build-goal.ts` | «Livello» e «Autore» di build.html: quelli della figura sul server (`GET` e `PUT /figures/goal`, tabella `goalsNT`) |
 | `src/build-tags.ts` | Il riquadro «TAG» di build.html: creare, dare, togliere, eliminare |
-| `src/face-print.ts` | **Serigrafia sulle facce** di una figura, senza pagina (testata in `tests/face-print.test.mjs`): i lati (`SIDES`), il codice `front.top~TESTO` (`encodePrint`/`decodePrint`; senza testo il logo; `front(10,-5,150)` il disegno spostato e ingrandito, in %: `Place`, controllato anche dal server in `goals-nt.js`), quali caselle si vedono da un lato (`printedSide`). Sta nella figura salvata nel browser e nel link (`&print=`, `printFor` in `figures.ts`) e sul server tra le opzioni della figura (`print` in `opts`). Nel gioco vince, in ordine: indirizzo, figura salvata qui e non ancora sul server, `goalsNT.opts`, ⚙ (`printCode` in `app.ts`) |
+| `src/face-print.ts` | **Serigrafia sulle facce** di una figura, senza pagina (testata in `tests/face-print.test.mjs`): i lati (`SIDES`), il codice `front.top~TESTO` (`encodePrint`/`decodePrint`; senza testo il logo; `front(10,-5,150)` il disegno spostato e ingrandito, in %: `Place`, controllato anche dal server in `goals-nt.js`), quali caselle si vedono da un lato (`printedSide`). Sta nella figura salvata nel browser e nel link (`&print=`, `printFor` in `figures.ts`) e sul server tra le opzioni della figura (`print` in `opts`). Nel gioco vince, in ordine: indirizzo, figura salvata qui e non ancora sul server, `goalsNT.opts`, ⚙ (`printCode` in `app/figure-print.ts`) |
 | `src/print-decals.ts` | Disegna la serigrafia sui pezzi (`printDecals`): il disegno intero di ogni lato e la parte che cade sulle caselle di un pezzo; inchiostro uguale al logo (`inkMaterial` in `material.ts`). Nel gioco `PieceView.showPrint`: solo sui pezzi messi dove resta una soluzione (`refused`, `unchecked`), e compare brillando (`shine`) |
 | `src/print-box.ts` | I comandi per scegliere la serigrafia: riquadro di build.html e riga di ⚙ |
 | `src/print-picture.ts` | Il disegno di un lato (logo o testo) alla sua posizione e grandezza, su un canvas |
 | `src/print-pads.ts` | In build.html, ogni faccia stampata vista piatta: si trascina e si ingrandisce il disegno (`printPads`, `.pad[data-side]`) |
-| `src/level-options.ts` | **Opzioni fisse di una figura** (colonna `opts` di `goalsNT`, JSON con i nomi delle impostazioni): valgono al posto di quelle generali quando la si gioca e non si salvano tra quelle del giocatore (`FixedOptions`). In `app.ts` sezione «the figure's own options»: 📌 in admin (`.admin__pin`), `adLevel`, `sendOptions` |
+| `src/level-options.ts` | **Opzioni fisse di una figura** (colonna `opts` di `goalsNT`, JSON con i nomi delle impostazioni): valgono al posto di quelle generali quando la si gioca e non si salvano tra quelle del giocatore (`FixedOptions`). In `app/figure-options.ts`: 📌 in admin (`.admin__pin`), `adLevel`, `sendOptions` |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
@@ -74,37 +74,45 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `data/goals.json` | Le 6 figure del database con soluzione salvata e numero di soluzioni (riserva se il database non risponde), più quelle proprie del gioco (senza `ids`: `inDatabase` in `game.ts`), con tutte le soluzioni in `layouts` |
 | `figures/*.txt` | I disegni delle figure proprie del gioco (`RockHorns` = «Rock n' Roll» 🤘): si cambia il disegno e si lancia `npm run compile && node scripts/add-goal.mjs RockHorns` |
 | `data/profiles.json` | I profili per tutti che non sono nella tabella `watermarksNT` (se un profilo è lì, vale quello). **MItch lo cambia direttamente su GitHub**: prima di toccarlo rileggilo sempre da `origin/main` (anche `web/data/` e `webTS/data/`) e non rimettere valori vecchi. Se è stato cambiato a mano in `web/` o `webTS/`, la pubblicazione lo riporta in `web-src/` (`scripts/keep-profiles.mjs`) |
-| `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs` |
-| `tests/` | `game.test.mjs`, `figures.test.mjs`, `cover-search.test.mjs`, `solution-tally.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser, a sezioni), `fake-db.mjs` |
+| `scripts/` | `compile.mjs` (`src/` → `js/`), `serve.mjs` (server locale), `build.mjs` (copia in `dist/`), `import-goals.mjs`; quali test lanciare: `test-changed.mjs`, `test-scope.mjs`, `ci-scope.sh` |
+| `tests/` | `game.test.mjs`, `figures.test.mjs`, `cover-search.test.mjs`, `solution-tally.test.mjs`, `material.test.mjs`, `raster.test.mjs` (Node), `e2e.mjs` (browser) con una sezione per file in `e2e/` (`harness.mjs`: le parti comuni), `modules.mjs` (**i moduli: file → test**), `fake-db.mjs` |
 
-## Sezioni di `src/app.ts`
+## Moduli del gioco (`src/app/`)
 
-Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep -n "^// --" src/app.ts`.
+Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** di lui. Per chiamare una funzione di uno che viene **dopo**: `later.nome()` (`links.ts`; chi la offre la dà con `provide` in fondo al file). Quello che più moduli **cambiano** sta in `state` (`state.ts`: `state.selected`, `state.mono`, `state.drag`…). `tests/scope.test.mjs` controlla l'ordine.
 
-| Sezione (testo del marcatore) | Cosa c'è |
+| Modulo | Cosa c'è |
 |---|---|
-| `level` | Livello, figure (`loadGoals` più `customGoals`), impostazioni (`SETTINGS`) |
-| `renderer` | Renderer, luci, ombre, texture |
-| `board` / `piece meshes` | Scatola e pezzi 3D (`PieceView`, logo sul pezzo O, `partyLook`). Voli: `flyIn`/`leaveTray` (dalla carta del vassoio al posto), `updateHome` (ritorno alla carta), velocità in `FLY` |
-| `celebration` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` (parte in `refresh()`, il giro della vista in `frame`) |
-| `thumbnails scene` / `camera orbit` | Miniature delle carte, `trayPose` (dove un pezzo 3D coincide con la sua carta: partenza e arrivo dei voli), vista orbitale e inquadratura |
-| `UI refs` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), `toast`, carte del vassoio, forme del jolly, menu figure (`setGoalPanel`) |
-| `start again` | Ricominciare a figura finita: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi` |
-| `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `updateSearchDone`; i numeri di soluzioni in `counts`; comandi (Bottoni/Gesti), colore |
-| `settings panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
-| `profiles` | Pannello ridotto (`reduced`, righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`ADMIN`, `currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `admin.changed` / `admin.reset`); `BASE_SETTINGS` = default + profilo |
-| `photos of a real board` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
-| `solutions still possible` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
-| `pieces on top of each other` | Cubi rossi sulle caselle condivise (`showOverlap`) |
-| `screen options` | Bottoni zoom (`zoomGestureUsed`), «0 / 13», caselle vuote (`showEmptyCubes`, `applyScreen`) |
-| `moves (screen relative)` | Spostamenti e rotazioni dai bottoni, `refresh()` (stato, progresso, «Risolto!») è appena sopra |
-| `hints` | **Aiuto**: livelli `HINT`, `nextHint`, `namePiece` (quale pezzo), `showPlace`/`showHint` (dove va), worker degli aiuti; livello «Mista»: `mixedHintPiece` in `game.ts` |
+| `looks` | I valori dell'aspetto: `LOOKS`, `LOOK` |
+| `settings` | Profilo in uso (`ADMIN`, `reduced`), `store`, impostazioni (`SETTINGS`, `settings`, `saveSettings`), `HINT`, `CONTROLS` |
+| `current-game` | Livello, figure (`loadGoals` più `customGoals`), `goal`, `game`, pezzi fissi (`isLocked`), `pieceLabel` |
+| `ui` | Elementi della pagina (`ui`), `toast`, `onTap` |
+| `scene`, `camera` | Renderer, luci, ombre, texture, `cellToWorld`, `toScreen`; vista orbitale e inquadratura (`freeArea`) |
+| `piece-look`, `piece-view`, `views` | Geometria, materiale e colore; `PieceView` (voli `flyIn`/`leaveTray`, `updateHome`, `FLY`, logo sul pezzo O, `partyLook`); scatola e pezzi nella scena |
+| `figure-print` | Serigrafia sulle facce: quale vale (`printCode`), `applyFacePrint` |
+| `party` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` |
+| `thumbs` | Miniature delle carte, `trayPose` (dove un pezzo 3D coincide con la sua carta: partenza e arrivo dei voli) |
+| `controls`, `colors` | Bottoni/Gesti; colore dei pezzi |
+| `selection` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), carte del vassoio, forme del jolly |
+| `goal-menu` | Menu figure (`setGoalPanel`), tag e tabelle, numeri di soluzioni (`counts`), `syncLogo` |
+| `restart` | Ricominciare: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi`, `placeLayout` |
+| `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `updateSearchDone` |
+| `settings-panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
+| `profiles-panel` | Pannello ridotto (righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `state.admin`) |
+| `figure-options` | Le opzioni fisse di una figura, 📌 |
+| `photo-import` | **Da una foto**: strati, foto 3/4, angoli, celle, `checkPhoto`, `startPlay` |
+| `solution-count` | Conteggio soluzioni: worker locale (`countSolutions`) e database (`countFromDb`), `#solCount` |
+| `progress` | `refresh()`: stato, progresso, «Risolto!» a ogni cambio |
+| `holes`, `overlap`, `screen-options` | Posti vuoti nascosti; cubi rossi sulle caselle condivise (`showOverlap`); zoom, «0 / 13», caselle vuote (`applyScreen`) |
+| `moves` | Spostamenti e rotazioni dai bottoni |
+| `hints` | **Aiuto**: `nextHint`, `namePiece` (quale pezzo), `showPlace`/`showHint` (dove va), worker degli aiuti; livello «Mista»: `mixedHintPiece` in `game.ts` |
+| `put-down` | Il pezzo appena lasciato: c'è ancora una soluzione? (`checkPutDown`) |
 | `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
-| `test hooks` | `window.kuedroTest` (usato solo dai test) |
-| `keyboard and menus` | Tastiera, chiusura menu |
-| `canvas gestures` / `mouse gestures` | Tocco e mouse: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
-| `pieces kept for the session` | `saveSession` / `restoreSession` (`sessionStorage` per figura, `?fresh`) |
-| `frame loop` | `resize`, `frame`, miniature |
+| `keyboard`, `canvas-pointer` | Tastiera, chiusura menu; tocco e mouse sulla scena (vista, zoom, tocchi) |
+| `gesture-options`, `arrows`, `zones`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
+| `frame` | `resize`, `frame`, miniature |
+| `test-hooks` | `window.kuedroTest` (usato solo dai test) |
+| `session` | `saveSession` / `restoreSession` (`sessionStorage` per figura, `?fresh`), avvio della pagina |
 
 ## Interfaccia: testo visibile → id
 
@@ -135,7 +143,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | che cosa stampare sulle facce, per le figure senza una serigrafia loro | `setPrintSides`, `setPrintWhat`, `setPrintText`, `setPrintOwn` (`print`) |
 | | luce: intensità, colore, «Bianca» | `setLight`, `lightPick`, `lightDefault` (`applyLight`); nei viewer `lightRange`, `lightPick` |
 | | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
-| | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app.ts`, `usefulTurns` in `game.ts`) |
+| | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app/moves.ts`, `usefulTurns` in `game.ts`) |
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo con `?admin=1`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
 | | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo con `?admin=1`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |
@@ -164,8 +172,11 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 
 ## Test: lancia solo quelli che servono
 
+**`npm run test:changed`** guarda che cosa è cambiato da `main` (anche non ancora nel commit) e lancia solo i test di quelle parti, con e senza WebGL; `-- --list` dice solo quali. Di solito basta questo. La CI fa la stessa scelta.
+
 ```bash
 cd web-src
+npm run test:changed                       # solo le parti cambiate
 npm test                                   # logica (Node), ~2 s
 npm run build                              # i test browser usano dist/ se c'è: rifarlo dopo ogni modifica!
 npm run test:e2e -- --list                 # le sezioni
@@ -200,17 +211,19 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `database` | db.html: stato del server, tabelle, righe a pagine | ~2 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
-Regola: una modifica tocca di solito una sezione. Lancia quella (più `npm test` se cambi `game.ts`/`photo.ts`); la suite completa la fa la CI sul push.
+### I moduli e i loro test (`tests/modules.mjs`)
 
-### Via rapida per le modifiche solo grafiche (CI)
+Ogni file del gioco è in un modulo, e ogni modulo dice quali sezioni del browser lo provano. I test di logica (`*.test.mjs`) si trovano da soli, da quello che importano. In pratica:
+- una parte sola (`photo.ts`, `app/hints.ts`, `db-page.ts`…): le sue sezioni;
+- `index.html`: solo la parte del pannello cambiato (`goalPanel`, `previewPanel`, `photoPanel`, `settingsPanel`), altrimenti tutte quelle del gioco;
+- `css/style.css`, `textures/`: le sezioni rapide (`QUICK`); un test: solo lui; i `.md`: niente;
+- quello che usano tutti (`game.ts`, `material.ts`, `data/goals.json`, `package.json`, `harness.mjs`, il workflow), o un file che nessun modulo ha: tutto.
 
-La CI decide da sola quali test nel browser servono (`scripts/test-scope.mjs`, provato in `tests/scope.test.mjs`):
-- **rapidi** (~1 min invece di ~8): se il push cambia solo grafica, cioè `css/`, `textures/`, immagini (`.png`, `.jpg`, `.svg`…) e `.md`. Girano le sezioni `telefono-gesti tastiera profili viewer` e, per `/webTS`, `telefono-gesti viewer` (`node scripts/test-scope.mjs --sections [webts]`): il gioco si apre su telefono e desktop senza errori, la disposizione dello schermo, i viewer.
-- **completi** in tutti gli altri casi: qualsiasi file in `src/`, `webts/`, `tests/`, `scripts/`, `data/`, `package*.json`, il workflow, oppure le pagine `.html`.
-- `[grafica]` nel messaggio del commit (e nel **titolo della PR**, che finisce nel commit di merge su `main`) conta anche le pagine `.html` come grafica, ma mai il codice. Usalo solo se nelle pagine hai toccato aspetto e testi, non id, script o struttura usata da `app.ts`.
-- `[completi]` nel messaggio obbliga la suite completa. Nel dubbio: suite completa.
+**Un file nuovo** va messo in un modulo di `tests/modules.mjs` (lo controlla `tests/scope.test.mjs`); **una sezione nuova** è un file in `tests/e2e/`, da nominare nel suo modulo. Meglio codice in un modulo suo che nei file comuni: meno test a ogni modifica.
 
-Una modifica grafica va fatta in un solo giro: tutti i ritocchi nello stesso commit/PR, poi in locale `npm run build` e le sezioni rapide.
+Nel messaggio del commit (e nel **titolo della PR**, che finisce nel commit di merge su `main`): `[completi]` lancia tutto; `[grafica]` conta le pagine `.html` come sola grafica (solo se hai toccato aspetto e testi, non id, script o struttura).
+
+La CI (`scripts/ci-scope.sh`) conta le modifiche dall'ultimo `main` con i test passati. Dopo il merge, se `web-src/` è uguale al ramo già provato, i test non si ripetono: solo build e pubblicazione. «Run workflow» a mano lancia tutto.
 
 ## Pubblicazione
 
