@@ -2063,6 +2063,27 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     check(sh.current === "F" && sh.pieces.length === 1, `pieces: a tap on one shows it alone (${sh.current})`);
     await ctx.close();
   }
+  // the logo is drawn whole and by itself (nobody touches the page): gold lines on the far and on the near half of the
+  // top face of a dark square piece, and lines only, not a plain plate
+  {
+    const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+    const page = await ctx.newPage();
+    trackErrors(page);
+    await page.goto(url.replace(/index\.html$/, "pezzi.html?piece=O&ui=0&color=202020&shadows=0&yaw=45&pitch=70"));
+    const goldRows = () => page.evaluate(() => {
+      const c = document.querySelector("canvas"), t = document.createElement("canvas");
+      t.width = c.width; t.height = c.height;
+      const g = t.getContext("2d");
+      g.drawImage(c, 0, 0);
+      const d = g.getImageData(0, 0, t.width, t.height).data;
+      const gold = (from, to) => { let n = 0; for (let i = from * t.width * 4; i < to * t.width * 4; i += 4) if (d[i] > 80 && d[i] < 200 && d[i + 2] < d[i] * 0.6) n++; return n; };
+      return { far: gold(100, 190), near: gold(205, 290) };
+    });
+    let rows;
+    for (let i = 0; i < 40; i++) { rows = await goldRows(); if (rows.near > 200 && rows.far > 200) break; await page.waitForTimeout(100); }
+    check(rows.far > 200 && rows.near > 200 && rows.far < 4000, `pieces: the logo drawn whole on the square piece (${JSON.stringify(rows)})`);
+    await ctx.close();
+  }
   // A browser without WebGL: /web goes to /webTS (same page, same parameters), and /webTS plays there
   {
     const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });

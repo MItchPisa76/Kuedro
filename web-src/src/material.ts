@@ -270,11 +270,14 @@ float kTurn(float x) {
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
 let logoMat: THREE.MeshStandardMaterial | null = null;
+let logoSeen: () => void;
+/** The logo's picture has arrived: a page that draws only when something changes draws again. */
+export const logoLoaded = new Promise<void>((done) => { logoSeen = done; });
 /** The gold of the real set, the logo's colour unless another is chosen. */
 export const LOGO_GOLD = "#dba34d";
 export function logoMaterial(): THREE.MeshStandardMaterial {
   if (logoMat) return logoMat;
-  const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
+  const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png", () => logoSeen());
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 8;
   logoMat = new THREE.MeshStandardMaterial({
@@ -300,6 +303,7 @@ export function setLogoColor(v: string) {
 
 /**
  * Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes.
+ * Each plane is in 2 x 2 parts, one per cell: the canvas renderer (/webTS) sorts them with the cells they lie on.
  * size: cell size; gap: how far the faces are pulled in (as pieceGeometry).
  */
 export function logoDecals(cells: Cell[], pivot: Cell, size: number, gap = 0): THREE.Mesh[] {
@@ -311,7 +315,7 @@ export function logoDecals(cells: Cell[], pivot: Cell, size: number, gap = 0): T
   const ctr = [0, 1, 2].map((i) => ((lo[i] + hi[i]) / 2 - pivot[i]) * size);
   const side = 2 * size * 0.8;
   return [1, -1].map((sgn) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(side, side), logoMaterial());
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(side, side, 2, 2), logoMaterial());
     const n = new THREE.Vector3().setComponent(thin, sgn);
     m.position.set(ctr[0], ctr[1], ctr[2]).addScaledVector(n, size / 2 - gap + 0.004);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
