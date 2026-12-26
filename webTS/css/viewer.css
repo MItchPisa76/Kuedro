@@ -97,8 +97,9 @@ body.bare .panel { display: none !important; }
 .pad { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 132px; font-size: 13px; }
 .pad > div { display: flex; justify-content: space-between; width: 100%; font-variant-numeric: tabular-nums; }
 .pad canvas { cursor: move; touch-action: none; border-radius: 4px; margin: auto; }
-.pad input { width: 100%; margin: 0; }
-.pad button { padding: 3px 9px; }
+.pad label { width: 100%; justify-content: space-between; }
+.pad input { width: 88px; margin: 0; }
+.pad button { padding: 3px 8px; font-size: 13px; }
 .build .tag { display: inline-flex; }
 .build .tag .chip { padding: 4px 10px; }
 .build .tag:has(.tag__away) .chip:first-child { border-radius: 999px 0 0 999px; }

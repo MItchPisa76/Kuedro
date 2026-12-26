@@ -1,19 +1,19 @@
 // «Aiuto»: where a piece can go.
-import * as THREE from "../../vendor/three.module.min.js?v=8f058bc1a3";
-import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece } from "../game.js?v=8f058bc1a3";
-import { pieceEdges } from "../material.js?v=8f058bc1a3";
-import { $ } from "../dom.js?v=8f058bc1a3";
-import { rgb } from "./looks.js?v=8f058bc1a3";
-import { HINT, settings } from "./settings.js?v=8f058bc1a3";
-import { S, boardKey, game, pieceLabel } from "./current-game.js?v=8f058bc1a3";
-import { toast } from "./ui.js?v=8f058bc1a3";
-import { cellToWorld, scene } from "./scene.js?v=8f058bc1a3";
-import { pieceColor, pieceGeometry } from "./piece-look.js?v=8f058bc1a3";
-import { rotQuat } from "./piece-view.js?v=8f058bc1a3";
-import { viewOf } from "./views.js?v=8f058bc1a3";
-import { select, trayCards } from "./selection.js?v=8f058bc1a3";
-import { state } from "./state.js?v=8f058bc1a3";
-import { later, provide } from "./links.js?v=8f058bc1a3";
+import * as THREE from "../../vendor/three.module.min.js?v=e01164d992";
+import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece } from "../game.js?v=e01164d992";
+import { pieceEdges } from "../material.js?v=e01164d992";
+import { $ } from "../dom.js?v=e01164d992";
+import { rgb } from "./looks.js?v=e01164d992";
+import { HINT, settings } from "./settings.js?v=e01164d992";
+import { S, boardKey, game, pieceLabel } from "./current-game.js?v=e01164d992";
+import { toast } from "./ui.js?v=e01164d992";
+import { cellToWorld, scene } from "./scene.js?v=e01164d992";
+import { pieceColor, pieceGeometry } from "./piece-look.js?v=e01164d992";
+import { rotQuat } from "./piece-view.js?v=e01164d992";
+import { viewOf } from "./views.js?v=e01164d992";
+import { select, trayCards } from "./selection.js?v=e01164d992";
+import { state } from "./state.js?v=e01164d992";
+import { later, provide } from "./links.js?v=e01164d992";
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution; the stored solution's place comes first.
 // Level «Mista»: a piece laid out of the figure gets its place at once; with none, the first tap names a
@@ -69,7 +69,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("../count-worker.js?v=8f058bc1a3", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("../count-worker.js?v=e01164d992", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
