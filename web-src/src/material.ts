@@ -270,18 +270,32 @@ float kTurn(float x) {
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
 let logoMat: THREE.MeshStandardMaterial | null = null;
+/** The gold of the real set, the logo's colour unless another is chosen. */
+export const LOGO_GOLD = "#dba34d";
 export function logoMaterial(): THREE.MeshStandardMaterial {
   if (logoMat) return logoMat;
   const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png");
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 8;
   logoMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0.86, 0.64, 0.3), map: tex, transparent: true, depthWrite: false,
-    metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.86, 0.64, 0.3), emissiveIntensity: 0.12,
+    map: tex, transparent: true, depthWrite: false, roughness: 0.32, emissiveIntensity: 0.12,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   logoMat.userData.shared = true;
+  setLogoColor(LOGO_GOLD);
   return logoMat;
+}
+/** A logo colour as "#rrggbb"; gold if it is not a colour. */
+export function logoColor(v: string | null | undefined): string {
+  const c = parseColor(v);
+  return c ? colorHex(c) : LOGO_GOLD;
+}
+/** Paints the logo, on every piece at once: gold shines like metal, any other colour is a plain print (as metal it would look darker than chosen). */
+export function setLogoColor(v: string) {
+  const m = logoMaterial(), color = logoColor(v);
+  m.color.set(color);
+  m.emissive.set(color);
+  m.metalness = color === LOGO_GOLD ? 0.75 : 0;
 }
 
 /**
