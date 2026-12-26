@@ -1,10 +1,11 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
 // for all the others those found from build.html: `solutionsNT`, made like that one, or the first table,
 // `figure_solutions`, where a solution is a text (figures.ts solutionOf).
-import { dbQuery, firstNumber } from "./db.js?v=25aace9685";
-import { encodeFigure, solutionOf } from "./figures.js?v=25aace9685";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=25aace9685";
-import { codeOf, newGoals } from "./goal-sources.js?v=25aace9685";
+import { dbQuery, firstNumber } from "./db.js?v=f0a09415c8";
+import { LEVEL } from "./level-data.js?v=f0a09415c8";
+import { encodeFigure, solutionOf } from "./figures.js?v=f0a09415c8";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=f0a09415c8";
+import { codeOf, newGoals } from "./goal-sources.js?v=f0a09415c8";
 const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;
 const inFirst = (code) => `FROM ${FIRST} WHERE code='${code}'`;
 async function foundTotal(goal) {
@@ -21,17 +22,39 @@ async function foundSolution(goal, index) {
     const text = batch.texts[index - batch.from];
     return text?.length === goal.cells.length ? solutionOf(text, goal.cells) : null;
 }
-/** The solution at an index in a table made like the Unity game's. */
-async function rowSolution(table, goal, index) {
-    const rows = await dbQuery(`SELECT * FROM ${table} WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${Math.max(0, Math.floor(index))},1`);
+/** The solution at an index in the Unity game's table. */
+async function rowSolution(goal, index) {
+    const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${Math.max(0, Math.floor(index))},1`);
     const row = Array.isArray(rows) ? rows[0] : null;
     return row ? solutionFromRow(goal, row) : null;
 }
-async function groupTotals(table) {
-    const rows = await dbQuery(`SELECT goal, COUNT(*) AS n FROM ${table} GROUP BY goal`);
+async function groupTotals() {
+    const rows = await dbQuery(`SELECT goal, COUNT(*) AS n FROM solutions GROUP BY goal`);
     if (!Array.isArray(rows))
         throw new Error("bad answer");
     return new Map(rows.map((r) => [String(r.goal), Number(r.n)]));
+}
+// ---------------------------------------------------------------- solutionsNT: by the id of the figure in goalsNT, not by its name (textOfHex in db.ts says why)
+const HASHES = [...LEVEL.pieces.map((p) => p.name), "J"].map((n) => "hash_" + n).join(", ");
+const isOf = (goal) => `goal=(SELECT name FROM goalsNT WHERE id=${goal.row})`;
+/** How many solutions a figure of goalsNT has; throws if the database does not say. */
+export async function newTotal(goal) {
+    const n = firstNumber(await dbQuery(`SELECT COUNT(*) AS n FROM ${NEW} WHERE ${isOf(goal)}`));
+    if (!(n >= 0))
+        throw new Error("bad count");
+    return n;
+}
+/** Its row at an index, in the order they were found; null if there is none. */
+export async function newRow(goal, index) {
+    const rows = await dbQuery(`SELECT ${HASHES} FROM ${NEW} WHERE ${isOf(goal)} ORDER BY id LIMIT ${Math.max(0, Math.floor(index))},1`);
+    return (Array.isArray(rows) && rows[0]) || null;
+}
+/** The number of each figure, by its id in goalsNT. */
+async function newTotals() {
+    const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name) AS n FROM goalsNT`);
+    if (!Array.isArray(rows))
+        throw new Error("bad answer");
+    return new Map(rows.map((r) => [Number(r.id), Number(r.n)]));
 }
 /** useNew: whether the solutions of the figures out of the Unity table are read from solutionsNT; where it lacks them, from figure_solutions. */
 export function createSolutionsDb(useNew) {
@@ -49,19 +72,19 @@ export function createSolutionsDb(useNew) {
     }
     return {
         total: async (goal) => (inDatabase(goal) ? firstNumber(await dbQuery(countSql(goal.name)))
-            : fromNew(goal, async (row) => firstNumber(await dbQuery(countSql(row.name, [], NEW))), () => foundTotal(goal))),
+            : fromNew(goal, newTotal, () => foundTotal(goal))),
         async totals(goals) {
             const out = new Map();
             if (goals.some(inDatabase))
-                for (const [name, n] of await groupTotals("solutions"))
+                for (const [name, n] of await groupTotals())
                     out.set(name, n);
-            const others = goals.filter((g) => !inDatabase(g)), found = others.length && useNew() ? groupTotals(NEW) : null;
+            const others = goals.filter((g) => !inDatabase(g)), found = others.length && useNew() ? newTotals() : null;
             found?.catch(() => { }); // told by fromNew
             for (const g of others)
-                out.set(g.name, await fromNew(g, async (row) => (await found).get(row.name) ?? 0, () => foundTotal(g)));
+                out.set(g.name, await fromNew(g, async (row) => (await found).get(row.row) ?? 0, () => foundTotal(g)));
             return out;
         },
-        solution: async (goal, index) => (inDatabase(goal) ? rowSolution("solutions", goal, index)
-            : fromNew(goal, (row) => rowSolution(NEW, row, index), () => foundSolution(goal, index))),
+        solution: async (goal, index) => (inDatabase(goal) ? rowSolution(goal, index)
+            : fromNew(goal, async (row) => { const r = await newRow(row, index); return r && solutionFromRow(row, r); }, () => foundSolution(goal, index))),
     };
 }
