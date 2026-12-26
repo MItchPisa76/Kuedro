@@ -162,6 +162,8 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | **Crea una figura** (`build.html`) | «N / 64», «Parti da…», stato | `count`, `startFrom`, `status` |
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
 | | «Trova le soluzioni» / «Ferma», stato della ricerca, completata o no | `solve`, `solutions`, `searchDone` |
+| | «Trova una soluzione» (si ferma alla prima nuova e la mostra), «Torna ai cubi» | `solveOne`, `showCubes` |
+| | «Invia ogni N soluzioni» | `collect` |
 | | «Azzera soluzioni» (due tocchi) | `clear` (`clearSolutions`) |
 | | «Statistiche della ricerca», «Come funziona la ricerca» | `stats` (`statsLines`), `method` |
 | | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |

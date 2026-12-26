@@ -48,10 +48,10 @@ async function post<T>(page: string, body: unknown, method = "POST"): Promise<T 
   } catch { return null; }
 }
 
-/** Adds solutions (no more than the server takes at a time: SearchState.batch) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
-export async function sendSolutions(code: string, solutions: Found[]): Promise<number | null> {
+/** Adds solutions (no more than the server takes at a time: SearchState.batch) to a figure of the server; how many it has now, and how many new ones it had no room for; or null if they did not go. */
+export async function sendSolutions(code: string, solutions: Found[]): Promise<{ total: number; dropped: number } | null> {
   const answer = await post<{ total: number; dropped?: number }>("/solutions", { code, solutions: solutions.map((s) => s.text), jolly: solutions.map((s) => s.jolly) });
-  return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
+  return answer && typeof answer === "object" ? { total: answer.total, dropped: answer.dropped ?? 0 } : null;
 }
 
 /** Takes the solutions of a figure and its search off the server: how many they were, or null if it did not go. */

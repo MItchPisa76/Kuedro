@@ -200,7 +200,7 @@ function cellAt(x: number, y: number, m: Mode): Cell | null {
 }
 
 function tap(x: number, y: number, m: Mode) {
-  if (view.visible) { say("Per cambiare la figura ferma la ricerca o togli «Mostra la ricerca»."); return; }
+  if (view.visible) { say(inPlace === "solution" ? "Per cambiare la figura premi «Torna ai cubi»." : "Per cambiare la figura ferma la ricerca o togli «Mostra la ricerca»."); return; }
   const cell = cellAt(x, y, m);
   if (!cell) return;
   if (m === "remove") { change(() => removeCube(cell)); return; }
@@ -284,7 +284,7 @@ let solutions: SolutionsSearch | null = null;
 let begun: SearchState | null = null;
 /** Whether the search is complete, as the server said when the figure was opened; null: not known yet. */
 let asked: SearchStatus | null = null;
-const view = createSearchView(stage, $("looking"));
+const view = createSearchView(stage, $("looking"), () => { delete solutions?.state.one; showSolutions(); });
 const watchBox = $<HTMLInputElement>("watch"), everyBox = $<HTMLSelectElement>("watchEvery");
 /** How many solutions to gather before sending them to the server. */
 const collectBox = $<HTMLInputElement>("collect");
@@ -304,15 +304,15 @@ function leaveSolutions() {
   solutions = begun = asked = null;
   old?.stop();
 }
-/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
-function solve() {
+/** «Trova le soluzioni», or «Trova una soluzione» if `one`: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
+function solve(one = false) {
   if (searching()) { solutions!.stop(); return; }
   save();
   const mine: SolutionsSearch = solutions = searchSolutions(check.code, sending, {
     onChange: () => {
       if (solutions !== mine) return;
       showSolutions();
-      view.wait(waitText(mine.state));
+      view.wait(searching() ? waitText(mine.state) : "");
     },
     onFirst: (text) => {
       // this search is longer than the check: it can find what that one did not
@@ -321,6 +321,7 @@ function solve() {
       showState();
     },
     collect: collected,
+    one,
     onLook: (look) => { if (solutions === mine) view.look(look); },
   });
   showSolutions();
@@ -372,6 +373,10 @@ function showSolutions() {
   const button = $<HTMLButtonElement>("solve"), server = solutions?.state.server ?? begun, no = searching() ? "" : whyNot(server);
   button.textContent = searching() ? "Ferma" : server && !server.finished ? "Riprendi la ricerca" : "Trova le soluzioni";
   button.disabled = !!no || solutions?.state.phase === "stopping";
+  const oneButton = $<HTMLButtonElement>("solveOne");
+  oneButton.hidden = searching();
+  oneButton.disabled = !!no;
+  oneButton.textContent = solutions?.state.one ? "Trovane un'altra" : "Trova una soluzione";
   const game = gameFigure();
   $("solutions").textContent = no || (solutions ? solutionsText(solutions.state)
     : begun ? solutionsText({ phase: "stopped", server: begun, waiting: false })
@@ -384,17 +389,21 @@ function showSolutions() {
   clearButton.textContent = sure && sure === check.code ? "Sicuro? Si tolgono per tutti" : "Azzera soluzioni";
   showSearch();
 }
-/** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
+/** What is in the place of the cubes: the pieces being tried («Mostra la ricerca»), or the solution found («Trova una soluzione»). */
+let inPlace: "" | "search" | "solution" = "";
 function showSearch() {
-  const on = watchBox.checked && searching();
-  solutions?.watch(on ? Number(everyBox.value) : 0);
-  if (on === view.visible) return;
-  if (on) {
+  const watched = watchBox.checked && searching();
+  solutions?.watch(watched ? Number(everyBox.value) : 0);
+  const next = watched ? "search" : !searching() && solutions?.state.one ? "solution" : "";
+  if (next === inPlace) return;
+  inPlace = next;
+  if (next) {
     const list = cells(), lowest = [0, 1, 2].map((i) => Math.min(...list.map((c) => c[i])));
     view.open(normalise(list), toWorld(lowest));
+    if (next === "solution") view.show(solutionOf(solutions!.state.one!, normalise(list)));
   } else view.close();
-  document.body.classList.toggle("watching", on);
-  cubesGroup.visible = !on;
+  document.body.classList.toggle("watching", !!next);
+  cubesGroup.visible = !next;
   showGhost(null);
   stage.render();
 }
@@ -555,6 +564,7 @@ $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
 $("solve").addEventListener("click", () => solve());
+$("solveOne").addEventListener("click", () => solve(true));
 clearButton.addEventListener("click", clearSolutions);
 watchBox.addEventListener("change", showSearch);
 everyBox.addEventListener("change", showSearch);

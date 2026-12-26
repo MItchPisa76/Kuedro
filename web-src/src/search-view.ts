@@ -3,7 +3,7 @@
 // ones that change. A picture every now and then: the search itself makes many thousands of steps a second.
 import { JOLLY_COLOR, LEVEL } from "./level-data.js";
 import { S, type Stage } from "./view3d.js";
-import { key, type Cell, type RGB } from "./game.js";
+import { key, type Cell, type RGB, type Solution } from "./game.js";
 import type { Look, Placed } from "./search-worker.js";
 import type { Group, Mesh } from "../vendor/three.module.min.js";
 
@@ -13,7 +13,8 @@ const colorOf = (name: string): RGB => LEVEL.pieces.find((p) => p.name === name)
 const CHANGING = 0.55;
 const css = (c: RGB) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
 
-export function createSearchView(stage: Stage, box: HTMLElement) {
+/** onBack: the cubes are wanted again, after a solution was shown. */
+export function createSearchView(stage: Stage, box: HTMLElement, onBack: () => void) {
   const { THREE } = stage;
   const root = new THREE.Group();
   root.visible = false;
@@ -24,9 +25,12 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
   const empty = new Map<string, Mesh>();
   const emptyShape = new THREE.BoxGeometry(S * 0.96, S * 0.96, S * 0.96);
   const emptyLook = new THREE.MeshBasicMaterial({ color: 0x8a6a3a, transparent: true, opacity: 0.12, depthWrite: false });
-  const words = document.createElement("div"), waits = document.createElement("div"), tries = document.createElement("div");
+  const words = document.createElement("div"), waits = document.createElement("div"), back = document.createElement("button"), tries = document.createElement("div");
   tries.className = "tries";
-  box.append(words, waits, tries);
+  back.id = "showCubes";
+  back.textContent = "Torna ai cubi";
+  back.addEventListener("click", onBack);
+  box.append(words, waits, back, tries);
 
   /** A line with the pieces and the choice each one is at; nothing if there are none. */
   function line(title: string, placed: Placed[]) {
@@ -46,7 +50,25 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
     root.clear();
     shown.clear();
     empty.clear();
+    back.hidden = true;
+    tries.hidden = false;
     words.textContent = waits.textContent = tries.textContent = "";
+  }
+  /** Puts these pieces on the stage and takes off the others: solid the first `fixed`, see-through the rest. */
+  function place(placed: { name: string; cells: Cell[] }[], fixed: number) {
+    const now = new Set<string>(), full = new Set<string>();
+    for (const [i, { name, cells }] of placed.entries()) {
+      const changes = i >= fixed, id = (changes ? "~" : "") + name + cells.map(key).join(" ");
+      now.add(id);
+      for (const c of cells) full.add(key(c));
+      if (shown.has(id)) continue;
+      const { group, mat } = stage.piece(cells, colorOf(name), name.charCodeAt(0));
+      if (changes) Object.assign(mat, { transparent: true, opacity: CHANGING });
+      shown.set(id, group);
+      root.add(group);
+    }
+    for (const [id, group] of shown) if (!now.has(id)) { stage.dispose([group]); root.remove(group); shown.delete(id); }
+    for (const [k, cube] of empty) cube.visible = !full.has(k);
   }
   return {
     get visible() { return root.visible; },
@@ -64,6 +86,13 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
       box.hidden = false;
       words.textContent = "Aspetto dal server i range da provare…";
     },
+    /** After open: a solution of the figure, whole. */
+    show(solution: Solution) {
+      place(Object.entries(solution).map(([name, cells]) => ({ name, cells })), PIECES);
+      words.textContent = "La soluzione trovata.";
+      back.hidden = false;
+      tries.hidden = true;
+    },
     close() {
       clear();
       root.visible = false;
@@ -73,19 +102,7 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
     wait(text: string) { if (root.visible) waits.textContent = text; },
     look({ placed, fixed, nodes }: Look) {
       if (!root.visible) return;
-      const now = new Set<string>(), full = new Set<string>();
-      for (const [i, { name, cells }] of placed.entries()) {
-        const changes = i >= fixed, id = (changes ? "~" : "") + name + cells.map(key).join(" ");
-        now.add(id);
-        for (const c of cells) full.add(key(c));
-        if (shown.has(id)) continue;
-        const { group, mat } = stage.piece(cells, colorOf(name), name.charCodeAt(0));
-        if (changes) Object.assign(mat, { transparent: true, opacity: CHANGING });
-        shown.set(id, group);
-        root.add(group);
-      }
-      for (const [id, group] of shown) if (!now.has(id)) { stage.dispose([group]); root.remove(group); shown.delete(id); }
-      for (const [k, cube] of empty) cube.visible = !full.has(k);
+      place(placed, fixed);
       words.textContent = `Pezzi messi: ${placed.length} di ${PIECES} · ${nodes.toLocaleString("it-IT")} prove`;
       tries.replaceChildren(...line("Fissi in questo range:", placed.slice(0, fixed)), ...line("Cambiano:", placed.slice(fixed)));
       stage.render();

@@ -31,6 +31,18 @@ test("a search in parts, stopped and gone on with elsewhere, finds every solutio
   assert.ok(plan.length >= 200);
 });
 
+test("a search stopped at every solution goes on with the next, and none is lost", () => {
+  const { search } = searchOf(horns), found = [];
+  for (const prefix of search.plan())
+    for (let at = null; ;) {
+      const before = found.length, end = search.run({ prefix, at, onSolution: (p) => { found.push(sorted(p)); return true; }, pause: () => false });
+      assert.ok(found.length - before <= 1, "one at a time");
+      if (!end.at) break;
+      at = end.at;
+    }
+  assert.deepEqual([found.length, new Set(found).size], [ALL, ALL]);
+});
+
 test("a part cut in smaller ones finds the same solutions, and its share adds up", () => {
   const { search } = searchOf(horns), found = [];
   let cuts = 0;

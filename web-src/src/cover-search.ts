@@ -25,7 +25,8 @@ export interface Run {
   prefix: Path;
   /** Where to go on from (what a run before gave), or null from the start of the part. */
   at: Path | null;
-  onSolution: (rows: Path) => void;
+  /** true stops the run right after this one. */
+  onSolution: (rows: Path) => unknown;
   /** Asked every now and then, with the steps of this run: true stops the run. tries: the choices made so far. */
   pause: (nodes: number, tries: () => Try[]) => boolean;
 }
@@ -219,16 +220,16 @@ export class CoverSearch {
   /** Goes on with a part until it is finished or pause says so. */
   run({ prefix, at, onSolution, pause }: Run): RunEnd {
     const path: Path = [];
-    let nodes = 0, resuming = !!at?.length, stopped: Path | null = null;
+    let nodes = 0, resuming = !!at?.length, halt = false, stopped: Path | null = null;
     const tries = () => (this.scout ??= new CoverSearch(this.problem)).tries(path);
     const rec = () => {
       const depth = path.length;
       if (resuming && depth === at!.length) resuming = false;
       if (!resuming) {
-        if (nodes && nodes % PAUSE_EVERY === 0 && pause(nodes, tries)) { stopped = path.slice(); return; }
+        if (halt || (nodes && nodes % PAUSE_EVERY === 0 && pause(nodes, tries))) { stopped = path.slice(); return; }
         nodes++;
         if (!this.fits()) return;
-        if (this.placed) { onSolution(path.slice()); return; } // what is left fits: 5 cells joined together
+        if (this.placed) { halt = onSolution(path.slice()) === true; return; } // what is left fits: 5 cells joined together
       }
       // the way to where the part begins, or to where it was stopped
       const next = depth < prefix.length ? prefix[depth] : resuming ? at![depth] : -1;

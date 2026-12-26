@@ -8,8 +8,8 @@ import { isJollys, jollyNamer } from "./jolly-shapes.js";
 import { createCounter, noTally, type Tally } from "./solution-tally.js";
 import type { PartSplit } from "./shared-figures.js";
 
-/** open: the figure to work on (answer: plan). run: goes on with a part for `ms`, or until about `most` solutions are found (answers: looks, if `looks`, then end). split: cuts what is left of a part (answer: split). */
-export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; most: number; looks: Looks | null } | { type: "split"; prefix: string; at: string };
+/** open: the figure to work on (answer: plan). run: goes on with a part for `ms`, or until about `most` solutions are found, or one with a shape the jolly has if `one` (answers: looks, if `looks`, then end). split: cuts what is left of a part (answer: split). */
+export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; most: number; one: boolean; looks: Looks | null } | { type: "split"; prefix: string; at: string };
 /** When to show the pieces tried: the first time after `wait` milliseconds, then every `every`. */
 export interface Looks { wait: number; every: number }
 /** A piece the search has placed: the nth of the `of` ways tried there. */
@@ -66,7 +66,7 @@ worker.onmessage = ({ data }) => {
   let next = looks ? start + looks.wait : Infinity;
   const end = search.run({
     prefix, at: data.at === null ? null : pathOf(data.at),
-    onSolution: (path) => { const found = text(path); solutions.push({ text: found, jolly: jolly(found) }); },
+    onSolution: (path) => { const found = text(path); const shape = jolly(found); solutions.push({ text: found, jolly: shape }); return data.one && isJollys(shape); },
     pause: (nodes, tries) => {
       const now = performance.now();
       if (looks && now >= next) {
