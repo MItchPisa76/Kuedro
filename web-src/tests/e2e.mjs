@@ -44,7 +44,7 @@ const check = (ok, what) => {
 function trackErrors(page) {
   const s = current.getStore();
   page.on("pageerror", (e) => s.errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") s.errors.push(m.text()); });
+  page.on("console", (m) => { if (m.type() === "error") s.errors.push(`${m.text()} ${m.location().url}`); });
 }
 let browser, url;
 
@@ -1627,6 +1627,8 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   for (let i = 0; i < 50 && !onServerNow(); i++) await page.waitForTimeout(100);
   check(/^Figura \d+$/.test(onServerNow()) && (await title()) === onServerNow() && onServer.some((f) => f.title === "Mattone <b>"), `build: «Trova le soluzioni» saves it by a name of its own (${onServerNow()})`);
   await page.click("#solve");
+  // its last part must be on the server before the figure is taken off it, below
+  await page.waitForFunction(() => { const b = document.getElementById("solve"); return b.textContent !== "Ferma" && !b.disabled; }, null, { timeout: 30000 });
   await page.fill("#title", "Mattone <b>");
   await page.click("#save");
   check((await told("anche sul server")) && onServerNow() === "Mattone <b> (2)" && (await title()) === "Mattone <b> (2)", `build: the name of another figure is not taken (${onServerNow()})`);
