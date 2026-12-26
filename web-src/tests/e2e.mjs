@@ -712,6 +712,15 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
     `settings: the light stronger and coloured, on the board and on the cards (${JSON.stringify(lit)})`);
   await page.click("#lightDefault");
   check((await lamps()).every((l) => l.color === "#ffffff"), "settings: «Bianca» gives the white light back");
+  // the Kuedro logo printed on the square piece
+  const logo = () => page.evaluate(() => window.kuedroTest.logoColor());
+  const pickLogo = (c) => page.$eval("#logoPick", (el, v) => { el.value = v; el.dispatchEvent(new Event("input")); }, c);
+  const gold = await logo();
+  await pickLogo("#2244cc");
+  check(gold === "#dba34d" && (await logo()) === "#2244cc", `settings: the logo on the square piece changes colour (${gold}, ${await logo()})`);
+  await page.click("#logoDefault");
+  check((await logo()) === gold, "settings: «Oro» gives the gold logo back");
+  await pickLogo("#2244cc");
   await page.click("#setHelp");
   await page.click("#settingsClose");
   await (await page.$$("#tray .card"))[1].click();
@@ -730,6 +739,7 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   await page.waitForSelector("#tray .card", { state: "attached" });
   st = await page.evaluate(() => window.kuedroTest.settings());
   check(st.light === 150 && Math.abs((await lamps())[0].intensity / lit0[0].intensity - 1.5) < 0.001, "settings: the light kept after a reload");
+  check((await logo()) === "#2244cc", "settings: the logo's colour kept after a reload");
   check(!st.shadows && !st.shadowMap && st.sens === 2 && st.hints === 0 && !(await page.isVisible("#hint")), "settings: kept after a reload");
   if (await page.isVisible("#goalClose")) await page.click("#goalClose"); // the pieces of the session are back: no picker
   await page.click("#settingsBtn");
@@ -752,13 +762,15 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   await page.click("#setReset");
   st = await page.evaluate(() => window.kuedroTest.settings());
   check(JSON.stringify(await lamps()) === JSON.stringify(lit0), "settings: Ripristina brings the light back");
+  check((await logo()) === gold, "settings: Ripristina brings the gold logo back");
   check(st.shadows && st.shadowMap && st.sens === 1 && st.hints === 2 && await page.isVisible("#hint"), "settings: Ripristina brings the defaults back");
   await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
-  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3&light=999&lightColor=88aaff");
+  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3&light=999&lightColor=88aaff&logoColor=fff");
   await page.waitForSelector("#tray .card", { state: "attached" });
   st = await page.evaluate(() => window.kuedroTest.settings());
   check(st.light === 200 && (await page.evaluate(() => window.kuedroTest.lamps()))[0].color === "#88aaff", "settings: ?light= (within its limits) and ?lightColor= in the address");
+  check((await page.evaluate(() => window.kuedroTest.logoColor())) === "#ffffff", "settings: ?logoColor= in the address");
   check(!st.shadowMap && st.hints === 3, "settings: ?shadows=0&hints=3 in the address win");
   await ctx.close();
 });

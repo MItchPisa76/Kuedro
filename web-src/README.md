@@ -101,6 +101,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 |---|---|---|
 | Ombre | `shadows` | Ombre dei pezzi e sul piano (sì di base) |
 | Colore dei pezzi, Multicolore | `color` | Tinta di tutti i pezzi o colori di Unity |
+| Colore della serigrafia (pezzo 2×2) | `logoColor` | Il colore del logo Kuedro sul pezzo quadrato, sulla scatola e nel vassoio, per esempio `logoColor=ffffff`; «Oro» torna a quello di base |
 | Sfondo | `bg` | Colore dello sfondo: selettore o campioni (beige, sabbia, crema, bianco, grigio verde, azzurro, scuro); `bg=ffffff`. «Predefinito»: beige `#ece0c8` |
 | Luce: intensità | `light` | 20–200% (100 di base): tutte le luci insieme, sulla scatola e sulle carte del vassoio |
 | Luce: colore | `lightColor` | Il colore della luce, per esempio `lightColor=ffd9a0` (calda); «Bianca» torna alla luce di base |
