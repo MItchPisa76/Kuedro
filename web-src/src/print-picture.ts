@@ -57,6 +57,7 @@ export async function picture({ width, height }: PrintedSide, text: string, plac
   canvas.height = Math.round(height * k);
   const g = canvas.getContext("2d")!, w = canvas.width, h = canvas.height;
   g.translate(w * (0.5 + place.x / 100), h * (0.5 - place.y / 100));
+  g.rotate((place.turn * Math.PI) / 180);
   g.scale(place.zoom / 100, place.zoom / 100);
   g.translate(-w / 2, -h / 2);
   if (logo) drawLogo(g, w, h, logo);
