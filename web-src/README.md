@@ -179,6 +179,15 @@ La pagina è `db.html` nel sorgente e si apre a https://mitchpisa76.github.io/Ku
 - Sotto il nome di ogni colonna c'è un filtro (Invio per cercare): `testo` contenuto, `=testo`, `!=testo`, `>5`, `<=5`, `NULL`, `!NULL`; nelle colonne `hash_` i numeri sono le caselle occupate dal pezzo (`5 12` = tutte e due). Più filtri valgono insieme.
 - Parametri: `?table=solutions&row=1001&size=50&filter.goal=Cube4x4x4&filter.hash_X=5 12`, più `db=` e `dbkey=` come nel gioco.
 
+## I grafici della ricerca (`/stats`)
+
+La pagina è `stats.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/stats/ (solo da `main`). Legge `goalsNT_stats` e `goalsNT_part`, anche mentre una ricerca è in corso, e non scrive niente.
+
+- **Percorso**: i range nell'ordine in cui la ricerca li incontra, dalla prima all'ultima combinazione, in 50 tratti uguali. Si misura in combinazioni (quanto è grande ogni range, una stima che si conosce dall'inizio) o in prove fatte. Le soluzioni di un range più lungo di un tratto si dividono in parti uguali tra i tratti che occupa.
+- **Postazioni**: il nome in `worker` è scelto a caso ogni volta che si preme «Trova le soluzioni», quindi lo stesso computer può comparire più volte, e di un range passato di mano resta chi l'ha finito.
+- «Azzera soluzioni», e una versione nuova della ricerca, ricominciano anche le statistiche.
+- Parametri: `?goal=NOME` (in `goalsNT`), `&by=tries`, più `db=` e `dbkey=` come nel gioco.
+
 ## Creare una figura (`/build` e `/buildTS`)
 
 La pagina è `build.html` nel sorgente e ha due indirizzi suoi, fuori da `/web`: https://mitchpisa76.github.io/Kuedro/build/ e, senza WebGL, https://mitchpisa76.github.io/Kuedro/buildTS/ (`/build` ci passa da sola). Lì c'è solo la pagina: script e stili sono quelli di `/web` e `/webTS` (`scripts/build.mjs`, `dist-build/`). Si pubblica solo da `main`. Si costruisce cubo per cubo su un piano di 16 × 16:

@@ -340,7 +340,7 @@ export function statusText(status: SearchStatus): string {
 }
 
 /** Seconds as "45 s", "12 min", "3 h 20 min". */
-function duration(ms: number): string {
+export function duration(ms: number): string {
   const s = Math.round(ms / 1000), min = Math.round(s / 60);
   if (s < 120) return `${number(s)} s`;
   return min < 120 ? `${min} min` : `${number(Math.floor(min / 60))} h ${min % 60} min`;

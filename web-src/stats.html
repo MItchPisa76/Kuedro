@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — i grafici della ricerca</title>
+  <link rel="icon" href="textures/kuedro_logo.png">
+  <link rel="stylesheet" href="css/db.css">
+  <link rel="stylesheet" href="css/stats.css">
+</head>
+<body>
+  <header>
+    <h1>KUEDRO · grafici della ricerca</h1>
+    <a href="db.html">Il database</a>
+    <a href="index.html">← Al gioco</a>
+  </header>
+
+  <section class="card choose" aria-label="Che cosa si guarda">
+    <label>Figura <select id="goal" disabled></select></label>
+    <label>Percorso misurato in
+      <select id="measure">
+        <option value="combinations">combinazioni da esaminare</option>
+        <option value="tries">prove fatte</option>
+      </select>
+    </label>
+    <button id="again" title="Rilegge i dati dal server">↻ Aggiorna</button>
+    <p id="note" role="status">Chiedo i dati al server…</p>
+  </section>
+
+  <div id="charts" hidden>
+    <dl id="tiles" class="tiles"></dl>
+
+    <section class="card">
+      <h2>Dove sono le soluzioni lungo il percorso</h2>
+      <p id="pathNote"></p>
+      <div id="path" class="chart"></div>
+      <p id="pathKey" class="key"><i class="done"></i> sotto le colonne: più la striscia è scura, più quel tratto è già esplorato</p>
+      <details><summary>I numeri in tabella</summary><div class="scroll"><table id="pathTable"></table></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Soluzioni accumulate andando avanti</h2>
+      <p id="growNote"></p>
+      <div id="grow" class="chart"></div>
+      <p class="key"><i class="blue"></i> soluzioni trovate fin lì <i class="even"></i> se fossero sparse in modo uniforme</p>
+    </section>
+
+    <section class="card">
+      <h2 id="stationsTitle">Le postazioni</h2>
+      <p>Tempo di lavoro dei processori di ognuna. Conta come postazione ogni volta che in una pagina si preme «Trova le soluzioni»: lo stesso computer, fermato e ripreso, ne fa due. Un range passato da una all'altra vale per chi l'ha finito.</p>
+      <div id="stations"></div>
+      <details><summary>I numeri in tabella</summary><div class="scroll"><table id="stationsTable"></table></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Quante soluzioni dà ogni range</h2>
+      <p id="yieldNote"></p>
+      <div id="yield" class="chart"></div>
+    </section>
+    <p>Qui contano solo le soluzioni con una forma che il jolly ha. Le altre, con 5 cubi attaccati in una forma diversa, sono contate a parte in «Crea una figura».</p>
+  </div>
+
+  <script type="module" src="js/stats-page.js"></script>
+</body>
+</html>

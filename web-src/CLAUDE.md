@@ -10,7 +10,7 @@ Il codice è **TypeScript** in `src/*.ts` (strict, `tsconfig.json`). `npm run co
 
 Basta nominare una di queste cose, e si va dritti al punto:
 - il **testo che vedi** (es. «Soluzione da giocare», «Pezzi già messi», «Aiuto», «Controlla»), oppure l'**id** dell'elemento qui sotto;
-- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `build.html` (crea una figura), `db.html` (il database), `embed.js` (widget per altre pagine);
+- la **pagina**: gioco (`index.html`), `viewer.html` (una soluzione in 3D), `pezzi.html` (i pezzi in 3D), `build.html` (crea una figura), `db.html` (il database), `stats.html` (i grafici della ricerca), `embed.js` (widget per altre pagine);
 - la **sezione** di `app.ts` (tabella sotto) o la **sezione dei test** (es. «sfida»).
 
 Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuffle` deve…».
@@ -43,6 +43,9 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
 | `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
 | `src/db-page.ts` + `db.html` + `css/db.css` | **Il database** (pubblicata in `/db`, usa gli script di `/web`): stato del server e versioni (`showServer`), tabelle, colonne, righe a pagine (`go`), filtri (`showHead`, `setFilters`), indirizzo `?table=&row=&size=&filter.COLONNA=` |
+| `src/stats-page.ts` + `stats.html` + `css/stats.css` | **I grafici della ricerca** (pubblicata in `/stats`, usa gli script di `/web`): soluzioni lungo il percorso (`showPath`), postazioni (`showStations`), soluzioni per range (`showYield`), indirizzo `?goal=&by=tries` |
+| `src/search-stats.ts` | Da `goalsNT_stats` e `goalsNT_part` ai numeri dei grafici, senza pagina: i range nell'ordine della ricerca (`inOrder`, anche quelli divisi), i tratti (`stretches`), le postazioni; testata in `tests/search-stats.test.mjs` |
+| `src/charts.ts` | I grafici SVG di `/stats`: `createChart(box).show(...)`, colonne o linea, valori al passaggio e con le frecce |
 | `src/column-filters.ts` | I filtri sotto le colonne di `/db`: da quello che si scrive alla condizione SQL (`conditions`; nelle colonne `hash_` i numeri sono caselle) |
 | `src/db-tables.ts` | Le domande di `/db` al server, senza pagina: solo `SELECT` con `/query` (`rowsSql`, `readRows`), più `GET /version` (`server-info.js` in SQLServer) in `checkServer`; testata su un SQLite vero in `tests/db-tables.test.mjs` (`tests/sqlite-server.mjs`) |
 | `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`, `sent` = già sul server), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
@@ -191,6 +194,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `opzioni-figura` | le opzioni fisse di una figura (`goalsNT.opts`) e 📌 in admin | ~8 s |
 | `fonti` | ⚙ «Leggi figure e soluzioni da»: `goals`, `goalsNT`, `figures` | ~5 s |
 | `tag` | tag delle figure: build.html, ⚙ e menu, tab | ~10 s |
+| `grafici` | stats.html: postazioni, percorso, altra figura | ~2 s |
 | `database` | db.html: stato del server, tabelle, righe a pagine | ~2 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
@@ -209,4 +213,4 @@ Una modifica grafica va fatta in un solo giro: tutti i ritocchi nello stesso com
 ## Pubblicazione
 
 Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
-Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure), `/viewer` e `/viewerTS` (le soluzioni in 3D) e `/db` (il database) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure), `/viewer` e `/viewerTS` (le soluzioni in 3D) `/db` (il database) e `/stats` (i grafici della ricerca) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
