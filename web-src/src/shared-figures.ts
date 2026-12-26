@@ -101,8 +101,8 @@ export interface SearchState { parts: number; done: number; busy?: number; share
 /** extra: the solutions found in these parts that the server had no room for: they are only counted. */
 export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[]; strategy?: string }
 
-/** No search of this version there: the parts are to be told. jolly: as in SearchState; past: the statistics of a search done in the way of before are put aside when it begins again. */
-export interface NeedPlan { needPlan: true; jolly?: Record<string, number>; past?: boolean }
+/** No search of this version there: the parts are to be told. jolly: as in SearchState. */
+export interface NeedPlan { needPlan: true; jolly?: Record<string, number> }
 /** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | NeedPlan | "old" | null> {
   const answer = await post<{ state: SearchState; work: WorkPart[] } | NeedPlan>("/search", request);
