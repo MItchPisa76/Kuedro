@@ -1,6 +1,6 @@
 // How a piece answers when it has been checked after being put down: a solution is still there (two
 // little hops, wagging, a green ✓) or none is left (it shakes its head, a red ✗). Only numbers here, no
-// three.js: the movement at a moment. app.ts plays it (PieceView.react) and shows the mark.
+// three.js: the movement at a moment. app/piece-view.ts plays it (PieceView.react) and shows the mark.
 // To change an animation, change its entry in REACTIONS.
 
 export type ReactionKind = "good" | "bad";

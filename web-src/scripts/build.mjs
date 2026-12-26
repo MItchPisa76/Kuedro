@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 const here = fileURLToPath(new URL("..", import.meta.url));
 const PAGES = ["index.html", "viewer.html", "pezzi.html"];
 const FILES = [...PAGES, "css", "js", "vendor", "textures", "data"];
-const list = async (dir) => (await readdir(here + dir)).map((f) => dir + "/" + f);
+/** The files of a folder and of the ones in it (js/app/), as paths from here. */
+const list = async (dir) => (await readdir(here + dir, { recursive: true, withFileTypes: true }))
+  .filter((f) => f.isFile()).map((f) => (f.parentPath + "/" + f.name).slice(here.length));
 
 await build("dist/", false);
 await build("dist-webts/", true);
@@ -63,13 +65,13 @@ await rewrite("index.html", (s) => s.replace(/(<small id="version">)[^<]*(<\/sma
 if (canvas) await rewrite("index.html", (s) => s.replace('class="wip"', 'class="wip wip--short"'));
 for (const page of PAGES)
   await rewrite(page, (s) => s.replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="$2?v=${v}"`));
-const scripts = [...(await readdir(out + "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f), ...(canvas ? ["vendor/three.module.min.js"] : [])];
+const scripts = [...(await list(dir + "js")).filter((f) => f.endsWith(".js")).map((f) => f.slice(dir.length)), ...(canvas ? ["vendor/three.module.min.js"] : [])];
 for (const f of scripts)
     await rewrite(f, (s) =>
       s
         .replace(/(from\s+")(\.\.?\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
         .replace(/(^import\s+")(\.\.?\/[^"?]+\.js)"/gm, `$1$2?v=${v}"`)
-        .replace(/(new URL\(")(\.\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
+        .replace(/(new URL\(")(\.\.?\/[^"?]+\.js)"/g, `$1$2?v=${v}"`)
         .replace(/"((?:\.\.\/)?data\/goals\.json)"/g, `"$1?v=${v}"`));
 console.log(`Built ${dir} with: ${FILES.join(", ")} (version ${v}, ${label})`);
 }

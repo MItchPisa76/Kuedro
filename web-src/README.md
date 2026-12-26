@@ -17,6 +17,7 @@ npm run typecheck    # solo il controllo dei tipi
 npm run dev          # server locale su http://localhost:8000 (stampa anche l'indirizzo per il telefono)
 npm test             # test della logica, senza browser
 npm run build        # copia il gioco in dist/, pronto per un hosting statico
+npm run test:changed # solo i test delle parti cambiate da main (tests/modules.mjs)
 npm run test:e2e     # prova nel browser: telefono e desktop, risolve il puzzle seguendo Aiuto
 npm run test:e2e -- sfida   # solo una sezione dei test browser (elenco: npm run test:e2e:list)
 npm run check        # tutto insieme
@@ -255,11 +256,11 @@ Il jolly ha un solo colore per tutte le sue forme (`JOLLY_COLOR` in `src/level-d
 | `data/goals.json` | Le 6 figure del database Unity, con il numero di soluzioni e una soluzione salvata ciascuna, più quelle proprie del gioco («Rock n' Roll»), con tutte le soluzioni (`layouts`, una lettera per cella) |
 | `figures/`, `scripts/add-goal.mjs` | Il disegno delle figure proprie del gioco; `node scripts/add-goal.mjs RockHorns` le controlla, ne cerca tutte le soluzioni e le scrive in `data/goals.json` (da rifare dopo `import-goals.mjs`) |
 | `src/photo.ts` | Foto di una partita vera: omografia dai 4 angoli, campionatura delle caselle, divisione dei colori |
-| `src/app.ts` | Scena three.js, luci, anteprime nelle carte, gesti e controlli, scelta del colore |
+| `src/app.ts`, `src/app/` | Il gioco nel browser, un modulo per parte (elenco in `CLAUDE.md`): scena three.js, carte, gesti, sfida, foto, impostazioni |
 | `src/material.ts` | Aspetto del gioco in legno: geometria dei pezzi con la fessura tra un pezzo e l'altro, venatura di faggio generata (diffusa e normal map), materiale con spigoli arrotondati |
 | `package.json`, `scripts/` | Comandi del progetto: compilazione (`compile.mjs`), server locale (`serve.mjs`), build (`build.mjs`) e importazione delle figure (`import-goals.mjs`) |
 | `tsconfig.json` | Opzioni di TypeScript (strict): `src/` → `js/` |
-| `tests/` | `game.test.mjs` (logica) e `material.test.mjs` (geometria e colori), con `node --test`, e `e2e.mjs` (prova nel browser con Playwright) |
+| `tests/` | `game.test.mjs` (logica) e `material.test.mjs` (geometria e colori), con `node --test`, e `e2e.mjs` (prova nel browser con Playwright, una parte per file in `e2e/`); `modules.mjs` dice quali test vanno con ogni parte |
 | `vendor/three.module.min.js` | three.js 0.187 (licenza MIT, vedi `three.LICENSE.txt`) |
 | `textures/` | Logo Kuedro (icona e incisione dorata sul pezzo quadrato); legno `rosewood_veneer1` (diffusa e normal map, 1024 px) per l'aspetto `unity` |
 
@@ -270,7 +271,7 @@ Di base i pezzi imitano la scatola vera: faggio tinto e verniciato satinato, spi
 - **Colore**: nelle Impostazioni ⚙, «Colore dei pezzi» sceglie la tinta di tutti i pezzi (rosso Kuedro `#e01c29` di base); «Multicolore» dà a ogni pezzo il suo colore di Unity. La scelta resta nel browser.
 - `?color=1e5aa8` (esadecimale, anche a 3 cifre) impone il colore dall'indirizzo; `?color=multi` i colori di Unity.
 - `?look=unity` torna all'aspetto del progetto Unity (pezzi colorati e luminosi, legno `rosewood_veneer1`).
-- I valori dell'aspetto (luci, ruvidità, fessura, smusso, ombre) sono in `LOOKS` all'inizio di `src/app.ts`.
+- I valori dell'aspetto (luci, ruvidità, fessura, smusso, ombre) sono in `LOOKS` in `src/app/looks.ts`.
 
 ## Corrispondenza con Unity
 
@@ -288,7 +289,7 @@ Di base i pezzi imitano la scatola vera: faggio tinto e verniciato satinato, spi
 | Sfondo `Color.beige`, FOV 60, cubetto `BaseCube` × 3 | Stessi valori |
 | Coordinate a mano sinistra | Asse z invertito: i pezzi si vedono identici |
 
-Differenze volute, tutte nell'oggetto `LOOK` in cima a `src/app.ts`:
+Differenze volute, tutte nell'oggetto `LOOK` in `src/app/looks.ts`:
 - **Emissione:** in Unity è al 100% e rende i pezzi quasi piatti. Qui è al 55%, così si vedono il legno e la luce. Mettila a `1` per l'aspetto originale.
 - **Spot:** in Unity ha portata 10 e quasi non raggiunge il cubo. Qui non ha limite di portata.
 - **Ambiente:** il cielo di Unity schiarisce più del semplice gradiente, quindi l'ambiente ha un fattore 2.2.
