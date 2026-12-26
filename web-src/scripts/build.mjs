@@ -14,11 +14,14 @@ const list = async (dir) => (await readdir(here + dir)).map((f) => dir + "/" + f
 
 await build("dist/", false);
 await build("dist-webts/", true);
-// pages with their own addresses, next to the game: /build and /buildTS (new figures), /db (the database). Only the
+// pages with their own addresses, next to the game: /build and /buildTS (new figures), /db (the
+// database), /viewer and /viewerTS (the solutions: src/old-address.ts sends there who opens viewer.html). Only the
 // page is there, its scripts and styles are the ones of /web and /webTS
 await buildPage("build.html", "build", "web", "dist/");
 await buildPage("build.html", "buildTS", "webTS", "dist-webts/");
 await buildPage("db.html", "db", "web", "dist/");
+await buildPage("viewer.html", "viewer", "web", "dist/");
+await buildPage("viewer.html", "viewerTS", "webTS", "dist-webts/");
 
 /** A page as dist-build/<name>/index.html, using the copy of the game published at /<game> (built in `from`). */
 async function buildPage(page, name, game, from) {
@@ -27,7 +30,8 @@ async function buildPage(page, name, game, from) {
   const html = (await readFile(here + page, "utf8"))
     .replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="../${game}/$2?v=${v}"`)
     .replace(/href="(textures\/[^"]+)"/g, `href="../${game}/$1"`)
-    .replace('href="index.html"', `href="../${game}/"`);
+    .replace('href="index.html"', `href="../${game}/"`)
+    .replace('href="pezzi.html"', `href="../${game}/pezzi.html"`);
   await mkdir(here + "dist-build/" + name, { recursive: true });
   await writeFile(here + "dist-build/" + name + "/index.html", html);
   console.log(`Built dist-build/${name}/ on /${game} (version ${v})`);

@@ -2,18 +2,22 @@
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // The figures made with build.html (table goalsNT) have their solutions in solutionsNT: &table=goalsNT.
+// Published at /viewer and /viewerTS (scripts/build.mjs).
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=f0a09415c8"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=f0a09415c8";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=f0a09415c8";
-import { GOAL_NAMES } from "./goal-names.js?v=f0a09415c8";
-import { dbQuery, firstNumber } from "./db.js?v=f0a09415c8";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=f0a09415c8";
-import { newGoals } from "./goal-sources.js?v=f0a09415c8";
-import { newRow, newTotal } from "./solutions-db.js?v=f0a09415c8";
-import { PieceColors } from "./piece-colors.js?v=f0a09415c8";
-import { colorHex, parseColor } from "./material.js?v=f0a09415c8";
-import { $ } from "./dom.js?v=f0a09415c8";
+import "./old-address.js?v=4e97f829d2"; // before all: the page may have to open elsewhere
+import "./webgl-check.js?v=4e97f829d2"; // stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=4e97f829d2";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=4e97f829d2";
+import { GOAL_NAMES } from "./goal-names.js?v=4e97f829d2";
+import { dbQuery, firstNumber } from "./db.js?v=4e97f829d2";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=4e97f829d2";
+import { newGoals } from "./goal-sources.js?v=4e97f829d2";
+import { newRow, newTotal } from "./solutions-db.js?v=4e97f829d2";
+import { PieceColors } from "./piece-colors.js?v=4e97f829d2";
+import { panelTabs } from "./panel-tabs.js?v=4e97f829d2";
+import { createViewerPrint } from "./viewer-print.js?v=4e97f829d2";
+import { colorHex, parseColor } from "./material.js?v=4e97f829d2";
+import { $ } from "./dom.js?v=4e97f829d2";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
@@ -111,6 +115,7 @@ const colorOf = (p) => chosen.get(p.name) ?? mono ?? p.color;
 const pieceInfo = new Map([...LEVEL.pieces.map((p) => [p.name, p]), ["J", { name: "J", pretty: "Jolly", color: JOLLY_COLOR }]]);
 const jollyByShape = new Map((LEVEL.jollyForms ?? []).map((f) => [shapeKey(f.cells), f]));
 let shown = [];
+const print = createViewerPrint(stage, params, () => sync()); // the print on the sides of the figure
 function clearFigure() {
     stage.dispose(shown.map((p) => p.group));
     figure.clear();
@@ -143,8 +148,9 @@ function showSolution(sol) {
         figure.add(group);
         const visible = !hidden.has(name);
         group.visible = visible;
-        shown.push({ name, label, color, mat, group, home, dir, visible });
+        shown.push({ name, cells, label, color, mat, group, home, dir, visible });
     });
+    print.show(shownKey, String(choices.get(shownKey)?.goal.opts?.print ?? ""), shown);
     applyExplode();
     pieceChips();
     stage.frame(radius, (hi[1] - lo[1] + 1) * S / 2);
@@ -254,6 +260,7 @@ async function load() {
         console.info("Riga del database", got.row);
     window.kuedroViewer.loaded = { goal: goal.name, table, id, where: got.where, pieces: shown.map((p) => p.name), cells: shown.reduce((s, p) => s + sol[p.name].length, 0) };
 }
+panelTabs($("tabs"));
 $("show").addEventListener("click", load);
 solId().addEventListener("keydown", (e) => { if (e.key === "Enter")
     load(); });
@@ -297,12 +304,12 @@ const options = () => ({
     goal: chosenFigure()?.goal.name, table: chosenFigure()?.table === "goalsNT" ? "goalsNT" : "", id: String(readId()),
     explode: explodeRange().value !== "0" ? explodeRange().value : "",
     hide: [...hidden].join(","),
-    piececolors: chosen.param(),
+    piececolors: chosen.param(), ...print.params(),
 });
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow), stage);
 function sync() { if (!goalSelect().value)
     return; syncUrl(options(), stage, monoNow); embed.refresh(); }
-window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), colors: () => Object.fromEntries(shown.map((p) => [p.name, "#" + p.mat.color.getHexString()])), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
+window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), printed: print.printed, colors: () => Object.fromEntries(shown.map((p) => [p.name, "#" + p.mat.color.getHexString()])), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
 // The figures of the game at once, those of goalsNT when the server answers: only an address that asks for one waits.
 const wantedName = params.get("goal") ?? "", wantsCreated = params.get("table") === "goalsNT";
 solId().value = String(Math.max(0, Math.floor(Number(params.get("id")) || 0)));
@@ -311,7 +318,7 @@ const created = createdGoals();
 created.catch(() => { }); // told below, if it was asked for
 let gameGoals = [];
 try {
-    gameGoals = readGoals(await (await fetch("data/goals.json?v=f0a09415c8")).json());
+    gameGoals = readGoals(await (await fetch(new URL("../data/goals.json?v=4e97f829d2", import.meta.url))).json());
 }
 catch { /* told below */ }
 if (wantsCreated) {

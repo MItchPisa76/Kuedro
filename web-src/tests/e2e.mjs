@@ -41,10 +41,10 @@ const check = (ok, what) => {
   if (!ok) s.failed = true;
 };
 /** Page errors and console errors go to the section that opened the page. */
-/** expected: the console errors a section causes on purpose. */
+/** expected: the errors a section causes on purpose. */
 function trackErrors(page, expected = null) {
   const s = current.getStore();
-  page.on("pageerror", (e) => s.errors.push(e.message));
+  page.on("pageerror", (e) => { if (!expected?.test(e.message)) s.errors.push(e.message); });
   page.on("console", (m) => { const text = `${m.text()} ${m.location().url}`; if (m.type() === "error" && !expected?.test(text)) s.errors.push(text); });
 }
 let browser, url;
@@ -1602,6 +1602,7 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
     `sources: the solutions of a figure of goalsNT are read from solutionsNT (${await page.textContent("#pvSource")}; ${asked.join(" | ")})`);
   // viewer.html: the figures of goalsNT in a group of their own, with the solutions of solutionsNT
   {
+    rock.row.opts = JSON.stringify({ print: "top~CIAO 🤘" });
     const viewer = url.replace(/index\.html$/, "viewer.html"), loaded = () => page.evaluate(() => window.kuedroViewer.loaded);
     await page.goto(viewer + "?goal=Cube4x4x4&id=0");
     await page.waitForFunction(() => window.kuedroViewer?.loaded && document.querySelectorAll("#goal optgroup").length === 2, null, { timeout: 15000 });
@@ -1615,6 +1616,13 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
     const got = await loaded(), q = new URL(page.url()).searchParams;
     check(got.cells === 64 && got.pieces.length === 13 && q.get("table") === "goalsNT" && q.get("goal") === "Città 🤘" && asked.some((s) => /^SELECT hash_X.* FROM solutionsNT .* LIMIT 1,1$/.test(s)) && !asked.some((s) => /FROM solutions /.test(s)),
       `sources: viewer.html shows a solution of solutionsNT (${asked.join(" | ")})`);
+    const ownPrint = () => page.evaluate(() => window.kuedroViewer.printed().length);
+    check((await ownPrint()) > 0 && !q.has("print"), "sources: viewer.html, the figure's own print (goalsNT.opts)");
+    await page.click("#printBtn");
+    await page.click('#printSides [data-side="top"]');
+    check((await ownPrint()) === 0 && (await page.isVisible("#printOwn")), "sources: viewer.html, the figure's own print taken off");
+    await page.click("#printOwn");
+    check((await ownPrint()) > 0 && !new URL(page.url()).searchParams.has("print"), "sources: viewer.html, «Della figura» puts it back");
     await page.reload();
     await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
     check((await loaded()).goal === "Città 🤘" && (await loaded()).id === 1, "sources: viewer.html opens it again from the address");
@@ -2137,7 +2145,7 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     const asked = [];
     const ctx = await browser.newContext({ viewport: { width: 1000, height: 720 } });
     const page = await ctx.newPage();
-    trackErrors(page);
+    trackErrors(page, /^Il viewer è in /); // the old address, left
     await page.route(DB, fakeDb([{ ...pyr, stored: [pyr.solution, pyr.solution, pyr.solution] }], { log: asked }));
     const viewer = url.replace(/index\.html$/, "viewer.html");
     await page.goto(viewer + "?goal=Pyramid2&id=2");
@@ -2181,6 +2189,55 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       check(c.F === "#00ff00" && c.L === "#2050c0" && (await page.inputValue('#pieces [data-piece="F"] input')) === "#00ff00", "viewer: the piece's colour is there again from the address");
       await page.click("#pieceColorsReset");
       check((await colors()).F === "#2050c0" && inAddress() === null && !(await page.isVisible("#pieceColorsReset")), "viewer: «Azzera colori» gives the piece the others' colour back");
+    }
+    // the tabs of the panel: one part at a time, a second tap closes it
+    {
+      const parts = () => page.$$eval("#side > .group:not(#tabs)", (l) => l.filter((e) => e.offsetParent).map((e) => e.id).join());
+      const first = await parts();
+      await page.click('[data-tab="lookBox"]');
+      const second = await parts();
+      await page.click('[data-tab="lookBox"]');
+      check(first === "piecesBox" && second === "lookBox" && (await parts()) === "", `viewer: the panel's tabs, one open at a time or none (${first}, ${second})`);
+    }
+    // «Serigrafia»: a print on the sides of the figure, on the pieces that lie there, kept in the address
+    {
+      const printed = () => page.evaluate(() => window.kuedroViewer.printed()), q = () => new URL(page.url()).searchParams;
+      check((await printed()).length === 0 && !(await page.isVisible("#printBox")), "viewer: no print at first");
+      await page.click("#printBtn");
+      await page.click('#printSides [data-side="front"]');
+      const front = await printed();
+      check(front.length > 0 && front.length < 13 && q().get("print") === "front", `viewer: the logo on the front, on the pieces seen from there (${front})`);
+      await page.selectOption("#printWhat", "text");
+      await page.fill("#printText", "CIAO");
+      await page.fill("#logoPick", "#2050c0");
+      check(q().get("print") === "front~CIAO" && q().get("logocolor") === "2050c0", `viewer: a text and its colour, in the address (${q()})`);
+      await page.reload();
+      await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+      await page.click("#printBtn");
+      check((await printed()).join() === front.join() && (await page.inputValue("#printText")) === "CIAO" && (await page.inputValue("#logoPick")) === "#2050c0", "viewer: the print is there again from the address");
+      await page.click('#printSides [data-side="front"]');
+      await page.click("#logoDefault");
+      check(!(await printed()).length && q().get("print") === "none" && !q().has("logocolor"), "viewer: no side, no print; «Oro» gives the gold back");
+      await page.click('[data-tab="piecesBox"]');
+    }
+    // as published: /viewer (/viewerTS), where the old address goes with its parameters
+    {
+      const site = url.replace(/index\.html$/, ""), [game, own] = WEBTS ? ["webTS", "viewerTS"] : ["web", "viewer"];
+      const back = page.url();
+      await page.goto(`${site}${game}/viewer.html?goal=Pyramid2&id=0&db=off&explode=30`);
+      await page.waitForURL(`**/${own}/?**`, { timeout: 15000 }).catch(() => {});
+      await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+      const at = new URL(page.url());
+      check(at.pathname === `/${own}/` && at.searchParams.get("goal") === "Pyramid2" && at.searchParams.get("explode") === "30", `viewer: the old address opens the new one (${at.pathname}${at.search})`);
+      await page.click("#embedBtn");
+      const [link, script] = [await page.inputValue("#embLink"), await page.inputValue("#embScript")];
+      check(link.startsWith(`${site}${own}/?goal=`) && script.includes('data-kuedro="viewer"') && script.includes(`${site}${game}/js/embed.js`), "viewer: «Incorpora» gives the new address");
+      check((await page.getAttribute("a.nav", "href")) === `../${game}/pezzi.html`, "viewer: the link to the pieces from the new address");
+      await page.route(site + "host2.html", (r) => r.fulfill({ contentType: "text/html", body: `<!DOCTYPE html><body><div data-kuedro="viewer" data-goal="Pyramid2" data-db="off"></div><script src="${site}${game}/js/embed.js"></script></body>` }));
+      await page.goto(site + "host2.html");
+      check((await (await page.waitForSelector("iframe")).getAttribute("src")).startsWith(`${site}${own}/?goal=Pyramid2`), "embed.js: the solutions from the new address");
+      await page.goto(back);
+      await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
     }
     // a quick drag let go while moving: the figure goes on turning by itself, then stops
     // (the gesture is made inside the page, so its timing does not depend on how busy the test machine is)
@@ -2346,6 +2403,10 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       await page.goto(url.replace(/index\.html$/, "build/?goal=mia-x"));
       await page.waitForURL("**/buildTS/**", { timeout: 5000 }).catch(() => {});
       check(new URL(page.url()).pathname === "/buildTS/" && page.url().endsWith("?goal=mia-x"), `no WebGL: /build goes to /buildTS with its parameters (${page.url()})`);
+      await ctx.route("**/viewerTS/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>viewerTS</title>" }));
+      await page.goto(url.replace(/index\.html$/, "viewer/?goal=Pyramid2"));
+      await page.waitForURL("**/viewerTS/**", { timeout: 5000 }).catch(() => {});
+      check(new URL(page.url()).pathname === "/viewerTS/" && page.url().endsWith("?goal=Pyramid2"), `no WebGL: /viewer goes to /viewerTS with its parameters (${page.url()})`);
     }
     await ctx.close();
   }
@@ -2443,7 +2504,7 @@ async function run() {
     console.error(`No section matches ${args.join(" ")}. Sections: ${sections.map((s) => s.name).join(", ")}`);
     process.exit(2);
   }
-  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS", "/db/": here + "dist-build/db" } });
+  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS", "/db/": here + "dist-build/db", "/viewer/": here + "dist-build/viewer", "/viewerTS/": here + "dist-build/viewerTS" } });
   url = `http://localhost:${server.address().port}/index.html`;
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,

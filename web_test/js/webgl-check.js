@@ -39,10 +39,11 @@ export function showWebGLError() {
     box.append(card);
     document.body.append(box);
 }
-/** The same page and parameters in the version without WebGL: ../webTS/ next to this copy (web/, web_test/), ../buildTS/ for build/. */
+/** The same page and parameters in the version without WebGL: ../webTS/ next to this copy (web/, web_test/), ../buildTS/ for build/, ../viewerTS/ for viewer/. */
 export function webTSUrl(loc = location) {
-    if (/\/build\/(index\.html)?$/.test(loc.pathname))
-        return new URL("../buildTS/" + loc.search + loc.hash, loc.href).href;
+    const [, own] = /\/(build|viewer)\/(?:index\.html)?$/.exec(loc.pathname) ?? [];
+    if (own)
+        return new URL(`../${own}TS/${loc.search}${loc.hash}`, loc.href).href;
     const page = loc.pathname.split("/").pop() || "index.html";
     return new URL("../webTS/" + page + loc.search + loc.hash, loc.href).href;
 }

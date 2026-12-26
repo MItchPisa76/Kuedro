@@ -36,7 +36,9 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
 | `src/count-worker.ts` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
 | `src/view3d.ts` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
-| `src/viewer.ts` + `viewer.html` | Una soluzione per figura e ID (`?goal=X&id=N`); «Forma» ha le figure di `goals` e di `goalsNT` (`&table=goalsNT`; `TABLES`, `addChoices`) |
+| `src/viewer.ts` + `viewer.html` | (pubblicata in `/viewer` e `/viewerTS`; `src/old-address.ts` ci porta dal vecchio `web/viewer.html`) Una soluzione per figura e ID (`?goal=X&id=N`); «Forma» ha le figure di `goals` e di `goalsNT` (`&table=goalsNT`; `TABLES`, `addChoices`) |
+| `src/viewer-print.ts` | «Serigrafia» in viewer.html: scelte (`printBtn`, `printBox`, `logoPick`, `logoDefault`, `printOwn`), `?print=` e `?logocolor=`, e il disegno sui pezzi (`print-decals.ts`) |
+| `src/panel-tabs.ts` | Le schede del pannello di viewer.html («Pezzi e colori» `piecesBox`, «Aspetto» `lookBox`, «Serigrafia» `printBox`) |
 | `src/piece-colors.ts` | I colori scelti pezzo per pezzo in viewer.html (`PieceColors`, `?piececolors=`; quadratini in `#pieces`, «Azzera colori» `pieceColorsReset`), testata in `tests/piece-colors.test.mjs` |
 | `src/pezzi.ts` + `pezzi.html` | I pezzi in 3D (`?piece=X`, `jolly-L3D1`, `tutti`) |
 | `src/build.ts` + `build.html` | **Crea una figura** (pubblicata in `/build` e `/buildTS`, che usano gli script di `/web` e `/webTS`), cubo per cubo: tocchi (`tap`, `cellAt`), annulla (`change`/`undo`), ricerca della soluzione (`startCheck`), pannelli (`showState`) |
@@ -207,4 +209,4 @@ Una modifica grafica va fatta in un solo giro: tutti i ritocchi nello stesso com
 ## Pubblicazione
 
 Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
-Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure) e `/db` (il database) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure), `/viewer` e `/viewerTS` (le soluzioni in 3D) e `/db` (il database) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
