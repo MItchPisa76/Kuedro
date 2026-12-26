@@ -4,14 +4,17 @@ import { serverAnswer } from "./sqlite-server.mjs";
 /**
  * A stand-in for the server's /figures (SQLServer figures.js, figure-search.js). Kept in `list`, `solutions` (code -> Set
  * of texts), `searches` (code -> { plan, parts }) and `book` (figure-tags.js); down.now = true: no such page;
- * down.room: how many solutions it keeps for a figure.
+ * down.outdated: a server that does not note the shape of the jolly; down.room: how many solutions it keeps for a figure.
  */
 export function fakeFigures(list = [], down = {}, solutions = {}, searches = {}, book = { tags: ["Origin", "Custom"], figures: {} }) {
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE" };
   const room = () => down.room ?? Infinity; // the solutions it keeps for a figure
+  /** How many for each shape of the jolly; the name of each solution is kept beside the Set. */
+  const names = new Map();
+  const jollyOf = (code) => { const n = {}; for (const s of solutions[code] ?? []) n[names.get(s) ?? ""] = (n[names.get(s) ?? ""] ?? 0) + 1; return n; };
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
   const search = ({ code, worker, plan, report, extra, take }) => {
-    if (!searches[code] && !plan) return { needPlan: true };
+    if (!searches[code] && !plan) return { needPlan: true, ...(down.outdated ? {} : { jolly: jollyOf(code) }) };
     if (!searches[code]) searches[code] = {
       extra: 0, stats: { found: 0, twins: 0, different: 0, shapes: 0, ms: 0 },
       parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, weight: 1, nodes: 0, done: false, worker: "" })),
@@ -34,7 +37,7 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     const busy = parts.filter((p) => !p.done && p.worker);
     return {
       state: { parts: parts.length, done, busy: busy.length, share: sum((p) => p.share * (p.weight ?? 1)) / sum((p) => p.weight ?? 1), finished, nodes: sum((p) => p.nodes),
-        solutions: size + (s.extra || 0), saved: size, full: size >= room(), stats: s.stats, workers: new Set(busy.map((p) => p.worker)).size },
+        solutions: size + (s.extra || 0), saved: size, jolly: jollyOf(code), full: size >= room(), stats: s.stats, workers: new Set(busy.map((p) => p.worker)).size },
       work: work.map(({ part, prefix, at }) => ({ part, prefix, at })),
     };
   };
@@ -69,12 +72,13 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     }
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
     const { rename, ...f } = r.postDataJSON(), there = list.some((x) => x.code === f.code);
-    if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true } });
+    if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true, jolly: {} } });
     if (page !== "/figures" && !there) return route.fulfill({ status: 404, headers, json: {} });
     if (page === "/figures/search") return route.fulfill({ headers, json: search(f) });
     if (page === "/figures/solutions") {
       if (f.solutions.length > 1000 || !f.solutions.every((s) => /^[A-Z]{64}$/.test(s))) return route.fulfill({ status: 400, headers, json: {} });
       const kept = solutions[f.code] ||= new Set();
+      f.solutions.forEach((s, i) => names.set(s, f.jolly[i]));
       let dropped = 0;
       for (const s of f.solutions) if (kept.size < room()) kept.add(s); else if (!kept.has(s)) dropped++;
       return route.fulfill({ headers, json: { total: kept.size, dropped } });
@@ -89,8 +93,8 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
 /** The tables goalsNT and solutionsNT with these rows, in a real SQLite. */
 function ntDatabase({ goals, solutions }) {
   const db = new DatabaseSync(":memory:"), hashes = [..."XTUWZVNFYLPOJ"].map((p) => "hash_" + p);
-  db.exec(`CREATE TABLE goalsNT (id INTEGER, name TEXT, hashSeeds TEXT, level INTEGER, opts TEXT); CREATE TABLE solutionsNT (id INTEGER, goal TEXT, ${hashes.map((h) => h + " TEXT").join()})`);
-  const goal = db.prepare("INSERT INTO goalsNT VALUES (?, ?, ?, ?, ?)"), solution = db.prepare(`INSERT INTO solutionsNT VALUES (${Array(15).fill("?").join()})`);
+  db.exec(`CREATE TABLE goalsNT (id INTEGER, name TEXT, hashSeeds TEXT, level INTEGER, opts TEXT); CREATE TABLE solutionsNT (id INTEGER, goal TEXT, ${hashes.map((h) => h + " TEXT").join()}, jollyId TEXT)`);
+  const goal = db.prepare("INSERT INTO goalsNT VALUES (?, ?, ?, ?, ?)"), solution = db.prepare(`INSERT INTO solutionsNT VALUES (${Array(15).fill("?").join()}, '')`);
   goals.forEach((g, i) => goal.run(i + 1, g.name, g.hashSeeds, g.level, g.opts ?? ""));
   solutions.forEach((r, i) => solution.run(i + 1, r.goal, ...hashes.map((h) => r[h] ?? null)));
   return db;

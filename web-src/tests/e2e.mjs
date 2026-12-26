@@ -1941,7 +1941,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   onServer.splice(onServer.indexOf(wrong), 1);
   await page.selectOption("#startFrom", "RockHorns");
   await page.click("#solve");
-  check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
+  check((await solved("Trovate tutte: 162 soluzioni sul server, più 94 con il jolly in una forma che non ha.")) && solutions[hornsCode]?.size === 256, `build: «Trova le soluzioni» finds all the 162 and sends them, the 94 with another shape of the jolly apart (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
   check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.isDisabled("#solve")), "build: the figure went to the server too, with its name; nothing else to look for");
   check((await page.textContent("#searchDone")) === "✓ Ricerca completata", "build: it says the search is complete");
   const lines = (text, p = page) => p.waitForFunction((t) => document.getElementById("statsLines").textContent.includes(t), text, { timeout: 30000 }).then(() => true, () => false);
@@ -1950,17 +1950,26 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
     `build: the statistics tell the solutions really different (${await page.textContent("#statsLines")})`);
   // «Azzera soluzioni»: asked twice, then the search starts from the beginning
   await page.click("#clear");
-  check((await page.textContent("#clear")).startsWith("Sicuro?") && solutions[hornsCode].size === 162, "build: «Azzera soluzioni» asks again before doing it");
+  check((await lines("Per forma del jolly: N 60, P 58, P3D1 13, W 12, I 6, L 6, Z 4, V 2, W3D1 1.")) && (await lines("che il jolly non ha: Y 68, F 22, T 2, E3D2 2.")), "build: and how many for each shape of the jolly");
+  check((await page.textContent("#clear")).startsWith("Sicuro?") && solutions[hornsCode].size === 256, "build: «Azzera soluzioni» asks again before doing it");
   await page.click("#clear");
-  await page.waitForFunction(() => /^Tolte 162 soluzioni/.test(document.getElementById("status").textContent), null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => /^Tolte 256 soluzioni/.test(document.getElementById("status").textContent), null, { timeout: 10000 }).catch(() => {});
   check(!solutions[hornsCode] && !searches[hornsCode] && (await page.isHidden("#clear")) && (await page.isEnabled("#solve")) && (await page.isHidden("#stats")), `build: then the solutions are gone and can be looked for again (${await page.textContent("#status")})`);
+  down.outdated = true;
+  await page.click("#solve");
+  check((await solved("Il server va aggiornato")) && !searches[hornsCode] && (await page.isEnabled("#solve")), "build: a server that would mix the shapes of the jolly gets nothing, it says to update it");
+  delete down.outdated;
   // more than the server keeps: the search goes to the end all the same, the others are counted
   down.room = 100;
   await page.click("#solve");
-  check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100).")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
+  check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100)")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
   check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
   check(await lines("Soluzioni davvero diverse: 91."), "build: the statistics count also the ones not kept");
   delete down.room;
+  delete searches[hornsCode];
+  await page.reload();
+  await ready();
+  check(await page.waitForFunction(() => /da rifare con il metodo nuovo/.test(document.getElementById("searchDone").textContent), null, { timeout: 10000 }).then(() => true, () => false) && (await page.isEnabled("#solve")), "build: searched in the way of before: to be done again, the solutions stay");
   await page.click("#delete");
   // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
   await page.goto(build + new URL(link).search);

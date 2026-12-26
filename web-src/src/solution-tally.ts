@@ -6,6 +6,7 @@
 // Each solution is judged on its own (is it the first, in alphabetical order, of the ones alike?), so that the counts
 // of many computers just add up, without keeping the solutions. The count is exact once all of them were found.
 import { ROTATIONS, type Cell } from "./game.js";
+import { jollyReader, shapeOf, turned } from "./jolly-shapes.js";
 import { LEVEL } from "./level-data.js";
 
 export interface Tally {
@@ -22,15 +23,6 @@ export function addTally(to: Tally, more: Tally, sign = 1): void {
   for (const k of ["found", "twins", "different", "shapes"] as const) to[k] += sign * more[k];
 }
 
-const turn = (m: readonly number[], c: Cell): Cell => [0, 1, 2].map((i) => m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2]) as Cell;
-/** Cells turned and moved to begin at 0, in the order given. */
-function turned(m: readonly number[], cells: Cell[]): string[] {
-  const all = cells.map((c) => turn(m, c)), low = [0, 1, 2].map((i) => Math.min(...all.map((c) => c[i])));
-  return all.map((c) => c.map((v, i) => v - low[i]).join());
-}
-/** The same text for the same shape, however it is turned. */
-const shapeOf = (cells: Cell[]) => ROTATIONS.map((m) => turned(m, cells).sort().join("|")).sort()[0];
-
 const JOLLY = "J";
 const pieceOfShape = new Map(LEVEL.pieces.filter((p) => !p.isJolly).map((p) => [shapeOf(p.cells), p.name]));
 
@@ -39,15 +31,7 @@ export function createCounter(cells: Cell[]): (text: string, into: Tally) => voi
   const at = new Map(turned(ROTATIONS[0], cells).map((k, i) => [k, i]));
   // the turns that leave the figure as it is: where each cell goes
   const same = ROTATIONS.map((m) => turned(m, cells).map((k) => at.get(k) ?? -1)).filter((to) => !to.includes(-1));
-  const names = new Map<string, string | null>(); // the piece the jolly looks like, by its cells
-  const twinOf = (text: string) => {
-    const its: number[] = [];
-    for (let i = text.indexOf(JOLLY); i >= 0; i = text.indexOf(JOLLY, i + 1)) its.push(i);
-    const key = its.join();
-    let name = names.get(key);
-    if (name === undefined) names.set(key, name = pieceOfShape.get(shapeOf(its.map((i) => cells[i]))) ?? null);
-    return name;
-  };
+  const twinOf = jollyReader(cells, pieceOfShape);
   /** Whether a text comes before `text` when the figure is turned. */
   const comesFirst = (other: string, text: string) => same.some((to) => {
     const t: string[] = [];
