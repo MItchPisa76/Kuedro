@@ -1692,7 +1692,24 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await page.isEnabled("#solve")) && (await solved("Il database del gioco ne ha già")), "build: the solutions of the game's figures can be looked for too");
   await page.click("#solve");
   check((await page.textContent("#solve")) === "Ferma" && (await page.inputValue("#title")) === "Cubo 4×4×4", "build: and the figure keeps the game's name");
+  await page.click("#solve");
   await page.click("#delete");
+  // a figure of the game saved by the name of another one, here and on the server: it goes back to its own
+  const squareCode = encodeFigure(allGoals.find((g) => g.name === "Square8x8").cells), wrong = { title: "Stella", code: squareCode, solution: null };
+  onServer.unshift(wrong);
+  await page.evaluate((f) => {
+    localStorage.setItem("kuedro.figures", JSON.stringify([...JSON.parse(localStorage.getItem("kuedro.figures") || "[]"), { ...f, sent: true }]));
+    localStorage.setItem("kuedro.build.draft", JSON.stringify({ code: f.code, title: f.title, typed: false }));
+  }, wrong);
+  await page.reload();
+  await ready();
+  check((await title()) === "Quadrato 8×8", `build: a figure of the game has the game's name, not the one it was saved by (${await title()})`);
+  await page.selectOption("#startFrom", "Square8x8");
+  await page.click("#save");
+  const mine = async () => (await page.textContent("#mine")).includes("Quadrato 8×8") && !(await page.textContent("#mine")).includes("Stella");
+  check((await told("«Quadrato 8×8» salvata")) && (await told("anche sul server")) && (await title()) === "Quadrato 8×8" && wrong.title === "Quadrato 8×8" && (await mine()), `build: and «Salva» puts it right on the server too (${await page.textContent("#status")})`);
+  await page.click("#delete");
+  onServer.splice(onServer.indexOf(wrong), 1);
   await page.selectOption("#startFrom", "RockHorns");
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni sul server.")) && solutions[hornsCode]?.size === 162, `build: «Trova le soluzioni» finds all the 162 and sends them (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
