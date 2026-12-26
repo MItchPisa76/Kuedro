@@ -1,20 +1,20 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=836c0a8bd9"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=836c0a8bd9";
-import { createStage, RED, S } from "./view3d.js?v=836c0a8bd9";
-import { $ } from "./dom.js?v=836c0a8bd9";
-import { inDatabase, key } from "./game.js?v=836c0a8bd9";
-import { GOAL_NAMES } from "./goal-names.js?v=836c0a8bd9";
-import { findSolution } from "./solver.js?v=836c0a8bd9";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, } from "./figures.js?v=836c0a8bd9";
-import { goalsOf } from "./goal-sources.js?v=836c0a8bd9";
-import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=836c0a8bd9";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=836c0a8bd9";
-import { createGoalBoxes } from "./build-goal.js?v=836c0a8bd9";
-import { createTagsPanel } from "./build-tags.js?v=836c0a8bd9";
-import { createSearchView } from "./search-view.js?v=836c0a8bd9";
+import "./webgl-check.js?v=aa3e0a536b"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=aa3e0a536b";
+import { createStage, RED, S } from "./view3d.js?v=aa3e0a536b";
+import { $ } from "./dom.js?v=aa3e0a536b";
+import { inDatabase, key } from "./game.js?v=aa3e0a536b";
+import { GOAL_NAMES } from "./goal-names.js?v=aa3e0a536b";
+import { findSolution } from "./solver.js?v=aa3e0a536b";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=aa3e0a536b";
+import { goalsOf } from "./goal-sources.js?v=aa3e0a536b";
+import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=aa3e0a536b";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=aa3e0a536b";
+import { createGoalBoxes } from "./build-goal.js?v=aa3e0a536b";
+import { createTagsPanel } from "./build-tags.js?v=aa3e0a536b";
+import { createSearchView } from "./search-view.js?v=aa3e0a536b";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -76,25 +76,26 @@ function undo() {
 function changed() {
     told = false;
     frameFigure();
-    saveDraft();
     startCheck();
+    followTitle();
+    saveDraft();
     showState();
     stage.render();
 }
 /** What is being built is kept, so a reload does not lose it. */
 function saveDraft() {
     try {
-        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value }));
+        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed }));
     }
     catch { /* not kept */ }
 }
 function loadDraft() {
     try {
         const d = JSON.parse(localStorage.getItem(DRAFT) || "{}");
-        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title) };
+        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true };
     }
     catch {
-        return { cells: [], title: "" };
+        return { cells: [], title: "", typed: false };
     }
 }
 // ------------------------------------------------------------------ the view
@@ -430,23 +431,44 @@ function showMine() {
     }
     $("delete").hidden = !list.some((f) => f.code === check.code);
 }
-/** Opens a figure to change it; «Annulla» goes back to the one before. */
-function open(list, title) {
-    titleInput.value = title;
+/** Opens a figure to change it; «Annulla» goes back to the one before. Without a title it takes the one it is known by. */
+function open(list, title = "") {
+    setTitle(title, encodeFigure(list));
     change(() => setCells(centred(list)));
     frameFigure(true);
 }
-/** The name the game gives to this shape, if it has it. */
-function nameInGame() {
-    const g = gameFigure();
-    return g ? g.title || GOAL_NAMES[g.name] || "" : "";
+// The name in the box is of one shape: with other cubes it is another figure, and its solutions must not go by that name.
+/** The shape the name is of (its code); typed: written by the player and not saved yet, it stays while the cubes change. */
+const named = { code: "", typed: false };
+function setTitle(title, code, typed = false) {
+    titleInput.value = title;
+    Object.assign(named, { code, typed });
 }
+const titleOf = (g) => g.title || GOAL_NAMES[g.name] || "";
+/** The name this shape is known by, here or in the game, or "". */
+function knownTitle() {
+    const mine = loadFigures().find((f) => f.code === check.code), g = gameFigure();
+    return mine?.title ?? (g ? titleOf(g) : "");
+}
+/** The box follows the shape, unless it holds a name of the player's for it. */
+function followTitle() {
+    if (titleInput.value && (named.typed || named.code === check.code))
+        return;
+    setTitle(knownTitle(), check.code);
+}
+/** The names of all the other figures. */
+const otherTitles = () => new Set([
+    ...loadFigures().filter((f) => f.code !== check.code).map((f) => f.title),
+    ...goals.filter((g) => encodeFigure(g.cells) !== check.code).map(titleOf),
+]);
 /** The figure saved last, on its way to the server: whether it got there. */
 let sending = Promise.resolve(false);
 /** Keeps the figure; false if it could not. */
 function save() {
-    const title = titleInput.value = cleanTitle(titleInput.value) || nameInGame() || freeTitle();
-    const figure = { title, code: check.code, solution: check.solution };
+    const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
+    const title = uniqueTitle(written || knownTitle() || freeTitle(others), others);
+    const figure = { title, code, solution: check.solution }, rename = named.typed && !!written;
+    setTitle(title, code);
     const ok = saveFigure(figure);
     saveDraft();
     showState();
@@ -455,13 +477,23 @@ function save() {
         say(saved);
     else
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
-    sending = sendFigure(figure);
-    sending.then((sent) => {
-        if (sent)
+    const sent = sendFigure(figure, rename);
+    sending = sent.then((name) => name !== null);
+    sent.then((name) => {
+        if (name !== null)
             goalBoxes.reload();
+        if (name !== null && name !== title) { // the server knows it by another name: the page shows that one
+            if (named.code === code && !named.typed) {
+                setTitle(name, code);
+                saveDraft();
+            }
+            showMine();
+        }
         if ($("status").textContent !== saved)
             return; // something newer is told
-        say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
+        say(name === null ? saved + " Il server non risponde: per ora è solo in questo browser."
+            : name === title ? saved + " È anche sul server, per tutti."
+                : `Salvata. Sul server questa figura si chiama «${name}», e così le sue soluzioni: per cambiare nome scrivilo e premi «Salva».`);
     });
     return ok;
 }
@@ -508,7 +540,7 @@ $("delete").addEventListener("click", () => {
     showState();
     say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.${f.sent ? " Sul server resta." : ""}`);
 });
-titleInput.addEventListener("input", saveDraft);
+titleInput.addEventListener("input", () => { named.typed = true; saveDraft(); });
 window.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || e.target === titleInput)
         return;
@@ -531,30 +563,31 @@ let goals = [];
 startFrom.addEventListener("change", () => {
     const g = goals.find((x) => x.name === startFrom.value);
     if (g || startFrom.value === "empty")
-        open(g ? g.cells : [], g && !inDatabase(g) ? g.title || GOAL_NAMES[g.name] || "" : ""); // a figure made here keeps its name
+        open(g ? g.cells : [], g ? titleOf(g) : "");
     startFrom.value = "";
 });
 // ------------------------------------------------------------------ start
 window.kuedroBuild = {
     cells, code: () => check.code, check: () => check.state,
-    load: (list) => open(list, titleInput.value),
+    load: (list) => open(list),
     floorAt: (x, z) => stage.toScreen(toWorld([x, 0, z]).setY(0)),
     faceAt: (c, d) => stage.toScreen(toWorld(c).add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(S * 0.47))),
 };
 {
     const q = new URLSearchParams(location.search), asked = q.get("goal");
     const linked = asked && isCustomName(asked) ? decodeFigure(codeOfName(asked)) : null;
-    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")) } : loadDraft();
-    titleInput.value = first.title;
+    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false } : loadDraft();
+    setTitle(first.title, encodeFigure(first.cells), first.typed);
     setCells(centred(first.cells).slice(0, CUBES));
     setMode("add");
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=836c0a8bd9", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=aa3e0a536b", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);
+    followTitle();
     showSolutions();
     showTags();
 }
@@ -567,4 +600,5 @@ if (made.length) {
         goals.push(g);
         option(g.name, g.title, theirs);
     }
+    followTitle();
 }

@@ -1,6 +1,6 @@
 // The figures made by the player (build.html): how they are written in an address, checked and kept in
 // this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
-import { boxCells, key } from "./game.js?v=836c0a8bd9";
+import { boxCells, key } from "./game.js?v=aa3e0a536b";
 /** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
 export const CUBES = 64;
 /** The largest side of a figure, in cubes. */
@@ -118,22 +118,29 @@ function store(list) {
         return false;
     }
 }
-/** Keeps a figure, in the place of the one with the same title or the same shape. */
+/** Keeps a figure, in the place of the one with the same shape. */
 export function saveFigure(fig) {
     const list = loadFigures();
-    const same = (f) => f.title === fig.title || f.code === fig.code;
-    const at = list.findIndex(same), others = list.filter((f) => !same(f));
-    others.splice(at < 0 ? others.length : at, 0, fig);
-    return store(others);
+    const at = list.findIndex((f) => f.code === fig.code);
+    list.splice(at < 0 ? list.length : at, 1, fig);
+    return store(list);
 }
-/** The server has this figure: not to be sent again. */
-export const markSent = (code) => store(loadFigures().map((f) => (f.code === code ? { ...f, sent: true } : f)));
+/** The server has this figure, by this name: not to be sent again. */
+export const markSent = (code, title) => store(loadFigures().map((f) => (f.code === code ? { ...f, title, sent: true } : f)));
 export const deleteFigure = (code) => store(loadFigures().filter((f) => f.code !== code));
-/** A title no figure has yet: «Figura 1», «Figura 2»... */
-export function freeTitle() {
-    const used = new Set(loadFigures().map((f) => f.title));
+/** A title no figure has yet: «Figura 1», «Figura 2»... used: the ones of the others. */
+export function freeTitle(used) {
     let n = 1;
     while (used.has(`Figura ${n}`))
         n++;
     return `Figura ${n}`;
+}
+/** This title, or «Titolo (2)», «Titolo (3)»... when another figure has it: the solutions go by the name of their figure. */
+export function uniqueTitle(title, used) {
+    let name = title;
+    for (let n = 2; used.has(name); n++) {
+        const end = ` (${n})`;
+        name = title.slice(0, TITLE_MAX - end.length) + end;
+    }
+    return name;
 }
