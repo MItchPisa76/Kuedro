@@ -1,9 +1,9 @@
-import { LEVEL } from "./level-data.js?v=b9c276061b";
-import { decodeFigure } from "./figures.js?v=b9c276061b";
-import { pathOf, pathText } from "./cover-search.js?v=b9c276061b";
-import { searchOf } from "./figure-search.js?v=b9c276061b";
-import { isJollys, jollyNamer } from "./jolly-shapes.js?v=b9c276061b";
-import { createCounter, noTally } from "./solution-tally.js?v=b9c276061b";
+import { LEVEL } from "./level-data.js?v=92c589c30d";
+import { decodeFigure } from "./figures.js?v=92c589c30d";
+import { pathOf, pathText } from "./cover-search.js?v=92c589c30d";
+import { searchOf } from "./figure-search.js?v=92c589c30d";
+import { isJollys, jollyNamer } from "./jolly-shapes.js?v=92c589c30d";
+import { createCounter, noTally } from "./solution-tally.js?v=92c589c30d";
 const worker = self;
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
@@ -52,7 +52,7 @@ worker.onmessage = ({ data }) => {
                 worker.postMessage({ type: "look", look: { placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), fixed: prefix.length, nodes } });
                 next = now + looks.every;
             }
-            return now - start > data.ms;
+            return now - start > data.ms || solutions.length >= data.most;
         },
     });
     for (const s of solutions)
