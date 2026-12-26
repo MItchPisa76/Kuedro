@@ -142,6 +142,8 @@ export class Piece {
         });
     }
 }
+/** True when the cells all lie in one plane of the grid, lying or standing. */
+export const isFlat = (cells) => [0, 1, 2].some((i) => cells.every((c) => c[i] === cells[0][i]));
 /** How far from the box (in cells) a piece taken from the tray may be laid. */
 export const PARK_MAX = 3;
 export class Game {
@@ -152,6 +154,8 @@ export class Game {
     target;
     pieces;
     jolly;
+    /** the jolly's forms offered to the player (indices): on a flat figure only the flat ones, the others never fit */
+    jollyChoice;
     cellCount;
     listeners;
     /**
@@ -172,6 +176,9 @@ export class Game {
             this.jolly = new Piece({ name: "Jolly", pretty: "Jolly", id: 13, color: [1, 0.78, 0.25], cells: f0.cells, isJolly: true, forms: level.jollyForms }, this.pieces.length);
             this.pieces.push(this.jolly);
         }
+        this.jollyChoice = this.formsForFigure();
+        if (this.jollyChoice.length)
+            this.shapeJolly(this.jollyChoice[0]);
         this.cellCount = this.target.size;
         this.listeners = new Set();
     }
@@ -401,12 +408,21 @@ export class Game {
     }
     /** Jolly: switch to another form, keeping position and rotation. */
     setJollyForm(formIndex) {
-        const j = this.jolly;
-        if (!j?.forms)
+        if (!this.jolly?.forms)
             return;
+        this.shapeJolly(formIndex);
+        this.emit();
+    }
+    shapeJolly(formIndex) {
+        const j = this.jolly;
         j.formIndex = formIndex;
         j.setCells(j.forms[formIndex].cells);
-        this.emit();
+    }
+    /** The value of jollyChoice: all the forms when the figure is not flat, or when no form is. */
+    formsForFigure() {
+        const forms = this.jolly?.forms ?? [], all = forms.map((_, i) => i);
+        const flat = isFlat(this.targetCells) ? all.filter((i) => isFlat(forms[i].cells)) : [];
+        return flat.length ? flat : all;
     }
 }
 /** The unit steps along the grid axes, both ways: what a piece can turn around. */

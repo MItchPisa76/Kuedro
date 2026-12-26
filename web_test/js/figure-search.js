@@ -4,8 +4,8 @@
 //
 // To add a form of the jolly: put it at the END of LEVEL.jollyForms (level-data.ts) and add the new number of forms at the
 // end of FORMS. The server keeps what was found and the searches half done, and asks only for the parts of that form.
-import { CoverSearch } from "./cover-search.js?v=5a26307ea3";
-import { Game, partialProblem } from "./game.js?v=5a26307ea3";
+import { CoverSearch } from "./cover-search.js?v=c8d33c6b5d";
+import { Game, partialProblem } from "./game.js?v=c8d33c6b5d";
 /** The forms of the jolly searched by each version: the first ones of LEVEL.jollyForms. */
 export const FORMS = [16];
 /**
