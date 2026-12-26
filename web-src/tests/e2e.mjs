@@ -2131,12 +2131,13 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       const g = t.getContext("2d");
       g.drawImage(c, 0, 0);
       const d = g.getImageData(0, 0, t.width, t.height).data;
-      const gold = (from, to) => { let n = 0; for (let i = from * t.width * 4; i < to * t.width * 4; i += 4) if (d[i] > 80 && d[i] < 200 && d[i + 2] < d[i] * 0.6) n++; return n; };
-      return { far: gold(100, 190), near: gold(205, 290) };
+      const gold = (from, to, min = 80) => { let n = 0; for (let i = from * t.width * 4; i < to * t.width * 4; i += 4) if (d[i] > min && d[i + 2] < d[i] * 0.78) n++; return n; };
+      return { far: gold(100, 190), near: gold(205, 290), bright: gold(100, 290, 180) };
     });
     let rows;
     for (let i = 0; i < 40; i++) { rows = await goldRows(); if (rows.near > 200 && rows.far > 200) break; await page.waitForTimeout(100); }
     check(rows.far > 200 && rows.near > 200 && rows.far < 4000, `pieces: the logo drawn whole on the square piece (${JSON.stringify(rows)})`);
+    check(rows.bright > 300, `pieces: the logo shines, brighter than its plain gold (${rows.bright})`);
     await ctx.close();
   }
   // A browser without WebGL: /web goes to /webTS (same page, same parameters), and /webTS plays there
