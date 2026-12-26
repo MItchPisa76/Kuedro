@@ -59,6 +59,8 @@ async function hint(page) {
   } catch { return null; }
   return page.evaluate(() => window.kuedroTest.hint());
 }
+/** The answer of a piece put down (kuedroTest.reaction), caught while it moves; null if none came. */
+const reactionOf = (page, name) => page.waitForFunction((n) => { const r = window.kuedroTest.reaction(n); return r && r.moved > 0.03 && r; }, name, { timeout: 20000 }).then((h) => h.jsonValue(), () => null);
 /** Solves with hints: each one is shown, then the piece is put there (as the player would). */
 async function solveWithHints(page) {
   for (let i = 0; i < 16 && !(await page.isVisible("#solved")); i++) {
@@ -1385,11 +1387,29 @@ section("vuoti", "Posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto d
     await (await page.$$("#tray .card"))[1].click(); // T from the tray
     await page.evaluate(() => window.kuedroTest.put("T", [1, 2, 0], 1));
     await page.click("#done");
+    const answer = await reactionOf(page, "T");
     const dead = await page.waitForFunction(() => window.kuedroTest.dead(), null, { timeout: 20000 }).then((h) => h.jsonValue(), () => null);
+    check(answer?.kind === "bad" && answer.mark === "✗", `reaction: the piece shakes when no solution is left (${JSON.stringify(answer)})`);
     check(dead === "T" && (await page.textContent("#toast")).includes("nessuna soluzione"), `dead end: the piece put down glows when no solution is left (${dead})`);
     await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"]));
     await page.waitForTimeout(100);
     check((await page.evaluate(() => window.kuedroTest.dead())) === null, "dead end: the board changed, no more glow");
+    // put where the stored solution has it: a happy hop, then exactly back in its place
+    await page.evaluate(() => window.kuedroTest.layStored(["X", "Y"]));
+    const letGoT = async () => { await (await page.$$("#tray .card"))[1].click(); await page.click("#done"); };
+    await letGoT();
+    const good = await reactionOf(page, "T");
+    check(good?.kind === "good" && good.mark === "✓" && (await page.evaluate(() => window.kuedroTest.dead())) === null, `reaction: the piece hops when a solution is still there (${JSON.stringify(good)})`);
+    await page.waitForFunction(() => !window.kuedroTest.reaction("T"), null, { timeout: 20000 }).catch(() => {});
+    await settle(page);
+    check((await page.evaluate(() => window.kuedroTest.lag("T").dist)) < 0.02 && (await page.locator(".reaction").count()) === 0, "reaction: over, the piece in its place and the sign gone");
+    // switched off in ⚙: checked all the same, no animation
+    await page.click("#settingsBtn");
+    await page.click("#setReactions");
+    await page.click("#settingsClose");
+    await letGoT();
+    await page.waitForTimeout(1500);
+    check((await page.evaluate(() => window.kuedroTest.settings().reactions)) === false && (await page.locator(".reaction").count()) === 0, "reaction: none with the setting off");
     await ctx.close();
   }
 });
