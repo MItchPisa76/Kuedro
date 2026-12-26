@@ -1070,7 +1070,23 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   await page.click("#goalClose");
   await page.waitForFunction(() => !document.querySelector("#brandLogo").classList.contains("logo--covered"), null, { timeout: 3000 }).catch(() => {});
   check(await logoShown(), "logo: back once the menu closes");
+  check(await page.isVisible("#wip"), "work in progress sticker: shown beside the logo");
   await ctx.close();
+  // the sticker covers nothing of the top bar, on small phones too
+  for (const [width, height] of [[320, 568], [390, 844], [667, 375], [1100, 760]]) {
+    ({ ctx, page } = await open({ viewport: { width, height } }, "?goal=Square8x8"));
+    if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+    await page.waitForFunction(() => !document.querySelector("#wip").classList.contains("wip--covered"), null, { timeout: 3000 }).catch(() => {});
+    const under = await page.evaluate(() => {
+      const box = (id) => document.getElementById(id).getBoundingClientRect(), w = box("wip");
+      return ["version", "goalBtn", "progress", "undo", "hint", "settingsBtn", "zoomIn", "zoomOut", "solCount"].filter((id) => {
+        const r = box(id);
+        return r.width && r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top;
+      });
+    });
+    check(await page.isVisible("#wip") && !under.length, `work in progress sticker: covers nothing at ${width}x${height} (${under.join(", ")})`);
+    await ctx.close();
+  }
   ({ ctx, page } = await open({ viewport: { width: 412, height: 915 } }));
   check(await page.isVisible("#goalPanel") && (await logoShown()), "logo: stays where the figure menu does not reach it (phone)");
   await ctx.close();

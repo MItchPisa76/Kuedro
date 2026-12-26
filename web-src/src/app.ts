@@ -1045,17 +1045,19 @@ function setGoalPanel(open: boolean) {
   if (open && typeof goalImported === "function") goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);
 }
-/** The Kuedro logo (and the version under it) goes away while the figure menu or the solution dialog lies over it:
- *  on a short screen they reach the top bar, and the logo showed through their see-through background. */
+/** The Kuedro logo (with the version) and the "work in progress" sticker go away while the figure menu or the solution
+ *  dialog lies over them: on a short screen they reach the top bar, and showed through their see-through background. */
 function syncLogo() {
-  const logo = $("brandLogo"), r = logo.getBoundingClientRect();
-  const covered = ["goalPanel", "previewPanel"].some((id) => {
-    const p = $(id);
-    if (p.classList.contains("hidden")) return false;
-    const q = p.getBoundingClientRect();
-    return q.top < r.bottom && q.bottom > r.top && q.left < r.right && q.right > r.left;
-  });
-  logo.classList.toggle("logo--covered", covered);
+  for (const [id, coveredClass] of [["brandLogo", "logo--covered"], ["wip", "wip--covered"]]) {
+    const el = $(id), r = el.getBoundingClientRect();
+    const covered = ["goalPanel", "previewPanel"].some((panel) => {
+      const p = $(panel);
+      if (p.classList.contains("hidden")) return false;
+      const q = p.getBoundingClientRect();
+      return q.top < r.bottom && q.bottom > r.top && q.left < r.right && q.right > r.left;
+    });
+    el.classList.toggle(coveredClass, covered);
+  }
 }
 const logoWatch = new ResizeObserver(syncLogo); // also fires when a panel shows or hides
 for (const id of ["goalPanel", "previewPanel"]) logoWatch.observe($(id));
