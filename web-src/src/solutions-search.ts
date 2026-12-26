@@ -1,7 +1,8 @@
 // «Trova le soluzioni» of build.html. The search of a figure is cut in ranges of combinations ("parts") that the server
 // hands out (SQLServer figure-search.js), so it can be stopped, gone on with from another computer, and done by many at
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
-// (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
+// (search-worker.ts); every few seconds it says how far it got, and takes others. The solutions are gathered here and
+// sent when they are as many as SearchEvents.collect says, or the search ends.
 // What the page shows is in SolutionsState.
 import { SEARCH_VERSION, STRATEGY } from "./cover-search.js";
 import { isJollys } from "./jolly-shapes.js";
@@ -25,6 +26,8 @@ const BATCH = 1000;
 const TELL = 500;
 /** Solutions not sent yet past which the workers wait for the server, when it is slower than they are. */
 const MAX_UNSENT = 50000;
+/** Milliseconds between two sendings, when many are found; and after which the solutions go even if they are few: a page that closes loses them, and the work done since the first of them. */
+const AGAIN = 1000, MAX_KEPT = 5 * 60000;
 
 /** Processors to use: all but one, so the computer stays usable; ?cores= says how many. */
 function processors(): number {
@@ -46,8 +49,8 @@ export interface SolutionsState {
   /** what this computer is doing */
   here?: Here;
 }
-/** nodes: steps made since the search began here. unsent: solutions on their way to the server. saving: it is taking them now. still: no worker has anything to do. */
-export interface Here { nodes: number; unsent: number; saving: boolean; still: boolean }
+/** nodes: steps made since the search began here. unsent: solutions on their way to the server. saving: it is taking them now. collect: how many are gathered before sending them. still: no worker has anything to do. */
+export interface Here { nodes: number; unsent: number; saving: boolean; still: boolean; collect: number }
 export interface SolutionsSearch {
   state: SolutionsState;
   stop: () => void;
@@ -58,6 +61,8 @@ export interface SearchEvents {
   onChange: () => void;
   /** the first solution found here with a shape the jolly has (figures.ts solutionOf) */
   onFirst: (text: string) => void;
+  /** how many solutions to gather before sending them: asked every time, so it can change */
+  collect: () => number;
   /** the pieces placed at this moment; nodes: all the steps made here */
   onLook: (look: Look) => void;
 }
@@ -124,6 +129,8 @@ interface HeldPart extends WorkPart {
   ms: number;
   /** where the server knows it is */
   told: string | null;
+  /** some of its solutions are still here: the server is not told how far it is, so that whoever goes on with it finds them again if they are lost */
+  pending: boolean;
   /** a worker is on it */
   busy: boolean;
   /** milliseconds of work here */
@@ -132,15 +139,19 @@ interface HeldPart extends WorkPart {
   cut: boolean;
   split: PartSplit | null;
 }
-const hold = (p: WorkPart): HeldPart => ({ ...p, share: 0, done: false, nodes: 0, tally: noTally(), ms: 0, told: p.at, busy: false, time: 0, cut: false, split: null });
+const hold = (p: WorkPart): HeldPart => ({ ...p, share: 0, done: false, nodes: 0, tally: noTally(), ms: 0, told: p.at, pending: false, busy: false, time: 0, cut: false, split: null });
 
 /** ready: settled when the figure was sent to the server. */
-export function searchSolutions(code: string, ready: Promise<boolean>, { onChange, onFirst, onLook }: SearchEvents): SolutionsSearch {
-  const here: Here = { nodes: 0, unsent: 0, saving: false, still: false };
+export function searchSolutions(code: string, ready: Promise<boolean>, { onChange, onFirst, onLook, collect }: SearchEvents): SolutionsSearch {
+  const here: Here = { nodes: 0, unsent: 0, saving: false, still: false, collect: collect() };
   const state: SolutionsState = { phase: "searching", server: null, waiting: false, here };
   const me = randomName(), held = new Map<number, HeldPart>();
   /** found, and not sent yet */
   let found: Found[] = [];
+  /** When the first of them was. */
+  let since = Infinity;
+  /** They are as many as asked for. */
+  const enough = () => found.length > 0 && found.length >= (here.collect = collect());
   /** The worker whose pieces are shown: one that has something to do. */
   let shown: SearchWorker | null = null;
   /** Every how many milliseconds they are shown (0: never), and when they were the last time. */
@@ -185,7 +196,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     while (!stopping && !ended) {
       const free = (p: HeldPart) => held.get(p.part) === p && !p.done && !p.busy && !p.split;
       if (!mine || !free(mine)) mine = [...held.values()].find(free);
-      if (state.waiting || !mine || found.length >= MAX_UNSENT) {
+      if (state.waiting || !mine || found.length >= MAX_UNSENT + here.collect) {
         const more = news.next;
         idle++;
         if (shown === worker) shown = null;
@@ -202,7 +213,11 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
         const ms = Math.round(performance.now() - begun);
         Object.assign(p, { at: got.at, share: got.share, nodes: p.nodes + got.nodes, done: got.at === null, time: p.time + ms, ms: p.ms + ms });
         addTally(p.tally, got.tally);
-        for (const s of got.solutions) found.push(s);
+        if (got.solutions.length) {
+          if (!found.length) since = performance.now();
+          for (const s of got.solutions) found.push(s);
+          p.pending = true;
+        }
         const own = first && got.solutions.find((s) => isJollys(s.jolly));
         if (own) { first = false; onFirst(own.text); }
         if (p.cut && !p.done) p.split = await worker.split(p);
@@ -211,17 +226,22 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       p.busy = false;
       here.nodes += got.nodes;
       tell();
-      if (performance.now() >= due) need.ring(); // in a page not in sight the timers are late, the workers are not
+      if (enough() || performance.now() >= due) need.ring(); // in a page not in sight the timers are late, the workers are not
     }
   }
 
   /** What the server is told of a part. */
   const report = ({ part, at, share, nodes, done, split, tally, ms }: HeldPart): PartReport => ({ part, at, share, nodes, done, tally: { ...tally, ms }, ...(split ? { split } : {}) });
-  /** Sends what was found and how far the parts got, and takes others up to `take` (0: gives them all back). Null, "old": see exchangeWork. */
-  async function talk(take: number, plan?: string[]) {
+  /** Says how far the parts got, after sending what was found if `send`, and takes others up to `take` (0: gives them all back). Null, "old": see exchangeWork. */
+  async function talk(take: number, send: boolean, plan?: string[]) {
     // the solutions before the report: a part is done only when what it gave is safe
-    const solutions = found, told = [...held.values()].filter((p) => p.nodes || p.done || p.split), reports = told.map(report);
-    found = [];
+    const solutions = send ? found : [];
+    if (send) {
+      found = [];
+      since = Infinity;
+      for (const p of held.values()) p.pending = false;
+    }
+    const told = [...held.values()].filter((p) => !p.pending && (p.nodes || p.done || p.split)), reports = told.map(report);
     leaving = solutions.length;
     here.saving = leaving > 0;
     news.ring(); // there is room again for what the workers find
@@ -272,9 +292,13 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     for (;;) {
       if (stopping && !state.server) return "stopped"; // before it began: nothing to give back
       // more than one each, so as to ask seldom; but not when others could be waiting for them
-      const finished = [...held.values()].filter((p) => p.done).length;
-      const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 4, finished * 3, held.size - finished)) : cores;
-      const answer = await talk(last ? 0 : take, withPlan ? plan : undefined);
+      const parts = [...held.values()], finished = parts.filter((p) => p.done).length, kept = parts.filter((p) => p.done && p.pending).length;
+      // before they are enough: at the end, when others wait for what is here, when no other part could be held
+      const send = last || enough() || performance.now() - since > MAX_KEPT || kept + cores * 2 > MAX_TAKE
+        || (!more && (idle > 0 || kept > 0 || parts.some((p) => p.split)));
+      const told = send ? finished : finished - kept; // those done the server is told of now: the others are still held
+      const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 4, told * 3, held.size - finished) + finished - told) : cores;
+      const answer = await talk(last ? 0 : take, send, withPlan ? plan : undefined);
       if (answer === null) return state.server ? "stopped" : "off";
       if (answer === "old") return "old";
       if (!("needPlan" in answer ? answer : answer.state).jolly) return "outdated";
@@ -301,7 +325,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       more = server.busy === undefined ? answer.work.length > 0 : server.parts > server.done + server.busy;
       if (!more && server.busy !== undefined) cutLongest();
       // sooner than usual when a worker has nothing to do, but not again and again if there was nothing for it
-      const left = () => begun + (idle ? (more ? SOON : WAIT) : ROUND) - performance.now();
+      const left = () => begun + (idle ? (more ? SOON : WAIT) : enough() ? AGAIN : ROUND) - performance.now();
       due = begun + ROUND;
       while (!stopping && !broken && left() > 0) await Promise.race([wait(left()), need.next]);
       due = Infinity;
@@ -380,9 +404,9 @@ export function waitText({ here, server }: SolutionsState): string {
 }
 /** What this computer is doing, so that it is clear that it goes on. */
 function hereText(state: SolutionsState): string {
-  const { nodes, unsent } = state.here!, waits = waitText(state);
+  const { nodes, unsent, saving, collect } = state.here!, waits = waitText(state);
   if (waits) return ` ${waits}`;
-  return nodes ? ` Qui: ${number(nodes)} prove${unsent > 1000 ? `, ${number(unsent)} soluzioni da salvare` : ""}.` : "";
+  return nodes ? ` Qui: ${number(nodes)} prove${unsent ? `, ${solutionsWord(unsent)} da inviare${saving || unsent >= collect ? "" : ` (si inviano a ${number(collect)})`}` : ""}.` : "";
 }
 
 export function solutionsText(state: SolutionsState): string {
