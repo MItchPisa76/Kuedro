@@ -14,7 +14,7 @@ import {
 } from "./figures.js";
 import { goalsOf } from "./goal-sources.js";
 import { resetSolutions, sendFigure, sendPrint, sendUnsent, type SearchState } from "./shared-figures.js";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createGoalBoxes } from "./build-goal.js";
 import { createPrintBox } from "./print-box.js";
 import { createPrintPads } from "./print-pads.js";
@@ -300,7 +300,9 @@ function solve() {
   save();
   const mine: SolutionsSearch = solutions = searchSolutions(check.code, sending, {
     onChange: () => {
-      if (solutions === mine) showSolutions();
+      if (solutions !== mine) return;
+      showSolutions();
+      view.wait(waitText(mine.state));
     },
     onFirst: (text) => {
       // this search is longer than the check: it can find what that one did not

@@ -48,7 +48,7 @@ async function post<T>(page: string, body: unknown, method = "POST"): Promise<T 
   } catch { return null; }
 }
 
-/** Adds solutions (1000 at most) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
+/** Adds solutions (no more than the server takes at a time: SearchState.batch) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
 export async function sendSolutions(code: string, solutions: Found[]): Promise<number | null> {
   const answer = await post<{ total: number; dropped?: number }>("/solutions", { code, solutions: solutions.map((s) => s.text), jolly: solutions.map((s) => s.jolly) });
   return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
@@ -93,11 +93,11 @@ export interface PartReport { part: number; at: string | null; share: number; no
 /**
  * A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment.
  * busy: the parts somebody is working on (a server not updated does not say). solutions: the ones found; saved: the ones it keeps, fewer when it is full (a server not updated does not say, and stops there).
- * jolly: how many of the saved ones for each shape of the jolly (jolly-shapes.ts; "": not noted, a server not updated does not say).
+ * batch: how many solutions it takes at a time. jolly: how many of the saved ones for each shape of the jolly (jolly-shapes.ts; "": not noted, a server not updated does not say).
  * stats: of the solutions with a shape the jolly has and the time of all the processors;
  * null: an older page took part and did not tell them, undefined: a server not updated.
  */
-export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; full: boolean; jolly?: Record<string, number>; stats?: (Tally & { ms: number | null }) | null }
+export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; full: boolean; jolly?: Record<string, number>; batch?: number; stats?: (Tally & { ms: number | null }) | null }
 /** extra: the solutions found in these parts that the server had no room for: they are only counted. */
 export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[]; strategy?: string }
 
@@ -116,4 +116,10 @@ export async function sendUnsent(): Promise<void> {
     if (!f.sent && (await sendFigure(f)) === null) return;
     if ((f.print ?? "") !== (f.printSent ?? "") && !(await sendPrint(f.code, f.print ?? ""))) return;
   }
+}
+
+/** Gives back the parts of a page that is closing: sent also if the page is gone, nobody waits for the answer. */
+export function freeWork(request: WorkRequest): void {
+  if (DB_URL === "off") return;
+  fetch(URL_FIGURES + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), keepalive: true }).catch(() => {});
 }

@@ -2032,6 +2032,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.uncheck("#watch");
   check(!(await page.isVisible("#looking")), "build: without it the cubes are back");
   const code = new URL(link).searchParams.get("goal").slice(4), partsOf = () => searches[code].parts;
+  check(await page.waitForFunction(() => /Qui: [\d.]+ prove/.test(document.getElementById("solutions").textContent), null, { timeout: 15000 }).then(() => true, () => false), "build: the work done here shows while it goes on");
   check((await solved("esplorato")) && /Range di combinazioni: \d+ finiti, \d+ in corso, \d+ da fare/.test(await page.textContent("#solutions")), `build: how much was explored, and the ranges (${await page.textContent("#solutions")})`);
   check(/^Ricerca non completata \(esplorato /.test(await page.textContent("#searchDone")), `build: it says the search is not complete (${await page.textContent("#searchDone")})`);
   const second = await browser.newContext({ viewport: { width: 1000, height: 720 } });
