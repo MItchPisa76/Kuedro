@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="it-IT"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+	<meta charset="UTF-8">
+	<title>Kuedro – Gioco Geometrico</title>
+<!-- GTG GA4 Consent Mode script Complianz GDPR/CCPA -->
+<script>var cmplz_gcm_preferences, cmplz_gcm_statistics, cmplz_gcm_marketing;
+!function() {
+	function r(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? m[1] : ''; }
+	var p = 'cmplz_';
+	cmplz_gcm_preferences = r(p + 'preferences') === 'allow' ? 'granted' : 'denied';
+	cmplz_gcm_statistics  = r(p + 'statistics')  === 'allow' ? 'granted' : 'denied';
+	cmplz_gcm_marketing   = r(p + 'marketing')   === 'allow' ? 'granted' : 'denied';
+}();
+window['gtag_enable_tcf_support'] = false;
+window.dataLayer = window.dataLayer || [];
+function gtag(){
+	dataLayer.push(arguments);
+}
+gtag('consent', 'default', {
+	'security_storage': "granted",
+	'functionality_storage': "granted",
+	'personalization_storage': cmplz_gcm_preferences,
+	'analytics_storage': cmplz_gcm_statistics,
+	'ad_storage': cmplz_gcm_marketing,
+	'ad_user_data': cmplz_gcm_marketing,
+	'ad_personalization': cmplz_gcm_marketing,
+});
+
+dataLayer.push({
+	'event': 'default_consent'
+});
+
+gtag('set', 'dYWVlZG', true);
+gtag('set', 'ads_data_redaction', false);
+gtag('set', 'url_passthrough', false);
+
+document.addEventListener("cmplz_fire_categories", function (e) {
+	function gtag(){
+		dataLayer.push(arguments);
+	}
+	var consentedCategories = e.detail.categories;
+	let preferences = 'denied';
+	let statistics = 'denied';
+	let marketing = 'denied';
+
+	if (cmplz_in_array( 'preferences', consentedCategories )) {
+		preferences = 'granted';
+	}
+
+	if (cmplz_in_array( 'statistics', consentedCategories )) {
+		statistics = 'granted';
+	}
+
+	if (cmplz_in_array( 'marketing', consentedCategories )) {
+		marketing = 'granted';
+	}
+	gtag('consent', 'update', {
+		'security_storage': "granted",
+		'functionality_storage': "granted",
+		'personalization_storage': preferences,
+		'analytics_storage': statistics,
+		'ad_storage': marketing,
+		'ad_user_data': marketing,
+		'ad_personalization': marketing,
+	});
+});
+
+document.addEventListener("cmplz_revoke", function (e) {
+	gtag('consent', 'update', {
+		'security_storage': "granted",
+		'functionality_storage': "granted",
+		'personalization_storage': "denied",
+		'analytics_storage': 'denied',
+		'ad_storage': "denied",
+		'ad_user_data': 'denied',
+		'ad_personalization': 'denied',
+	});
+});
+
+gtag('js', new Date());
+gtag('config', '', {
+	cookie_flags: 'secure;samesite=none',
+});
+</script>
+<meta name="robots" content="max-image-preview:large">
+<link rel="alternate" href="https://www.kuedro.it/" hreflang="it">
+<link rel="alternate" href="https://www.kuedro.it/en/home-page-english/" hreflang="en">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="alternate" type="application/rss+xml" title="Kuedro » Feed" href="https://www.kuedro.it/feed/">
+<link rel="alternate" type="application/rss+xml" title="Kuedro » Feed dei commenti" href="https://www.kuedro.it/comments/feed/">
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://www.kuedro.it/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.kuedro.it%2F&amp;lang=it">
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://www.kuedro.it/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.kuedro.it%2F&amp;format=xml&amp;lang=it">
+<style id="wp-img-auto-sizes-contain-inline-css">
+img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
+/*# sourceURL=wp-img-auto-sizes-contain-inline-css */
+</style>
+<link rel="stylesheet" id="formidable-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/formidableforms_EFD8.css" media="all">
+<link rel="stylesheet" id="ugb-style-css-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/frontend_blocks_EFD8.css" media="all">
+<style id="ugb-style-css-inline-css">
+:root {--stk-block-width-default-detected: 1200px;}
+/*# sourceURL=ugb-style-css-inline-css */
+</style>
+<link rel="stylesheet" id="ugb-style-css-responsive-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/frontend_blocks_responsive_EFD8.css" media="all">
+<style id="ugb-style-css-nodep-inline-css">
+/* Global Spacing and Borders */
+:root{--stk-block-margin-bottom:18px;}
+/* Global Color Schemes (background-scheme-default-3) */
+.stk--background-scheme--scheme-default-3{--stk-block-background-color:#0f0e17;--stk-heading-color:#fffffe;--stk-text-color:#fffffe;--stk-link-color:#f00069;--stk-accent-color:#f00069;--stk-subtitle-color:#f00069;--stk-button-background-color:#f00069;--stk-button-text-color:#fffffe;--stk-button-outline-color:#fffffe;}
+/* Global Color Schemes (container-scheme-default-3) */
+.stk--container-scheme--scheme-default-3{--stk-container-background-color:#0f0e17;--stk-heading-color:#fffffe;--stk-text-color:#fffffe;--stk-link-color:#f00069;--stk-accent-color:#f00069;--stk-subtitle-color:#f00069;--stk-button-background-color:#f00069;--stk-button-text-color:#fffffe;--stk-button-outline-color:#fffffe;}
+/* Global Preset Controls */
+:root{--stk--preset--font-size--small:var(--wp--preset--font-size--small);--stk--preset--font-size--medium:var(--wp--preset--font-size--medium);--stk--preset--font-size--large:var(--wp--preset--font-size--large);--stk--preset--font-size--x-large:var(--wp--preset--font-size--x-large);--stk--preset--spacing--20:var(--wp--preset--spacing--20);--stk--preset--spacing--30:var(--wp--preset--spacing--30);--stk--preset--spacing--40:var(--wp--preset--spacing--40);--stk--preset--spacing--50:var(--wp--preset--spacing--50);--stk--preset--spacing--60:var(--wp--preset--spacing--60);--stk--preset--spacing--70:var(--wp--preset--spacing--70);--stk--preset--spacing--80:var(--wp--preset--spacing--80);}
+/*# sourceURL=ugb-style-css-nodep-inline-css */
+</style>
+<style id="wp-emoji-styles-inline-css">
+
+	img.wp-smiley, img.emoji {
+		display: inline !important;
+		border: none !important;
+		box-shadow: none !important;
+		height: 1em !important;
+		width: 1em !important;
+		margin: 0 0.07em !important;
+		vertical-align: -0.1em !important;
+		background: none !important;
+		padding: 0 !important;
+	}
+/*# sourceURL=wp-emoji-styles-inline-css */
+</style>
+<style id="wp-block-library-inline-css">
+:root{--wp-block-synced-color:#7a00df;--wp-block-synced-color--rgb:122,0,223;--wp-bound-block-color:var(--wp-block-synced-color);--wp-editor-canvas-background:#ddd;--wp-admin-theme-color:#3858e9;--wp-admin-theme-color--rgb:56,88,233;--wp-admin-theme-color-darker-10:#2145e6;--wp-admin-theme-color-darker-10--rgb:33.0384615385,68.7307692308,230.4615384615;--wp-admin-theme-color-darker-20:#183ad6;--wp-admin-theme-color-darker-20--rgb:23.6923076923,58.1538461538,214.3076923077;--wp-admin-border-width-focus:2px}@media (min-resolution:192dpi){:root{--wp-admin-border-width-focus:1.5px}}body.admin-color-fresh{--wp-admin-theme-color:#007cba;--wp-admin-theme-color--rgb:0,124,186;--wp-admin-theme-color-darker-10:#006ba1;--wp-admin-theme-color-darker-10--rgb:0,107,160.5;--wp-admin-theme-color-darker-20:#005a87;--wp-admin-theme-color-darker-20--rgb:0,90,135;--wp-admin-border-width-focus:2px}@media (min-resolution:192dpi){body.admin-color-fresh{--wp-admin-border-width-focus:1.5px}}.wp-element-button{cursor:pointer}:root .has-very-light-gray-background-color{background-color:#eee}:root .has-very-dark-gray-background-color{background-color:#313131}:root .has-very-light-gray-color{color:#eee}:root .has-very-dark-gray-color{color:#313131}:root .has-vivid-green-cyan-to-vivid-cyan-blue-gradient-background{background:linear-gradient(135deg,#00d084,#0693e3)}:root .has-purple-crush-gradient-background{background:linear-gradient(135deg,#34e2e4,#4721fb 50%,#ab1dfe)}:root .has-hazy-dawn-gradient-background{background:linear-gradient(135deg,#faaca8,#dad0ec)}:root .has-subdued-olive-gradient-background{background:linear-gradient(135deg,#fafae1,#67a671)}:root .has-atomic-cream-gradient-background{background:linear-gradient(135deg,#fdd79a,#004a59)}:root .has-nightshade-gradient-background{background:linear-gradient(135deg,#330968,#31cdcf)}:root .has-midnight-gradient-background{background:linear-gradient(135deg,#020381,#2874fc)}:root{--wp--preset--font-size--normal:16px;--wp--preset--font-size--huge:42px}.has-regular-font-size{font-size:1em}.has-larger-font-size{font-size:2.625em}.has-normal-font-size{font-size:var(--wp--preset--font-size--normal)}.has-huge-font-size{font-size:var(--wp--preset--font-size--huge)}:root .has-text-align-center{text-align:center}:root .has-text-align-left{text-align:left}:root .has-text-align-right{text-align:right}:root .has-inline-color,:root .has-link-color a,:root .has-text-color{-webkit-text-fill-color:currentColor}.has-fit-text{white-space:nowrap!important}#end-resizable-editor-section{display:none}.aligncenter{clear:both}.items-justified-left{justify-content:flex-start}.items-justified-center{justify-content:center}.items-justified-right{justify-content:flex-end}.items-justified-space-between{justify-content:space-between}.screen-reader-text{border:0;clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;overflow-wrap:normal!important;padding:0;position:absolute;width:1px;word-break:normal!important}.screen-reader-text:focus{background-color:#ddd;clip-path:none;color:#444;display:block;font-size:1em;height:auto;left:5px;line-height:normal;padding:15px 23px 14px;text-decoration:none;top:5px;width:auto;z-index:100000}html :where(.has-border-color){border-style:solid}html :where([style^=border-color],[style*=";border-color"],[style*="; border-color"]){border-style:solid}html :where([style^=border-top-color],[style*=";border-top-color"],[style*="; border-top-color"]){border-top-style:solid}html :where([style^=border-right-color],[style*=";border-right-color"],[style*="; border-right-color"]){border-right-style:solid}html :where([style^=border-bottom-color],[style*=";border-bottom-color"],[style*="; border-bottom-color"]){border-bottom-style:solid}html :where([style^=border-left-color],[style*=";border-left-color"],[style*="; border-left-color"]){border-left-style:solid}html :where([style^=border-width],[style*=";border-width"],[style*="; border-width"]){border-style:solid}html :where([style^=border-top-width],[style*=";border-top-width"],[style*="; border-top-width"]){border-top-style:solid}html :where([style^=border-right-width],[style*=";border-right-width"],[style*="; border-right-width"]){border-right-style:solid}html :where([style^=border-bottom-width],[style*=";border-bottom-width"],[style*="; border-bottom-width"]){border-bottom-style:solid}html :where([style^=border-left-width],[style*=";border-left-width"],[style*="; border-left-width"]){border-left-style:solid}html :where(img[class*=wp-image-]){height:auto;max-width:100%}:where(figure){margin:0 0 1em}html :where(.is-position-sticky){--wp-admin--admin-bar--position-offset:var(--wp-admin--admin-bar--height,0px)}@media screen and (max-width:600px){html :where(.is-position-sticky){--wp-admin--admin-bar--position-offset:0px}}@supports (not (-webkit-backdrop-filter:blur(1px))) and (not (-moz-appearance:none)){mtd[columnalign=right]{text-align:-webkit-right}mtd[columnalign=left]{text-align:-webkit-left}menclose[notation~=top]{border-top:.065em solid;padding-top:.1em}menclose[notation~=bottom]{border-bottom:.065em solid;padding-bottom:.1em}}
+
+/*# sourceURL=/wp-includes/css/dist/block-library/common.min.css */
+</style>
+<style id="wp-block-paragraph-inline-css">
+.is-small-text{font-size:.875em}.is-regular-text{font-size:1em}.is-large-text{font-size:2.25em}.is-larger-text{font-size:3em}.has-drop-cap:not(:focus):first-letter{float:left;font-size:8.4em;font-style:normal;font-weight:100;line-height:.68;margin:.05em .1em 0 0;text-transform:uppercase}body.rtl .has-drop-cap:not(:focus):first-letter{float:none;margin-left:.1em}p.has-drop-cap.has-background{overflow:hidden}:root :where(p.has-background){padding:var(--wp--style--block-background-padding,1.25em 2.375em)}:where(p.has-text-color:not(.has-link-color)) a{color:inherit}p.has-text-align-left[style*="writing-mode:vertical-lr"],p.has-text-align-right[style*="writing-mode:vertical-rl"]{rotate:180deg}
+/*# sourceURL=https://www.kuedro.it/wp-includes/blocks/paragraph/style.min.css */
+</style>
+
+<style id="classic-theme-styles-inline-css">
+/*! This file is auto-generated */
+.wp-block-button__link{color:#fff;background-color:#32373c;border-radius:9999px;box-shadow:none;text-decoration:none;padding:calc(.667em + 2px) calc(1.333em + 2px);font-size:1.125em}.wp-block-file__button{background:#32373c;color:#fff;text-decoration:none}
+/*# sourceURL=/wp-includes/css/classic-themes.min.css */
+</style>
+
+<style id="global-styles-inline-css">
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--color--contrast: var(--contrast);--wp--preset--color--contrast-2: var(--contrast-2);--wp--preset--color--contrast-3: var(--contrast-3);--wp--preset--color--base: var(--base);--wp--preset--color--base-2: var(--base-2);--wp--preset--color--base-3: var(--base-3);--wp--preset--color--accent: var(--accent);--wp--preset--color--global-color-8: var(--global-color-8);--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;--wp--preset--text-shadow--light: 0.05em 0.05em 0.1em rgba(0, 0, 0, 0.3);--wp--preset--text-shadow--strong: 0.1em 0.1em 0.25em rgba(0, 0, 0, 0.5);--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgb(255, 255, 255), 6px 6px rgb(0, 0, 0);--wp--preset--shadow--crisp: 6px 6px 0px rgb(0, 0, 0);}.wp-block-button{--wp--preset--dimension--25: 25%;--wp--preset--dimension--50: 50%;--wp--preset--dimension--75: 75%;--wp--preset--dimension--100: 100%;}:where(body) { margin: 0; }:where(.is-layout-flex){gap: 0.5em;}:where(.is-layout-grid){gap: 0.5em;}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}body{padding-top: 0px;padding-right: 0px;padding-bottom: 0px;padding-left: 0px;}:root :where(.wp-element-button, .wp-block-button__link){background-color: #32373c;border-width: 0;color: #fff;font-family: inherit;font-size: inherit;font-style: inherit;font-weight: inherit;letter-spacing: inherit;line-height: inherit;padding-top: calc(0.667em + 2px);padding-right: calc(1.333em + 2px);padding-bottom: calc(0.667em + 2px);padding-left: calc(1.333em + 2px);text-decoration: none;text-transform: inherit;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-contrast-color{color: var(--wp--preset--color--contrast) !important;}.has-contrast-2-color{color: var(--wp--preset--color--contrast-2) !important;}.has-contrast-3-color{color: var(--wp--preset--color--contrast-3) !important;}.has-base-color{color: var(--wp--preset--color--base) !important;}.has-base-2-color{color: var(--wp--preset--color--base-2) !important;}.has-base-3-color{color: var(--wp--preset--color--base-3) !important;}.has-accent-color{color: var(--wp--preset--color--accent) !important;}.has-global-color-8-color{color: var(--wp--preset--color--global-color-8) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-contrast-background-color{background-color: var(--wp--preset--color--contrast) !important;}.has-contrast-2-background-color{background-color: var(--wp--preset--color--contrast-2) !important;}.has-contrast-3-background-color{background-color: var(--wp--preset--color--contrast-3) !important;}.has-base-background-color{background-color: var(--wp--preset--color--base) !important;}.has-base-2-background-color{background-color: var(--wp--preset--color--base-2) !important;}.has-base-3-background-color{background-color: var(--wp--preset--color--base-3) !important;}.has-accent-background-color{background-color: var(--wp--preset--color--accent) !important;}.has-global-color-8-background-color{background-color: var(--wp--preset--color--global-color-8) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-contrast-border-color{border-color: var(--wp--preset--color--contrast) !important;}.has-contrast-2-border-color{border-color: var(--wp--preset--color--contrast-2) !important;}.has-contrast-3-border-color{border-color: var(--wp--preset--color--contrast-3) !important;}.has-base-border-color{border-color: var(--wp--preset--color--base) !important;}.has-base-2-border-color{border-color: var(--wp--preset--color--base-2) !important;}.has-base-3-border-color{border-color: var(--wp--preset--color--base-3) !important;}.has-accent-border-color{border-color: var(--wp--preset--color--accent) !important;}.has-global-color-8-border-color{border-color: var(--wp--preset--color--global-color-8) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}.has-light-text-shadow{text-shadow: var(--wp--preset--text-shadow--light) !important;}.has-strong-text-shadow{text-shadow: var(--wp--preset--text-shadow--strong) !important;}
+/*# sourceURL=global-styles-inline-css */
+</style>
+
+<link rel="stylesheet" id="cmplz-general-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/cookieblocker.min_EFD8.css" media="all">
+<link rel="stylesheet" id="generate-widget-areas-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/widget-areas.min_EFD8.css" media="all">
+<link rel="stylesheet" id="generate-style-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/main.min_EFD8.css" media="all">
+<style id="generate-style-inline-css">
+body{background-color:var(--base-3);color:var(--contrast);}a{color:var(--global-color-8);}a:hover, a:focus{text-decoration:underline;}.entry-title a, .site-branding a, a.button, .wp-block-button__link, .main-navigation a{text-decoration:none;}a:hover, a:focus, a:active{color:var(--accent);}.wp-block-group__inner-container{max-width:1200px;margin-left:auto;margin-right:auto;}.site-header .header-image{width:140px;}.generate-back-to-top{font-size:20px;border-radius:3px;position:fixed;bottom:30px;right:30px;line-height:40px;width:40px;text-align:center;z-index:10;transition:opacity 300ms ease-in-out;opacity:0.1;transform:translateY(1000px);}.generate-back-to-top__show{opacity:1;transform:translateY(0);}:root{--contrast:#222222;--contrast-2:#575760;--contrast-3:#b2b2be;--base:#f0f0f0;--base-2:#f7f8f9;--base-3:#ffffff;--accent:#FE0001;--global-color-8:#D03C3C;}:root .has-contrast-color{color:var(--contrast);}:root .has-contrast-background-color{background-color:var(--contrast);}:root .has-contrast-2-color{color:var(--contrast-2);}:root .has-contrast-2-background-color{background-color:var(--contrast-2);}:root .has-contrast-3-color{color:var(--contrast-3);}:root .has-contrast-3-background-color{background-color:var(--contrast-3);}:root .has-base-color{color:var(--base);}:root .has-base-background-color{background-color:var(--base);}:root .has-base-2-color{color:var(--base-2);}:root .has-base-2-background-color{background-color:var(--base-2);}:root .has-base-3-color{color:var(--base-3);}:root .has-base-3-background-color{background-color:var(--base-3);}:root .has-accent-color{color:var(--accent);}:root .has-accent-background-color{background-color:var(--accent);}:root .has-global-color-8-color{color:var(--global-color-8);}:root .has-global-color-8-background-color{background-color:var(--global-color-8);}body, button, input, select, textarea{font-family:Arial;}.main-navigation a, .main-navigation .menu-toggle, .main-navigation .menu-bar-items{font-size:20px;}.top-bar{background-color:#636363;color:var(--base-2);}.top-bar a{color:var(--global-color-8);}.top-bar a:hover{color:var(--accent);}.site-header{background-color:var(--contrast);color:var(--base-2);}.site-header a{color:var(--global-color-8);}.site-header a:hover{color:var(--accent);}.main-title a,.main-title a:hover{color:var(--base-3);}.site-description{color:var(--base);}.mobile-menu-control-wrapper .menu-toggle,.mobile-menu-control-wrapper .menu-toggle:hover,.mobile-menu-control-wrapper .menu-toggle:focus,.has-inline-mobile-toggle #site-navigation.toggled{background-color:rgba(0, 0, 0, 0.02);}.main-navigation,.main-navigation ul ul{background-color:var(--contrast);}.main-navigation .main-nav ul li a, .main-navigation .menu-toggle, .main-navigation .menu-bar-items{color:var(--base-3);}.main-navigation .main-nav ul li:not([class*="current-menu-"]):hover > a, .main-navigation .main-nav ul li:not([class*="current-menu-"]):focus > a, .main-navigation .main-nav ul li.sfHover:not([class*="current-menu-"]) > a, .main-navigation .menu-bar-item:hover > a, .main-navigation .menu-bar-item.sfHover > a{color:var(--accent);}button.menu-toggle:hover,button.menu-toggle:focus{color:var(--base-3);}.main-navigation .main-nav ul li[class*="current-menu-"] > a{color:var(--accent);}.navigation-search input[type="search"],.navigation-search input[type="search"]:active, .navigation-search input[type="search"]:focus, .main-navigation .main-nav ul li.search-item.active > a, .main-navigation .menu-bar-items .search-item.active > a{color:var(--accent);}.main-navigation ul ul{background-color:var(--base);}.separate-containers .inside-article, .separate-containers .comments-area, .separate-containers .page-header, .one-container .container, .separate-containers .paging-navigation, .inside-page-header{background-color:var(--base-3);}.inside-article a,.paging-navigation a,.comments-area a,.page-header a{color:var(--global-color-8);}.inside-article a:hover,.paging-navigation a:hover,.comments-area a:hover,.page-header a:hover{color:var(--accent);}.entry-title a{color:var(--contrast);}.entry-title a:hover{color:var(--contrast-2);}.entry-meta{color:var(--contrast-2);}.sidebar .widget{background-color:var(--base-3);}.footer-widgets{color:var(--base-2);background-color:var(--contrast);}.footer-widgets a{color:var(--base-2);}.footer-widgets a:hover{color:var(--base-3);}.footer-widgets .widget-title{color:var(--base-2);}.site-info{color:var(--base-2);background-color:var(--contrast);}.site-info a{color:var(--base);}.site-info a:hover{color:var(--base-3);}.footer-bar .widget_nav_menu .current-menu-item a{color:var(--base-3);}input[type="text"],input[type="email"],input[type="url"],input[type="password"],input[type="search"],input[type="tel"],input[type="number"],textarea,select{color:var(--contrast);background-color:var(--base-2);border-color:var(--base);}input[type="text"]:focus,input[type="email"]:focus,input[type="url"]:focus,input[type="password"]:focus,input[type="search"]:focus,input[type="tel"]:focus,input[type="number"]:focus,textarea:focus,select:focus{color:var(--contrast);background-color:var(--base-2);border-color:var(--contrast-3);}button,html input[type="button"],input[type="reset"],input[type="submit"],a.button,a.wp-block-button__link:not(.has-background){color:#ffffff;background-color:var(--global-color-8);}button:hover,html input[type="button"]:hover,input[type="reset"]:hover,input[type="submit"]:hover,a.button:hover,button:focus,html input[type="button"]:focus,input[type="reset"]:focus,input[type="submit"]:focus,a.button:focus,a.wp-block-button__link:not(.has-background):active,a.wp-block-button__link:not(.has-background):focus,a.wp-block-button__link:not(.has-background):hover{color:#ffffff;background-color:var(--accent);}a.generate-back-to-top{background-color:rgba(209,61,61,0.68);color:#ffffff;}a.generate-back-to-top:hover,a.generate-back-to-top:focus{background-color:rgba(255,0,0,0.77);color:#ffffff;}:root{--gp-search-modal-bg-color:var(--base-3);--gp-search-modal-text-color:var(--contrast);--gp-search-modal-overlay-bg-color:rgba(0,0,0,0.2);}@media (max-width:768px){.main-navigation .menu-bar-item:hover > a, .main-navigation .menu-bar-item.sfHover > a{background:none;color:var(--base-3);}}.nav-below-header .main-navigation .inside-navigation.grid-container, .nav-above-header .main-navigation .inside-navigation.grid-container{padding:0px 20px 0px 20px;}.site-main .wp-block-group__inner-container{padding:40px;}.separate-containers .paging-navigation{padding-top:20px;padding-bottom:20px;}.entry-content .alignwide, body:not(.no-sidebar) .entry-content .alignfull{margin-left:-40px;width:calc(100% + 80px);max-width:calc(100% + 80px);}.rtl .menu-item-has-children .dropdown-menu-toggle{padding-left:20px;}.rtl .main-navigation .main-nav ul li.menu-item-has-children > a{padding-right:20px;}@media (max-width:768px){.separate-containers .inside-article, .separate-containers .comments-area, .separate-containers .page-header, .separate-containers .paging-navigation, .one-container .site-content, .inside-page-header{padding:30px;}.site-main .wp-block-group__inner-container{padding:30px;}.inside-top-bar{padding-right:30px;padding-left:30px;}.inside-header{padding-right:30px;padding-left:30px;}.widget-area .widget{padding-top:30px;padding-right:30px;padding-bottom:30px;padding-left:30px;}.footer-widgets-container{padding-top:30px;padding-right:30px;padding-bottom:30px;padding-left:30px;}.inside-site-info{padding-right:30px;padding-left:30px;}.entry-content .alignwide, body:not(.no-sidebar) .entry-content .alignfull{margin-left:-30px;width:calc(100% + 60px);max-width:calc(100% + 60px);}.one-container .site-main .paging-navigation{margin-bottom:20px;}}/* End cached CSS */.is-right-sidebar{width:30%;}.is-left-sidebar{width:30%;}.site-content .content-area{width:100%;}@media (max-width:768px){.main-navigation .menu-toggle,.sidebar-nav-mobile:not(#sticky-placeholder){display:block;}.main-navigation ul,.gen-sidebar-nav,.main-navigation:not(.slideout-navigation):not(.toggled) .main-nav > ul,.has-inline-mobile-toggle #site-navigation .inside-navigation > *:not(.navigation-search):not(.main-nav){display:none;}.nav-align-right .inside-navigation,.nav-align-center .inside-navigation{justify-content:space-between;}.has-inline-mobile-toggle .mobile-menu-control-wrapper{display:flex;flex-wrap:wrap;}.has-inline-mobile-toggle .inside-header{flex-direction:row;text-align:left;flex-wrap:wrap;}.has-inline-mobile-toggle .header-widget,.has-inline-mobile-toggle #site-navigation{flex-basis:100%;}.nav-float-left .has-inline-mobile-toggle #site-navigation{order:10;}}
+/*# sourceURL=generate-style-inline-css */
+</style>
+<link rel="stylesheet" id="cmplz-banner-1-optin-css" href="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/banner-1-optin_EFD8.css" media="all">
+
+<!-- Snippet del tag Google (gtag.js) aggiunto da Site Kit -->
+<!-- Snippet Google Analytics aggiunto da Site Kit -->
+<script id="google_gtagjs-js" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/js_EFD8" async=""></script>
+<script id="google_gtagjs-js-after">
+window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}
+gtag("set","linker",{"domains":["www.kuedro.it"]});
+gtag("js", new Date());
+gtag("set", "developer_id.dZTNiMT", true);
+gtag("config", "G-P5MMZY5VC1", {"googlesitekit_post_type":"page"});
+ window._googlesitekit = window._googlesitekit || {}; window._googlesitekit.throttledEvents = []; window._googlesitekit.gtagEvent = (name, data) => { var key = JSON.stringify( { name, data } ); if ( !! window._googlesitekit.throttledEvents[ key ] ) { return; } window._googlesitekit.throttledEvents[ key ] = true; setTimeout( () => { delete window._googlesitekit.throttledEvents[ key ]; }, 5 ); gtag( "event", name, { ...data, event_source: "site-kit", ...( data && data.user_data ? {"developer_id.dZjRkOT":true} : {} ) } ); }; 
+//# sourceURL=google_gtagjs-js-after
+</script>
+<link rel="https://api.w.org/" href="https://www.kuedro.it/wp-json/"><link rel="alternate" title="JSON" type="application/json" href="https://www.kuedro.it/wp-json/wp/v2/pages/7"><meta name="generator" content="WordPress 7.2">
+<link rel="canonical" href="https://www.kuedro.it/">
+<link rel="shortlink" href="https://www.kuedro.it/">
+<meta name="generator" content="Site Kit by Google 1.194.0">			<style>.cmplz-hidden {
+					display: none !important;
+				}
+
+				/* Sizes the close icon before the banner stylesheet arrives. The
+					same rule is in the generated sheet, and the template carries
+					width/height attributes — but templates/cookiebanner.php is
+					theme-overridable, so a copied template only gets it here. */
+				.cmplz-cookiebanner .cmplz-close svg {
+					width: 20px;
+					height: 20px;
+				}</style>
+				
+<style class="stk-block-styles">.stk-d4b1301-inner-blocks,.stk-dd2e850-inner-blocks{justify-content:center !important;}.stk-d4b1301{background-color:#00000045 !important;background-image:url(https://www.kuedro.it/wp-content/uploads/2026/12/BG_Hero_home.jpg) !important;margin-top:-60px !important;margin-bottom:50px !important;}.stk-d4b1301:before{background-color:#00000045 !important;opacity:0.5 !important;}.stk-d4b1301-container,.stk-d4b1301-container:before{background-color:#00000000 !important;}.stk-d4b1301 .stk-block-hero__content{align-items:center !important;display:flex !important;}.stk-1900b07-column{--stk-columns-spacing:var(--stk--preset--spacing--none, 0px) !important;}.stk-50b1398{padding-left:var(--stk--preset--spacing--50, 1.5rem) !important;}.stk-d60e129,.stk-410d3f1{margin-bottom:0px !important;}.stk-d60e129 .stk-block-heading__text{font-size:60px !important;color:var(--global-color-8) !important;}:is(.stk-410d3f1, .stk-8941736) .stk-block-heading__text{font-size:40px !important;color:var(--global-color-8) !important;}:is(.stk-912d3da, .stk-d4266fe, .stk-ba6a17b) .stk-block-heading__text,:is(.stk-51f3363, .stk-7d4dda1) .stk-block-text__text{color:var(--base-3) !important;}.stk-f6f578d{--slides-to-show:1 !important;--transition-duration:1s !important;}.stk-f6f578d .stk-block-carousel__dot{--dot-color:var(--base) !important;}.stk-f6f578d .stk-block-carousel__dot.stk-block-carousel__dot--active:before{background-color:var(--global-color-8) !important;}.stk-8e9b02e,.stk-8697798,.stk-06c4786,.stk-dd2e850{margin-bottom:50px !important;}:is(.stk-6300b45, .stk-9509612, .stk-5af6a2c, .stk-80fc49c, .stk-8697798, .stk-7ee55ca, .stk-f1b80e3, .stk-90e716b, .stk-9e9ffcc, .stk-98798c9, .stk-b30986b, .stk-5044f54, .stk-f87c48c, .stk-dabe947, .stk-dbcaf21, .stk-6477bf5, .stk-4a4e9be) .stk-img-figcaption{text-align:center !important;}.stk-aa57415{background-color:var(--base-2) !important;margin-bottom:50px !important;}.stk-aa57415:before,.stk-490a777,.stk-490a777:before,.stk-1c76be4,.stk-1c76be4:before,.stk-6dfb112,.stk-6dfb112:before{background-color:var(--base-2) !important;}.stk-06c4786-column{--stk-column-gap:var(--stk--preset--spacing--70, 3.38rem) !important;}:is(.stk-6ecccdb, .stk-8c37345, .stk-0e512e2) .stk-block-heading__text,.stk-8b2d63f .stk-button__inner-text{color:var(--global-color-8) !important;}.stk-8c37345{margin-bottom:30px !important;}.stk-a61e408{margin-bottom:17px !important;}.stk-a0dbc72{--slides-to-show:4 !important;margin-bottom:50px !important;}.stk-a0dbc72 .stk-block-carousel__buttons{justify-content:space-between !important;}.stk-dd2e850-container{background-color:var(--global-color-8) !important;background-image:url(https://www.kuedro.it/wp-content/uploads/2026/11/BG_Incastri-scaled.png) !important;}.stk-dd2e850-container:before{background-color:var(--global-color-8) !important;opacity:0.8 !important;}.stk-dd2e850 .stk-block-hero__content{min-height:300px !important;align-items:center !important;display:flex !important;}:is(.stk-177a9d7, .stk-41666d3) .stk-block-heading__text{color:#fffffe !important;}.stk-8b2d63f .stk-button{background:var(--base-2) !important;}.stk-d4b1301-container:hover,.stk-d4b1301-container:hover:before{background-color:#00000000 !important;}@media screen and (min-width:768px){.stk-50b1398{flex:var(--stk-flex-grow, 1) 1 calc(45.29999999999998% - var(--stk-column-gap, 0px) * 1 / 2 ) !important;}.stk-f8d9c53{flex:var(--stk-flex-grow, 1) 1 calc(54.70000000000002% - var(--stk-column-gap, 0px) * 1 / 2 ) !important;}.stk-4d6e9f9,.stk-5402ed7,.stk-2f12385,.stk-2be38f5{flex:var(--stk-flex-grow, 1) 1 25% !important;}.stk-006ba4e{flex:var(--stk-flex-grow, 1) 1 66.7% !important;}.stk-beedd36{flex:var(--stk-flex-grow, 1) 1 33.3% !important;}}@media screen and (min-width:768px) and (max-width:1023px){.stk-50b1398{flex:var(--stk-flex-grow, 1) 1 calc(43.4% - var(--stk-column-gap, 0px) * 1 / 2 ) !important;}.stk-f8d9c53{flex:var(--stk-flex-grow, 1) 1 calc(50% - var(--stk-column-gap, 0px) * 1 / 2 ) !important;}}@media screen and (max-width:1023px){.stk-d60e129 .stk-block-heading__text{font-size:50px !important;}:is(.stk-410d3f1, .stk-8941736) .stk-block-heading__text{font-size:40px !important;}.stk-a0dbc72{--slides-to-show:3 !important;}}@media screen and (max-width:767px){.stk-4d6e9f9,.stk-5402ed7,.stk-2f12385,.stk-2be38f5{flex:var(--stk-flex-grow, 1) 1 calc(50% - var(--stk-column-gap, 0px) * 1 / 2 ) !important;}.stk-a0dbc72{--slides-to-show:2 !important;}}</style><link rel="icon" href="https://www.kuedro.it/wp-content/uploads/2026/11/cropped-Kuedro-Logo-512-32x32.png" sizes="32x32">
+<link rel="icon" href="https://www.kuedro.it/wp-content/uploads/2026/11/cropped-Kuedro-Logo-512-192x192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="https://www.kuedro.it/wp-content/uploads/2026/11/cropped-Kuedro-Logo-512-180x180.png">
+<meta name="msapplication-TileImage" content="https://www.kuedro.it/wp-content/uploads/2026/11/cropped-Kuedro-Logo-512-270x270.png">
+<style id="wp-custom-css">
+img.header-image.is-logo-image {padding-left: 10px}
+</style>
+</head>
+
+<body data-cmplz="2" class="home wp-singular page-template-default page page-id-7 wp-custom-logo wp-embed-responsive wp-theme-generatepress stk-has-block-style-inheritance no-sidebar nav-float-right separate-containers header-aligned-left dropdown-hover stk-has-design-system-spacing-and-borders stk--anim-init cmplz-functional cmplz-eu cmplz-optin using-mouse" itemtype="https://schema.org/WebPage" itemscope=""><div id="cmplz-cookiebanner-container"><div id="cmplz-cookiebanner-1-optin" class="cmplz-cookiebanner banner-1 banner-a optin cmplz-bottom-right cmplz-categories-type-view-preferences cmplz-dismissed" aria-modal="true" data-nosnippet="true" role="dialog" aria-live="polite" aria-labelledby="cmplz-header-1-optin" aria-describedby="cmplz-message-1-optin">
+	<div class="cmplz-header">
+		<div class="cmplz-logo"></div>
+		<div class="cmplz-title" id="cmplz-header-1-optin">Gestisci Consenso</div>
+		<div class="cmplz-close" tabindex="0" role="button" aria-label="Chiudi la finestra di dialogo">
+			<svg aria-hidden="true" focusable="false" data-prefix="fas" data-icon="times" class="svg-inline--fa fa-times fa-w-11" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 512" width="20" height="20"><path fill="currentColor" d="M242.72 256l100.07-100.07c12.28-12.28 12.28-32.19 0-44.48l-22.24-22.24c-12.28-12.28-32.19-12.28-44.48 0L176 189.28 75.93 89.21c-12.28-12.28-32.19-12.28-44.48 0L9.21 111.45c-12.28 12.28-12.28 32.19 0 44.48L109.28 256 9.21 356.07c-12.28 12.28-12.28 32.19 0 44.48l22.24 22.24c12.28 12.28 32.2 12.28 44.48 0L176 322.72l100.07 100.07c12.28 12.28 32.2 12.28 44.48 0l22.24-22.24c12.28-12.28 12.28-32.19 0-44.48L242.72 256z"></path></svg>
+		</div>
+	</div>
+
+	<div class="cmplz-divider cmplz-divider-header"></div>
+	<div class="cmplz-body">
+		<div class="cmplz-message" id="cmplz-message-1-optin">Per fornire le migliori esperienze, utilizziamo tecnologie come i cookie per memorizzare e/o accedere alle informazioni del dispositivo. Il consenso a queste tecnologie ci permetterà di elaborare dati come il comportamento di navigazione o ID unici su questo sito. Non acconsentire o ritirare il consenso può influire negativamente su alcune caratteristiche e funzioni.</div>
+		<!-- categories start -->
+		<div class="cmplz-categories">
+			<div class="cmplz-category cmplz-functional">
+				<div class="cmplz-category-header">
+					<span class="cmplz-category-title" id="cmplz-title-functional-1-optin">Funzionale</span>
+					<span class="cmplz-always-active">
+						<span class="cmplz-banner-checkbox">
+							<input type="checkbox" id="cmplz-functional-optin" data-category="cmplz_functional" class="cmplz-consent-checkbox cmplz-functional" size="40" value="1" checked="checked">
+							<label class="cmplz-label" for="cmplz-functional-optin"><span class="screen-reader-text">Funzionale</span></label>
+						</span>
+						Sempre attivo					</span>
+					<button class="cmplz-category-toggle" aria-expanded="false" aria-controls="cmplz-desc-functional-1-optin" aria-labelledby="cmplz-title-functional-1-optin">
+						<span class="cmplz-icon cmplz-open">
+							<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" height="18"><path d="M224 416c-8.188 0-16.38-3.125-22.62-9.375l-192-192c-12.5-12.5-12.5-32.75 0-45.25s32.75-12.5 45.25 0L224 338.8l169.4-169.4c12.5-12.5 32.75-12.5 45.25 0s12.5 32.75 0 45.25l-192 192C240.4 412.9 232.2 416 224 416z"></path></svg>
+						</span>
+					</button>
+				</div>
+				<div class="cmplz-description" id="cmplz-desc-functional-1-optin" hidden="">
+					<span class="cmplz-description-functional">L'archiviazione tecnica o l'accesso sono strettamente necessari al fine legittimo di consentire l'uso di un servizio specifico esplicitamente richiesto dall'abbonato o dall'utente, o al solo scopo di effettuare la trasmissione di una comunicazione su una rete di comunicazione elettronica.</span>
+				</div>
+			</div>
+
+			<div class="cmplz-category cmplz-preferences">
+				<div class="cmplz-category-header">
+					<span class="cmplz-category-title" id="cmplz-title-preferences-1-optin">Preferenze</span>
+					<span class="cmplz-banner-checkbox">
+						<input type="checkbox" id="cmplz-preferences-optin" data-category="cmplz_preferences" class="cmplz-consent-checkbox cmplz-preferences" size="40" value="1">
+						<label class="cmplz-label" for="cmplz-preferences-optin"><span class="screen-reader-text">Preferenze</span></label>
+					</span>
+					<button class="cmplz-category-toggle" aria-expanded="false" aria-controls="cmplz-desc-preferences-1-optin" aria-labelledby="cmplz-title-preferences-1-optin">
+						<span class="cmplz-icon cmplz-open">
+							<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" height="18"><path d="M224 416c-8.188 0-16.38-3.125-22.62-9.375l-192-192c-12.5-12.5-12.5-32.75 0-45.25s32.75-12.5 45.25 0L224 338.8l169.4-169.4c12.5-12.5 32.75-12.5 45.25 0s12.5 32.75 0 45.25l-192 192C240.4 412.9 232.2 416 224 416z"></path></svg>
+						</span>
+					</button>
+				</div>
+				<div class="cmplz-description" id="cmplz-desc-preferences-1-optin" hidden="">
+					<span class="cmplz-description-preferences">L'archiviazione tecnica o l'accesso sono necessari per lo scopo legittimo di memorizzare le preferenze che non sono richieste dall'abbonato o dall'utente.</span>
+				</div>
+			</div>
+
+			<div class="cmplz-category cmplz-statistics">
+				<div class="cmplz-category-header">
+					<span class="cmplz-category-title" id="cmplz-title-statistics-1-optin">Statistiche</span>
+					<span class="cmplz-banner-checkbox">
+						<input type="checkbox" id="cmplz-statistics-optin" data-category="cmplz_statistics" class="cmplz-consent-checkbox cmplz-statistics" size="40" value="1">
+						<label class="cmplz-label" for="cmplz-statistics-optin"><span class="screen-reader-text">Statistiche</span></label>
+					</span>
+					<button class="cmplz-category-toggle" aria-expanded="false" aria-controls="cmplz-desc-statistics-1-optin" aria-labelledby="cmplz-title-statistics-1-optin">
+						<span class="cmplz-icon cmplz-open">
+							<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" height="18"><path d="M224 416c-8.188 0-16.38-3.125-22.62-9.375l-192-192c-12.5-12.5-12.5-32.75 0-45.25s32.75-12.5 45.25 0L224 338.8l169.4-169.4c12.5-12.5 32.75-12.5 45.25 0s12.5 32.75 0 45.25l-192 192C240.4 412.9 232.2 416 224 416z"></path></svg>
+						</span>
+					</button>
+				</div>
+				<div class="cmplz-description" id="cmplz-desc-statistics-1-optin" hidden="">
+					<span class="cmplz-description-statistics">L'archiviazione tecnica o l'accesso che viene utilizzato esclusivamente per scopi statistici.</span>
+					<span class="cmplz-description-statistics-anonymous">L'archiviazione tecnica o l'accesso che viene utilizzato esclusivamente per scopi statistici anonimi. Senza un mandato di comparizione, una conformità volontaria da parte del vostro Fornitore di Servizi Internet, o ulteriori registrazioni da parte di terzi, le informazioni memorizzate o recuperate per questo scopo da sole non possono di solito essere utilizzate per l'identificazione.</span>
+				</div>
+			</div>
+
+			<div class="cmplz-category cmplz-marketing">
+				<div class="cmplz-category-header">
+					<span class="cmplz-category-title" id="cmplz-title-marketing-1-optin">Marketing</span>
+					<span class="cmplz-banner-checkbox">
+						<input type="checkbox" id="cmplz-marketing-optin" data-category="cmplz_marketing" class="cmplz-consent-checkbox cmplz-marketing" size="40" value="1">
+						<label class="cmplz-label" for="cmplz-marketing-optin"><span class="screen-reader-text">Marketing</span></label>
+					</span>
+					<button class="cmplz-category-toggle" aria-expanded="false" aria-controls="cmplz-desc-marketing-1-optin" aria-labelledby="cmplz-title-marketing-1-optin">
+						<span class="cmplz-icon cmplz-open">
+							<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" height="18"><path d="M224 416c-8.188 0-16.38-3.125-22.62-9.375l-192-192c-12.5-12.5-12.5-32.75 0-45.25s32.75-12.5 45.25 0L224 338.8l169.4-169.4c12.5-12.5 32.75-12.5 45.25 0s12.5 32.75 0 45.25l-192 192C240.4 412.9 232.2 416 224 416z"></path></svg>
+						</span>
+					</button>
+				</div>
+				<div class="cmplz-description" id="cmplz-desc-marketing-1-optin" hidden="">
+					<span class="cmplz-description-marketing">L'archiviazione tecnica o l'accesso sono necessari per creare profili di utenti per inviare pubblicità, o per tracciare l'utente su un sito web o su diversi siti web per scopi di marketing simili.</span>
+				</div>
+			</div>
+		</div><!-- categories end -->
+			</div>
+
+	<div class="cmplz-links cmplz-information">
+		<ul>
+			<li><a class="cmplz-link cmplz-manage-options cookie-statement" href="https://www.kuedro.it/cookie-policy-ue/#cmplz-manage-consent-container" data-relative_url="#cmplz-manage-consent-container">Gestisci opzioni</a></li>
+			<li><a class="cmplz-link cmplz-manage-third-parties cookie-statement" href="https://www.kuedro.it/cookie-policy-ue/#cmplz-cookies-overview" data-relative_url="#cmplz-cookies-overview">Gestisci servizi</a></li>
+			<li><a class="cmplz-link cmplz-manage-vendors tcf cookie-statement" href="https://www.kuedro.it/cookie-policy-ue/#cmplz-tcf-wrapper" data-relative_url="#cmplz-tcf-wrapper">Gestisci {vendor_count} fornitori</a></li>
+			<li><a class="cmplz-link cmplz-external cmplz-read-more-purposes tcf" target="_blank" rel="noopener noreferrer nofollow" href="https://cookiedatabase.org/tcf/purposes/" aria-label="Read more about TCF purposes on Cookie Database">Per saperne di più su questi scopi</a></li>
+		</ul>
+			</div>
+
+	<div class="cmplz-divider cmplz-footer"></div>
+
+	<div class="cmplz-buttons">
+		<button class="cmplz-btn cmplz-accept">Accetta</button>
+		<button class="cmplz-btn cmplz-deny">Nega</button>
+		<button class="cmplz-btn cmplz-view-preferences">Visualizza le preferenze</button>
+		<button class="cmplz-btn cmplz-save-preferences">Salva preferenze</button>
+		<a class="cmplz-btn cmplz-manage-options tcf cookie-statement" href="https://www.kuedro.it/cookie-policy-ue/#cmplz-manage-consent-container" data-relative_url="#cmplz-manage-consent-container">Visualizza le preferenze</a>
+			</div>
+
+
+	<div class="cmplz-documents cmplz-links">
+		<ul>
+			<li><a class="cmplz-link cookie-statement" href="https://www.kuedro.it/cookie-policy-ue/" data-relative_url="">Cookie Policy </a></li>
+			<li><a class="cmplz-link privacy-statement" href="https://www.kuedro.it/privacy-policy/" data-relative_url="">Privacy Policy</a></li>
+			<li><a class="cmplz-link impressum cmplz-hidden" href="#" data-relative_url="">{title}</a></li>
+		</ul>
+			</div>
+</div>
+</div>
+	<a class="screen-reader-text skip-link" href="#content" title="Vai al contenuto">Vai al contenuto</a>		<header class="site-header has-inline-mobile-toggle" id="masthead" aria-label="Sito" itemtype="https://schema.org/WPHeader" itemscope="">
+			<div class="inside-header">
+				<div class="site-logo">
+					<a href="https://www.kuedro.it/" rel="home">
+						<img fetchpriority="high" class="header-image is-logo-image" alt="Kuedro" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Kuedro-Logo-512_EFD8.png" width="512" height="512">
+					</a>
+				</div>	<nav class="main-navigation mobile-menu-control-wrapper" id="mobile-menu-control-wrapper" aria-label="Attiva/Disattiva dispositivi mobili">
+				<button data-nav="site-navigation" class="menu-toggle" aria-controls="primary-menu" aria-expanded="false">
+			<span class="gp-icon icon-menu-bars"><svg viewBox="0 0 512 512" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"><path d="M0 96c0-13.255 10.745-24 24-24h464c13.255 0 24 10.745 24 24s-10.745 24-24 24H24c-13.255 0-24-10.745-24-24zm0 160c0-13.255 10.745-24 24-24h464c13.255 0 24 10.745 24 24s-10.745 24-24 24H24c-13.255 0-24-10.745-24-24zm0 160c0-13.255 10.745-24 24-24h464c13.255 0 24 10.745 24 24s-10.745 24-24 24H24c-13.255 0-24-10.745-24-24z"></path></svg><svg viewBox="0 0 512 512" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"><path d="M71.029 71.029c9.373-9.372 24.569-9.372 33.942 0L256 222.059l151.029-151.03c9.373-9.372 24.569-9.372 33.942 0 9.372 9.373 9.372 24.569 0 33.942L289.941 256l151.03 151.029c9.372 9.373 9.372 24.569 0 33.942-9.373 9.372-24.569 9.372-33.942 0L256 289.941l-151.029 151.03c-9.373 9.372-24.569 9.372-33.942 0-9.372-9.373-9.372-24.569 0-33.942L222.059 256 71.029 104.971c-9.372-9.373-9.372-24.569 0-33.942z"></path></svg></span><span class="screen-reader-text">Menu</span>		</button>
+	</nav>
+			<nav class="main-navigation sub-menu-right" id="site-navigation" aria-label="Principale" itemtype="https://schema.org/SiteNavigationElement" itemscope="">
+			<div class="inside-navigation grid-container">
+								<button class="menu-toggle" aria-controls="primary-menu" aria-expanded="false">
+					<span class="gp-icon icon-menu-bars"><svg viewBox="0 0 512 512" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"><path d="M0 96c0-13.255 10.745-24 24-24h464c13.255 0 24 10.745 24 24s-10.745 24-24 24H24c-13.255 0-24-10.745-24-24zm0 160c0-13.255 10.745-24 24-24h464c13.255 0 24 10.745 24 24s-10.745 24-24 24H24c-13.255 0-24-10.745-24-24zm0 160c0-13.255 10.745-24 24-24h464c13.255 0 24 10.745 24 24s-10.745 24-24 24H24c-13.255 0-24-10.745-24-24z"></path></svg><svg viewBox="0 0 512 512" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"><path d="M71.029 71.029c9.373-9.372 24.569-9.372 33.942 0L256 222.059l151.029-151.03c9.373-9.372 24.569-9.372 33.942 0 9.372 9.373 9.372 24.569 0 33.942L289.941 256l151.03 151.029c9.372 9.373 9.372 24.569 0 33.942-9.373 9.372-24.569 9.372-33.942 0L256 289.941l-151.029 151.03c-9.373 9.372-24.569 9.372-33.942 0-9.372-9.373-9.372-24.569 0-33.942L222.059 256 71.029 104.971c-9.372-9.373-9.372-24.569 0-33.942z"></path></svg></span><span class="mobile-menu">Menu</span>				</button>
+				<div id="primary-menu" class="main-nav"><ul id="menu-generale-ita" class=" menu sf-menu"><li id="menu-item-20" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-home current-menu-item page_item page-item-7 current_page_item menu-item-20"><a href="https://www.kuedro.it/" aria-current="page">Home</a></li>
+<li id="menu-item-130" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-130"><a href="https://www.kuedro.it/la-storia-di-kuedro%ef%b8%8f/">La storia</a></li>
+<li id="menu-item-252" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-252"><a href="https://www.kuedro.it/nuove-sfide/">Nuove sfide</a></li>
+<li id="menu-item-259" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-259"><a href="mailto:info@kuedro.it">Contatti</a></li>
+<li id="menu-item-163-en" class="polylang-item lang-item lang-item-8 lang-item-en pll-aspect-ratio-11 menu-item menu-item-type-custom menu-item-object-custom menu-item-163-en"><a href="https://www.kuedro.it/en/home-page-english/" lang="en-GB" hreflang="en-GB"><span class="pll-switcher-flag" style="display:inline-block;flex-shrink:0"><img fetchpriority="high" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20900%20600'%20fill='%23C8102E'%3E%3Cpath%20fill='%23012169'%20d='M0%200h900v600H0V0'/%3E%3Cg%20id='a'%3E%3Cpath%20fill='%23fff'%20d='M0%200h108l342%20228L792%200h108v72L450%20372%200%2072'/%3E%3Cpath%20d='M0%2048V0l450%20300h-72m72%200v-48L828%200h72'/%3E%3Cpath%20fill='%23fff'%20d='M350%200h200v600H350M0%20200h900v200H0'/%3E%3Cpath%20d='M390%200h120v600H390M0%20240h900v120H0'/%3E%3C/g%3E%3Cuse%20href='%23a'%20transform='rotate(180%20450%20300)'/%3E%3C/svg%3E" alt="English" width="18" height="12" style="display:block;object-fit:cover;object-position:center;width:var(--pll-flag-width,18px);height:var(--pll-flag-width,18px);border-radius:calc(var(--pll-flag-border-radius,0)*.5*1%)"></span></a></li>
+</ul></div>			</div>
+		</nav>
+					</div>
+		</header>
+		
+	<div class="site grid-container container hfeed" id="page">
+				<div class="site-content" id="content">
+			
+	<div class="content-area" id="primary">
+		<main class="site-main" id="main">
+			
+<article id="post-7" class="post-7 page type-page status-publish" itemtype="https://schema.org/CreativeWork" itemscope="">
+	<div class="inside-article">
+		
+		<div class="entry-content" itemprop="text">
+			
+<div class="wp-block-stackable-hero alignfull stk-block-hero stk-block stk-d4b1301 stk-block-background is-style-default stk--has-background-overlay" data-v="2" data-block-id="d4b1301"><div class="stk-block-hero__content stk-content-align stk-d4b1301-column alignfull stk-container stk-d4b1301-container stk-hover-parent"><div class="stk-block-content stk-inner-blocks has-text-align-center stk--column-flex stk-d4b1301-inner-blocks">
+<div class="wp-block-stackable-columns stk-block-columns stk-block stk-1900b07" data-block-id="1900b07"><div class="stk-row stk-inner-blocks stk-block-content stk-content-align stk-1900b07-column">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-50b1398" data-v="4" data-block-id="50b1398"><div class="stk-column-wrapper stk-block-column__content stk-container stk-50b1398-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-50b1398-inner-blocks">
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-d60e129" id="strong-kuedro-sup-sup-strong" data-block-id="d60e129"><h1 class="stk-block-heading__text has-text-color has-text-align-left"><strong>Kuedro<sup>®</sup> </strong></h1></div>
+
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-410d3f1" id="strong-kuedro-strong-span-style-color-var-base-3-class-stk-highlight-strong-dal-quadrato-al-cubo-con-gli-stessi-tredici-pezzi-strong-span" data-block-id="410d3f1"><h2 class="stk-block-heading__text has-text-color has-text-align-left"><span style="color: var(--base-3);" class="stk-highlight"><strong>Dal quadrato al cubo, con gli stessi tredici pezzi.</strong> </span></h2></div>
+
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-8941736" id="strong-kuedro-strong-span-style-color-var-base-3-class-stk-highlight-strong-dal-quadrato-al-cubo-con-gli-stessi-tredici-pezzi-strong-strong-oltre-un-milione-di-soluzioni-possibili-strong-span" data-block-id="8941736"><h2 class="stk-block-heading__text has-text-color has-text-align-left"><span style="color: var(--base-3);" class="stk-highlight"><strong>Oltre un milione di soluzioni possibili.</strong></span></h2></div>
+
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-912d3da" id="riuscirai-a-trovarne-una" data-block-id="912d3da"><h2 class="stk-block-heading__text has-text-color has-text-align-left">Riuscirai a trovarne una?</h2></div>
+
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-d4266fe" id="kuedro-sup-sup-e-un-gioco-geometrico-in-legno-massello-ideato-da-strong-giorgio-giorgi-strong-piacevole-da-maneggiare-difficile-da-risolvere-bello-da-lasciare-in-vista" data-block-id="d4266fe"><h3 class="stk-block-heading__text has-text-color has-text-align-left">Kuedro<sup>®</sup> è un gioco geometrico in legno massello ideato da <strong>Giorgio Giorgi</strong>: piacevole da maneggiare, difficile da risolvere, bello da lasciare in vista. </h3></div>
+
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-ba6a17b" id="kuedro-sup-sup-e-un-gioco-geometrico-in-legno-massello-ideato-da-strong-giorgio-giorgi-strong-piacevole-da-maneggiare-difficile-da-risolvere-bello-da-lasciare-in-vista-un-oggetto-da-giocare-studiare-ed-esporre" data-block-id="ba6a17b"><h2 class="stk-block-heading__text has-text-color has-text-align-left">Un oggetto da giocare, studiare ed esporre.</h2></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-f8d9c53" data-v="4" data-block-id="f8d9c53"><div class="stk-column-wrapper stk-block-column__content stk-container stk-f8d9c53-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-f8d9c53-inner-blocks">
+<div class="wp-block-stackable-carousel stk-block-carousel stk--is-fade stk--arrows-justify-space-between stk--arrows-align-center stk-block stk-f6f578d" data-slides-to-show="1" data-block-id="f6f578d"><div class="stk-block-carousel__content-wrapper"><div class="stk-row stk-inner-blocks stk-block-content stk-block-carousel__slider-wrapper stk-content-align stk-f6f578d-column"><div class="stk-block-carousel__slider" role="list" data-autoplay="5000" data-label-slide-of="Slide %%d of %%d" tabindex="0">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-b261cd6 stk-block-carousel__slide--active" data-v="4" data-block-id="b261cd6" role="listitem" aria-hidden="false" style="opacity: 1; z-index: 7; visibility: visible; left: 0%;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-b261cd6-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-b261cd6-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-c72e1cc" data-block-id="c72e1cc"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img fetchpriority="high" class="stk-img wp-image-141" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1_EFD8.png" width="2400" height="1792" alt="Kuedro Scatola" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1_EFD8.png 2400w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1-300x224_EFD8.png 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1-1024x765_EFD8.png 1024w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1-768x573_EFD8.png 768w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1-1536x1147_EFD8.png 1536w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Scatola-ombra-lunga-1-1-2048x1529_EFD8.png 2048w" sizes="auto, (max-width: 2400px) 100vw, 2400px" loading="eager"></span></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-8f2650f" data-v="4" data-block-id="8f2650f" role="listitem" aria-hidden="true" style="z-index: 5; opacity: 0; visibility: visible; left: -100%;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-8f2650f-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-8f2650f-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-eb30eb7" data-block-id="eb30eb7"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img fetchpriority="high" class="stk-img wp-image-140" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1_EFD8.png" width="2400" height="1792" alt="Kuedro Cubo" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1_EFD8.png 2400w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1-300x224_EFD8.png 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1-1024x765_EFD8.png 1024w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1-768x573_EFD8.png 768w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1-1536x1147_EFD8.png 1536w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Cubo-ombra-lunga-1-1-2048x1529_EFD8.png 2048w" sizes="auto, (max-width: 2400px) 100vw, 2400px" loading="eager"></span></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-61ab81c" data-v="4" data-block-id="61ab81c" role="listitem" aria-hidden="true" style="z-index: 6; opacity: 0; visibility: visible; left: -200%;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-61ab81c-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-61ab81c-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-1a800d6" data-block-id="1a800d6"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img fetchpriority="high" class="stk-img wp-image-145" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1_EFD8.png" width="2400" height="1792" alt="Kuedro Girandola
+" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1_EFD8.png 2400w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1-300x224_EFD8.png 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1-1024x765_EFD8.png 1024w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1-768x573_EFD8.png 768w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1-1536x1147_EFD8.png 1536w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Girandola-ombra-lunga-1-2048x1529_EFD8.png 2048w" sizes="auto, (max-width: 2400px) 100vw, 2400px" loading="eager"></span></figure></div>
+</div></div></div>
+</div><div aria-live="polite" aria-atomic="true" class="liveregion stk--hidden">Slide 1 of 3</div></div><div class="stk-block-carousel__dots" role="list" data-label="Slide %%d"><div role="listitem"><button class="stk-block-carousel__dot stk-block-carousel__dot--active" aria-label="Slide 1"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 2"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 3"></button></div></div></div></div>
+</div></div></div>
+</div></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-columns stk-block-columns stk-block stk-8e9b02e" data-block-id="8e9b02e"><div class="stk-row stk-inner-blocks stk-block-content stk-content-align stk-8e9b02e-column">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-4d6e9f9" data-v="4" data-block-id="4d6e9f9"><div class="stk-column-wrapper stk-block-column__content stk-container stk-4d6e9f9-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-4d6e9f9-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-6300b45" data-block-id="6300b45"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img fetchpriority="high" class="stk-img wp-image-87" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0017_Quadrato_EFD8.jpg" width="1000" height="1000" alt="Kuedro: il Quadrato" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0017_Quadrato_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0017_Quadrato-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0017_Quadrato-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0017_Quadrato-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">Il Quadrato</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-5402ed7" data-v="4" data-block-id="5402ed7"><div class="stk-column-wrapper stk-block-column__content stk-container stk-5402ed7-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-5402ed7-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-9509612" data-block-id="9509612"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img fetchpriority="high" class="stk-img wp-image-86" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0016_Cubo_EFD8.jpg" width="1000" height="1000" alt="Kuedro: il Cubo" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0016_Cubo_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0016_Cubo-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0016_Cubo-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0016_Cubo-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">Il Cubo</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-2f12385" data-v="4" data-block-id="2f12385"><div class="stk-column-wrapper stk-block-column__content stk-container stk-2f12385-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-2f12385-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-5af6a2c" data-block-id="5af6a2c"><figure><iframe src="https://mitchpisa76.github.io/Kuedro/web_test/viewer.html?goal=Cube4x4x4&amp;id=391226&amp;color=63452c&amp;yaw=-154&amp;pitch=30&amp;zoom=0.66&amp;spin=0&amp;bg=none&amp;shadows=0&amp;gap=0&amp;round=1&amp;ui=0" width="300" height="300" style="border:0" loading="lazy" allowfullscreen title="Kuedro 3D"></iframe><figcaption class="stk-img-figcaption">L’Elefante</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-2be38f5" data-v="4" data-block-id="2be38f5"><div class="stk-column-wrapper stk-block-column__content stk-container stk-2be38f5-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-2be38f5-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-80fc49c" data-block-id="80fc49c"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="lazy" class="stk-img wp-image-82" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0012_Castello_EFD8.jpg" width="1000" height="1000" alt="Kuedro: il Castello" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0012_Castello_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0012_Castello-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0012_Castello-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0012_Castello-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">Il Castello</figcaption></figure></div>
+</div></div></div>
+</div></div>
+
+<div data-kuedro="viewer" data-goal="Cube4x4x4" data-id="0" data-color="b5835a" data-yaw="-31" data-pitch="34" data-zoom="1" data-spin="0" data-bg="none" data-shadows="0" data-gap="37" data-ui="0" data-width="400" data-height="400"></div>
+<script src="https://mitchpisa76.github.io/Kuedro/web/js/embed.js" defer></script>
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-d809f84" id="span-style-color-var-global-color-8-class-stk-highlight-il-gioco-span" data-block-id="d809f84"><h2 class="stk-block-heading__text"><span style="color: var(--global-color-8);" class="stk-highlight">Il gioco</span></h2></div>
+
+
+
+<div class="wp-block-stackable-columns stk-block-columns stk-block stk-aa57415 stk-block-background" data-block-id="aa57415"><div class="stk-row stk-inner-blocks stk-block-content stk-content-align stk-aa57415-column">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-d51df4a" data-v="4" data-block-id="d51df4a"><div class="stk-column-wrapper stk-block-column__content stk-container stk-d51df4a-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-d51df4a-inner-blocks">
+<div class="wp-block-stackable-text stk-block-text stk-block stk-7b2c080" data-block-id="7b2c080"><p class="stk-block-text__text"><strong>Kuedro®</strong> è composto da tredici pezzi a incastro con cui costruire figure piane e solide.</p></div>
+
+
+
+<p class="wp-block-paragraph">L’obiettivo è ricomporre le forme proposte – dal quadrato al cubo, dalla piramide ad altre figure di difficoltà crescente – oppure inventarne di nuove.</p>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-78610aa" data-v="4" data-block-id="78610aa"><div class="stk-column-wrapper stk-block-column__content stk-container stk-78610aa-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-78610aa-inner-blocks">
+<div class="wp-block-stackable-text stk-block-text stk-block stk-a7bd37d" data-block-id="a7bd37d"><p class="stk-block-text__text">Ogni pezzo nasce dall’aggregazione di cubi uguali. Dodici pezzi hanno una forma definita; uno è variabile e funziona come <strong>jolly</strong>, rendendo il gioco ancora più aperto e sorprendente.&nbsp;</p></div>
+
+
+
+<div class="wp-block-stackable-text stk-block-text stk-block stk-d95e3ed" data-block-id="d95e3ed"><p class="stk-block-text__text"><strong>Kuedro®</strong> allena osservazione, logica, metodo e immaginazione spaziale.</p></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-1ec128c" data-v="4" data-block-id="1ec128c"><div class="stk-column-wrapper stk-block-column__content stk-container stk-1ec128c-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-1ec128c-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-136f1fe" data-block-id="136f1fe"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="lazy" class="stk-img wp-image-64" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/ScatolaChiusa_EFD8.jpg" width="1029" height="954" alt="LA scatola di Kuedro" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/ScatolaChiusa_EFD8.jpg 1029w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/ScatolaChiusa-300x278_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/ScatolaChiusa-1024x949_EFD8.jpg 1024w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/ScatolaChiusa-768x712_EFD8.jpg 768w" sizes="auto, (max-width: 1029px) 100vw, 1029px"></span></figure></div>
+</div></div></div>
+</div></div>
+
+
+
+<div class="wp-block-stackable-image stk-block-image stk-block stk-8697798" data-block-id="8697798"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="lazy" class="stk-img wp-image-117" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2_EFD8.png" width="2280" height="478" alt="Kuedro, combinazioni pezzo Jolly" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2_EFD8.png 2280w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2-300x63_EFD8.png 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2-1024x215_EFD8.png 1024w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2-768x161_EFD8.png 768w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2-1536x322_EFD8.png 1536w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/PezzoJolly2-2048x429_EFD8.png 2048w" sizes="auto, (max-width: 2280px) 100vw, 2280px"></span><figcaption class="stk-img-figcaption">18 possibili configurazioni del pezzo a forma variabile ( jolly)</figcaption></figure></div>
+
+
+
+<div class="wp-block-stackable-columns stk-block-columns stk-block stk-06c4786" data-block-id="06c4786"><div class="stk-row stk-inner-blocks stk-block-content stk-content-align stk-06c4786-column">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-490a777 stk-block-background" data-v="4" data-block-id="490a777"><div class="stk-column-wrapper stk-block-column__content stk-container stk-490a777-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-490a777-inner-blocks">
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-6ecccdb" id="un-progetto-nato-dallesperienza" data-block-id="6ecccdb"><h4 class="stk-block-heading__text has-text-color">Un progetto nato dall’esperienza</h4></div>
+
+
+
+<div class="wp-block-stackable-text stk-block-text stk-block stk-1edad7e" data-block-id="1edad7e"><p class="stk-block-text__text">Kuedro® nasce da una lunga esperienza nel campo della didattica, del design e della rappresentazione geometrica.</p></div>
+
+
+
+<p class="wp-block-paragraph">Per oltre quarant’anni è stato utilizzato come strumento di lavoro e di insegnamento, aiutando generazioni di studenti a comprendere il rapporto tra forma, spazio e metodo.&nbsp;Oggi diventa un oggetto accessibile a tutti: un gioco intelligente, un esercizio di pensiero e un piccolo oggetto di design.</p>
+
+
+
+<div class="wp-block-stackable-image stk-block-image stk-block stk-2f6751a" data-block-id="2f6751a"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="lazy" class="stk-img wp-image-53" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-1_EFD8.jpg" width="774" height="600" alt="Difficoltà di Kuedro" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-1_EFD8.jpg 774w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-1-300x233_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-1-768x595_EFD8.jpg 768w" sizes="auto, (max-width: 774px) 100vw, 774px"></span></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-1c76be4 stk-block-background" data-v="4" data-block-id="1c76be4"><div class="stk-column-wrapper stk-block-column__content stk-container stk-1c76be4-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-1c76be4-inner-blocks">
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-8c37345" id="oltre-la-soluzione" data-block-id="8c37345"><h4 class="stk-block-heading__text has-text-color">Oltre la soluzione</h4></div>
+
+
+
+<div class="wp-block-stackable-text stk-block-text stk-block stk-a61e408" data-block-id="a61e408"><p class="stk-block-text__text">Kuedro® nasce da un principio semplice e sorprendente: con gli stessi tredici pezzi è possibile comporre un <strong>quadrato</strong> e, dagli stessi elementi, costruire un <strong>cubo</strong>.</p></div>
+
+
+
+<p class="wp-block-paragraph">È il passaggio dal piano allo spazio, dalla superficie al volume: una trasformazione che rende visibile l’idea centrale del gioco.</p>
+
+
+
+<p class="wp-block-paragraph">Il quadrato può essere composto in circa <strong>350.000 soluzioni possibili</strong>; il cubo supera le <strong>650.000 combinazioni</strong>.</p>
+
+
+
+<p class="wp-block-paragraph">Ma la ricchezza di Kuedro® non sta soltanto nei numeri. Sta nel percorso: osservare, confrontare, ruotare mentalmente, procedere per ipotesi e riconoscere un metodo.</p>
+
+
+
+<p class="wp-block-paragraph">Tra le sfide più impegnative incontrate dall’autore nella ricerca delle soluzioni ci sono la <strong>ciambella</strong>, i <strong>tre cubi</strong>e la <strong>piramide</strong>: figure affrontate inizialmente a mano, prima che un programma permettesse di esplorare sistematicamente tutte le soluzioni possibili.</p>
+
+
+
+<p class="wp-block-paragraph">Con Kuedro®, la soluzione non è solo il punto d’arrivo.&nbsp;È un modo di pensare.</p>
+</div></div></div>
+</div></div>
+
+
+
+<div class="wp-block-stackable-columns stk-block-columns stk-block stk-6dfb112 stk-block-background" data-block-id="6dfb112"><div class="stk-row stk-inner-blocks stk-block-content stk-content-align stk-6dfb112-column">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-006ba4e" data-v="4" data-block-id="006ba4e"><div class="stk-column-wrapper stk-block-column__content stk-container stk-006ba4e-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-006ba4e-inner-blocks">
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-0e512e2" id="design-e-materia" data-block-id="0e512e2"><h3 class="stk-block-heading__text has-text-color">Design e materia</h3></div>
+
+
+
+<p class="wp-block-paragraph">Kuedro® è realizzato con una lavorazione accurata. Il cubo ricomposto misura circa 12 cm per lato: una dimensione pensata per essere maneggiata con naturalezza, usata su un tavolo e lasciata in vista su una scrivania o una mensola.</p>
+
+
+
+<p class="wp-block-paragraph">La scelta di un legno dalla presenza sobria e uniforme valorizza la geometria dei pezzi e la precisione degli incastri, senza distrazioni visive.È un gioco, ma anche un oggetto di design: essenziale, tattile, silenzioso, pensato per essere usato e lasciato in vista.</p>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-beedd36" data-v="4" data-block-id="beedd36"><div class="stk-column-wrapper stk-block-column__content stk-container stk-beedd36-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-beedd36-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-43c9452" data-block-id="43c9452"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="lazy" class="stk-img wp-image-54" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-2_EFD8.jpg" width="774" height="600" alt="La materia di Kuedro" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-2_EFD8.jpg 774w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-2-300x233_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Blocchi-home-2-768x595_EFD8.jpg 768w" sizes="auto, (max-width: 774px) 100vw, 774px"></span></figure></div>
+</div></div></div>
+</div></div>
+
+
+
+<div class="wp-block-stackable-carousel stk-block-carousel stk--is-slide stk--infinite-scroll stk--arrows-justify-space-between stk--arrows-align-center stk-block stk-a0dbc72" data-slides-to-show="4" data-block-id="a0dbc72"><div class="stk-block-carousel__content-wrapper"><div class="stk-row stk-inner-blocks stk-block-content stk-block-carousel__slider-wrapper stk-content-align stk-a0dbc72-column"><div class="stk-block-carousel__slider" role="list" data-autoplay="3000" data-label-slide-of="Slide %%d of %%d" tabindex="0" style="">
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-2c3979e stk-slide-clone-12" data-v="4" data-block-id="2c3979e" role="listitem" style="z-index: -1; will-change: transform; transform: translateX(0px); transition: transform;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-2c3979e-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-2c3979e-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-4a4e9be" data-block-id="4a4e9be"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-70" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide_EFD8.jpg" width="1000" height="1000" alt="Kuedro: la Piramide" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Piramide</figcaption></figure></div>
+</div></div></div><div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-b7c53ac stk-block-carousel__slide--active" data-v="4" data-block-id="b7c53ac" role="listitem" style="will-change: transform; transform: translateX(0px); transition: transform;" aria-hidden="false"><div class="stk-column-wrapper stk-block-column__content stk-container stk-b7c53ac-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-b7c53ac-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-7ee55ca" data-block-id="7ee55ca"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-81" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola_EFD8.jpg" width="1000" height="1000" alt="Kuedro: La Girandola" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Girandola</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-7a6f120" data-v="4" data-block-id="7a6f120" role="listitem" style="will-change: transform; transform: translateX(0px); transition: transform;" aria-hidden="false"><div class="stk-column-wrapper stk-block-column__content stk-container stk-7a6f120-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-7a6f120-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-f1b80e3" data-block-id="f1b80e3"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-79" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli_EFD8.jpg" width="1000" height="1000" alt="Kuedro: 24 Spigoli" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">24 Spigoli</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-729dfc3" data-v="4" data-block-id="729dfc3" role="listitem" style="will-change: transform; transform: translateX(0px); transition: transform;" aria-hidden="false"><div class="stk-column-wrapper stk-block-column__content stk-container stk-729dfc3-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-729dfc3-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-90e716b" data-block-id="90e716b"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-80" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello_EFD8.jpg" width="1000" height="1000" alt="Kuedro: La Pianta del Castello" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Pianta del Castello</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-536846e" data-v="4" data-block-id="536846e" role="listitem" style="will-change: transform; transform: translateX(0px); transition: transform;" aria-hidden="false"><div class="stk-column-wrapper stk-block-column__content stk-container stk-536846e-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-536846e-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-9e9ffcc" data-block-id="9e9ffcc"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-78" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Scalinata" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Scalinata</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-5ed3936" data-v="4" data-block-id="5ed3936" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-5ed3936-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-5ed3936-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-98798c9" data-block-id="98798c9"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-77" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0007_ScatolaVuota_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Scatola Vuota" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0007_ScatolaVuota_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0007_ScatolaVuota-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0007_ScatolaVuota-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0007_ScatolaVuota-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Scatola Vuota</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-80b5912" data-v="4" data-block-id="80b5912" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-80b5912-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-80b5912-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-b30986b" data-block-id="b30986b"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-76" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0006_Camminamenti_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Camminamenti" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0006_Camminamenti_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0006_Camminamenti-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0006_Camminamenti-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0006_Camminamenti-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">I Camminamenti</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-000cf67" data-v="4" data-block-id="000cf67" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-000cf67-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-000cf67-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-5044f54" data-block-id="5044f54"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-75" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0005_Mattone_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Mattone" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0005_Mattone_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0005_Mattone-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0005_Mattone-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0005_Mattone-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">Il Mattone</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-aa86ade" data-v="4" data-block-id="aa86ade" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-aa86ade-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-aa86ade-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-f87c48c" data-block-id="f87c48c"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-74" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0004_Mura_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Le Mura" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0004_Mura_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0004_Mura-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0004_Mura-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0004_Mura-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">Le Mura</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-c81ef01" data-v="4" data-block-id="c81ef01" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-c81ef01-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-c81ef01-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-dabe947" data-block-id="dabe947"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-73" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0003_Torre_EFD8.jpg" width="1000" height="1000" alt="Kuedro: La Torre" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0003_Torre_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0003_Torre-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0003_Torre-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0003_Torre-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Torre</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-7300cb3" data-v="4" data-block-id="7300cb3" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-7300cb3-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-7300cb3-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-dbcaf21" data-block-id="dbcaf21"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-72" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0002_Ciambella_EFD8.jpg" width="1000" height="1000" alt="Kuedro: la ciambella" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0002_Ciambella_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0002_Ciambella-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0002_Ciambella-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0002_Ciambella-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Ciambella</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-fc6dfa0" data-v="4" data-block-id="fc6dfa0" role="listitem" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-fc6dfa0-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-fc6dfa0-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-6477bf5" data-block-id="6477bf5"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-71" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0001_TreCubi_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Tre Cubi" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0001_TreCubi_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0001_TreCubi-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0001_TreCubi-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0001_TreCubi-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">I Tre Cubi</figcaption></figure></div>
+</div></div></div>
+
+
+
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-2c3979e stk-block-carousel__slide--active" data-v="4" data-block-id="2c3979e" role="listitem" style="will-change: transform; transform: translateX(0px); transition: transform;" aria-hidden="true"><div class="stk-column-wrapper stk-block-column__content stk-container stk-2c3979e-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-2c3979e-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-4a4e9be" data-block-id="4a4e9be"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-70" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide_EFD8.jpg" width="1000" height="1000" alt="Kuedro: la Piramide" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0000_Piramide-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Piramide</figcaption></figure></div>
+</div></div></div>
+<div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-b7c53ac stk-slide-clone-1" data-v="4" data-block-id="b7c53ac" role="listitem" style="z-index: -1; will-change: transform; transform: translateX(0px); transition: transform;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-b7c53ac-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-b7c53ac-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-7ee55ca" data-block-id="7ee55ca"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-81" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola_EFD8.jpg" width="1000" height="1000" alt="Kuedro: La Girandola" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0011_Girandola-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Girandola</figcaption></figure></div>
+</div></div></div><div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-7a6f120 stk-slide-clone-2" data-v="4" data-block-id="7a6f120" role="listitem" style="z-index: -1; will-change: transform; transform: translateX(0px); transition: transform;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-7a6f120-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-7a6f120-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-f1b80e3" data-block-id="f1b80e3"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-79" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli_EFD8.jpg" width="1000" height="1000" alt="Kuedro: 24 Spigoli" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0009_24Spigoli-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">24 Spigoli</figcaption></figure></div>
+</div></div></div><div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-729dfc3 stk-slide-clone-3" data-v="4" data-block-id="729dfc3" role="listitem" style="z-index: -1; will-change: transform; transform: translateX(0px); transition: transform;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-729dfc3-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-729dfc3-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-90e716b" data-block-id="90e716b"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-80" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello_EFD8.jpg" width="1000" height="1000" alt="Kuedro: La Pianta del Castello" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0010_PiantaCastello-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Pianta del Castello</figcaption></figure></div>
+</div></div></div><div class="wp-block-stackable-column stk-block-column stk-column stk-block stk-536846e stk-slide-clone-4" data-v="4" data-block-id="536846e" role="listitem" style="z-index: -1; will-change: transform; transform: translateX(0px); transition: transform;"><div class="stk-column-wrapper stk-block-column__content stk-container stk-536846e-container stk--no-background stk--no-padding"><div class="stk-block-content stk-inner-blocks stk-536846e-inner-blocks">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-9e9ffcc" data-block-id="9e9ffcc"><figure><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="eager" class="stk-img wp-image-78" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata_EFD8.jpg" width="1000" height="1000" alt="Kuedro: Scalinata" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata_EFD8.jpg 1000w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata-300x300_EFD8.jpg 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata-150x150_EFD8.jpg 150w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/forme_0008_Scalinata-768x768_EFD8.jpg 768w" sizes="auto, (max-width: 1000px) 100vw, 1000px"></span><figcaption class="stk-img-figcaption">La Scalinata</figcaption></figure></div>
+</div></div></div></div><div class="stk-block-carousel__buttons"><button class="stk-block-carousel__button stk-block-carousel__button__prev" aria-label="Previous slide"><svg aria-hidden="true" focusable="false" data-prefix="fas" data-icon="chevron-left" class="svg-inline--fa fa-chevron-left" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512" width="32" height="32"><path d="M34.52 239.03L228.87 44.69c9.37-9.37 24.57-9.37 33.94 0l22.67 22.67c9.36 9.36 9.37 24.52.04 33.9L131.49 256l154.02 154.75c9.34 9.38 9.32 24.54-.04 33.9l-22.67 22.67c-9.37 9.37-24.57 9.37-33.94 0L34.52 272.97c-9.37-9.37-9.37-24.57 0-33.94z"></path></svg></button><button class="stk-block-carousel__button stk-block-carousel__button__next" aria-label="Next slide"><svg aria-hidden="true" focusable="false" data-prefix="fas" data-icon="chevron-right" class="svg-inline--fa fa-chevron-right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512" width="32" height="32"><path d="M285.476 272.971L91.132 467.314c-9.373 9.373-24.569 9.373-33.941 0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941 0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"></path></svg></button></div><div aria-live="polite" aria-atomic="true" class="liveregion stk--hidden">Slide 1 of 9</div></div><div class="stk-block-carousel__dots" role="list" data-label="Slide %%d"><div role="listitem"><button class="stk-block-carousel__dot stk-block-carousel__dot--active" aria-label="Slide 1"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 2"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 3"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 4"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 5"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 6"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 7"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 8"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 9"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 10"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 11"></button></div><div role="listitem"><button class="stk-block-carousel__dot" aria-label="Slide 12"></button></div></div></div></div>
+
+
+
+<div class="wp-block-stackable-hero stk-block-hero stk-block stk-dd2e850 is-style-default" data-v="2" data-block-id="dd2e850"><div class="stk-block-hero__content stk-content-align stk-dd2e850-column stk-container stk-dd2e850-container stk-hover-parent stk--has-background-overlay"><div class="stk-block-content stk-inner-blocks has-text-align-center stk--column-flex stk-dd2e850-inner-blocks">
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-177a9d7" id="strong-prima-edizione-numerata-strong" data-block-id="177a9d7"><h2 class="stk-block-heading__text has-text-color"><strong>Prima edizione numerata</strong></h2></div>
+
+
+
+<div class="wp-block-stackable-text stk-block-text stk-block stk-51f3363" data-block-id="51f3363"><p class="stk-block-text__text has-text-color"><span style="color: var(--base-3);" class="stk-highlight">La prima tiratura di KUEDRO ® è in legno </span>La prima edizione di Kuedro® è limitata a <strong>500 esemplari numerati</strong>.</p></div>
+
+
+
+<div class="wp-block-stackable-text stk-block-text stk-block stk-7d4dda1" data-block-id="7d4dda1"><p class="stk-block-text__text has-text-color">Ogni confezione include un certificato di prima edizione su carta pregiata, con marchio a secco, numerazione progressiva e firma autografa. Una tiratura speciale per chi ama il gioco intelligente, la geometria, il design e gli oggetti capaci di raccontare una storia<span style="color: var(--base-3);" class="stk-highlight">,</span> in una edizione limitata a 500 pezzi.</p></div>
+
+
+
+<div class="wp-block-stackable-heading stk-block-heading stk-block-heading--v2 stk-block stk-41666d3" id="prenota-la-tua-confezione-prima-che-spariscano-tutte" data-block-id="41666d3"><h4 class="stk-block-heading__text has-text-color">Prenota la tua confezione prima che spariscano tutte!</h4></div>
+
+
+
+<div class="wp-block-stackable-button-group stk-block-button-group stk-block stk-e70011d" data-block-id="e70011d"><div class="stk-row stk-inner-blocks stk-block-content stk-button-group">
+<div class="wp-block-stackable-button stk-block-button stk-block stk-8b2d63f" data-block-id="8b2d63f"><a class="stk-link stk-button stk--hover-effect-darken" href="mailto:info@kuedro.it"><span class="has-text-color stk-button__inner-text">Prenota la tua confezione</span></a></div>
+</div></div>
+</div></div></div>
+		</div>
+
+			</div>
+</article>
+		</main>
+	</div>
+
+	
+	</div>
+</div>
+
+
+<div class="site-footer">
+				<div id="footer-widgets" class="site footer-widgets">
+				<div class="footer-widgets-container grid-container">
+					<div class="inside-footer-widgets">
+							<div class="footer-widget-1">
+		<aside id="block-7" class="widget inner-padding widget_block">
+<div class="wp-block-stackable-image stk-block-image stk-block stk-9094d90" data-block-id="9094d90"><style>.stk-9094d90 .stk-img-wrapper{width:100px !important;}</style><figure><a class="stk-link" href="https://www.kuedro.it/"><span class="stk-img-wrapper stk-image--shape-stretch"><img decoding="async" loading="lazy" class="stk-img wp-image-11" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Kuedro-Logo-512_EFD8.png" width="512" height="512" alt="Kuedro - Geometric Game" srcset="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Kuedro-Logo-512_EFD8.png 512w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Kuedro-Logo-512-300x300_EFD8.png 300w, Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/Kuedro-Logo-512-150x150_EFD8.png 150w" sizes="auto, (max-width: 512px) 100vw, 512px"></span></a></figure></div>
+</aside>	</div>
+		<div class="footer-widget-2">
+		<aside id="block-11" class="widget inner-padding widget_block">
+<div class="wp-block-stackable-text stk-block-text stk-block stk-ea6140d" data-block-id="ea6140d"><p class="stk-block-text__text"><strong>Kuedro ®</strong> è un gioco prodotto da: </p></div>
+</aside><aside id="block-14" class="widget inner-padding widget_block widget_text">
+<p class="wp-block-paragraph">Progett Azione Design srl<br>Via Gino Menconi, 4 bis - 54033 Carrara (MS) Italy</p>
+</aside><aside id="block-12" class="widget inner-padding widget_block">
+<div class="wp-block-stackable-text stk-block-text stk-block stk-k0ifqhw" data-block-id="k0ifqhw"><p class="stk-block-text__text">P. IVA 00390240455</p></div>
+</aside>	</div>
+		<div class="footer-widget-3">
+		<aside id="block-9" class="widget inner-padding widget_block">
+<div class="wp-block-stackable-text stk-block-text stk-block stk-a5b8d34" data-block-id="a5b8d34"><p class="stk-block-text__text has-text-align-right"><a href="mailto:info@kuedro.it">Contatti</a>  |  <a href="https://www.kuedro.it/cookie-policy-ue/" data-type="page" data-id="267">Cookie</a> |  <a href="https://www.kuedro.it/privacy-policy/" data-type="page" data-id="3">Privacy Policy</a></p></div>
+</aside><aside id="block-15" class="widget inner-padding widget_block">
+<div class="wp-block-stackable-text stk-block-text stk-block stk-bf83644" data-block-id="bf83644"><p class="stk-block-text__text has-text-align-right">Powered by: <a href="https://isoladipasqua.it/">Isoladipasqua</a></p></div>
+</aside>	</div>
+						</div>
+				</div>
+			</div>
+					<footer class="site-info" aria-label="Sito" itemtype="https://schema.org/WPFooter" itemscope="">
+			<div class="inside-site-info grid-container">
+								<div class="copyright-bar">
+					<span class="copyright">© 2026 Kuedro</span> • Creato con <a href="https://generatepress.com/" itemprop="url">GeneratePress</a>				</div>
+			</div>
+		</footer>
+		</div>
+
+<a title="Scorri in alto" aria-label="Scorri in alto" rel="nofollow" href="#" class="generate-back-to-top generate-back-to-top__show" data-scroll-speed="400" data-start-scroll="300" role="button">
+					<span class="gp-icon icon-arrow-up"><svg viewBox="0 0 330 512" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill-rule="evenodd" clip-rule="evenodd" stroke-linejoin="round" stroke-miterlimit="1.414"><path d="M305.863 314.916c0 2.266-1.133 4.815-2.832 6.514l-14.157 14.163c-1.699 1.7-3.964 2.832-6.513 2.832-2.265 0-4.813-1.133-6.512-2.832L164.572 224.276 53.295 335.593c-1.699 1.7-4.247 2.832-6.512 2.832-2.265 0-4.814-1.133-6.513-2.832L26.113 321.43c-1.699-1.7-2.831-4.248-2.831-6.514s1.132-4.816 2.831-6.515L158.06 176.408c1.699-1.7 4.247-2.833 6.512-2.833 2.265 0 4.814 1.133 6.513 2.833L303.03 308.4c1.7 1.7 2.832 4.249 2.832 6.515z" fill-rule="nonzero"></path></svg></span>
+				</a><script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/wp-*.php","/wp-admin/*","/wp-content/uploads/*","/wp-content/*","/wp-content/plugins/*","/wp-content/themes/generatepress/*","/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+
+<!-- Consent Management powered by Complianz | GDPR/CCPA Cookie Consent https://wordpress.org/plugins/complianz-gdpr -->
+
+					<div id="cmplz-manage-consent" data-nosnippet="true"><button class="cmplz-btn cmplz-manage-consent manage-consent-1 cmplz-show" aria-haspopup="dialog" aria-controls="cmplz-cookiebanner-1-optin">Gestisci consenso</button>
+
+</div><script id="generate-a11y">
+!function(){"use strict";if("querySelector"in document&&"addEventListener"in window){var e=document.body;e.addEventListener("pointerdown",(function(){e.classList.add("using-mouse")}),{passive:!0}),e.addEventListener("keydown",(function(){e.classList.remove("using-mouse")}),{passive:!0})}}();
+</script>
+<script>requestAnimationFrame(() => document.body.classList.add( "stk--anim-init" ))</script><script id="generate-menu-js-before">
+var generatepressMenu = {"toggleOpenedSubMenus":true,"openSubMenuLabel":"Apri Sottomenu","closeSubMenuLabel":"Chiudi Sottomenu"};
+//# sourceURL=generate-menu-js-before
+</script>
+<script id="generate-menu-js" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/menu.min_EFD8.js"></script>
+<script id="generate-back-to-top-js-before">
+var generatepressBackToTop = {"smooth":true};
+//# sourceURL=generate-back-to-top-js-before
+</script>
+<script id="generate-back-to-top-js" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/back-to-top.min_EFD8.js"></script>
+<script id="googlesitekit-events-provider-content-events-js-before">
+window._googlesitekit = window._googlesitekit || {};
+window._googlesitekit.contentEvents = {"postID":7,"isReadableSinglePost":false,"hasVimeoEmbed":false,"wordCount":0,"estimatedReadTimeSeconds":0,"isLastPageOfMultiPagePost":false,"readTimeThresholdPercent":85,"minimumReadTimeSeconds":5};
+//# sourceURL=googlesitekit-events-provider-content-events-js-before
+</script>
+<script id="googlesitekit-events-provider-content-events-js" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/googlesitekit-events-provider-content-events-90bacb156ab_EFD8.js" defer="defer"></script>
+<script id="cmplz-cookiebanner-js-extra">
+var complianz = {"prefix":"cmplz_","debug":"","user_banner_id":"1","set_cookies":[],"block_ajax_content":"0","banner_version":"17","version":"7.5.9","store_consent":"","do_not_track_enabled":"1","consenttype":"optin","region":"eu","geoip":"","dismiss_timeout":"","disable_cookiebanner":"","soft_cookiewall":"","dismiss_on_scroll":"","cookie_expiry":"365","url":"https://www.kuedro.it/wp-json/complianz/v1/","locale":"lang=it&locale=it_IT","set_cookies_on_root":"0","cookie_domain":"","current_policy_id":"6","cookie_path":"/","categories":{"statistics":"statistiche","marketing":"marketing"},"tcf_active":"","placeholdertext":"\u003Cdiv class=\"cmplz-blocked-content-notice-body\"\u003EFai clic su \"Accetto\" per abilitare {service}\u00a0\u003Cdiv class=\"cmplz-links\"\u003E\u003Ca href=\"#\" class=\"cmplz-link cookie-statement\"\u003E{title}\u003C/a\u003E\u003C/div\u003E\u003C/div\u003E\u003Cbutton class=\"cmplz-accept-service\"\u003EAccetto\u003C/button\u003E","css_file":"https://www.kuedro.it/wp-content/uploads/complianz/css/banner-1-optin.css?v=17","page_links":{"eu":{"cookie-statement":{"title":"Cookie Policy ","url":"https://www.kuedro.it/cookie-policy-ue/"},"privacy-statement":{"title":"Privacy Policy","url":"https://www.kuedro.it/privacy-policy/"}}},"tm_categories":"","forceEnableStats":"","preview":"","clean_cookies":"1","aria_label":"Clicca questo pulsante per abilitare {service}","iapi_nav":"fallback","is_cookiepolicy_page":""};
+//# sourceURL=cmplz-cookiebanner-js-extra
+</script>
+<script defer="defer" id="cmplz-cookiebanner-js" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/complianz.min_EFD8.js"></script>
+<script id="stk-frontend-carousel-js" src="Kuedro%20%E2%80%93%20Gioco%20Geometrico_files/frontend_block_carousel_EFD8.js"></script>
+<script id="wp-emoji-settings" type="application/json">
+{"baseUrl":"https://s.w.org/images/core/emoji/17.0.2/72x72/","ext":".png","svgUrl":"https://s.w.org/images/core/emoji/17.0.2/svg/","svgExt":".svg","source":{"concatemoji":"https://www.kuedro.it/wp-includes/js/wp-emoji-release.min.js?ver=7.2"}}
+</script>
+<script type="module">
+/*! This file is auto-generated */
+var e="script#wp-emoji-settings",t=document.querySelector(e);if(!(t instanceof HTMLScriptElement))throw new Error("Element missing: "+e);const o=JSON.parse(t.text),s=(window._wpemojiSettings=o,"wpEmojiSettingsSupports"),i=["flag","emoji"];function c(e){try{var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(s,JSON.stringify(t))}catch(e){}}function p(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);t=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data);e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(n,0,0);const r=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data);return t.every((e,t)=>e===r[t])}function f(e,t){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);var n=e.getImageData(16,16,1,1);for(let e=0;e<n.data.length;e++)if(0!==n.data[e])return!1;return!0}function u(e,t,n,r){switch(t){case"flag":return n(e,"\ud83c\udff3\ufe0f\u200d\u26a7\ufe0f","\ud83c\udff3\ufe0f\u200b\u26a7\ufe0f")?!1:!n(e,"\ud83c\udde8\ud83c\uddf6","\ud83c\udde8\u200b\ud83c\uddf6")&&!n(e,"\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f","\ud83c\udff4\u200b\udb40\udc67\u200b\udb40\udc62\u200b\udb40\udc65\u200b\udb40\udc6e\u200b\udb40\udc67\u200b\udb40\udc7f");case"emoji":return!r(e,"\ud83e\udec8")}}function l(e,t,n,r){let a;if(!(a=("undefined"!=typeof WorkerGlobalScope&&self instanceof WorkerGlobalScope?new OffscreenCanvas(300,150):document.createElement("canvas")).getContext("2d",{willReadFrequently:!0})))throw new Error("Unable to obtain a 2D context for the emoji support tests.");a.textBaseline="top",a.font="600 32px Arial";const o={};return e.forEach(e=>{o[e]=t(a,e,n,r)}),o}function g(e){var t=document.createElement("script");t.src=e,t.defer=!0,document.head.appendChild(t)}o.supports={everything:!0,everythingExceptFlag:!0},new Promise(t=>{var e=function(){try{var e=sessionStorage.getItem(s);if(null===e)return null;var t=JSON.parse(e);if("object"==typeof t&&"number"==typeof t.timestamp&&(new Date).valueOf()<t.timestamp+604800&&"object"==typeof t.supportTests)return t.supportTests}catch(e){}return null}();if(e)t(e);else{if("undefined"!=typeof Worker&&"undefined"!=typeof OffscreenCanvas&&"undefined"!=typeof URL&&"function"==typeof URL.createObjectURL&&"undefined"!=typeof Blob)try{var n="postMessage("+l.toString()+"("+[JSON.stringify(i),u.toString(),p.toString(),f.toString()].join(",")+"));",r=new Blob([n],{type:"text/javascript"});const a=new Worker(URL.createObjectURL(r),{name:"wpTestEmojiSupports"});return void(a.onmessage=e=>{c(e.data),a.terminate(),t(e.data)})}catch(e){}e=l(i,u,p,f);c(e),t(e)}}).then(e=>{for(const a in e){var t=a,n=e[t];o.supports[t]=n,o.supports.everything=o.supports.everything&&n,"flag"!==t&&(o.supports.everythingExceptFlag=o.supports.everythingExceptFlag&&n)}var r;o.supports.everythingExceptFlag=o.supports.everythingExceptFlag&&!o.supports.flag,o.supports.everything||((r=o.source||{}).concatemoji?g(r.concatemoji):r.wpemoji&&r.twemoji&&(g(r.twemoji),g(r.wpemoji)))});
+//# sourceURL=https://www.kuedro.it/wp-includes/js/wp-emoji-loader.min.js
+</script>
+
+
+
+</body></html>
