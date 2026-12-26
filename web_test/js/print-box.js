@@ -1,6 +1,6 @@
 // The controls to choose a print (face-print.ts): the sides of the figure, and the logo or a text. Used by build.html and by ⚙.
-import { $ } from "./dom.js?v=0a2feda9b2";
-import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=0a2feda9b2";
+import { $ } from "./dom.js?v=5a87a0020c";
+import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=5a87a0020c";
 /** Makes them work; changed: the player chose something. */
 export function createPrintBox(parts, changed) {
     const print = { sides: [], text: "" };

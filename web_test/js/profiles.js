@@ -1,13 +1,13 @@
 // Profiles: base settings for the game, made in the admin version (?admin=1) and used with ?profile=.
 // A profile is { name, settings: {key: value}, color, controls, panel: [row keys of ⚙ the player may change] }.
 // Where they live:
-// - data/profiles.json: shared by everyone ({ "name": profile, ... }); the admin downloads it and puts it there;
 // - this browser (localStorage "kuedro.profiles"): the admin's own, saved at every change; they win over the shared ones;
+// - the server's table watermarksNT (profiles-db.ts): shared by everyone, written by the admin («Pubblica per tutti»);
+// - data/profiles.json: shared by everyone ({ "name": profile, ... }), for the profiles the table does not have;
 // - the address itself: ?profile=~<base64url of the JSON>, a link that works anywhere without either.
+import { tableProfiles } from "./profiles-db.js?v=5a87a0020c";
 const LOCAL = "kuedro.profiles";
 export const SHARED_URL = "data/profiles.json";
-/** Where the shared file is edited («Pubblica per tutti»): a commit there publishes it. */
-export const SHARED_EDIT_URL = "https://github.com/MItchPisa76/Kuedro/edit/main/web-src/data/profiles.json";
 /** The profile of the game opened with no ?profile= or ?advanced=1 (the simple game), and the one ?admin=1 edits. */
 export const DEFAULT_PROFILE = "semplice";
 /** The rows of ⚙ a player keeps when a profile names none. */
@@ -42,8 +42,8 @@ export function clearOwnChoices(profile, keys) {
     }
     catch { /* nothing kept */ }
 }
-/** The shared profiles (data/profiles.json), {} if the file is missing or broken. */
-export async function sharedProfiles(url = SHARED_URL) {
+/** The profiles of data/profiles.json, {} if the file is missing or broken. */
+export async function fileProfiles(url = SHARED_URL) {
     try {
         const r = await fetch(url, { cache: "no-cache" });
         if (!r.ok)
@@ -86,17 +86,19 @@ export function clean(p, name = p?.name) {
         panel: Array.isArray(p.panel) ? p.panel.filter((k) => typeof k === "string") : DEFAULT_PANEL,
     };
 }
-/** The profile asked with ?profile= (inline, this browser's, then the shared file), or null. */
+/** The profile asked with ?profile= (inline, this browser's, the server's table, then the file), or null. */
 export async function findProfile(asked) {
     if (!asked)
         return null;
     if (asked.startsWith("~"))
         return decodeProfile(asked);
-    const mine = read()[asked];
-    if (mine)
-        return clean(mine, asked);
-    const shared = (await sharedProfiles())[asked];
-    return shared ? clean(shared, asked) : null;
+    for (const from of [read, tableProfiles, fileProfiles]) {
+        const all = await from();
+        const p = Object.hasOwn(all, asked) ? clean(all[asked], asked) : null;
+        if (p)
+            return p;
+    }
+    return null;
 }
 /**
  * The admin version used to keep its changes with those of the full game, where the simple game never saw them:
