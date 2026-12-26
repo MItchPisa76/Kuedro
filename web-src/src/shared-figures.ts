@@ -41,7 +41,7 @@ async function post<T>(page: string, body: unknown, method = "POST"): Promise<T 
   if (DB_URL === "off") return null;
   try {
     const r = await fetch(URL_FIGURES + page, {
-      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000), // it answers one at a time
     });
     return r.ok ? ((await r.json()) as T) : r.status;
   } catch { return null; }

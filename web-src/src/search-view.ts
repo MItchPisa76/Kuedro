@@ -48,7 +48,7 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
       }
       root.visible = true;
       box.hidden = false;
-      words.textContent = "Aspetto il primo passo…";
+      words.textContent = "Aspetto dal server i range da provare…";
     },
     close() {
       clear();
