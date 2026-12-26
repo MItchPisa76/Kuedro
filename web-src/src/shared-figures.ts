@@ -31,12 +31,12 @@ export async function sendFigure({ title, code, solution }: CustomFigure): Promi
   } catch { return false; }
 }
 
-/** POST with JSON: the answer, its status alone when refused, or null if there is none. */
-async function post<T>(page: string, body: unknown): Promise<T | number | null> {
+/** With JSON: the answer, its status alone when refused, or null if there is none. */
+async function post<T>(page: string, body: unknown, method = "POST"): Promise<T | number | null> {
   if (DB_URL === "off") return null;
   try {
     const r = await fetch(URL_FIGURES + page, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
     });
     return r.ok ? ((await r.json()) as T) : r.status;
   } catch { return null; }
@@ -56,6 +56,21 @@ export async function figureSolutions(code: string, from: number): Promise<{ tot
   if (!(answer && answer.total >= 0 && Array.isArray(answer.solutions))) throw new Error("no solutions page");
   return answer;
 }
+
+const levelIn = (answer: unknown): number | null => {
+  const level = (answer as { level?: unknown } | null)?.level;
+  return typeof level === "number" ? level : null;
+};
+/** The level of a figure (server's table goalsNT), or null: not there, or no answer. */
+export async function figureLevel(code: string): Promise<number | null> {
+  if (DB_URL === "off") return null;
+  try {
+    const r = await fetch(`${URL_FIGURES}/level?${new URLSearchParams({ code })}`, { signal: AbortSignal.timeout(15000) });
+    return r.ok ? levelIn(await r.json()) : null;
+  } catch { return null; }
+}
+/** Changes it, for everyone: the level now, or null if it did not go. */
+export const setFigureLevel = async (code: string, level: number): Promise<number | null> => levelIn(await post("/level", { code, level }, "PUT"));
 
 /** A part of a search to work on, and where to go on from (cover-search.ts). */
 export interface WorkPart { part: number; prefix: string; at: string | null }

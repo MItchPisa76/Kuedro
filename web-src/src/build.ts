@@ -14,6 +14,7 @@ import {
 } from "./figures.js";
 import { sendFigure, sendUnsent, sharedFigures, type SearchState } from "./shared-figures.js";
 import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
+import { createLevelBox } from "./build-level.js";
 import { createTagsPanel } from "./build-tags.js";
 import { createSearchView } from "./search-view.js";
 import type { Group } from "../vendor/three.module.min.js";
@@ -350,6 +351,7 @@ const showTags = createTagsPanel({
   keep: () => { if (!gameFigure() && !loadFigures().some((f) => f.code === check.code)) save(); },
   say: (text) => say(text),
 });
+const levelBox = createLevelBox({ code: () => (whole() ? check.code : ""), say: (text) => say(text) });
 
 function status(text: string, err = false) {
   $("status").textContent = text;
@@ -371,6 +373,7 @@ function showState() {
   $<HTMLButtonElement>("undo").disabled = !past.length;
   showSolutions();
   showTags();
+  levelBox.show();
   showMine();
 }
 
@@ -417,6 +420,7 @@ function save(): boolean {
   else status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
   sending = sendFigure(figure);
   sending.then((sent) => {
+    if (sent) levelBox.reload();
     if ($("status").textContent !== saved) return; // something newer is told
     say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
   });

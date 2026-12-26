@@ -41,6 +41,11 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     const r = route.request(), page = new URL(r.url()).pathname;
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (page === "/figures/level") { // kept with the figure
+      const { code = new URL(r.url()).searchParams.get("code"), level } = r.postDataJSON() ?? {}, f = list.find((x) => x.code === code);
+      if (f && level !== undefined) f.level = level;
+      return route.fulfill({ headers, json: { level: f ? f.level ?? 7 : null } });
+    }
     if (page === "/figures/tags") {
       const { name, code, tags } = r.postDataJSON() ?? {}, gone = new URL(r.url()).searchParams.get("name");
       if (r.method() === "POST" && !book.tags.includes(name)) book.tags.push(name);

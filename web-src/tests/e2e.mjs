@@ -70,7 +70,7 @@ async function solveWithHints(page) {
 
 // the game's database server is never reached by the tests: a stand-in answers from data/goals.json
 const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
-const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures(\/solutions(\?.*)?|\/search|\/tags(\?.*)?)?$/;
+const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures([/?].*)?$/;
 const allGoals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 async function settle(page, timeout = 20000) {
@@ -1508,7 +1508,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
     for (let x = 0; x < 9; x++) for (let z = 0; z < 7; z++) l.push([x, 0, z]);
     window.kuedroBuild.load(l);
   });
-  check((await checked("parts")) && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: a cube on its own: impossible, not saved");
+  check((await checked("parts")) && (await page.isDisabled("#level")) && (await page.isDisabled("#save")) && (await page.isDisabled("#play")), "build: a cube on its own: impossible, not saved");
   check((await page.isDisabled("#solve")) && /non ha soluzioni/.test(await page.textContent("#solutions")), "build: and no solutions to look for, it says why");
 
   // a slab 8 x 2 x 4: checked, saved with a name, in the list, then played
@@ -1523,6 +1523,15 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await page.textContent("#mine")).includes("Mattone <b>") && (await page.isVisible("#delete")), "build: saved among «Le mie figure»");
   const told = (text) => page.waitForFunction((t) => document.getElementById("status").textContent.includes(t), text, { timeout: 5000 }).then(() => true, () => false);
   check((await told("anche sul server")) && onServer.length === 1 && onServer[0].title === "Mattone <b>" && Object.keys(onServer[0].solution).length === 13, "build: «Salva» sends it to the server too, with its solution");
+  // its level, on the server
+  const level = (v) => page.waitForFunction((v) => document.getElementById("level").value === v && !document.getElementById("level").disabled, v, { timeout: 5000 }).then(() => true, () => false);
+  check(await level("7"), "build: once it is on the server its level shows");
+  await page.fill("#level", "12");
+  await page.press("#level", "Enter");
+  check((await told("Livello 12 salvato")) && onServer[0].level === 12, "build: and it can be changed");
+  await page.fill("#level", "-3");
+  await page.press("#level", "Enter");
+  check((await told("numero intero")) && (await level("12")) && onServer[0].level === 12, "build: not to something that is no level");
   await page.click("#play");
   await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   const link = page.url();
