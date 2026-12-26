@@ -10,7 +10,7 @@ import { isJollys } from "./jolly-shapes.js";
 import type { Found, Look, Looks, SearchAnswer, SearchRequest } from "./search-worker.js";
 import { decodeFigure } from "./figures.js";
 import { solutionsWord } from "./solution-counts.js";
-import { addTally, noTally, type Tally } from "./solution-tally.js";
+import { addTally, noTally, reallyDifferent, type Tally } from "./solution-tally.js";
 import { exchangeWork, freeWork, sendSolutions, type PartReport, type PartSplit, type SearchState, type WorkPart } from "./shared-figures.js";
 
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
@@ -479,7 +479,7 @@ export function statsLines(server: SearchState): string[] {
   if (stats === null) return [...lines, "Doppioni non contati: ha partecipato una versione vecchia di questa pagina. Per averli: «Azzera soluzioni», e si cerca di nuovo."];
   if (!stats.found) return lines;
   const { found, twins, different, shapes: turned } = stats;
-  if (!finished) return [...lines, `Con il jolly uguale a un altro pezzo: ${number(twins)}. Sono doppioni a due a due: quelle davvero diverse sono circa ${number(Math.max(different, found - Math.floor(twins / 2)))}, il numero esatto si sa alla fine.`];
+  if (!finished) return [...lines, `Con il jolly uguale a un altro pezzo: ${number(twins)}. Sono doppioni a due a due: quelle davvero diverse sono circa ${number(reallyDifferent(stats, false))}, il numero esatto si sa alla fine.`];
   lines.push(different === found
     ? `Soluzioni davvero diverse: ${number(different)}. I due numeri coincidono: il jolly non prende mai la forma di un altro pezzo.`
     : `Soluzioni davvero diverse: ${number(different)}. I due numeri non coincidono: in ${number(twins)} il jolly ha la forma di un altro pezzo, e scambiandoli si ottiene la stessa costruzione (${number(found - different)} doppioni).`);

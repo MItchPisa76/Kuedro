@@ -5,7 +5,8 @@ import { LEVEL } from "../js/level-data.js";
 import { normalise } from "../js/figures.js";
 import { searchOf } from "../js/figure-search.js";
 import { isJollys, jollyNamer } from "../js/jolly-shapes.js";
-import { addTally, createCounter, noTally } from "../js/solution-tally.js";
+import { EXAMPLE, TWIN, quarter, swapped } from "../js/doubles.js";
+import { TWINS, addTally, createCounter, noTally, reallyDifferent } from "../js/solution-tally.js";
 
 const goals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 
@@ -48,4 +49,24 @@ test("a symmetric figure: a solution with its jolly swapped, and turned in every
   const tally = noTally(), count = createCounter(cells);
   for (const t of all) count(t, tally);
   assert.deepEqual(tally, { found: 48, twins: 48, different: 24, shapes: 1 });
+});
+
+test("the example of /stats: a solution of the square, its double and the same one turned", () => {
+  const cells = Array.from({ length: 64 }, (_, i) => [i % 8, 0, Math.floor(i / 8)]);
+  const tallyOf = (...texts) => { const t = noTally(), count = createCounter(cells); for (const x of texts) count(x, t); return t; };
+  // a real one: each piece has its shape, wherever it is
+  const { rows, meta } = searchOf(cells), places = new Set(rows.map((r, i) => LEVEL.pieces[meta[i].pi].name + r.filter((c) => c < 64).sort((a, b) => a - b).join()));
+  for (const text of [EXAMPLE, swapped(EXAMPLE), quarter(EXAMPLE)])
+    for (const n of "XTUWZVNFYLPO") assert.ok(places.has(n + [...text].flatMap((x, i) => (x === n ? [i] : [])).join()), `${n} in ${text}`);
+  assert.equal(jollyNamer(cells)(EXAMPLE), "M" + TWIN);
+  assert.deepEqual(tallyOf(EXAMPLE, swapped(EXAMPLE)), { found: 2, twins: 2, different: 1, shapes: tallyOf(EXAMPLE, swapped(EXAMPLE)).shapes });
+  const all = new Set([EXAMPLE]), flip = (t) => t.match(/.{8}/g).map((r) => [...r].reverse().join("")).join("");
+  for (const t of all) for (const x of [swapped(t), quarter(t), flip(t)]) all.add(x);
+  assert.deepEqual(tallyOf(...all), { found: 16, twins: 16, different: 8, shapes: 1 }, "8 ways to turn the square, each with its double");
+});
+
+test("the pieces the jolly can look like, and how many are different before the end", () => {
+  assert.deepEqual(TWINS, [..."LNPUVWZ"]);
+  const t = { found: 5, twins: 4, different: 1, shapes: 1 };
+  assert.deepEqual([reallyDifferent(t, false), reallyDifferent(t, true)], [3, 1]);
 });

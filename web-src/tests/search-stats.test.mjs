@@ -17,13 +17,13 @@ const range = (part, prefix, more = {}) => ({ part, prefix, share: 1, done: true
 
 test("the rows of the server, a name with an accent and a search without statistics too", () => {
   const db = new DatabaseSync(":memory:");
-  db.exec(`CREATE TABLE goalsNT_stats (goal TEXT, parts INTEGER, nodes INTEGER, finished INTEGER, found INTEGER, different INTEGER, shapes INTEGER, ms INTEGER, started INTEGER, updated INTEGER);
+  db.exec(`CREATE TABLE goalsNT_stats (goal TEXT, parts INTEGER, nodes INTEGER, finished INTEGER, found INTEGER, twins INTEGER, different INTEGER, shapes INTEGER, ms INTEGER, started INTEGER, updated INTEGER);
     CREATE TABLE goalsNT_part (goal TEXT, part INTEGER, prefix TEXT, share REAL, done INTEGER, worker TEXT, weight REAL, nodes INTEGER, found INTEGER, ms INTEGER);
-    INSERT INTO goalsNT_stats VALUES ('Città 🤘', 2, 30, 0, 4, 3, 2, 50, 100, 200), ('Vecchia', 1, 9, 1, NULL, NULL, NULL, NULL, 1, 2);
+    INSERT INTO goalsNT_stats VALUES ('Città 🤘', 2, 30, 0, 4, 2, 3, 2, 50, 100, 200), ('Vecchia', 1, 9, 1, NULL, NULL, NULL, NULL, NULL, 1, 2);
     INSERT INTO goalsNT_part VALUES ('Città 🤘', 0, '1.2', 0.5, 0, 'b', 1, 30, NULL, 50), ('Vecchia', 0, '7', 1, 1, 'c', 1, 9, 0, 0);`);
   const ask = (sql) => JSON.parse(Buffer.from(serverAnswer(db, sql), "base64").toString("latin1"));
   const [city, old] = readSearches(ask(SEARCHES_SQL));
-  assert.deepEqual(city, { goal: "Città 🤘", parts: 2, nodes: 30, finished: false, found: 4, different: 3, shapes: 2, ms: 50, started: 100, updated: 200 });
+  assert.deepEqual(city, { goal: "Città 🤘", parts: 2, nodes: 30, finished: false, found: 4, twins: 2, different: 3, shapes: 2, ms: 50, started: 100, updated: 200 });
   assert.equal(old.found, null);
   assert.deepEqual(readRanges(ask(rangesSql(city.goal))), [range(0, "1.2", { share: 0.5, done: false, worker: "b", nodes: 30, ms: 50 })]);
 });
