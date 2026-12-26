@@ -149,7 +149,9 @@ https://mitchpisa76.github.io/Kuedro/webTS/ è lo stesso gioco (stesso codice di
 - **Giocare con un profilo**: `index.html?profile=nome`. Le impostazioni del profilo sono la base e ⚙ mostra solo le righe spuntate (più «Ripristina», che torna al profilo). Le scelte del giocatore restano a parte (`kuedro.settings@nome`). Il profilo si cerca nell'indirizzo stesso (`profile=~…`, il link di «Copia link»: funziona ovunque), poi in questo browser, poi in `data/profiles.json`.
 - **Profili per tutti**: «Pubblica per tutti» copia il nuovo `profiles.json` e apre la pagina di GitHub che modifica `web-src/data/profiles.json`: si incolla al posto di tutto, «Commit changes», e dopo i test della CI vale per tutti («Scarica profiles.json» dà lo stesso file). Un profilo è `{ name, settings, color, controls, panel }`; `panel` sono le righe di ⚙ (`data-set` in `index.html`). Senza `panel`: colore, sfondo, comandi, istruzioni, aiuti.
 
-## Visualizzatore delle soluzioni (`viewer.html`)
+## Visualizzatore delle soluzioni (`/viewer`)
+
+La pagina è `viewer.html` nel sorgente e ha un indirizzo suo: https://mitchpisa76.github.io/Kuedro/viewer/ e, senza WebGL, https://mitchpisa76.github.io/Kuedro/viewerTS/ (script e stili sono quelli di `/web` e `/webTS`). Il vecchio `web/viewer.html` ci porta con gli stessi parametri (`src/old-address.ts`), quindi i link e gli iframe già in giro funzionano. Si pubblica da `main`; in `web_test/` resta `viewer.html`.
 
 Una pagina a parte mostra in 3D una soluzione scelta per **forma** e **ID**: `viewer.html?goal=Cube4x4x4&id=123`.
 L'ID è quello del gioco Unity (`SolutionId`): la posizione della soluzione tra quelle della forma nel database, 0 è la prima (`SELECT * FROM solutions WHERE goal='...' LIMIT id,1`, dopo un `COUNT(*)` per sapere fin dove si arriva).
@@ -159,6 +161,8 @@ Il server e la chiave sono quelli del gioco (`src/db.ts`, condiviso con `app.ts`
 - Trascinare gira la vista, rotella o due dita fanno lo zoom; anche le frecce e + / −.
 - ◀ ▶ passano all'ID vicino, «A caso» ne prende uno a caso. L'indirizzo segue la scelta, quindi si può condividere.
 - Per ogni pezzo, il quadratino ne sceglie il colore (vale più di «Colori»; «Azzera colori» toglie quelli scelti) e il nome lo nasconde o lo mostra (per vedere dentro il cubo); «Esplodi» allontana i pezzi dal centro; «Gira» fa girare la figura da sola; «Colori» passa dai colori di Unity al rosso del gioco vero (`?color=rosso`).
+- Il pannello ha tre schede: «Pezzi e colori», «Aspetto» (sfondo, luce, ombre, fessure, smussatura), «Serigrafia». Un secondo tocco sulla scheda aperta la chiude.
+- «Serigrafia» stampa il logo o un testo su una o più facce della figura, come nel gioco; se ne sceglie il colore («Oro» quello di base). Una figura di `goalsNT` con la sua (`opts`) la mostra da sola; «Della figura» la rimette.
 - Il jolly è riconosciuto dalla sua forma (nome e colore della forma).
 
 ## I pezzi in 3D (`pezzi.html`)
@@ -201,6 +205,8 @@ Ogni scelta delle due pagine sta nell'indirizzo, che la pagina tiene aggiornato 
 | `table` | viewer | `goalsNT`: `goal` è una figura creata (tabella `goalsNT`), con le soluzioni di `solutionsNT`; senza, una del gioco |
 | `explode` | viewer | 0–100, quanto sono allontanati i pezzi |
 | `hide` | viewer | pezzi nascosti, per esempio `X,T,J` |
+| `print` | viewer | la serigrafia: le facce (`front`, `back`, `left`, `right`, `top`, `bottom`) separate da punti, con `~TESTO` per un testo al posto del logo (`front.top~CIAO`); `none` nessuna, neanche quella della figura |
+| `logocolor` | viewer | il colore della serigrafia e del logo sul pezzo 2×2, `rrggbb`: oro di base |
 | `piececolors` | viewer | il colore di singoli pezzi, per esempio `X-ff0000,J-2050c0`; gli altri seguono `color` |
 | `piece` | pezzi | `X` … `O`, `jolly-L3D1` …, `tutti` |
 | `color` | tutte e due | `multi` (i colori dei pezzi), `rosso` o un colore `rrggbb` |
