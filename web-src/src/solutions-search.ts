@@ -32,7 +32,7 @@ function processors(): number {
 
 /**
  * searching, stopping (the last part is being sent), stopped; all: everything was searched; full: a server not
- * updated keeps no more solutions and stops there; off: the server never answered; old: a newer page began this search; outdated: the server does not note the shape of the jolly, so the solutions with one it has not would mix with the others; unable: no workers here.
+ * updated keeps no more solutions and stops there; off: the server never answered; old: a newer page began this search; outdated: the server does not note the shape of the jolly, so the solutions with one it has not would mix with the others, or would lose the statistics of the search before; unable: no workers here.
  */
 export type Phase = "searching" | "stopping" | "stopped" | "all" | "full" | "off" | "old" | "outdated" | "unable";
 export interface SolutionsState {
@@ -221,7 +221,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       const answer = await talk(last ? 0 : take, withPlan ? plan : undefined);
       if (answer === null) return state.server ? "stopped" : "off";
       if (answer === "old") return "old";
-      if (!("needPlan" in answer ? answer : answer.state).jolly) return "outdated";
+      if ("needPlan" in answer ? !answer.jolly || !answer.past : !answer.state.jolly) return "outdated";
       if ("needPlan" in answer) {
         if (withPlan) return "off";
         if (last) return "stopped";

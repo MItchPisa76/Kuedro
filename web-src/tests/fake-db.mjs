@@ -14,7 +14,7 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
   const jollyOf = (code) => { const n = {}; for (const s of solutions[code] ?? []) n[names.get(s) ?? ""] = (n[names.get(s) ?? ""] ?? 0) + 1; return n; };
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
   const search = ({ code, worker, plan, report, extra, take }) => {
-    if (!searches[code] && !plan) return { needPlan: true, ...(down.outdated ? {} : { jolly: jollyOf(code) }) };
+    if (!searches[code] && !plan) return { needPlan: true, ...(down.outdated ? {} : { jolly: jollyOf(code), past: true }) };
     if (!searches[code]) searches[code] = {
       extra: 0, stats: { found: 0, twins: 0, different: 0, shapes: 0, ms: 0 },
       parts: plan.map((prefix, part) => ({ part, prefix, at: null, share: 0, weight: 1, nodes: 0, done: false, worker: "" })),
@@ -72,7 +72,7 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     }
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
     const { rename, ...f } = r.postDataJSON(), there = list.some((x) => x.code === f.code);
-    if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true, jolly: {} } });
+    if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true, jolly: {}, past: true } });
     if (page !== "/figures" && !there) return route.fulfill({ status: 404, headers, json: {} });
     if (page === "/figures/search") return route.fulfill({ headers, json: search(f) });
     if (page === "/figures/solutions") {
