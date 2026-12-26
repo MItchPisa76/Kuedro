@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=7276d3d790";
+import * as THREE from "../vendor/three.module.min.js?v=d3e2ca8f30";
 // ------------------------------------------------------------------ geometry
 const FACES = [
     { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -256,6 +256,25 @@ let logoSeen;
 export const logoLoaded = new Promise((done) => { logoSeen = done; });
 /** The gold of the real set, the logo's colour unless another is chosen. */
 export const LOGO_GOLD = "#dba34d";
+const LOGO_SHINE = {
+    dir: [0.7, 0.3, 0.65], bands: 12, sharp: 3,
+    base: 1, // the light it always gives back, in its own colour
+    glint: 0.6, white: 0.15, // what a band adds: in its own colour, and in white
+};
+/** Adds the shine to a material; the canvas renderer (/webTS) reads it from userData.shine. */
+function addShine(m, s) {
+    const f = (v) => v.toFixed(4);
+    m.userData.shine = s;
+    m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `{
+  vec3 mirrored = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+  float band = pow(0.5 + 0.5 * cos(dot(mirrored, vec3(${s.dir.map(f).join()})) * ${f(s.bands)}), ${f(s.sharp)});
+  outgoingLight += irradiance * RECIPROCAL_PI * (diffuseColor.rgb * (${f(s.base)} + ${f(s.glint)} * band) + ${f(s.white)} * band);
+}
+#include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => "kuedro-shine";
+}
 export function logoMaterial() {
     if (logoMat)
         return logoMat;
@@ -267,6 +286,7 @@ export function logoMaterial() {
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     logoMat.userData.shared = true;
+    addShine(logoMat, LOGO_SHINE);
     setLogoColor(LOGO_GOLD);
     return logoMat;
 }

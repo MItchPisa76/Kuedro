@@ -1,45 +1,76 @@
 // Kuedro: a solution of a target figure, chosen by figure (forma) and ID, shown in 3D.
 // The ID is the Unity game's SolutionId: the position of the solution among the database's solutions
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
+// The figures made with build.html (table goalsNT) have their solutions in solutionsNT: &table=goalsNT.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=7276d3d790"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=7276d3d790";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=7276d3d790";
-import { GOAL_NAMES } from "./goal-names.js?v=7276d3d790";
-import { dbQuery, firstNumber } from "./db.js?v=7276d3d790";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=7276d3d790";
-import { $ } from "./dom.js?v=7276d3d790";
+import "./webgl-check.js?v=d3e2ca8f30"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=d3e2ca8f30";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=d3e2ca8f30";
+import { GOAL_NAMES } from "./goal-names.js?v=d3e2ca8f30";
+import { dbQuery, firstNumber } from "./db.js?v=d3e2ca8f30";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=d3e2ca8f30";
+import { newGoals } from "./goal-sources.js?v=d3e2ca8f30";
+import { PieceColors } from "./piece-colors.js?v=d3e2ca8f30";
+import { colorHex, parseColor } from "./material.js?v=d3e2ca8f30";
+import { $ } from "./dom.js?v=d3e2ca8f30";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
 const fmt = (n) => Number(n).toLocaleString("it-IT");
+// ------------------------------------------------------------------ figures of «Forma», by table
+/** The tables of figures and those of their solutions, with the group's name in «Forma». */
+const TABLES = {
+    goals: { solutions: "solutions", group: "Figure del gioco (goals)" },
+    goalsNT: { solutions: "solutionsNT", group: "Figure create (goalsNT)" },
+};
+const choices = new Map();
+const choiceKey = (table, name) => (table === "goals" ? name : `${table}:${name}`);
+const chosenFigure = () => choices.get(goalSelect().value);
+/** Adds the figures of a table to «Forma», in a group of their own. */
+function addChoices(table, goals) {
+    if (!goals.length)
+        return;
+    const group = document.createElement("optgroup");
+    group.label = TABLES[table].group;
+    for (const goal of goals) {
+        const choice = { key: choiceKey(table, goal.name), table, label: (table === "goals" && GOAL_NAMES[goal.name]) || goal.name, goal };
+        choices.set(choice.key, choice);
+        group.append(new Option(choice.label, choice.key));
+    }
+    goalSelect().append(group);
+}
+/** The figures of goalsNT. Throws if the server does not answer or has no such table. */
+const createdGoals = async () => [...(await newGoals()).values()].map((g) => ({ ...g, solutions: 0, solution: null }));
 // ------------------------------------------------------------------ database (db.js, as the game)
-const counts = new Map(); // goal name -> solutions in the database
+const counts = new Map(); // key of the figure -> solutions in the database
 /** The solutions saved with the game. */
 const savedOf = (goal) => goal.stored || (goal.solution ? [goal.solution] : []);
-async function dbCount(goal) {
+async function dbCount({ key, table, goal }) {
     if (!inDatabase(goal))
         return savedOf(goal).length;
-    if (counts.has(goal.name))
-        return counts.get(goal.name);
-    const n = firstNumber(await dbQuery(countSql(goal.name)));
+    if (counts.has(key))
+        return counts.get(key);
+    const n = firstNumber(await dbQuery(countSql(goal.name, [], TABLES[table].solutions)));
     if (!(n >= 0))
         throw new Error("bad count");
-    counts.set(goal.name, n);
+    counts.set(key, n);
     return n;
 }
-/** Solution `id` of the goal: from the database, else from the solutions saved with the game. */
-async function fetchSolution(goal, id) {
+/** Solution `id` of the figure: from the database, else from the solutions saved with the game. */
+async function fetchSolution(choice, id) {
+    const { goal, table } = choice;
     if (!inDatabase(goal)) {
         const all = savedOf(goal), total = all.length, sol = all[id];
         return sol ? { sol, total, where: "saved" } : { error: `Le soluzioni di questa forma sono ${fmt(total)}: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
     }
     let failure;
     try {
-        const total = await dbCount(goal);
+        const total = await dbCount(choice);
+        if (!total)
+            return { error: "Di questa forma non c'è ancora nessuna soluzione nel database: si cercano con «Trova le soluzioni» in «Crea una figura».", total };
         if (id >= total)
             return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
-        const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
+        const rows = await dbQuery(`SELECT * FROM ${TABLES[table].solutions} WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
         const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
         if (sol)
             return { sol, total, where: "database", row: rows[0] };
@@ -52,6 +83,8 @@ async function fetchSolution(goal, id) {
     const saved = savedOf(goal);
     if (id < saved.length && saved[id])
         return { sol: saved[id], total: null, where: "saved", saved: saved.length, failure };
+    if (!saved.length)
+        return { error: `Il database ${failure}: le soluzioni di questa forma sono solo lì.`, total: null };
     return { error: `Il database ${failure}: con il gioco ${saved.length === 1 ? "è salvata solo la soluzione con ID 0" : `sono salvate le soluzioni con ID da 0 a ${saved.length - 1}`}.`, total: null };
 }
 // ------------------------------------------------------------------ scene (view3d.js)
@@ -64,6 +97,9 @@ const { THREE, view, render } = stage;
 const figure = new THREE.Group();
 stage.scene.add(figure);
 let mono = null; // one colour for every piece, or null for their own (colorChoice below)
+const chosen = new PieceColors(params); // the colours chosen piece by piece
+/** The colour a piece is shown with: the one chosen for it, else the one for all, else its own. */
+const colorOf = (p) => chosen.get(p.name) ?? mono ?? p.color;
 const pieceInfo = new Map([...LEVEL.pieces.map((p) => [p.name, p]), ["J", { name: "J", pretty: "Jolly", color: JOLLY_COLOR }]]);
 const jollyByShape = new Map((LEVEL.jollyForms ?? []).map((f) => [shapeKey(f.cells), f]));
 let shown = [];
@@ -89,7 +125,7 @@ function showSolution(sol) {
         const jf = name === "J" ? jollyByShape.get(shapeKey(cells)) : null;
         const color = jf ? jf.color : info.color;
         const label = jf ? `Jolly ${jf.name}` : info.pretty ?? name;
-        const { group, mat } = stage.piece(cells, mono || color, i + 1, name === "O"); // the logo, as on the real set
+        const { group, mat } = stage.piece(cells, colorOf({ name, color }), i + 1, name === "O"); // the logo, as on the real set
         // cells -> world: the figure centred on the origin, standing on the floor (y = 0)
         const home = new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S);
         const c = [0, 1, 2].map((k) => cells.reduce((s, q) => s + q[k], 0) / cells.length - mid[k]);
@@ -115,18 +151,42 @@ function applyExplode() {
         p.group.position.y += top;
     render();
 }
+/** Paints the pieces again after a change of colour. */
+function paint() {
+    for (const p of shown) {
+        const c = colorOf(p);
+        p.mat.color.setRGB(c[0], c[1], c[2]);
+        p.mat.emissive.setRGB(c[0], c[1], c[2]);
+    }
+    $("pieceColorsReset").hidden = !chosen.any;
+    render();
+    sync();
+}
+/** A chip for each piece: the square chooses its colour, the name hides or shows it. */
 function pieceChips() {
     const box = $("pieces");
     box.textContent = "";
+    $("pieceColorsReset").hidden = !chosen.any;
     for (const p of shown) {
+        const chip = document.createElement("span");
+        chip.className = "chip chip--piece" + (p.visible ? "" : " off");
+        chip.dataset.piece = p.name;
+        const pick = document.createElement("input");
+        pick.type = "color";
+        pick.value = colorHex(colorOf(p));
+        pick.title = "Scegli il colore del pezzo";
+        pick.setAttribute("aria-label", `Colore del pezzo ${p.label}`);
+        pick.addEventListener("input", () => {
+            const c = parseColor(pick.value);
+            if (c) {
+                chosen.set(p.name, c);
+                paint();
+            } // the chips stay: the picker is open on this one
+        });
         const b = document.createElement("button");
-        b.className = "chip" + (p.visible ? "" : " off");
         b.title = "Nascondi o mostra il pezzo";
-        b.dataset.piece = p.name;
-        const sw = document.createElement("i");
-        const c = mono || p.color;
-        sw.style.background = `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
-        b.append(sw, p.label);
+        b.textContent = p.label;
+        chip.append(pick, b);
         b.addEventListener("click", () => {
             p.visible = !p.visible;
             p.group.visible = p.visible;
@@ -134,40 +194,45 @@ function pieceChips() {
                 hidden.delete(p.name);
             else
                 hidden.add(p.name);
-            b.classList.toggle("off", !p.visible);
+            chip.classList.toggle("off", !p.visible);
             render();
             sync();
         });
-        box.append(b);
+        box.append(chip);
     }
 }
 // ------------------------------------------------------------------ UI
 const status = (text, err = false) => { $("status").textContent = text; $("status").classList.toggle("err", err); };
-let goals = [];
-const goalOf = () => goals.find((g) => g.name === goalSelect().value);
 const readId = () => Math.max(0, Math.floor(Number(solId().value) || 0));
 let seq = 0;
+let shownKey = ""; // the figure whose solution is shown
 async function load() {
-    const goal = goalOf();
-    if (!goal)
+    const choice = chosenFigure();
+    if (!choice)
         return;
-    const id = readId();
+    const { goal, label, table } = choice, id = readId();
     solId().value = String(id);
     const mine = ++seq;
-    status(`Cerco la soluzione ${fmt(id)} di ${GOAL_NAMES[goal.name] || goal.name}…`);
+    status(`Cerco la soluzione ${fmt(id)} di ${label}…`);
     sync();
-    const got = await fetchSolution(goal, id);
+    const got = await fetchSolution(choice, id);
     if (mine !== seq)
         return; // a newer request came meanwhile
     if (got.total != null)
         solId().max = String(Math.max(0, got.total - 1));
     if (got.error || !got.sol) {
+        if (shownKey !== choice.key) {
+            clearFigure();
+            lastSol = null;
+            pieceChips();
+            render();
+        } // not the pieces of another figure
         status(got.error ?? "", true);
         return;
     }
+    shownKey = choice.key;
     const sol = got.sol;
     showSolution(sol);
-    const label = GOAL_NAMES[goal.name] || goal.name;
     status(got.where === "database"
         ? `${label}, soluzione ID ${fmt(id)} di ${fmt(got.total ?? 0)} nel database.`
         : !inDatabase(goal) ? `${label}, soluzione ID ${fmt(id)} di ${fmt(got.total ?? 0)}.`
@@ -179,7 +244,7 @@ async function load() {
         status(`${$("status").textContent} Attenzione: la riga non dà la figura intera (${cubes} cubetti su ${goal.cells.length}${missing.length ? ", mancano " + missing.join(", ") : ""}).`, true);
     if (got.row)
         console.info("Riga del database", got.row);
-    window.kuedroViewer.loaded = { goal: goal.name, id, where: got.where, pieces: shown.map((p) => p.name), cells: shown.reduce((s, p) => s + sol[p.name].length, 0) };
+    window.kuedroViewer.loaded = { goal: goal.name, table, id, where: got.where, pieces: shown.map((p) => p.name), cells: shown.reduce((s, p) => s + sol[p.name].length, 0) };
 }
 $("show").addEventListener("click", load);
 solId().addEventListener("keydown", (e) => { if (e.key === "Enter")
@@ -188,13 +253,14 @@ goalSelect().addEventListener("change", () => { solId().value = "0"; solId().rem
 $("prev").addEventListener("click", () => { solId().value = String(Math.max(0, readId() - 1)); load(); });
 $("next").addEventListener("click", () => { const m = Number(solId().max) || Infinity; solId().value = String(Math.min(m, readId() + 1)); load(); });
 $("random").addEventListener("click", async () => {
-    const goal = goalOf();
-    if (!goal)
+    const choice = chosenFigure();
+    if (!choice)
         return;
-    let n = counts.get(goal.name);
+    const { goal } = choice;
+    let n = counts.get(choice.key);
     if (n == null) {
         try {
-            n = await dbCount(goal);
+            n = await dbCount(choice);
         }
         catch {
             n = (goal.stored || [goal.solution]).length;
@@ -213,43 +279,52 @@ lookOptions(stage, { picker: $("bgPick"), clear: $("clearBtn"), shadows: $("shad
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $("colorPick"), (one) => {
     mono = one;
-    for (const p of shown) {
-        const c = mono || p.color;
-        p.mat.color.setRGB(c[0], c[1], c[2]);
-        p.mat.emissive.setRGB(c[0], c[1], c[2]);
-    }
     pieceChips();
-    render();
-    sync();
+    paint();
 });
 mono = monoNow();
+$("pieceColorsReset").addEventListener("click", () => { chosen.clear(); pieceChips(); paint(); });
 /** Every option of the page, in its address and in the embed panel. */
 const options = () => ({
-    goal: goalSelect().value, id: String(readId()),
+    goal: chosenFigure()?.goal.name, table: chosenFigure()?.table === "goalsNT" ? "goalsNT" : "", id: String(readId()),
     explode: explodeRange().value !== "0" ? explodeRange().value : "",
     hide: [...hidden].join(","),
+    piececolors: chosen.param(),
 });
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow), stage);
 function sync() { if (!goalSelect().value)
     return; syncUrl(options(), stage, monoNow); embed.refresh(); }
-window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
-try {
-    goals = readGoals(await (await fetch("data/goals.json?v=7276d3d790")).json());
-}
-catch {
-    goals = [];
-}
-if (!goals.length)
-    status("Le forme non si caricano (data/goals.json).", true);
-for (const g of goals) {
-    const o = document.createElement("option");
-    o.value = g.name;
-    o.textContent = GOAL_NAMES[g.name] || g.name;
-    goalSelect().append(o);
-}
-const wanted = params.get("goal");
-goalSelect().value = (goals.some((g) => g.name === wanted) ? wanted : goals.some((g) => g.name === "Cube4x4x4") ? "Cube4x4x4" : goals[0]?.name) ?? "";
+window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), colors: () => Object.fromEntries(shown.map((p) => [p.name, "#" + p.mat.color.getHexString()])), flinging: stage.isFlinging, explode: (v) => { explodeRange().value = String(v); applyExplode(); } };
+// The figures of the game at once, those of goalsNT when the server answers: only an address that asks for one waits.
+const wantedName = params.get("goal") ?? "", wantsCreated = params.get("table") === "goalsNT";
 solId().value = String(Math.max(0, Math.floor(Number(params.get("id")) || 0)));
 render();
-if (goals.length)
-    load();
+const created = createdGoals();
+created.catch(() => { }); // told below, if it was asked for
+let gameGoals = [];
+try {
+    gameGoals = readGoals(await (await fetch("data/goals.json?v=d3e2ca8f30")).json());
+}
+catch { /* told below */ }
+if (wantsCreated) {
+    status("Cerco le figure create…");
+    const list = await created.catch(() => null);
+    addChoices("goals", gameGoals);
+    if (list)
+        addChoices("goalsNT", list);
+    goalSelect().value = choiceKey("goalsNT", wantedName);
+    // not found: nothing chosen, and the address stays as it is, to try again
+    if (chosenFigure())
+        load();
+    else
+        status(list ? `La figura «${wantedName}» non è nella tabella goalsNT: scegline un'altra in «Forma».` : "Il database non risponde: le figure create (goalsNT) non si possono leggere.", true);
+}
+else {
+    addChoices("goals", gameGoals);
+    goalSelect().value = [wantedName, "Cube4x4x4"].find((name) => choices.has(name)) ?? gameGoals[0]?.name ?? "";
+    if (gameGoals.length)
+        load();
+    else
+        status("Le forme non si caricano (data/goals.json).", true);
+    created.then((list) => addChoices("goalsNT", list), () => { });
+}
