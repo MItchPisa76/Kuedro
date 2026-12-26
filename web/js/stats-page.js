@@ -1,0 +1,181 @@
+// stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
+// the search, which stations worked on it, how much each range gave. What the numbers mean is in search-stats.ts, the drawing
+// in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
+import { createChart } from "./charts.js?v=73bab38aa4";
+import { DB_URL } from "./db.js?v=73bab38aa4";
+import { $ } from "./dom.js?v=73bab38aa4";
+import { GOAL_NAMES } from "./goal-names.js?v=73bab38aa4";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=73bab38aa4";
+import { duration } from "./solutions-search.js?v=73bab38aa4";
+/** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
+const STRETCHES = 50, STATIONS = 12;
+const number = (n) => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });
+const short = (n) => (n < 10000 ? number(n) : n.toLocaleString("it-IT", { notation: "compact", maximumFractionDigits: 1 }));
+const percent = (share, digits = 0) => (share * 100).toLocaleString("it-IT", { maximumFractionDigits: digits }) + "%";
+const some = (n, one, many) => `${number(n)} ${n === 1 ? one : many}`;
+const when = (seconds) => new Date(seconds * 1000).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" });
+const nameOf = (goal) => GOAL_NAMES[goal] ?? goal;
+/** Exact, but for what was spread on more stretches. */
+const about = (n) => number(n) || (n > 0 ? "meno di 1" : "0");
+function el(tag, className = "", ...content) {
+    const e = document.createElement(tag);
+    if (className)
+        e.className = className;
+    e.append(...content);
+    return e;
+}
+function fillTable(id, head, rows) {
+    $(id).replaceChildren(el("thead", "", el("tr", "", ...head.map((h) => el("th", "", h)))), el("tbody", "", ...rows.map(([first, ...others]) => el("tr", "", el("th", "", first), ...others.map((t) => el("td", "", t))))));
+}
+// ---- state
+const goalSelect = $("goal"), measureSelect = $("measure");
+const pathChart = createChart($("path")), growChart = createChart($("grow")), yieldChart = createChart($("yield"));
+let searches = [], search = null, ranges = [];
+let asked = 0; // the last request: the answers to older ones are dropped
+{
+    const by = new URLSearchParams(location.search).get("by");
+    if (by === "tries")
+        measureSelect.value = by;
+}
+// ---- the parts of the page
+function showTiles(s, team) {
+    const lasted = s.started && s.updated ? (s.updated - s.started) * 1000 : 0, working = team.filter((t) => t.name).length;
+    const explored = ranges.reduce((sum, r) => sum + r.weight * (r.done ? 1 : r.share), 0) / (ranges.reduce((sum, r) => sum + r.weight, 0) || 1);
+    const tiles = [
+        ["Soluzioni trovate", s.found === null ? "–" : number(s.found), s.found === null ? "non contate da una pagina vecchia" : s.different === null ? "" : `davvero diverse: ${number(s.different)}`],
+        ["Percorso esplorato", s.finished ? "100%" : percent(Math.min(explored, 0.999), 1), s.finished ? "ricerca completata" : "ricerca non finita"],
+        ["Postazioni", number(working), `${number(ranges.length)} range in tutto`],
+        ["Prove fatte", short(s.nodes), s.ms ? `${short(s.nodes / s.ms * 1000)} al secondo per processore` : ""],
+        ["Lavoro dei processori", s.ms ? duration(s.ms) : "–", "la somma di tutti"],
+        ["Dall'inizio alla fine", lasted ? duration(lasted) : "–", s.started ? `dal ${when(s.started)}, pause comprese` : ""],
+    ];
+    $("tiles").replaceChildren(...tiles.map(([name, value, more]) => el("div", "", el("dt", "", name), el("dd", "", value, el("small", "", more)))));
+}
+const PATH_MARKS = [0, 0.25, 0.5, 0.75, 1].map((at) => ({ at, text: percent(at) }));
+const whereText = (s) => `dal ${percent(s.from)} al ${percent(s.to)} del percorso`;
+function showPath(way, measure) {
+    const xName = measure === "tries" ? "percorso, in prove fatte" : "percorso, in combinazioni", total = way.reduce((s, w) => s + w.found, 0);
+    const left = measure === "combinations" && way.some((s) => s.explored < 0.999);
+    pathChart.show({
+        kind: "columns", label: "Soluzioni in ogni tratto del percorso", values: way.map((s) => s.found), done: left ? way.map((s) => s.explored) : undefined,
+        y: { max: Math.max(...way.map((s) => s.found)), text: short, name: "soluzioni" }, x: PATH_MARKS, xName,
+        tip: (i) => ({ value: `${about(way[i].found)} soluzioni`, lines: [whereText(way[i]), `${short(way[i].nodes)} prove`, ...(left ? [`esplorato: ${percent(way[i].explored)}`] : [])] }),
+    });
+    $("pathKey").hidden = !left;
+    const empty = way.filter((s) => s.explored > 0.999 && !s.found).length;
+    $("pathNote").textContent = !total ? "Ancora nessuna soluzione."
+        : `Il percorso va dalla prima all'ultima combinazione, diviso in ${way.length} tratti uguali. Il 10% dei tratti più ricchi contiene il ${percent(inRichest(way, 0.1))} delle soluzioni${left ? " trovate finora" : ""}`
+            + (empty ? `; ${some(empty, "tratto esplorato non ne ha nessuna.", "tratti esplorati non ne hanno nessuna.")}` : ".");
+    fillTable("pathTable", ["Tratto", "Soluzioni", "Prove", "Esplorato"], way.map((s) => [`${percent(s.from)}–${percent(s.to)}`, about(s.found), number(s.nodes), percent(s.explored)]));
+    const sums = growing(way), half = sums.findIndex((v) => v >= 0.5);
+    growChart.show({
+        kind: "line", label: "Parte delle soluzioni trovata fino a ogni punto del percorso", values: sums,
+        y: { max: 1, text: (v) => percent(v), name: "parte delle soluzioni" }, x: PATH_MARKS, xName,
+        tip: (i) => ({ value: percent(sums[i], 1), lines: [`delle soluzioni nel primo ${percent(way[i].to)} del percorso`] }),
+    });
+    $("growNote").textContent = total ? `Metà delle soluzioni${left ? " trovate finora" : ""} sta nel primo ${percent(way[half].to)} del percorso. Dove la linea sale ripida le soluzioni sono fitte, dove è piatta non ce ne sono.` : "";
+}
+const stationName = (s) => (s.name ? `Postazione ${s.name.slice(0, 4)}` : "Range a metà");
+function showStations(team) {
+    const working = team.filter((s) => s.name);
+    $("stationsTitle").textContent = working.length === 1 ? "Ci ha lavorato 1 postazione" : `Ci hanno lavorato ${working.length} postazioni`;
+    const shown = team.length > STATIONS + 1 ? team.slice(0, STATIONS) : team, others = team.slice(shown.length);
+    const bars = shown.map((s) => ({ name: stationName(s), ms: s.ms, nobody: !s.name }));
+    if (others.length)
+        bars.push({ name: `Altre ${others.length}`, ms: others.reduce((sum, s) => sum + s.ms, 0), nobody: true });
+    const most = Math.max(1, ...bars.map((b) => b.ms));
+    $("stations").replaceChildren(...bars.map((b) => {
+        const bar = el("i");
+        bar.style.width = `calc((100% - 6.5em) * ${b.ms / most})`; // the rest: room for the longest time
+        return el("div", b.nobody ? "station nobody" : "station", el("span", "", b.name), el("div", "", bar, el("b", "", duration(b.ms))));
+    }));
+    fillTable("stationsTable", ["Postazione", "Range", "Prove", "Soluzioni", "Lavoro", "Prove al secondo"], team.map((s) => [s.name || "a metà, di nessuno", number(s.ranges), number(s.nodes), number(s.found), duration(s.ms), s.ms ? number(s.nodes / s.ms * 1000) : "–"]));
+}
+function showYield() {
+    const groups = byYield(ranges), done = groups.reduce((s, g) => s + g.ranges, 0), none = groups[0].ranges;
+    const name = (from) => (!from ? "0" : from < 1000 ? `${from}+` : `${from / 1000}K+`); // short, for a phone
+    yieldChart.show({
+        kind: "columns", label: "Range per numero di soluzioni", values: groups.map((g) => g.ranges), labels: groups.map((g) => number(g.ranges)), gap: 24,
+        y: { max: Math.max(...groups.map((g) => g.ranges)), text: short, name: "range" },
+        x: groups.map((g, i) => ({ at: (i + 0.5) / groups.length, text: name(g.from) })), xName: "soluzioni nel range",
+        tip: (i) => ({ value: `${number(groups[i].ranges)} range`, lines: [groups[i].to ? `con ${number(groups[i].from)}–${number(groups[i].to)} soluzioni` : "senza soluzioni", percent(groups[i].ranges / (done || 1), 1) + " di quelli finiti"] }),
+    });
+    $("yieldNote").textContent = done ? `Un range è un gruppo di combinazioni che cominciano con gli stessi pezzi. Su ${number(done)} finiti, ${number(none)} (${percent(none / done)}) non hanno nessuna soluzione.` : "Nessun range finito.";
+}
+function show() {
+    if (!search)
+        return;
+    const measure = measureSelect.value, team = stations(ranges);
+    $("charts").hidden = false;
+    showTiles(search, team);
+    showPath(stretches(inOrder(ranges), measure, STRETCHES), measure);
+    showStations(team);
+    showYield();
+}
+// ---- reading
+/** Reads the ranges of a figure and draws them; meanwhile the charts of before stay, dimmed. */
+async function open(goal) {
+    const mine = ++asked;
+    $("charts").classList.add("old");
+    $("note").textContent = "Leggo i range della ricerca…";
+    try {
+        const list = await loadRanges(goal);
+        if (mine !== asked)
+            return;
+        search = searches.find((s) => s.goal === goal);
+        ranges = list;
+        $("note").textContent = `Dati letti alle ${new Date().toLocaleTimeString("it-IT")}` + (search.updated ? `, ultimo lavoro ${when(search.updated)}.` : ".");
+        show();
+        $("charts").classList.remove("old");
+        keepAddress();
+    }
+    catch (e) {
+        if (mine === asked)
+            $("note").textContent = `Non riesco a leggere i range (${e.message}). Riprova con «Aggiorna».`;
+    }
+}
+/** Reads which figures have a search; the one shown stays, else that of the address, else the last one worked on. */
+async function read() {
+    const mine = ++asked;
+    if (DB_URL === "off") {
+        $("note").textContent = "La pagina è aperta con ?db=off: non chiede niente al server.";
+        return;
+    }
+    $("note").textContent = "Chiedo i dati al server…";
+    try {
+        const list = await loadSearches();
+        if (mine !== asked)
+            return;
+        searches = list.filter((s) => s.nodes > 0);
+    }
+    catch (e) {
+        const why = e.message;
+        if (mine === asked)
+            $("note").textContent = /^HTTP/.test(why) ? "Il server risponde, ma non ha la tabella goalsNT_stats: va aggiornato e riavviato." : `Il server non risponde (${why}). Riprova con «Aggiorna».`;
+        return;
+    }
+    const wanted = search?.goal ?? new URLSearchParams(location.search).get("goal"), first = searches.find((s) => s.goal === wanted) ?? searches[0];
+    goalSelect.replaceChildren(...searches.map((s) => new Option(`${nameOf(s.goal)}${s.finished ? "" : " (non finita)"}`, s.goal)));
+    goalSelect.disabled = !first;
+    if (!first) {
+        $("charts").hidden = true;
+        $("note").textContent = "Nessuna ricerca, per ora: in «Crea una figura» premi «Trova le soluzioni», poi torna qui.";
+        return;
+    }
+    goalSelect.value = first.goal;
+    await open(first.goal);
+}
+function keepAddress() {
+    const url = new URL(location.href);
+    url.searchParams.set("goal", search.goal);
+    if (measureSelect.value === "tries")
+        url.searchParams.set("by", "tries");
+    else
+        url.searchParams.delete("by");
+    history.replaceState(null, "", url);
+}
+goalSelect.onchange = () => void open(goalSelect.value);
+measureSelect.onchange = () => { show(); if (search)
+    keepAddress(); };
+$("again").onclick = () => void read();
+void read();

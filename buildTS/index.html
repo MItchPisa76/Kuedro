@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../webTS/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../webTS/css/viewer.css?v=948adaf363">
+  <link rel="stylesheet" href="../webTS/css/viewer.css?v=9ead149ab1">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -46,6 +46,7 @@
       <div id="looking" hidden></div>
       <details id="stats" hidden><summary>Statistiche della ricerca</summary>
         <ul id="statsLines"></ul>
+        <p><a href="../stats/" target="_blank">📊 I grafici della ricerca</a></p>
       </details>
       <details id="method"><summary>Come funziona la ricerca</summary>
         <p>Si mettono i 12 pezzi fissi, uno alla volta, e il jolly resta per ultimo: basta che i 5 cubi liberi alla fine siano attaccati. A ogni passo si guarda quale casella vuota, o quale pezzo ancora da mettere, ha meno possibilità, e si prova lì ogni pezzo in ogni posizione; una casella può anche restare libera, per il jolly. Se una casella o un pezzo resta senza possibilità, o se resta un buco che nessun pezzo può riempire, si torna indietro e si prova la successiva. Così si esaminano tutte le combinazioni, senza saltarne e senza ripeterne (è la «copertura esatta» con i «dancing links» di Knuth).</p>
@@ -71,6 +72,6 @@
     <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
   </div>
 
-  <script type="module" src="../webTS/js/build.js?v=948adaf363"></script>
+  <script type="module" src="../webTS/js/build.js?v=9ead149ab1"></script>
 </body>
 </html>
