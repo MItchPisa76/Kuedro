@@ -9,7 +9,8 @@ import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./ga
 import { GOAL_NAMES } from "./goal-names.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js";
-import { newGoals } from "./goal-sources.js";
+import { newGoals, type NewGoal } from "./goal-sources.js";
+import { newRow, newTotal } from "./solutions-db.js";
 import { PieceColors } from "./piece-colors.js";
 import { colorHex, parseColor } from "./material.js";
 import { $ } from "./dom.js";
@@ -42,20 +43,29 @@ const params = new URLSearchParams(location.search);
 const fmt = (n: number) => Number(n).toLocaleString("it-IT");
 
 // ------------------------------------------------------------------ figures of «Forma», by table
-/** The tables of figures and those of their solutions, with the group's name in «Forma». */
+/** A table of figures: its group's name in «Forma», and how to ask for the solutions of one. */
+interface Table { group: string; total: (goal: Goal) => Promise<number>; row: (goal: Goal, index: number) => Promise<DbRow | null> }
 const TABLES = {
-  goals: { solutions: "solutions", group: "Figure del gioco (goals)" },
-  goalsNT: { solutions: "solutionsNT", group: "Figure create (goalsNT)" },
-} as const;
-type Table = keyof typeof TABLES;
+  goals: {
+    group: "Figure del gioco (goals)",
+    total: async (goal) => firstNumber(await dbQuery(countSql(goal.name))),
+    row: async (goal, index) => (await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${index},1`))[0] ?? null,
+  },
+  goalsNT: {
+    group: "Figure create (goalsNT)",
+    total: (goal) => newTotal(goal as Goal & NewGoal),
+    row: (goal, index) => newRow(goal as Goal & NewGoal, index),
+  },
+} satisfies Record<string, Table>;
+type TableName = keyof typeof TABLES;
 /** A figure to choose. The two tables may have figures with the same name: key is unique. */
-interface Choice { key: string; table: Table; label: string; goal: Goal }
+interface Choice { key: string; table: TableName; label: string; goal: Goal }
 const choices = new Map<string, Choice>();
-const choiceKey = (table: Table, name: string) => (table === "goals" ? name : `${table}:${name}`);
+const choiceKey = (table: TableName, name: string) => (table === "goals" ? name : `${table}:${name}`);
 const chosenFigure = () => choices.get(goalSelect().value);
 
 /** Adds the figures of a table to «Forma», in a group of their own. */
-function addChoices(table: Table, goals: Goal[]) {
+function addChoices(table: TableName, goals: Goal[]) {
   if (!goals.length) return;
   const group = document.createElement("optgroup");
   group.label = TABLES[table].group;
@@ -67,16 +77,18 @@ function addChoices(table: Table, goals: Goal[]) {
   goalSelect().append(group);
 }
 /** The figures of goalsNT. Throws if the server does not answer or has no such table. */
-const createdGoals = async (): Promise<Goal[]> => [...(await newGoals()).values()].map((g) => ({ ...g, solutions: 0, solution: null }));
+const createdGoals = async (): Promise<(Goal & NewGoal)[]> => [...(await newGoals()).values()].map((g) => ({ ...g, solutions: 0, solution: null }));
 
 // ------------------------------------------------------------------ database (db.js, as the game)
 const counts = new Map<string, number>(); // key of the figure -> solutions in the database
 /** The solutions saved with the game. */
 const savedOf = (goal: Goal): (Solution | null)[] => goal.stored || (goal.solution ? [goal.solution] : []);
-async function dbCount({ key, table, goal }: Choice): Promise<number> {
+/** The number is asked once, and again when it does not reach `id`: those of solutionsNT grow while a search goes on. */
+async function dbCount({ key, table, goal }: Choice, id = 0): Promise<number> {
   if (!inDatabase(goal)) return savedOf(goal).length;
-  if (counts.has(key)) return counts.get(key)!;
-  const n = firstNumber(await dbQuery(countSql(goal.name, [], TABLES[table].solutions)));
+  const known = counts.get(key);
+  if (known !== undefined && id < known) return known;
+  const n = await TABLES[table].total(goal);
   if (!(n >= 0)) throw new Error("bad count");
   counts.set(key, n);
   return n;
@@ -90,12 +102,11 @@ async function fetchSolution(choice: Choice, id: number): Promise<Fetched> {
   }
   let failure: string;
   try {
-    const total = await dbCount(choice);
+    const total = await dbCount(choice, id);
     if (!total) return { error: "Di questa forma non c'è ancora nessuna soluzione nel database: si cercano con «Trova le soluzioni» in «Crea una figura».", total };
     if (id >= total) return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
-    const rows = await dbQuery(`SELECT * FROM ${TABLES[table].solutions} WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${id},1`);
-    const sol = Array.isArray(rows) && rows[0] ? solutionFromRow(goal, rows[0]) : null;
-    if (sol) return { sol, total, where: "database", row: rows[0] };
+    const row = await TABLES[table].row(goal, id), sol = row && solutionFromRow(goal, row);
+    if (sol) return { sol, total, where: "database", row };
     return { error: "Il database ha risposto, ma questa riga non si legge.", total };
   } catch (err) {
     const e = err as Error;

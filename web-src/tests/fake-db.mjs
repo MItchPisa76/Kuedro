@@ -1,3 +1,6 @@
+import { DatabaseSync } from "node:sqlite";
+import { serverAnswer } from "./sqlite-server.mjs";
+
 /**
  * A stand-in for the server's /figures (SQLServer figures.js, figure-search.js). Kept in `list`, `solutions` (code -> Set
  * of texts), `searches` (code -> { plan, parts }) and `book` (figure-tags.js); down.now = true: no such page;
@@ -83,6 +86,16 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
   };
 }
 
+/** The tables goalsNT and solutionsNT with these rows, in a real SQLite. */
+function ntDatabase({ goals, solutions }) {
+  const db = new DatabaseSync(":memory:"), hashes = [..."XTUWZVNFYLPOJ"].map((p) => "hash_" + p);
+  db.exec(`CREATE TABLE goalsNT (id INTEGER, name TEXT, hashSeeds TEXT, level INTEGER, opts TEXT); CREATE TABLE solutionsNT (id INTEGER, goal TEXT, ${hashes.map((h) => h + " TEXT").join()})`);
+  const goal = db.prepare("INSERT INTO goalsNT VALUES (?, ?, ?, ?, ?)"), solution = db.prepare(`INSERT INTO solutionsNT VALUES (${Array(15).fill("?").join()})`);
+  goals.forEach((g, i) => goal.run(i + 1, g.name, g.hashSeeds, g.level, g.opts ?? ""));
+  solutions.forEach((r, i) => solution.run(i + 1, r.goal, ...hashes.map((h) => r[h] ?? null)));
+  return db;
+}
+
 // A stand-in for the game's database server in the browser tests: answers the few queries the page
 // asks (COUNT(*) and LIMIT i,1 on the solutions table, with hash_X='..' conditions) from the solutions
 // saved in data/goals.json, the rows as JSON in base64 like the real server.
@@ -115,12 +128,14 @@ export function fakeDb(goals, { log = [], nt, first = {} } = {}) {
       route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
       return;
     }
+    if (/goalsNT|solutionsNT/.test(sql) && nt) {
+      const db = ntDatabase(nt); // the real questions on a real SQLite, with the letters cut as the server does
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(serverAnswer(db, Buffer.from(body.query, "base64").toString("ascii"))) });
+      db.close();
+      return;
+    }
     if (/goalsNT|solutionsNT/.test(sql)) {
-      const name = (sql.match(/goal='((?:[^']|'')*)'/) || [])[1]?.replace(/''/g, "'"), at = sql.match(/LIMIT (\d+),1$/);
-      const its = nt?.solutions.filter((r) => r.goal === name);
-      const rows = !nt ? null : sql.includes("FROM goalsNT") ? nt.goals
-        : sql.endsWith("GROUP BY goal") ? [...new Set(nt.solutions.map((r) => r.goal))].map((goal) => ({ goal, n: String(nt.solutions.filter((r) => r.goal === goal).length) }))
-        : at ? its.slice(+at[1], +at[1] + 1) : [{ n: String(its.length) }];
+      const rows = null;
       route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
       return;
     }
