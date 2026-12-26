@@ -2,10 +2,9 @@
 // a table a few at a time, and how the server is. Only SELECTs, sent with POST /query (db.ts), so all but the version of
 // the program works with a server not updated too. The builders of the SQL and the readers of the answers are tested on a
 // real SQLite in tests/db-tables.test.mjs.
-import { DB_URL, dbQuery, firstNumber } from "./db.js?v=7192a0c041";
+import { conditions, quoted } from "./column-filters.js?v=5cf3c242cf";
+import { DB_URL, dbQuery, firstNumber } from "./db.js?v=5cf3c242cf";
 export const TEXT_MAX = 2000;
-/** A name of the database, quoted for SQL. */
-const quoted = (name) => '"' + name.replace(/"/g, '""') + '"';
 /** One row for each column of each table (the tables SQLite keeps for itself are left out). */
 export const TABLES_SQL = "SELECT m.name AS tab, m.type AS kind, m.type = 'table' AND m.sql NOT LIKE '%WITHOUT ROWID%' AND m.sql NOT LIKE 'CREATE VIRTUAL%' AS byrowid, " +
     'p.name AS col, p.type AS coltype, p."notnull" AS needed, p.pk AS pk, p.dflt_value AS preset ' +
@@ -23,12 +22,13 @@ export function readTables(rows) {
     }
     return [...tables.values()];
 }
-export const countSql = (table) => `SELECT COUNT(*) AS n FROM ${quoted(table.name)}`;
+const whereSql = (all) => (all.length ? " WHERE " + all.map((c) => `(${c})`).join(" AND ") : "");
+export const countSql = (table, filters = {}) => `SELECT COUNT(*) AS n FROM ${quoted(table.name)}${whereSql(conditions(table.columns, filters))}`;
 /**
- * Some rows of a table. Each value comes as its type, its length and its bytes in hexadecimal: the server's answer has no
+ * Some rows of a table, among the ones the filters let through. Each value comes as its type, its length and its bytes in hexadecimal: the server's answer has no
  * nulls and only plain letters, this way they come through too. "last" and "before" give the rows from the last one up.
  */
-export function rowsSql(table, place, size) {
+export function rowsSql(table, place, size, filters = {}) {
     if (!table.byRowid && place.at !== "first" && place.at !== "index")
         throw new Error("no rowid");
     const values = table.columns.map(({ name }, i) => {
@@ -37,9 +37,13 @@ export function rowsSql(table, place, size) {
     });
     if (table.byRowid)
         values.unshift("_rowid_ AS id");
-    const where = place.at === "after" ? ` WHERE _rowid_ > ${place.rowid}` : place.at === "before" ? ` WHERE _rowid_ < ${place.rowid}` : "";
+    const where = conditions(table.columns, filters);
+    if (place.at === "after")
+        where.push(`_rowid_ > ${place.rowid}`);
+    if (place.at === "before")
+        where.push(`_rowid_ < ${place.rowid}`);
     const order = table.byRowid ? ` ORDER BY _rowid_${backwards(place) ? " DESC" : ""}` : "";
-    return `SELECT ${values.join(", ")} FROM ${quoted(table.name)}${where}${order} LIMIT ${size}` + (place.at === "index" ? ` OFFSET ${place.index}` : "");
+    return `SELECT ${values.join(", ")} FROM ${quoted(table.name)}${whereSql(where)}${order} LIMIT ${size}` + (place.at === "index" ? ` OFFSET ${place.index}` : "");
 }
 const backwards = (place) => place.at === "last" || place.at === "before";
 /** The answer to rowsSql, always in the table's order. */
@@ -58,8 +62,8 @@ const textOf = (hex) => new TextDecoder().decode(Uint8Array.from(hex.match(/../g
 // counting or skipping hundreds of thousands of rows takes the NAS a while
 const LONG = { timeout: 120000 };
 export const loadTables = async () => readTables(await dbQuery(TABLES_SQL));
-export const countRows = async (table) => firstNumber(await dbQuery(countSql(table), LONG));
-export const loadRows = async (table, place, size) => readRows(table, place, await dbQuery(rowsSql(table, place, size), LONG));
+export const countRows = async (table, filters) => firstNumber(await dbQuery(countSql(table, filters), LONG));
+export const loadRows = async (table, place, size, filters) => readRows(table, place, await dbQuery(rowsSql(table, place, size, filters), LONG));
 export async function checkServer() {
     if (DB_URL === "off")
         return { state: "off" };

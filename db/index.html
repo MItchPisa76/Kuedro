@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — il database</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=3f98eeb322">
+  <link rel="stylesheet" href="../web/css/db.css?v=83336ff720">
 </head>
 <body>
   <header>
@@ -52,11 +52,23 @@
         </label>
         <form id="jump"><label>Vai alla riga <input id="jumpTo" type="number" min="1" step="1"></label> <button>Vai</button></form>
       </div>
+      <details class="help">
+        <summary>Come si scrivono i filtri</summary>
+        <p>Scrivi sotto il nome di una colonna e premi Invio. Con più filtri restano le righe che li rispettano tutti.</p>
+        <ul>
+          <li><code>testo</code>: contiene questo testo</li>
+          <li><code>=testo</code> o <code>!=testo</code>: proprio questo, o tutto tranne questo</li>
+          <li><code>&gt;5</code>, <code>&gt;=5</code>, <code>&lt;5</code>, <code>&lt;=5</code>: confronto</li>
+          <li><code>NULL</code> o <code>!NULL</code>: senza valore, o con un valore</li>
+          <li>Nelle colonne <code>hash_</code> i numeri sono le caselle: <code>12</code> trova le soluzioni con il pezzo sulla casella 12, <code>5 12</code> quelle in cui le copre tutte e due</li>
+        </ul>
+      </details>
+      <p><button id="noFilters" hidden>✕ Togli tutti i filtri</button></p>
       <p id="rowsNote" role="status"></p>
       <div id="scroller"><table id="grid"></table></div>
     </section>
   </main>
 
-  <script type="module" src="../web/js/db-page.js?v=3f98eeb322"></script>
+  <script type="module" src="../web/js/db-page.js?v=83336ff720"></script>
 </body>
 </html>
