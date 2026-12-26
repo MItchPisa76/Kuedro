@@ -54,6 +54,8 @@ interface Look {
   spotAngle: number;
   shadow: number;
   selectLight: number;
+  /** how far the light of the selected piece reaches, in cells */
+  selectReach: number;
   fov: number;
 }
 /** new THREE.Color from [r, g, b] 0..1. */
@@ -88,9 +90,10 @@ const LOOKS: Record<"legno" | "unity", Look> = {
     spotIntensity: 0.45,
     spotShadow: false,
     outline: 0.22,
-    spotAngle: 96,
+    spotAngle: 150, // wide: evenly lit up to the edges of the screen, not only in the middle
     shadow: 0.34,
     selectLight: 0.25,
+    selectReach: 8,
     fov: 60,
   },
   unity: {
@@ -116,6 +119,7 @@ const LOOKS: Record<"legno" | "unity", Look> = {
     shadow: 0.18,
     outline: 0.4,
     selectLight: 0.6, // UpdateSpotLight: point light on the selected piece
+    selectReach: 4,
     fov: 60,
   },
 };
@@ -3831,7 +3835,7 @@ function frame(now: number) {
     v.group.getWorldPosition(tmpV);
     selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
     selLight.intensity = Math.PI * LOOK.selectLight * settings.light / LIGHT.normal;
-    selLight.distance = S * 4;
+    selLight.distance = S * LOOK.selectReach;
   } else selLight.intensity = 0;
 
   renderer.setScissorTest(false);
