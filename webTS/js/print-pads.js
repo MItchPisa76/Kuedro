@@ -1,5 +1,5 @@
-import { HOME, SIDES, ZOOM, cleanPlace, printedSide } from "./face-print.js?v=e01164d992";
-import { picture } from "./print-picture.js?v=e01164d992";
+import { HOME, SIDES, ZOOM, cleanPlace, printedSide } from "./face-print.js?v=460aa00759";
+import { picture } from "./print-picture.js?v=460aa00759";
 const LONG = 132; // the longer side of a view, in CSS pixels
 const WOOD = "#e2c08d", LINE = "rgba(90, 60, 20, 0.35)", INK = "#6b3f10";
 const WHEEL = 0.0012, KEY_STEP = 2;

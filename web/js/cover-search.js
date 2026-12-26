@@ -230,14 +230,14 @@ export class CoverSearch {
     /** Goes on with a part until it is finished or pause says so. */
     run({ prefix, at, onSolution, pause }) {
         const path = [];
-        let nodes = 0, resuming = !!at?.length, stopped = null;
+        let nodes = 0, resuming = !!at?.length, halt = false, stopped = null;
         const tries = () => (this.scout ??= new CoverSearch(this.problem)).tries(path);
         const rec = () => {
             const depth = path.length;
             if (resuming && depth === at.length)
                 resuming = false;
             if (!resuming) {
-                if (nodes && nodes % PAUSE_EVERY === 0 && pause(nodes, tries)) {
+                if (halt || (nodes && nodes % PAUSE_EVERY === 0 && pause(nodes, tries))) {
                     stopped = path.slice();
                     return;
                 }
@@ -245,7 +245,7 @@ export class CoverSearch {
                 if (!this.fits())
                     return;
                 if (this.placed) {
-                    onSolution(path.slice());
+                    halt = onSolution(path.slice()) === true;
                     return;
                 } // what is left fits: 5 cells joined together
             }

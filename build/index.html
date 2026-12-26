@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/viewer.css?v=783b206604">
+  <link rel="stylesheet" href="../web/css/viewer.css?v=a9220fee7d">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -39,6 +39,7 @@
     </div>
     <div class="row search">
       <button id="solve" title="Salva la figura, ne cerca le soluzioni e le mette sul server. Si può fermare e riprendere, anche da un altro computer o da più computer insieme">Trova le soluzioni</button>
+      <button id="solveOne" title="Si ferma alla prima soluzione che sul server non c'è ancora, la salva e la mostra. Premuto di nuovo va avanti da lì e cerca la successiva">Trova una soluzione</button>
       <button id="clear" title="Toglie dal server, per tutti, le soluzioni trovate di questa figura e la sua ricerca, che si può rifare da capo" hidden>Azzera soluzioni</button>
       <label title="Al posto dei cubi, i pezzi che la ricerca sta provando"><input type="checkbox" id="watch"> Mostra la ricerca</label>
       <label title="Ogni quanto cambia l'immagine di «Mostra la ricerca»">ogni <select id="watchEvery">
@@ -82,6 +83,6 @@
     <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
   </div>
 
-  <script type="module" src="../web/js/build.js?v=783b206604"></script>
+  <script type="module" src="../web/js/build.js?v=a9220fee7d"></script>
 </body>
 </html>

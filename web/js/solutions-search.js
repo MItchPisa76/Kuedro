@@ -5,11 +5,11 @@
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
 // While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=783b206604";
-import { isJollys } from "./jolly-shapes.js?v=783b206604";
-import { solutionsWord } from "./solution-counts.js?v=783b206604";
-import { addTally, noTally } from "./solution-tally.js?v=783b206604";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=783b206604";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=a9220fee7d";
+import { isJollys } from "./jolly-shapes.js?v=a9220fee7d";
+import { solutionsWord } from "./solution-counts.js?v=a9220fee7d";
+import { addTally, noTally } from "./solution-tally.js?v=a9220fee7d";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=a9220fee7d";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -54,7 +54,7 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=783b206604", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=a9220fee7d", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -67,7 +67,7 @@ function openWorker(code, onLook) {
     });
     return {
         plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-        run: (part, most, looks) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, most, looks }, "end"),
+        run: (part, most, one, looks) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, most, one, looks }, "end"),
         split: (part) => ask({ type: "split", prefix: part.prefix, at: part.at }, "split").then((a) => a.split),
         close: () => w.terminate(),
     };
@@ -82,7 +82,7 @@ function createSignal() {
 }
 const hold = (p) => ({ ...p, share: 0, done: false, nodes: 0, tally: noTally(), ms: 0, told: p.at, unsent: 0, busy: false, time: 0, cut: false, split: null });
 /** ready: settled when the figure was sent to the server. */
-export function searchSolutions(code, ready, { onChange, onFirst, onLook, collect }) {
+export function searchSolutions(code, ready, { onChange, onFirst, onLook, collect, one }) {
     const here = { nodes: 0, unsent: 0, saving: false, still: false, collect: collect() };
     const state = { phase: "searching", server: null, waiting: false, here };
     const me = randomName(), held = new Map();
@@ -90,8 +90,10 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
     let found = [];
     /** Since when there are some. */
     let since = Infinity;
+    /** In a search for one: the one found, until the server says whether it had it already. Meanwhile nobody looks for others. */
+    let chosen = null;
     /** They are as many as asked for. */
-    const enough = () => found.length > 0 && found.length >= (here.collect = collect());
+    const enough = () => found.length > 0 && (!!chosen || found.length >= (here.collect = collect()));
     /** The worker whose pieces are shown: one that has something to do. */
     let shown = null;
     /** Every how many milliseconds they are shown (0: never), and when they were the last time. */
@@ -137,6 +139,14 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
                 await Promise.race([wait(until - performance.now()), need.next]);
         }
     };
+    function stop() {
+        if (state.phase !== "searching")
+            return;
+        stopping = true;
+        news.ring();
+        need.ring();
+        set({ phase: "stopping" });
+    }
     /** A worker: a part at a time, until it is finished. */
     async function labour(worker) {
         let mine;
@@ -144,7 +154,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
             const free = (p) => held.get(p.part) === p && !p.done && !p.busy && !p.split;
             if (!mine || !free(mine))
                 mine = [...held.values()].find(free);
-            if (state.waiting || !mine || enough()) {
+            if (state.waiting || !mine || enough() || chosen) {
                 const more = news.next;
                 idle++;
                 if (shown === worker)
@@ -157,8 +167,12 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
             }
             const p = mine, begun = performance.now();
             p.busy = true;
-            const got = await worker.run(p, Math.ceil((here.collect - found.length) / cores), looksOf(worker));
-            if (held.get(p.part) === p) { // else the server took it back meanwhile: somebody else does it
+            const got = await worker.run(p, Math.ceil((here.collect - found.length) / cores), one, looksOf(worker));
+            const own = got.solutions.find((s) => isJollys(s.jolly));
+            const late = one && own && (chosen || state.one); // another was first: this go is as if not done, and finds it again the next time
+            if (held.get(p.part) === p && !late) { // else the server took it back meanwhile: somebody else does it
+                if (one && own)
+                    chosen = own;
                 const ms = Math.round(performance.now() - begun);
                 Object.assign(p, { at: got.at, share: got.share, nodes: p.nodes + got.nodes, done: got.at === null, time: p.time + ms, ms: p.ms + ms });
                 addTally(p.tally, got.tally);
@@ -169,8 +183,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
                         found.push({ solution, of: p });
                     p.unsent += got.solutions.length;
                 }
-                const own = first && got.solutions.find((s) => isJollys(s.jolly));
-                if (own) {
+                if (first && own) {
                     first = false;
                     onFirst(own.text);
                 }
@@ -196,14 +209,22 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
             leaving = going.length;
             here.saving = true;
             news.ring(); // there is room again for what the workers find
-            const dropped = await insist(() => sendSolutions(code, going.map((f) => f.solution)));
+            const answer = await insist(() => sendSolutions(code, going.map((f) => f.solution)));
             here.saving = false;
-            if (dropped === null)
+            if (answer === null)
                 return null;
-            extra = dropped;
+            extra = answer.dropped;
             leaving = 0;
             for (const f of going)
                 f.of.unsent--;
+            if (chosen && going.some((f) => f.solution === chosen)) {
+                const { text } = chosen;
+                chosen = null;
+                if (answer.total > (state.server?.saved ?? state.server?.solutions ?? 0)) {
+                    state.one = text;
+                    stop();
+                } // else it was there: on with the next
+            }
         }
         // the solutions before the report: the server knows how far a part is only when all it gave is safe
         const told = [...held.values()].filter((p) => !p.unsent && (p.nodes || p.done || p.split)), reports = told.map(report);
@@ -340,14 +361,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
     run().then((phase) => set({ phase, waiting: false }));
     return {
         state,
-        stop: () => {
-            if (state.phase !== "searching")
-                return;
-            stopping = true;
-            news.ring();
-            need.ring();
-            set({ phase: "stopping" });
-        },
+        stop,
         watch: (ms) => { every = ms; },
     };
 }
@@ -408,13 +422,14 @@ export function solutionsText(state) {
     const { solutions, saved = solutions } = server, own = ownSolutions(server), others = solutions - own, many = solutionsWord(own);
     const found = (solutions > saved ? `${many} (sul server le prime ${number(saved)})` : `${many} sul server`)
         + (others ? `, più ${number(others)} con il jolly in una forma che non ha` : "");
+    const one = state.one ? "Trovata una soluzione nuova, salvata sul server. " : "";
     if (server.finished)
-        return solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
+        return solutions ? `${one}Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
     if (phase === "full")
         return `${found}: per andare oltre il server va aggiornato.`;
     const todo = server.parts - server.done - (server.busy ?? 0);
     const ranges = server.busy === undefined ? "" : ` Range di combinazioni: ${number(server.done)} finiti, ${number(server.busy)} in corso, ${number(todo)} da fare.`;
-    const so = `${found}, esplorato ${percent(server.share)}.${ranges}`;
+    const so = `${one}${found}, esplorato ${percent(server.share)}.${ranges}`;
     if (waiting)
         return `${so} Il server non risponde, riprovo…`;
     if (phase === "stopping")
