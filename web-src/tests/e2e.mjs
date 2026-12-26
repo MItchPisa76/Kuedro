@@ -216,6 +216,17 @@ section("jolly", "La scelta della forma del jolly lascia vedere la figura (telef
     check(!(await page.isVisible("#jollyPanel")) && (await page.isVisible("#controls")), `jolly, ${name}: closed, the controls are there`);
     await ctx.close();
   }
+  // a flat figure offers only the flat forms, the others all of them
+  for (const [goal, n, first] of [["Square8x8", 8, "MI"], ["Triangle", 8, "MI"], ["Cube4x4x4", 16, "L3D1"]]) {
+    const { ctx, page } = await open({ viewport: { width: 1280, height: 800 } }, `?goal=${goal}&fresh=1`);
+    await page.evaluate(() => document.getElementById("goalClose").click());
+    await page.locator("#tray .card").last().click();
+    const names = await page.$$eval("#jollyGrid .card__label", (l) => l.map((e) => e.textContent));
+    check(names.length === n && names.some((x) => x.includes("3D")) === (n === 16), `jolly, ${goal}: ${n} forms offered (${names})`);
+    check((await page.textContent("#pieceName")) === `Jolly · ${first}`, `jolly, ${goal}: it starts as ${first}`);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${goal}.png` });
+    await ctx.close();
+  }
 });
 
 section("tastiera", "Desktop: comandi da tastiera", async () => {
