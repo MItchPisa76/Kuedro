@@ -3,16 +3,16 @@
 // of that figure (SELECT * FROM solutions WHERE goal='...' LIMIT id,1), 0 = the first.
 // The figures made with build.html (table goalsNT) have their solutions in solutionsNT: &table=goalsNT.
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./webgl-check.js?v=6641365ecc"; // first: stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=6641365ecc";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=6641365ecc";
-import { GOAL_NAMES } from "./goal-names.js?v=6641365ecc";
-import { dbQuery, firstNumber } from "./db.js?v=6641365ecc";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=6641365ecc";
-import { newGoals } from "./goal-sources.js?v=6641365ecc";
-import { PieceColors } from "./piece-colors.js?v=6641365ecc";
-import { colorHex, parseColor } from "./material.js?v=6641365ecc";
-import { $ } from "./dom.js?v=6641365ecc";
+import "./webgl-check.js?v=0ab3116643"; // first: stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=0ab3116643";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=0ab3116643";
+import { GOAL_NAMES } from "./goal-names.js?v=0ab3116643";
+import { dbQuery, firstNumber } from "./db.js?v=0ab3116643";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js?v=0ab3116643";
+import { newGoals } from "./goal-sources.js?v=0ab3116643";
+import { PieceColors } from "./piece-colors.js?v=0ab3116643";
+import { colorHex, parseColor } from "./material.js?v=0ab3116643";
+import { $ } from "./dom.js?v=0ab3116643";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
@@ -303,7 +303,7 @@ const created = createdGoals();
 created.catch(() => { }); // told below, if it was asked for
 let gameGoals = [];
 try {
-    gameGoals = readGoals(await (await fetch("data/goals.json?v=6641365ecc")).json());
+    gameGoals = readGoals(await (await fetch("data/goals.json?v=0ab3116643")).json());
 }
 catch { /* told below */ }
 if (wantsCreated) {

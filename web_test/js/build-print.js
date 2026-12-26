@@ -1,6 +1,6 @@
 // The box «Serigrafia» of build.html: the sides of the figure to print on, and the logo or a text.
-import { $ } from "./dom.js?v=6641365ecc";
-import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=6641365ecc";
+import { $ } from "./dom.js?v=0ab3116643";
+import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=0ab3116643";
 /** The box; changed: the player chose something. */
 export function createPrintBox(changed) {
     const print = { sides: [], text: "" };
