@@ -277,6 +277,23 @@ test("hint places: the stored solution's place comes first and leads to a soluti
   assert.ok(cands.some((c) => one(c).count === 0));
 });
 
+test("a flat figure offers only the flat forms of the jolly", () => {
+  const flat = ["MI", "ML", "MN", "MP", "MU", "MV", "MW", "MZ"];
+  const own = readGoals(JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url))));
+  for (const goal of own) {
+    const g = new Game(LEVEL, goal), names = g.jollyChoice.map((i) => LEVEL.jollyForms[i].name);
+    const isFlat = ["Square8x8", "Triangle"].includes(goal.name);
+    assert.deepEqual(names, isFlat ? flat : LEVEL.jollyForms.map((f) => f.name), goal.name);
+    assert.equal(g.jolly.formIndex, g.jollyChoice[0], goal.name); // it starts in a form that is offered
+    assert.deepEqual(g.jolly.cells, LEVEL.jollyForms[g.jollyChoice[0]].cells, goal.name);
+  }
+});
+
+test("a figure standing in one plane is flat too", () => {
+  const cells = Array.from({ length: 64 }, (_, i) => [i % 8, Math.floor(i / 8), 3]);
+  assert.equal(new Game(LEVEL, { name: "Wall", cells }).jollyChoice.length, 8);
+});
+
 test("jolly hint places cover every form", () => {
   const g = new Game(LEVEL, GOALS.find((x) => x.name === "Cube4x4x4"));
   const cands = hintCandidates(g, g.jolly);

@@ -890,7 +890,8 @@ const trayCards = game.pieces.map((p) => {
   return { el, piece: p, badge: find(el, ".card__badge") };
 });
 
-const formCards = formThumbs.map((ft, i) => {
+// only the forms the figure can take: a flat figure has no use for the 3D ones
+const formCards = game.jollyChoice.map((i) => {
   const jolly = game.jolly!; // the forms are the jolly's
   const el = document.createElement("div");
   el.className = "card";
@@ -1206,7 +1207,7 @@ function challengeUi() {
   if (jf && jolly?.forms && preview.jollyForm != null) {
     find($("pvJollyCard"), ".card__label").textContent = jf.name;
     const laid = laidSet().has(jolly.index);
-    $("pvJollyInfo").textContent = `Jolly usato: forma ${jf.name} (${preview.jollyForm + 1} di ${jolly.forms.length}), ${laid ? "già messo, in giallo" : "da trovare"}.`;
+    $("pvJollyInfo").textContent = `Jolly usato: forma ${jf.name} (${game.jollyChoice.indexOf(preview.jollyForm) + 1} di ${game.jollyChoice.length}), ${laid ? "già messo, in giallo" : "da trovare"}.`;
   }
 }
 // whether every solution of the figure was looked for: a setting for the players, always shown in the admin version
@@ -3868,7 +3869,7 @@ function frame(now: number) {
   }
   if (!ui.jollyPanel.classList.contains("hidden")) {
     const clip = ui.jollyGrid.getBoundingClientRect();
-    formCards.forEach((c, i) => renderThumb(formThumbs[i].group, formThumbs[i].radius, c.el.getBoundingClientRect(), clip, t));
+    formCards.forEach((c) => renderThumb(formThumbs[c.index].group, formThumbs[c.index].radius, c.el.getBoundingClientRect(), clip, t));
   }
   renderer.setScissorTest(false);
   requestAnimationFrame(frame);
@@ -3887,7 +3888,7 @@ function restore(d: HotState | null) {
   if ((d.goal || null) !== (goal ? goal.name : null)) return;
   d.pieces.forEach((s, i) => {
     const p = game.pieces[i];
-    if (p.forms && Number.isInteger(s.f) && p.forms[s.f]) { p.formIndex = s.f; p.setCells(p.forms[s.f].cells); viewOf(p).rebuild(); }
+    if (p.forms && game.jollyChoice.includes(s.f)) { p.formIndex = s.f; p.setCells(p.forms[s.f].cells); viewOf(p).rebuild(); }
     p.onBoard = !!s.b;
     if (Array.isArray(s.pos)) p.pos = s.pos;
     if (Number.isInteger(s.rot)) p.rot = s.rot;
@@ -3911,7 +3912,8 @@ let restoring = false;
 interface SavedStep { i: number; pos: Cell; rot: number; form: number | null }
 const packStep = (s: Step): SavedStep => ({ i: s.piece.index, pos: s.pos, rot: s.rot, form: s.formIndex });
 const unpackSteps = (list: SavedStep[] = []): Step[] =>
-  list.map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form })).filter((s) => s.piece);
+  list.map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form }))
+    .filter((s) => s.piece && (s.formIndex == null || game.jollyChoice.includes(s.formIndex))); // a form no longer offered: back in the tray
 function saveSession() {
   if (restoring) return;
   const data = {
