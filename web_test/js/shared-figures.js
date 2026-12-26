@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=783b206604";
-import { loadFigures, markPrintSent, markSent } from "./figures.js?v=783b206604";
+import { DB_URL } from "./db.js?v=a9220fee7d";
+import { loadFigures, markPrintSent, markSent } from "./figures.js?v=a9220fee7d";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -54,10 +54,10 @@ async function post(page, body, method = "POST") {
         return null;
     }
 }
-/** Adds solutions (no more than the server takes at a time: SearchState.batch) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
+/** Adds solutions (no more than the server takes at a time: SearchState.batch) to a figure of the server; how many it has now, and how many new ones it had no room for; or null if they did not go. */
 export async function sendSolutions(code, solutions) {
     const answer = await post("/solutions", { code, solutions: solutions.map((s) => s.text), jolly: solutions.map((s) => s.jolly) });
-    return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
+    return answer && typeof answer === "object" ? { total: answer.total, dropped: answer.dropped ?? 0 } : null;
 }
 /** Takes the solutions of a figure and its search off the server: how many they were, or null if it did not go. */
 export async function resetSolutions(code) {

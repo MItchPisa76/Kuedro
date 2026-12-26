@@ -1,9 +1,9 @@
-import { LEVEL } from "./level-data.js?v=783b206604";
-import { decodeFigure } from "./figures.js?v=783b206604";
-import { pathOf, pathText } from "./cover-search.js?v=783b206604";
-import { searchOf } from "./figure-search.js?v=783b206604";
-import { isJollys, jollyNamer } from "./jolly-shapes.js?v=783b206604";
-import { createCounter, noTally } from "./solution-tally.js?v=783b206604";
+import { LEVEL } from "./level-data.js?v=a9220fee7d";
+import { decodeFigure } from "./figures.js?v=a9220fee7d";
+import { pathOf, pathText } from "./cover-search.js?v=a9220fee7d";
+import { searchOf } from "./figure-search.js?v=a9220fee7d";
+import { isJollys, jollyNamer } from "./jolly-shapes.js?v=a9220fee7d";
+import { createCounter, noTally } from "./solution-tally.js?v=a9220fee7d";
 const worker = self;
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
@@ -45,7 +45,7 @@ worker.onmessage = ({ data }) => {
     let next = looks ? start + looks.wait : Infinity;
     const end = search.run({
         prefix, at: data.at === null ? null : pathOf(data.at),
-        onSolution: (path) => { const found = text(path); solutions.push({ text: found, jolly: jolly(found) }); },
+        onSolution: (path) => { const found = text(path); const shape = jolly(found); solutions.push({ text: found, jolly: shape }); return data.one && isJollys(shape); },
         pause: (nodes, tries) => {
             const now = performance.now();
             if (looks && now >= next) {
