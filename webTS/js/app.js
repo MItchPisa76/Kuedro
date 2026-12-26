@@ -1,24 +1,24 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=59624b514a"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=59624b514a";
-import { LEVEL } from "./level-data.js?v=59624b514a";
-import { $, find, kids } from "./dom.js?v=59624b514a";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=59624b514a";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=59624b514a";
-import { History, applySnapshot } from "./history.js?v=59624b514a";
-import { dbQuery, firstNumber } from "./db.js?v=59624b514a";
-import { GOAL_NAMES } from "./goal-names.js?v=59624b514a";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js?v=59624b514a";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=59624b514a";
-import { findSolution } from "./solver.js?v=59624b514a";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=59624b514a";
-import { createSolutionsDb } from "./solutions-db.js?v=59624b514a";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=59624b514a";
-import { searchStatus, statusText } from "./solutions-search.js?v=59624b514a";
-import { celebrate } from "./celebrate.js?v=59624b514a";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=59624b514a";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=59624b514a";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=59624b514a";
+import "./webgl-check.js?v=d47769cc31"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=d47769cc31";
+import { LEVEL } from "./level-data.js?v=d47769cc31";
+import { $, find, kids } from "./dom.js?v=d47769cc31";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=d47769cc31";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=d47769cc31";
+import { History, applySnapshot } from "./history.js?v=d47769cc31";
+import { dbQuery, firstNumber } from "./db.js?v=d47769cc31";
+import { GOAL_NAMES } from "./goal-names.js?v=d47769cc31";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js?v=d47769cc31";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=d47769cc31";
+import { findSolution } from "./solver.js?v=d47769cc31";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=d47769cc31";
+import { createSolutionsDb } from "./solutions-db.js?v=d47769cc31";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=d47769cc31";
+import { searchStatus, statusText } from "./solutions-search.js?v=d47769cc31";
+import { celebrate } from "./celebrate.js?v=d47769cc31";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=d47769cc31";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=d47769cc31";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=d47769cc31";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -53,9 +53,10 @@ const LOOKS = {
         spotIntensity: 0.45,
         spotShadow: false,
         outline: 0.22,
-        spotAngle: 96,
+        spotAngle: 150, // wide: evenly lit up to the edges of the screen, not only in the middle
         shadow: 0.34,
         selectLight: 0.25,
+        selectReach: 8,
         fov: 60,
     },
     unity: {
@@ -81,6 +82,7 @@ const LOOKS = {
         shadow: 0.18,
         outline: 0.4,
         selectLight: 0.6, // UpdateSpotLight: point light on the selected piece
+        selectReach: 4,
         fov: 60,
     },
 };
@@ -112,7 +114,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=59624b514a");
+        const data = await get(q.get("goals") || "data/goals.json?v=d47769cc31");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -2712,7 +2714,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=59624b514a", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=d47769cc31", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2843,7 +2845,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=59624b514a", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=d47769cc31", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3249,7 +3251,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=59624b514a", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=d47769cc31", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3287,7 +3289,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=59624b514a", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=d47769cc31", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -4427,7 +4429,7 @@ function frame(now) {
         v.group.getWorldPosition(tmpV);
         selLight.position.copy(tmpV).add(camera.position.clone().sub(tmpV).setLength(S * 1.6));
         selLight.intensity = Math.PI * LOOK.selectLight * settings.light / LIGHT.normal;
-        selLight.distance = S * 4;
+        selLight.distance = S * LOOK.selectReach;
     }
     else
         selLight.intensity = 0;
