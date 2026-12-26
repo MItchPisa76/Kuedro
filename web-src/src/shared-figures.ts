@@ -89,12 +89,14 @@ export interface PartReport { part: number; at: string | null; share: number; no
  * null: an older page took part and did not tell them, undefined: a server not updated.
  */
 export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; full: boolean; stats?: (Tally & { ms: number | null }) | null }
-/** extra: the solutions found in these parts that the server had no room for: they are only counted. */
-export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[] }
+/** The parts are to be told: all of them, or those of the versions after `from`, when it keeps a search (state) that has not the last forms of the jolly. */
+export interface NeedPlan { needPlan: true; from?: number; state?: SearchState }
+/** since: the oldest version whose parts still hold (figure-search.ts). extra: the solutions found in these parts that the server had no room for: they are only counted. */
+export interface WorkRequest { code: string; version: number; since: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[]; from?: number }
 
 /** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
-export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | { needPlan: true } | "old" | null> {
-  const answer = await post<{ state: SearchState; work: WorkPart[] } | { needPlan: true }>("/search", request);
+export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | NeedPlan | "old" | null> {
+  const answer = await post<{ state: SearchState; work: WorkPart[] } | NeedPlan>("/search", request);
   if (answer === 409) return "old";
   return answer && typeof answer === "object" ? answer : null;
 }
