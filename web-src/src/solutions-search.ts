@@ -3,6 +3,7 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it says how far it got, and takes others. The solutions are gathered here and
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
+// While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
 import { SEARCH_VERSION, STRATEGY } from "./cover-search.js";
 import { isJollys } from "./jolly-shapes.js";
@@ -24,8 +25,6 @@ const LONG = 5000;
 const BATCH = 1000;
 /** Milliseconds between two updates of what the page shows of the work here. */
 const TELL = 500;
-/** Solutions not sent yet past which the workers wait for the server, when it is slower than they are. */
-const MAX_UNSENT = 50000;
 /** Milliseconds after which the solutions go even if they are few: a page that closes loses them, and the work done since the first of them. */
 const MAX_KEPT = 5 * 60000;
 
@@ -101,7 +100,7 @@ function openWorker(code: string, onLook: SearchEvents["onLook"]) {
   });
   return {
     plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-    run: (part: WorkPart, looks: Looks | null) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, looks }, "end"),
+    run: (part: WorkPart, most: number, looks: Looks | null) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, most, looks }, "end"),
     split: (part: WorkPart) => ask({ type: "split", prefix: part.prefix, at: part.at! }, "split").then((a) => a.split),
     close: () => w.terminate(),
   };
@@ -196,7 +195,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
     while (!stopping && !ended) {
       const free = (p: HeldPart) => held.get(p.part) === p && !p.done && !p.busy && !p.split;
       if (!mine || !free(mine)) mine = [...held.values()].find(free);
-      if (state.waiting || !mine || found.length >= MAX_UNSENT + here.collect) {
+      if (state.waiting || !mine || enough()) {
         const more = news.next;
         idle++;
         if (shown === worker) shown = null;
@@ -208,7 +207,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       }
       const p = mine, begun = performance.now();
       p.busy = true;
-      const got = await worker.run(p, looksOf(worker));
+      const got = await worker.run(p, Math.ceil((here.collect - found.length) / cores), looksOf(worker));
       if (held.get(p.part) === p) { // else the server took it back meanwhile: somebody else does it
         const ms = Math.round(performance.now() - begun);
         Object.assign(p, { at: got.at, share: got.share, nodes: p.nodes + got.nodes, done: got.at === null, time: p.time + ms, ms: p.ms + ms });
