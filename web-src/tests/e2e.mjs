@@ -82,6 +82,16 @@ async function settle(page, timeout = 20000) {
 }
 // the shared profiles of the tests: the real file changes from the admin («Pubblica per tutti»), the tests must not
 const PROFILES = { semplice: { name: "semplice", settings: { hints: 1, zones: false, arrows: false, solLocal: false, zoomBtns: "auto" }, color: "multi", controls: "gesti", panel: ["color", "help"] } };
+/** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
+const rowOf = (name, cells, level, opts = "") => {
+  const low = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i]))), at = cells.map((c) => c.map((v, i) => v - low[i]));
+  const [X, Y, Z] = [0, 1, 2].map((i) => Math.max(...at.map((c) => c[i])) + 1), full = new Set(at.map(String)), ids = new Map();
+  const seeds = Array.from({ length: Y }, (_, p) => Array.from({ length: Z }, (_, z) => Array.from({ length: X }, (_, x) => {
+    const k = `${x},${Y - 1 - p},${z}`;
+    return full.has(k) ? (ids.set(k, ids.size + 1), ids.size) : 0;
+  })));
+  return { row: { name, level: String(level), hashSeeds: JSON.stringify(seeds), opts }, idOf: (c) => ids.get(String(c.map((v, i) => v - low[i]))) };
+};
 async function open(options, query = "") {
   const ctx = await browser.newContext(options);
   await ctx.route(DB, fakeDb(allGoals));
@@ -1521,16 +1531,6 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   const cube = goalsJson.find((g) => g.name === "Cube4x4x4"), horns = goalsJson.find((g) => g.name === "RockHorns");
   const slab = [];
   for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 4; z++) slab.push([x, y, z]);
-  /** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
-  const rowOf = (name, cells, level) => {
-    const low = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i]))), at = cells.map((c) => c.map((v, i) => v - low[i]));
-    const [X, Y, Z] = [0, 1, 2].map((i) => Math.max(...at.map((c) => c[i])) + 1), full = new Set(at.map(String)), ids = new Map();
-    const seeds = Array.from({ length: Y }, (_, p) => Array.from({ length: Z }, (_, z) => Array.from({ length: X }, (_, x) => {
-      const k = `${x},${Y - 1 - p},${z}`;
-      return full.has(k) ? (ids.set(k, ids.size + 1), ids.size) : 0;
-    })));
-    return { row: { name, level: String(level), hashSeeds: JSON.stringify(seeds) }, idOf: (c) => ids.get(String(c.map((v, i) => v - low[i]))) };
-  };
   const solutionRow = (goal, { idOf }, sol) => ({ goal, ...Object.fromEntries(Object.entries(sol).map(([n, cs]) =>
     ["hash_" + n, cs.map(idOf).sort((a, b) => a - b).map((i) => String(i).padStart(2, "0")).join("").padEnd(10, "0")])) });
   const brick = rowOf("Mattone d'oro", slab, 9), same = rowOf("Il mio cubo", cube.cells, 7), rock = rowOf("Corna", horns.cells, 8);
@@ -1649,6 +1649,104 @@ section("serigrafia", "un disegno sulle facce della figura: scelto in build.html
   await page.evaluate(() => document.getElementById("setFacePrint").click());
   await page.waitForFunction(() => !window.kuedroTest.printed().length, null, { timeout: 5000 });
   check((await inGame()).logo, "print: turned off in ⚙, the logo on the square piece is back");
+  // the general print of ⚙, for a figure with none of its own
+  const start = async (query) => {
+    await page.goto(url + "?advanced=1&shadows=0&" + query);
+    await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+    if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+  };
+  await start("goal=Square8x8&facePrint=1");
+  await page.evaluate(() => window.kuedroTest.layStored());
+  await page.click("#settingsBtn");
+  await page.click('#setPrintSides [data-side="top"]');
+  const many = await page.waitForFunction(() => window.kuedroTest.printed().length === 13, null, { timeout: 15000 }).then(() => true, () => false);
+  check(many && !(await page.isVisible("#setPrintOwn")), `print: chosen in ⚙, on every piece of the square (${(await inGame()).printed})`);
+  await page.selectOption("#setPrintWhat", "text");
+  await page.fill("#setPrintText", "KUEDRO");
+  check((await page.evaluate(() => window.kuedroTest.settings().print)) === "top~KUEDRO", "print: a text from ⚙");
+  await start("goal=Cube4x4x4&print=front");
+  check((await page.evaluate(() => window.kuedroTest.settings().print)) === "top~KUEDRO", "print: the one of the address leaves the general one alone");
+  // it comes up shining
+  await start("goal=Square8x8&reactions=0");
+  await page.evaluate(() => window.kuedroTest.layStored());
+  const shone = await page.waitForFunction(() => window.kuedroTest.shining("T"), null, { timeout: 15000 }).then(() => true, () => false);
+  check(shone, "print: comes up shining");
+  // not where no solution is left; in a good place, once checked
+  const letGo = async (at) => {
+    await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"]));
+    await (await page.$$("#tray .card"))[1].click(); // T from the tray
+    if (at) await page.evaluate((c) => window.kuedroTest.put("T", c, 1), at);
+    await page.click("#done");
+    return reactionOf(page, "T");
+  };
+  await start("goal=Cube4x4x4&print=front.back.left.right.top.bottom");
+  const bad = await letGo([1, 2, 0]);
+  check(bad?.kind === "bad" && !(await inGame()).printed.includes("T"), `print: not where no solution is left (${JSON.stringify(bad)}; ${(await inGame()).printed})`);
+  await page.evaluate(() => window.kuedroTest.layStored(["X", "Y"]));
+  await (await page.$$("#tray .card"))[1].click();
+  await page.click("#done");
+  const comes = await page.waitForFunction(() => window.kuedroTest.printed().includes("T"), null, { timeout: 15000 }).then(() => true, () => false);
+  check(comes, `print: comes where a solution is still there (${(await inGame()).printed})`);
+  await ctx.close();
+});
+
+section("opzioni-figura", "le opzioni fisse di una figura (goalsNT.opts): valgono quando la si gioca, si scelgono con 📌 in admin", async () => {
+  const cube = goalsJson.find((g) => g.name === "Cube4x4x4"), code = encodeFigure(cube.cells);
+  const nt = { goals: [rowOf("Il mio cubo", cube.cells, 7, '{"print":"top","hints":0,"color":"#ff0000","nope":1}').row], solutions: [] };
+  const list = [{ code, title: "Il mio cubo", goal: { opts: { print: "top", hints: 0, color: "#ff0000" } } }];
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  await ctx.route(DB, fakeDb(allGoals, { nt }));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+  await ctx.route(FIGURES, fakeFigures(list));
+  const page = await ctx.newPage();
+  trackErrors(page);
+  const start = async (query) => {
+    await page.goto(url + "?shadows=0&" + query);
+    await page.waitForFunction(() => window.kuedroTest && !/non ha ancora/.test(document.getElementById("adLevel").textContent), null, { timeout: 15000 });
+    if (await page.isVisible("#goalPanel")) await page.click("#goalClose");
+  };
+  const now = () => page.evaluate(() => window.kuedroTest.settings());
+  const pin = (k) => page.click(`.setrow[data-set="${k}"] .admin__pin`);
+  const saved = async (want, text) => {
+    for (let i = 0; i < 60 && JSON.stringify(list[0].goal.opts) !== want; i++) await page.waitForTimeout(100);
+    check(JSON.stringify(list[0].goal.opts) === want, `options: ${text} (${JSON.stringify(list[0].goal.opts)})`);
+  };
+  // the player: they hold, cannot be changed, and do not end up among the player's own settings
+  await start("advanced=1&goal=Cube4x4x4&bg=");
+  let s = await now();
+  check(s.hints === 0 && s.print === "top", `options: the figure's own hold (${s.hints}, ${s.print})`);
+  check(await page.$eval('.setrow[data-set="hints"]', (e) => e.inert && e.classList.contains("setrow--fixed")), "options: the player cannot change them");
+  check(!(await page.$(".admin__pin")), "options: no 📌 for the player");
+  await page.click("#settingsBtn");
+  await page.click("#setHelp");
+  const own = await page.evaluate(() => JSON.parse(localStorage.getItem("kuedro.settings")));
+  check(own.help === false && !("print" in own) && !("hints" in own), `options: not saved with the player's (${JSON.stringify(own)})`);
+  await page.click("#setReset");
+  s = await now();
+  check(s.hints === 0 && s.help === true, "options: they stay after «Ripristina»");
+  await start("advanced=1&goal=Square8x8");
+  s = await now();
+  check(s.hints === 2 && s.print === "", `options: another figure has the general ones (${s.hints}, ${s.print})`);
+  // the admin: 📌 fixes a setting for the figure open, a fixed one changes there alone
+  await start("admin=1&goal=Cube4x4x4");
+  if (!(await page.isVisible("#adLevel"))) await page.click("#settingsBtn");
+  check((await page.textContent("#adLevel")) === "«Il mio cubo»: 3 opzioni fisse", `options: the admin is told how many (${await page.textContent("#adLevel")})`);
+  check(!(await page.$('.setrow[data-set="sources"] .admin__pin')), "options: the menu's settings are not of one figure");
+  await pin("emptyCells");
+  const kept = (await now()).emptyCells;
+  await saved(JSON.stringify({ print: "top", hints: 0, color: "#ff0000", emptyCells: kept }), "📌 fixes one");
+  await page.click('#setHints [data-level="1"]');
+  await saved(JSON.stringify({ print: "top", hints: 1, color: "#ff0000", emptyCells: kept }), "a fixed one changed is saved");
+  const profiles = await page.evaluate(() => localStorage.getItem("kuedro.profiles") ?? "");
+  check(!/"print":"top"|ff0000/.test(profiles), `options: the profile does not take them (${profiles})`);
+  await pin("print");
+  await saved(JSON.stringify({ hints: 1, color: "#ff0000", emptyCells: kept }), "📌 again takes it off");
+  check((await now()).print === "", "options: off, the general one is back");
+  await start("admin=1&goal=Square8x8");
+  if (!(await page.isVisible("#adLevel"))) await page.click("#settingsBtn");
+  check(/«Quadrato 8×8» non è in goalsNT/.test(await page.textContent("#adLevel")), "options: a figure not in goalsNT must be saved first");
+  await pin("hints");
+  check(/non è in goalsNT/.test(await page.textContent("#adStatus")), "options: 📌 says so");
   await ctx.close();
 });
 

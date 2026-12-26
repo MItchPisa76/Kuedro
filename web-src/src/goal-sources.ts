@@ -3,6 +3,7 @@
 import { dbQuery } from "./db.js";
 import { codeOfName, encodeFigure, isCustomName, toGoal } from "./figures.js";
 import { goalsFromUnity, inDatabase, type Goal } from "./game.js";
+import { readOpts, type LevelOptions } from "./level-options.js";
 import { sharedFigures } from "./shared-figures.js";
 
 /** Each table of figures, with that of its solutions. */
@@ -28,13 +29,14 @@ export const toggleSource = (setting: string, source: Source): string => {
 // ---------------------------------------------------------------- the table goalsNT
 
 /** A row of goalsNT: the name its solutions go by, its cells and their ids (goalsFromUnity). */
-export type NewGoal = Pick<Goal, "name" | "cells" | "ids" | "level">;
+export type NewGoal = Pick<Goal, "name" | "cells" | "ids" | "level" | "opts">;
 let asked: Promise<Map<string, NewGoal>> | null = null;
 /** Its figures by code, in the order of their levels; asked once. Throws if the server does not answer or has no such table. */
 export function newGoals(): Promise<Map<string, NewGoal>> {
-  asked ??= dbQuery("SELECT name, hashSeeds, level FROM goalsNT").then((rows) => {
+  asked ??= dbQuery("SELECT name, hashSeeds, level, opts FROM goalsNT").then((rows) => {
     if (!Array.isArray(rows)) throw new Error("bad answer");
-    return new Map(goalsFromUnity(rows).map((g) => [encodeFigure(g.cells), g]));
+    const opts = new Map(rows.map((r) => [r.name, r.opts]));
+    return new Map(goalsFromUnity(rows).map((g) => [encodeFigure(g.cells), { ...g, opts: readOpts(opts.get(g.name)) }]));
   });
   asked.catch(() => { asked = null; }); // asked again the next time
   return asked;
@@ -47,14 +49,14 @@ export const codeOf = (goal: Goal): string => (isCustomName(goal.name) ? codeOfN
 
 /** The figures of a source as goals of the game (not of `goals`: they are there already). null: goalsNT cannot be read. */
 export async function goalsOf(source: Exclude<Source, "goals">): Promise<Goal[] | null> {
-  const list: { goal: Goal | null; level?: number }[] = [];
+  const list: { goal: Goal | null; level?: number; opts?: LevelOptions }[] = [];
   if (source === "figures") for (const f of await sharedFigures()) list.push({ goal: toGoal(f) });
   else {
     const table = await newGoals().catch(() => null);
     if (!table) return null;
-    for (const [code, { name, level }] of table) list.push({ goal: toGoal({ title: name, code, solution: null }), level });
+    for (const [code, { name, level, opts }] of table) list.push({ goal: toGoal({ title: name, code, solution: null }), level, opts });
   }
-  return list.flatMap(({ goal, level }) => (goal ? [{ ...goal, shared: true, source, ...(level === undefined ? {} : { level }) }] : []));
+  return list.flatMap(({ goal, level, opts }) => (goal ? [{ ...goal, shared: true, source, ...(level === undefined ? {} : { level }), ...(opts ? { opts } : {}) }] : []));
 }
 
 /** Whether each figure is in the menu with these sources: the player's own always, and each shape once (the first). */

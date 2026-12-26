@@ -11,10 +11,13 @@ import { homography, project, sampleCell, splitColours, cameraFromBase, analyse,
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { codeOfName, customGoals, encodeFigure, isCustomName, printFor } from "./figures.js";
+import { codeOfName, customGoals, encodeFigure, isCustomName, loadFigures } from "./figures.js";
 import { decodePrint } from "./face-print.js";
-import { printDecals } from "./print-decals.js";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource, type Source } from "./goal-sources.js";
+import { FixedOptions, canBeFixed, readOpts } from "./level-options.js";
+import { createPrintBox } from "./print-box.js";
+import { changeGoal } from "./shared-figures.js";
+import { printDecals, type PrintDecals } from "./print-decals.js";
+import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, newGoals, originsOf, readSources, shownGoals, toggleSource, type NewGoal, type Source } from "./goal-sources.js";
 import { findSolution } from "./solver.js";
 import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
 import { createSolutionsDb } from "./solutions-db.js";
@@ -202,7 +205,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true };
+  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
 type SettingKey = keyof Settings;
@@ -218,13 +221,9 @@ const settings: Settings = { ...BASE_SETTINGS };
 try { Object.assign(settings, JSON.parse(store.get("kuedro.settings") || "{}")); } catch { /* defaults */ }
 for (const [k, d] of Object.entries(SETTINGS)) {
   const q = new URLSearchParams(location.search).get(k);
-  if (q === null) continue;
+  if (q === null || k === "print") continue; // ?print= is of the figure of the address alone (printCode)
   byName(settings)[k] = typeof d === "boolean" ? !["0", "false", "no"].includes(q) : typeof d === "number" ? Number(q) || d : q;
 }
-for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
-settings.light = lightLevel(settings.light);
-settings.lightColor = lightColor(settings.lightColor);
-settings.logoColor = logoColor(settings.logoColor);
 // the groove between pieces, in % of a cell, one for each kind of piece: laid by the challenge, the one
 // being moved, the ones put down (0 allowed: ?gapMove=0). The old on/off «gap» setting maps to all three.
 {
@@ -244,11 +243,32 @@ settings.logoColor = logoColor(settings.logoColor);
 }
 // the levels of «Aiuto» (data-level of the buttons in ⚙)
 const HINT = { none: 0, piece: 1, place: 2, put: 3, mixed: 4 } as const;
-settings.hints = Math.min(HINT.mixed, Math.max(HINT.none, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? HINT.none : HINT.place);
-for (const [k, list] of Object.entries(CHOICES)) if (list && !list.includes(byName(settings)[k])) byName(settings)[k] = byName(BASE_SETTINGS)[k];
+/** Every setting within its limits, wherever it comes from (browser, profile, address, options of the figure). */
+function tidySettings() {
+  const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v) || 0));
+  for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
+  for (const k of ["gapStart", "gapMove", "gapFixed"] as const) settings[k] = within(settings[k], 0, 20);
+  for (const k of ["bevel", "bevelFixed"] as const) settings[k] = within(settings[k], 0, 40);
+  settings.light = lightLevel(settings.light);
+  settings.lightColor = lightColor(settings.lightColor);
+  settings.logoColor = logoColor(settings.logoColor);
+  settings.hints = Math.min(HINT.mixed, Math.max(HINT.none, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? HINT.none : HINT.place);
+  for (const [k, list] of Object.entries(CHOICES)) if (list && !list.includes(byName(settings)[k])) byName(settings)[k] = byName(BASE_SETTINGS)[k];
+}
+tidySettings();
+/** The options fixed for the figure being played (section «the figure's own options»): over the settings, never saved with them. */
+const fixed = new FixedOptions(
+  (k) => (k === "color" ? (mono ? colorHex(mono) : "multi") : k === "controls" ? controlsMode : Object.hasOwn(SETTINGS, k) ? byName(settings)[k] : undefined),
+  (k, v) => {
+    if (k === "color") mono = v === "multi" ? null : parseColor(String(v)) ?? mono;
+    else if (k === "controls") controlsMode = CONTROLS.includes(String(v)) ? String(v) : controlsMode;
+    else byName(settings)[k] = v;
+  });
+/** A setting for all the figures, whatever is fixed for this one. */
+const generalSetting = (k: string) => fixed.general(k)!;
 const saveSettings = () => {
   const out: Record<string, SettingValue> = {};
-  for (const k of Object.keys(SETTINGS)) if (byName(settings)[k] !== byName(BASE_SETTINGS)[k]) out[k] = byName(settings)[k];
+  for (const k of Object.keys(SETTINGS)) if (generalSetting(k) !== byName(BASE_SETTINGS)[k]) out[k] = generalSetting(k);
   store.set("kuedro.settings", JSON.stringify(out));
 };
 
@@ -411,9 +431,34 @@ function applyBevel() {
 // Kuedro logo engraved in gold on the square piece (like the real set): material.js, shared with the viewers
 const LOGO_PIECE = "O";
 
-// the print on the sides of the figure, if it has one (chosen in build.html): each piece in its place carries its part
-const figurePrint = goal && decodePrint(printFor(encodeFigure(goal.cells), goal.name, location.search));
-const facePrint = figurePrint && printDecals(figurePrint, game.targetCells);
+// the print on the sides of the figure: each piece in its place carries its part. It is, first of all, the one of the address,
+// then the one saved in this browser with the figure (build.html), the figure's own on the server, the general one of ⚙
+const addressPrint = new URLSearchParams(location.search).get("print");
+/** The figure's row of goalsNT: undefined until the server answers, null if it has none. */
+let levelRow: NewGoal | null | undefined;
+const savedFigure = goal && loadFigures().find((f) => f.code === encodeFigure(goal.cells));
+/** The print saved here, until the server says its own: after that only if the server has not taken it. */
+const savedPrint = () => (savedFigure?.print && (!levelRow || savedFigure.print !== savedFigure.printSent) ? savedFigure.print : "");
+const printCode = () => addressPrint ?? (savedPrint() || settings.print);
+let printed = printCode();
+const newFacePrint = (): PrintDecals | null => { const print = decodePrint(printed); return print && printDecals(print, game.targetCells); };
+let facePrint = newFacePrint();
+/** Shows the print chosen now, if it is another. */
+function applyFacePrint() {
+  if (printBox.code() !== settings.print) printBox.set(settings.print); // not while a text is about to be written
+  $("setPrintOwn").classList.toggle("hidden", printCode() === settings.print);
+  if (printCode() !== printed) {
+    printed = printCode();
+    for (const v of views) v.clearPrint();
+    facePrint?.dispose();
+    facePrint = newFacePrint();
+    buildPreview();
+  }
+  for (const v of views) v.showLogos();
+}
+/** The pieces put down whose check is not over, and the ones it found no solution with (and where they are): no print on them. */
+const unchecked = new Set<Piece>(), refused = new Map<Piece, string>();
+const placeKey = (p: Piece) => [p.pos, p.rot, p.formIndex].join();
 
 /** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
 const pieceColor = (p: Piece): RGB => mono || (p.forms ? p.forms[p.formIndex].color : p.color);
@@ -450,6 +495,8 @@ class PieceView {
   /** its part of the print on the figure, and where the piece was when it was put on ("": none) */
   prints: THREE.Mesh[] = [];
   printedAt = "";
+  /** the print just appeared, shining */
+  shine: ReturnType<PrintDecals["shine"]> | null = null;
   /** the groove the geometry was built with */
   gap = 0;
   targetPos: THREE.Vector3;
@@ -616,18 +663,34 @@ class PieceView {
     this.group.visible = !this.inTray;
   }
 
-  /** The part of the figure's print on the piece: only while it rests in its place, whatever the solution. */
-  showPrint() {
+  clearPrint() {
+    this.shine?.stop();
+    this.shine = null;
+    this.printedAt = "";
+    for (const m of this.prints) { m.removeFromParent(); m.geometry.dispose(); }
+    this.prints = [];
+  }
+  /**
+   * The part of the figure's print on the piece: while it rests in the figure where some solution still has it (the check
+   * after it is put down, checkPutDown; when it cannot tell, it shows). It appears shining.
+   */
+  showPrint(dt: number) {
     if (!facePrint) return;
+    if (this.shine && !this.shine.step(dt)) this.shine = null;
     const p = this.piece;
     const rests = settings.facePrint && p.onBoard && p.state === "ok" && !this.swings.length
       && this.group.position.distanceTo(this.targetPos) < S * 0.1 && this.group.quaternion.angleTo(this.targetQuat) < 0.1;
-    const at = rests ? [p.pos, p.rot, p.formIndex, this.gap].join() : "";
+    let at = rests && refused.get(p) !== placeKey(p) ? placeKey(p) + ":" + this.gap : "";
     if (at === this.printedAt) return;
+    // it appears once the piece is let go and checked; one already there stays (only the groove changed)
+    const again = !!at && this.printedAt.split(":")[0] === placeKey(p);
+    if (at && !again && (p === selected || unchecked.has(p))) at = "";
+    if (at === this.printedAt) return;
+    this.clearPrint();
     this.printedAt = at;
-    for (const m of this.prints) { m.removeFromParent(); m.geometry.dispose(); }
-    this.prints = rests ? facePrint.on(p.worldCells(), p.pos, S, this.gap) : [];
+    this.prints = at ? facePrint.on(p.worldCells(), p.pos, S, this.gap) : [];
     for (const m of this.prints) { m.quaternion.copy(rotQuat[p.rot]).invert(); this.mesh.add(m); }
+    if (this.prints.length && !again) this.shine = facePrint.shine(this.prints);
   }
   /** The square piece's own logo gives way to the print of the figure, on the board and in the tray. */
   showLogos() { for (const d of this.logos) d.visible = !(facePrint && settings.facePrint); }
@@ -670,7 +733,7 @@ class PieceView {
     const p = this.piece;
     this.material.userData.bevel.value = pieceBevel(p.onBoard && this.gapKind() === "fixed" ? "fixed" : "other");
     if (this.hopY) { this.group.position.y -= this.hopY; this.hopY = 0; } // the party's hop, undone before moving on
-    if (!p.onBoard) { this.showPrint(); this.updateHome(dt); return; }
+    if (!p.onBoard) { this.showPrint(dt); this.updateHome(dt); return; }
     if (Math.abs(pieceGap(this.gapKind()) - this.gap) > 1e-9) this.rebuild(); // held, put down or laid: its own groove
     if (this.wait > 0) { this.wait -= dt; this.group.visible = false; return; }
     this.group.visible = true;
@@ -684,7 +747,7 @@ class PieceView {
     if (this.slide.lengthSq() > 0) this.group.position.lerp(this.targetPos, hand);
     if (this.rate !== FLY.move && this.group.position.distanceTo(this.targetPos) < S * 0.02) { this.rate = FLY.move; this.group.scale.setScalar(1); }
 
-    this.showPrint();
+    this.showPrint(dt);
     const bad = p.state === "outside" || p.state === "overlap";
     let em = LOOK.emission;
     if (selected) em += LOOK.selectBoost;
@@ -1589,7 +1652,7 @@ function showSettings() {
   showGoalTags();
   updateTags();
   applyBevel();
-  for (const v of views) v.showLogos();
+  applyFacePrint();
   applyScreen();
   showOverlap();
   applyBackground();
@@ -1632,6 +1695,7 @@ $<HTMLButtonElement>("bgDefault").addEventListener("click", () => { settings.bg 
 for (const ev of ["input", "change"]) $("lightPick").addEventListener(ev, () => { settings.lightColor = lightColor($<HTMLInputElement>("lightPick").value); saveSettings(); applyLight(); });
 $("lightDefault").addEventListener("click", () => { settings.lightColor = WHITE; saveSettings(); applyLight(); });
 for (const ev of ["input", "change"]) $("logoPick").addEventListener(ev, () => { settings.logoColor = logoColor($<HTMLInputElement>("logoPick").value); saveSettings(); applyLogo(); });
+const printBox = createPrintBox({ sides: "setPrintSides", what: "setPrintWhat", text: "setPrintText", button: "btn btn--small", on: "btn--on" }, () => { settings.print = printBox.code(); saveSettings(); applyFacePrint(); });
 $("logoDefault").addEventListener("click", () => { settings.logoColor = LOGO_GOLD; saveSettings(); applyLogo(); });
 for (const [id, k] of CHOICE_SEGS)
   for (const b of kids($(id))) b.addEventListener("click", () => { settings[k] = b.dataset.v ?? ""; saveSettings(); showSettings(); });
@@ -1639,7 +1703,7 @@ for (const b of kids($("setHints")))
   b.addEventListener("click", () => { settings.hints = Number(b.dataset.level); saveSettings(); showSettings(); });
 $<HTMLButtonElement>("setReset").addEventListener("click", () => {
   if (admin) { admin.reset(); return; }
-  Object.assign(settings, BASE_SETTINGS);
+  fixed.under(() => Object.assign(settings, BASE_SETTINGS));
   saveSettings();
   applyShadows();
   countSolutions();
@@ -1663,12 +1727,20 @@ if (reduced && profile) {
   $("profileBar").textContent = `Profilo «${profile.name}»`;
   $("profileBar").classList.remove("hidden");
 }
+/** Everything the settings change, in the game and in the panel: many changed at once. */
+function showAllSettings() {
+  tidySettings();
+  applyColors(); applyControls(); applyShadows();
+  for (const v of views) v.rebuild();
+  buildPreview(); showSettings();
+  countKey = ""; countSolutions();
+}
 /** The profile the admin is making: the settings changed from the defaults, the colour, the controls, the rows ticked. */
 function currentProfile(name: string): Profile {
   const out: Record<string, SettingValue> = {};
-  for (const k of Object.keys(SETTINGS)) if (byName(settings)[k] !== byName(SETTINGS)[k]) out[k] = byName(settings)[k];
+  for (const k of Object.keys(SETTINGS)) if (generalSetting(k) !== byName(SETTINGS)[k]) out[k] = generalSetting(k);
   return {
-    name, settings: out, color: mono ? colorHex(mono) : "multi", controls: controlsMode,
+    name, settings: out, color: String(generalSetting("color")), controls: String(generalSetting("controls")),
     panel: setRows.filter((r) => find<HTMLInputElement>(r, ".admin__pick")?.checked).map((r) => r.dataset.set ?? "").filter((k, i, a) => a.indexOf(k) === i),
   };
 }
@@ -1719,30 +1791,31 @@ if (ADMIN) {
   const tick = (panel: string[]) => {
     for (const b of document.querySelectorAll<HTMLInputElement>(".admin__pick")) b.checked = panel.includes(b.closest<HTMLElement>(".setrow")?.dataset.set ?? "");
   };
-  /** Puts settings, colour and controls in the panel and in the game. */
-  function show(p: Partial<Profile>) {
+  /** Puts settings, colour and controls in the panel and in the game; what is fixed for this figure stays. */
+  function show(p: Partial<Profile>, from: Settings) {
+    fixed.under(() => {
+    Object.assign(settings, from);
     for (const [k, v] of Object.entries(p.settings || {}))
       if (k in SETTINGS && typeof v === typeof byName(SETTINGS)[k] && (!CHOICES[k] || CHOICES[k].includes(v))) byName(settings)[k] = v;
-    if (p.color) { mono = p.color === "multi" ? null : parseColor(p.color) || mono; applyColors(); }
-    if (p.controls && CONTROLS.includes(p.controls)) { controlsMode = p.controls; applyControls(); }
-    applyShadows(); for (const v of views) v.rebuild(); showSettings();
-    countKey = ""; countSolutions();
+    if (p.color) mono = p.color === "multi" ? null : parseColor(p.color) || mono;
+    if (p.controls && CONTROLS.includes(p.controls)) controlsMode = p.controls;
+    });
+    showAllSettings();
   }
   /** Opens a profile to edit it. */
   function edit(name: string) {
     const p = all()[name];
     if (!p) return;
-    Object.assign(settings, SETTINGS);
-    show(p);
+    show(p, SETTINGS);
     tick(p.panel || DEFAULT_PANEL);
     setEditing(name);
   }
   admin = {
-    changed: saveEditing,
+    changed() { saveFixed(); saveEditing(); },
     // back to the shared profile; one that is only in this browser goes back to how it was opened
     reset() {
       if (shared[editing]) { deleteLocalProfile(editing); clearOwnChoices(editing, OWN_KEYS); edit(editing); }
-      else { Object.assign(settings, BASE_SETTINGS); show({}); saveEditing(); }
+      else { show({}, BASE_SETTINGS); saveEditing(); }
       status(`«${editing}» ripristinato.`);
     },
   };
@@ -1799,6 +1872,68 @@ if (ADMIN) {
     status("Scaricato profiles.json: mettilo in web-src/data/ perché valga per tutti.");
   });
 }
+
+// ---- the figure's own options: fixed for it in the admin version, for everyone, on the server (the column opts of
+// goalsNT, js/level-options.js). They hold over the settings of the player and of the profile while it is played.
+const rowsOf = (k: string) => setRows.filter((r) => r.dataset.set === k);
+/** Marks the rows of the fixed settings: the player cannot change them. */
+function showFixed() {
+  for (const r of setRows) {
+    const on = fixed.has(r.dataset.set ?? "");
+    r.classList.toggle("setrow--fixed", on);
+    r.inert = on && !ADMIN;
+    r.title = on ? "Fissa per questa figura" : "";
+    const pin = r.querySelector(".admin__pin");
+    pin?.setAttribute("aria-pressed", String(on));
+    pin?.classList.toggle("btn--on", on);
+  }
+  const n = fixed.keys.length;
+  $("adLevel").textContent = levelRow ? `«${levelRow.name}»: ${n === 1 ? "1 opzione fissa" : n ? `${n} opzioni fisse` : "nessuna opzione fissa"}`
+    : levelRow === null ? `«${goalLabel(goal)}» non è in goalsNT: per darle opzioni sue salvala prima in «Crea una figura»` : "Il server non ha ancora risposto";
+}
+if (goal && sourcesOn().includes("goalsNT"))
+  newGoals().then((table) => {
+    levelRow = table.get(codeOf(goal)) ?? null;
+    const inAddress = new URLSearchParams(location.search); // a setting of the address wins for this visit
+    const some = Object.entries(levelRow?.opts ?? {}).filter(([k, v]) => (k === "print" || !inAddress.has(k)) && fixed.fix(k, v));
+    if (some.length) showAllSettings(); else applyFacePrint();
+    showFixed();
+  }).catch(() => { $("adLevel").textContent = "Il server non risponde: le opzioni della figura non si possono cambiare"; });
+else $("adLevel").textContent = "La tabella goalsNT è spenta («Leggi figure e soluzioni da»)";
+/** Sends changed options of the figure; null takes one off. */
+async function sendOptions(opts: Record<string, SettingValue | null>) {
+  if (!goal || !levelRow) return;
+  const now = await changeGoal(codeOf(goal), { opts });
+  $("adStatus").textContent = now?.opts ? `Salvato per «${levelRow.name}», per tutti.`
+    : now ? "Il server va aggiornato: l'opzione vale solo adesso, qui." : "Il server non l'ha presa: l'opzione vale solo adesso, qui.";
+  if (now?.opts) levelRow.opts = readOpts(now.opts);
+}
+/** The fixed settings just changed in the panel go to the figure, once the hand stops. */
+let fixedTimer = 0;
+function saveFixed() {
+  clearTimeout(fixedTimer);
+  fixedTimer = window.setTimeout(() => {
+    const changed = fixed.keys.filter((k) => fixed.value(k) !== levelRow?.opts?.[k]);
+    if (changed.length) void sendOptions(Object.fromEntries(changed.map((k) => [k, fixed.value(k)!])));
+  }, 500);
+}
+if (ADMIN)
+  for (const k of new Set(setRows.map((r) => r.dataset.set ?? ""))) {
+    if (!canBeFixed(k) || fixed.value(k) === undefined) continue;
+    const pin = document.createElement("button");
+    pin.className = "btn btn--small admin__pin";
+    pin.textContent = "📌";
+    pin.title = "Fissa per questa figura: vale per tutti quando la giocano, al posto dell'impostazione generale";
+    pin.setAttribute("aria-label", "Fissa per questa figura: " + k);
+    pin.addEventListener("click", () => {
+      if (!levelRow) { $("adStatus").textContent = $("adLevel").textContent; return; }
+      if (fixed.has(k)) { fixed.free(k); void sendOptions({ [k]: null }); showAllSettings(); }
+      else { fixed.fix(k, fixed.value(k)!); void sendOptions({ [k]: fixed.value(k)! }); }
+      showFixed();
+    });
+    rowsOf(k)[0].append(pin);
+  }
+showFixed();
 
 // ---- photos of a real board: the cells that hold a piece, then whether a whole solution keeps them
 // One photo from above per layer of the figure (a flat figure has one); a layer without a photo is a
@@ -2916,16 +3051,23 @@ function placeWorks(piece: Piece, cells: Cell[]): Promise<boolean | null> {
 /**
  * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
  * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
- * Not known within the steps: nothing said.
+ * Not known within the steps: nothing said. The print of the figure waits for it too (PieceView.showPrint).
+ * quiet: only for the print, the piece was put down before.
  */
 let deadWorker: Worker | null = null, deadSeq = 0;
-function checkPutDown(p: Piece) {
+function checkPutDown(p: Piece, quiet = false) {
   const key = boardKey(null), seq = ++deadSeq;
-  if (game.solved) return;
+  unchecked.clear(); // the check is of the whole board
+  if (game.solved) { refused.clear(); return; }
+  if (!quiet) unchecked.add(p);
   const { rows, ncol } = coverProblem(game);
   const done = (count: number, complete: boolean) => {
     if (seq !== deadSeq || boardKey(null) !== key || !p.onBoard) return;
+    unchecked.clear();
     if (count === 0 && !complete) return;
+    if (count > 0) refused.clear();
+    else if (!quiet) refused.set(p, placeKey(p));
+    if (quiet) return;
     if (settings.reactions) viewOf(p).react(count > 0 ? "good" : "bad");
     if (count === 0) {
       deadPiece = p; deadKey = key;
@@ -2936,13 +3078,26 @@ function checkPutDown(p: Piece) {
     deadWorker?.terminate();
     deadWorker = new Worker(new URL("./count-worker.js", import.meta.url), { type: "module" });
     deadWorker.onmessage = (e) => { if (e.data.done) { done(e.data.count, e.data.complete); deadWorker?.terminate(); deadWorker = null; } };
-    deadWorker.onerror = () => { deadWorker = null; };
+    deadWorker.onerror = () => { deadWorker = null; if (seq === deadSeq) unchecked.clear(); };
     deadWorker.postMessage({ id: seq, rows, ncol, maxNodes: HINT_STEPS, limit: 1 });
   } catch {
     const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
     done(r.count, r.complete);
   }
 }
+// a piece without its print because of the others: checked again when they have changed
+let recheck = 0;
+function checkAgain() {
+  clearTimeout(recheck);
+  if (!facePrint || !(refused.size || unchecked.size)) return;
+  recheck = window.setTimeout(() => {
+    for (const p of refused.keys()) if (!p.onBoard) refused.delete(p);
+    const p = [...unchecked, ...refused.keys()].find((x) => x.onBoard);
+    if (selected || deadWorker) checkAgain(); // later: a piece in hand, or a check going on
+    else if (p) checkPutDown(p, true);
+  }, 400);
+}
+game.onChange(checkAgain);
 game.onChange(() => { if (deadPiece && boardKey(null) !== deadKey) { deadPiece = null; deadKey = ""; } });
 
 /** The piece to help with: the selected one, else the next one of the stored solution, else the first left (level «Mista»: see mixedHintPiece). */
@@ -3174,6 +3329,8 @@ const kuedroTest = {
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
   /** The pieces on the board with a part of the figure's print, by name. */
   printed: () => views.filter((v) => v.prints.length).map((v) => (v.piece.isJolly ? "J" : v.piece.name)),
+  /** Whether a piece's print is appearing, shining. */
+  shining: (name: string) => !!viewOf(pieceNamed(name)).shine,
   /** Whether the square piece shows its own logo. */
   logoShown: () => views.some((v) => v.logos.some((d) => d.visible)),
   /** The colour of the Kuedro logo on the square piece. */
@@ -3911,7 +4068,7 @@ function atRest() {
   lastOrbit = sig;
   const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
     && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
-  return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.reaction && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
+  return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.reaction && !v.shine && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
 }
 let last = performance.now();
 function frame(now: number) {

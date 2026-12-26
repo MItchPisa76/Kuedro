@@ -92,10 +92,19 @@ function partGeometry(on: PrintedSide, cells: Cell[], origin: Cell, size: number
   return g;
 }
 
+const FLASH = { seconds: 1.4, fade: 0.25, light: 1.3 };
+/** The light of a print that has just appeared, at u (0..1): bright at once, twinkling while it dies out. */
+const flash = (u: number) => (1 - u) ** 1.5 * (0.7 + 0.3 * Math.cos(u * Math.PI * 6));
+
 /** The print of a figure, ready to be put on its pieces. */
 export interface PrintDecals {
   /** The parts on a piece with these cells of the figure, one mesh for each side it lies on. gap: as in pieceGeometry. */
   on(cells: Cell[], origin: Cell, size: number, gap: number): THREE.Mesh[];
+  /**
+   * Makes parts that have just been put on appear shining: call the answer at each frame with the seconds gone by,
+   * until it gives false. stop: at once in their final look.
+   */
+  shine(parts: THREE.Mesh[]): { step: (dt: number) => boolean; stop: () => void };
   /** Frees the pictures (the meshes are of who asked for them). */
   dispose(): void;
 }
@@ -123,6 +132,33 @@ export function printDecals(print: FacePrint, figure: Cell[], seen: () => void =
       mesh.name = "print";
       return [mesh];
     }),
+    shine(parts) {
+      // a material of their own for as long as it lasts: the others share theirs
+      const own = parts.map((mesh) => {
+        const ink = mesh.material as THREE.MeshStandardMaterial, copy = inkMaterial(ink.map!);
+        copy.material.visible = false;
+        mesh.material = copy.material;
+        return { mesh, ink, copy };
+      });
+      const white = new THREE.Color(1, 1, 1);
+      let t = 0;
+      const stop = () => { for (const { mesh, ink, copy } of own.splice(0)) { mesh.material = ink; copy.dispose(); } };
+      return {
+        stop,
+        step(dt) {
+          if (own.some(({ ink }) => !ink.visible)) return true; // the picture is not ready: it begins when it is
+          if ((t += dt) >= FLASH.seconds) { stop(); return false; }
+          const k = flash(t / FLASH.seconds);
+          for (const { ink, copy: { material } } of own) {
+            material.visible = true;
+            material.opacity = Math.min(1, t / FLASH.fade);
+            material.emissive.copy(ink.color).lerp(white, 0.6 * k);
+            material.emissiveIntensity = ink.emissiveIntensity + FLASH.light * k;
+          }
+          return own.length > 0;
+        },
+      };
+    },
     dispose: () => { for (const { texture, ink } of sides) { texture.dispose(); ink.dispose(); } },
   };
 }

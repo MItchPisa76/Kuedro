@@ -10,8 +10,8 @@ export const TITLE_MAX = 30;
 
 /** A figure made by the player, as it is kept in the browser. */
 /** sent: the server has it (shared-figures.ts). */
-/** print: what is printed on its sides (face-print.ts), kept only here and in the links. */
-export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean; print?: string }
+/** print: what is printed on its sides (face-print.ts); printSent: the print the server has taken. */
+export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean; print?: string; printSent?: string }
 
 /** The cells moved so that the lowest corner of their box is at 0,0,0. */
 export function normalise(cells: Cell[]): Cell[] {
@@ -135,6 +135,8 @@ export function saveFigure(fig: CustomFigure): boolean {
 }
 /** The server has this figure, by this name: not to be sent again. */
 export const markSent = (code: string, title: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, title, sent: true } : f)));
+/** The server has this print of the figure. */
+export const markPrintSent = (code: string, print: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, printSent: print } : f)));
 export const deleteFigure = (code: string): boolean => store(loadFigures().filter((f) => f.code !== code));
 /** A title no figure has yet: «Figura 1», «Figura 2»... used: the ones of the others. */
 export function freeTitle(used: Set<string>): string {
