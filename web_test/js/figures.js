@@ -1,6 +1,6 @@
 // The figures made by the player (build.html): how they are written in an address, checked and kept in
 // this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
-import { boxCells, key } from "./game.js?v=0ab3116643";
+import { boxCells, key } from "./game.js?v=25aace9685";
 /** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
 export const CUBES = 64;
 /** The largest side of a figure, in cubes. */
@@ -134,6 +134,8 @@ export function saveFigure(fig) {
 }
 /** The server has this figure, by this name: not to be sent again. */
 export const markSent = (code, title) => store(loadFigures().map((f) => (f.code === code ? { ...f, title, sent: true } : f)));
+/** The server has this print of the figure. */
+export const markPrintSent = (code, print) => store(loadFigures().map((f) => (f.code === code ? { ...f, printSent: print } : f)));
 export const deleteFigure = (code) => store(loadFigures().filter((f) => f.code !== code));
 /** A title no figure has yet: «Figura 1», «Figura 2»... used: the ones of the others. */
 export function freeTitle(used) {

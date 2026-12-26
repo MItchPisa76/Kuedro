@@ -1,23 +1,23 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=0ab3116643"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=0ab3116643";
-import { createStage, GAP, RED, S } from "./view3d.js?v=0ab3116643";
-import { $ } from "./dom.js?v=0ab3116643";
-import { inDatabase, key } from "./game.js?v=0ab3116643";
-import { GOAL_NAMES } from "./goal-names.js?v=0ab3116643";
-import { findSolution } from "./solver.js?v=0ab3116643";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=0ab3116643";
-import { goalsOf } from "./goal-sources.js?v=0ab3116643";
-import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=0ab3116643";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=0ab3116643";
-import { createGoalBoxes } from "./build-goal.js?v=0ab3116643";
-import { createPrintBox } from "./build-print.js?v=0ab3116643";
-import { createTagsPanel } from "./build-tags.js?v=0ab3116643";
-import { decodePrint } from "./face-print.js?v=0ab3116643";
-import { printDecals } from "./print-decals.js?v=0ab3116643";
-import { createSearchView } from "./search-view.js?v=0ab3116643";
+import "./webgl-check.js?v=25aace9685"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=25aace9685";
+import { createStage, GAP, RED, S } from "./view3d.js?v=25aace9685";
+import { $ } from "./dom.js?v=25aace9685";
+import { inDatabase, key } from "./game.js?v=25aace9685";
+import { GOAL_NAMES } from "./goal-names.js?v=25aace9685";
+import { findSolution } from "./solver.js?v=25aace9685";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=25aace9685";
+import { goalsOf } from "./goal-sources.js?v=25aace9685";
+import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=25aace9685";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=25aace9685";
+import { createGoalBoxes } from "./build-goal.js?v=25aace9685";
+import { createPrintBox } from "./print-box.js?v=25aace9685";
+import { createTagsPanel } from "./build-tags.js?v=25aace9685";
+import { decodePrint } from "./face-print.js?v=25aace9685";
+import { printDecals } from "./print-decals.js?v=25aace9685";
+import { createSearchView } from "./search-view.js?v=25aace9685";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -61,7 +61,7 @@ function centred(list) {
     return at.map(([x, y, z]) => [x + dx, y, z + dz]);
 }
 // ------------------------------------------------------------------ the print on its sides
-const printBox = createPrintBox(() => { showPrint(); saveDraft(); });
+const printBox = createPrintBox({ sides: "printSides", what: "printWhat", text: "printText", button: "chip", on: "sel" }, () => { showPrint(); saveDraft(); });
 let print = null;
 /** Puts the print on the cubes as they are now: each one has the part of the picture that falls on it. */
 function showPrint() {
@@ -456,11 +456,14 @@ function showMine() {
     }
     $("delete").hidden = !list.some((f) => f.code === check.code);
 }
+/** The print a figure was saved with, here or on the server. */
+const printOf = (g) => String(g.opts?.print ?? "");
+const knownPrint = (code) => loadFigures().find((f) => f.code === code)?.print || goals.filter((g) => encodeFigure(g.cells) === code).map(printOf).find(Boolean) || "";
 /** Opens a figure to change it; «Annulla» goes back to the one before. Without a title it takes the one it is known by. */
 function open(list, title = "") {
     const code = encodeFigure(list);
     setTitle(gameTitle(code) || title, code);
-    printBox.set(loadFigures().find((f) => f.code === code)?.print);
+    printBox.set(knownPrint(code));
     change(() => setCells(centred(list)));
     frameFigure(true);
 }
@@ -503,7 +506,9 @@ function save() {
     const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
     const wanted = written || knownTitle() || freeTitle(others), own = wanted === gameTitle(code);
     const title = own ? wanted : uniqueTitle(wanted, others); // the game's name is of its figure, even if another one took it
-    const figure = { title, code, solution: check.solution, print: printBox.code() }, rename = own || (named.typed && !!written);
+    const print = printBox.code(), printSent = loadFigures().find((f) => f.code === code)?.printSent;
+    const onServer = goals.filter((g) => g.source === "goalsNT" && encodeFigure(g.cells) === code);
+    const figure = { title, code, solution: check.solution, print, printSent }, rename = own || (named.typed && !!written);
     setTitle(title, code);
     const ok = saveFigure(figure);
     saveDraft();
@@ -515,7 +520,13 @@ function save() {
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
     const sent = sendFigure(figure, rename);
     sending = sent.then((name) => name !== null);
-    sent.then((name) => {
+    sent.then(async (name) => {
+        // the print goes after the figure it is of
+        const wasPrinted = !!printSent || onServer.some(printOf);
+        const printed = name === null || !(print || wasPrinted) || (await sendPrint(code, print));
+        if (printed && name !== null)
+            for (const g of onServer)
+                g.opts = { ...g.opts, print };
         if (name !== null)
             goalBoxes.reload();
         if (name !== null && name !== title) { // the server knows it by another name: the page shows that one
@@ -528,8 +539,9 @@ function save() {
         if ($("status").textContent !== saved)
             return; // something newer is told
         say(name === null ? saved + " Il server non risponde: per ora è solo in questo browser."
-            : name === title ? saved + " È anche sul server, per tutti."
-                : `Salvata. Sul server questa figura si chiama «${name}», e così le sue soluzioni: per cambiare nome scrivilo e premi «Salva».`);
+            : !printed ? saved + " È anche sul server, ma la serigrafia per ora è solo in questo browser: il server va aggiornato."
+                : name === title ? saved + " È anche sul server, per tutti."
+                    : `Salvata. Sul server questa figura si chiama «${name}», e così le sue soluzioni: per cambiare nome scrivilo e premi «Salva».`);
     });
     return ok;
 }
@@ -624,7 +636,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=0ab3116643", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=25aace9685", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);
@@ -642,4 +654,8 @@ if (made.length) {
         option(g.name, g.title, theirs);
     }
     followTitle();
+    if (!printBox.code() && knownPrint(check.code)) {
+        printBox.set(knownPrint(check.code));
+        showPrint();
+    }
 }
