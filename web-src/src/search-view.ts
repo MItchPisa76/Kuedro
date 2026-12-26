@@ -21,9 +21,9 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
   const empty = new Map<string, Mesh>();
   const emptyShape = new THREE.BoxGeometry(S * 0.96, S * 0.96, S * 0.96);
   const emptyLook = new THREE.MeshBasicMaterial({ color: 0x8a6a3a, transparent: true, opacity: 0.12, depthWrite: false });
-  const words = document.createElement("div"), tries = document.createElement("div");
+  const words = document.createElement("div"), waits = document.createElement("div"), tries = document.createElement("div");
   tries.className = "tries";
-  box.append(words, tries);
+  box.append(words, waits, tries);
   let steps = 0;
 
   function clear() {
@@ -32,7 +32,7 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
     shown.clear();
     empty.clear();
     steps = 0;
-    words.textContent = tries.textContent = "";
+    words.textContent = waits.textContent = tries.textContent = "";
   }
   return {
     get visible() { return root.visible; },
@@ -55,6 +55,8 @@ export function createSearchView(stage: Stage, box: HTMLElement) {
       root.visible = false;
       box.hidden = true;
     },
+    /** Why the picture stands still, or "". */
+    wait(text: string) { if (root.visible) waits.textContent = text; },
     look(placed: Placed[], nodes: number) {
       if (!root.visible) return;
       const now = new Set<string>(), full = new Set<string>();
