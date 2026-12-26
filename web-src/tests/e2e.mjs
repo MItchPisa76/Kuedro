@@ -1843,7 +1843,8 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     await page.waitForTimeout(300);
     check((await page.evaluate(() => window.kuedroViewer.view.dist)) === zBefore && (await page.inputValue("#embFrame")).includes("zoomlock=1"), "viewer: a fixed zoom does not change with the wheel, and goes in the iframe");
     await page.fill("#embW", "420"); await page.fill("#embH", "300");
-    await page.waitForFunction(() => (document.getElementById("embPrevFrame").getAttribute("src") || "").includes("ui=0"), null, { timeout: 5000 }).catch(() => {});
+    // the option set last: on a slow machine the preview has already loaded once without it
+    await page.waitForFunction(() => (document.getElementById("embPrevFrame").getAttribute("src") || "").includes("zoomlock=1"), null, { timeout: 20000 }).catch(() => {});
     const pv = await page.evaluate(() => { const b = document.getElementById("embPrev"); return [b.offsetWidth, b.offsetHeight, document.getElementById("embPrevFrame").getAttribute("src") || ""]; });
     check(pv[0] === 420 && pv[1] === 300 && pv[2].includes("zoomlock=1") && pv[2].includes("ui=0"), `viewer: the preview at the size chosen, with the options (${pv[0]}×${pv[1]})`);
     await page.uncheck("#embZLock"); await page.dispatchEvent("#embZLock", "change");
