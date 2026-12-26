@@ -1,20 +1,20 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=3dd4dcbde6"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=3dd4dcbde6";
-import { createStage, RED, S } from "./view3d.js?v=3dd4dcbde6";
-import { $ } from "./dom.js?v=3dd4dcbde6";
-import { inDatabase, key } from "./game.js?v=3dd4dcbde6";
-import { GOAL_NAMES } from "./goal-names.js?v=3dd4dcbde6";
-import { findSolution } from "./solver.js?v=3dd4dcbde6";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=3dd4dcbde6";
-import { goalsOf } from "./goal-sources.js?v=3dd4dcbde6";
-import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=3dd4dcbde6";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=3dd4dcbde6";
-import { createGoalBoxes } from "./build-goal.js?v=3dd4dcbde6";
-import { createTagsPanel } from "./build-tags.js?v=3dd4dcbde6";
-import { createSearchView } from "./search-view.js?v=3dd4dcbde6";
+import "./webgl-check.js?v=74c7687a31"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=74c7687a31";
+import { createStage, RED, S } from "./view3d.js?v=74c7687a31";
+import { $ } from "./dom.js?v=74c7687a31";
+import { inDatabase, key } from "./game.js?v=74c7687a31";
+import { GOAL_NAMES } from "./goal-names.js?v=74c7687a31";
+import { findSolution } from "./solver.js?v=74c7687a31";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=74c7687a31";
+import { goalsOf } from "./goal-sources.js?v=74c7687a31";
+import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=74c7687a31";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=74c7687a31";
+import { createGoalBoxes } from "./build-goal.js?v=74c7687a31";
+import { createTagsPanel } from "./build-tags.js?v=74c7687a31";
+import { createSearchView } from "./search-view.js?v=74c7687a31";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -433,7 +433,8 @@ function showMine() {
 }
 /** Opens a figure to change it; «Annulla» goes back to the one before. Without a title it takes the one it is known by. */
 function open(list, title = "") {
-    setTitle(title, encodeFigure(list));
+    const code = encodeFigure(list);
+    setTitle(gameTitle(code) || title, code);
     change(() => setCells(centred(list)));
     frameFigure(true);
 }
@@ -445,14 +446,22 @@ function setTitle(title, code, typed = false) {
     Object.assign(named, { code, typed });
 }
 const titleOf = (g) => g.title || GOAL_NAMES[g.name] || "";
-/** The name this shape is known by, here or in the game, or "". */
+/** The name of the game's own figure with this shape, or "". It wins over one it was saved by, here or on the server. */
+function gameTitle(code) {
+    const own = goals.find((g) => !g.custom && encodeFigure(g.cells) === code);
+    return own ? titleOf(own) : "";
+}
+/** The name this shape is known by, in the game or here, or "". */
 function knownTitle() {
+    const own = gameTitle(check.code);
+    if (own)
+        return own;
     const mine = loadFigures().find((f) => f.code === check.code), g = gameFigure();
     return mine?.title ?? (g ? titleOf(g) : "");
 }
 /** The box follows the shape, unless it holds a name of the player's for it. */
 function followTitle() {
-    if (titleInput.value && (named.typed || named.code === check.code))
+    if (titleInput.value && (named.typed || (named.code === check.code && !gameTitle(check.code))))
         return;
     setTitle(knownTitle(), check.code);
 }
@@ -466,8 +475,9 @@ let sending = Promise.resolve(false);
 /** Keeps the figure; false if it could not. */
 function save() {
     const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
-    const title = uniqueTitle(written || knownTitle() || freeTitle(others), others);
-    const figure = { title, code, solution: check.solution }, rename = named.typed && !!written;
+    const wanted = written || knownTitle() || freeTitle(others), own = wanted === gameTitle(code);
+    const title = own ? wanted : uniqueTitle(wanted, others); // the game's name is of its figure, even if another one took it
+    const figure = { title, code, solution: check.solution }, rename = own || (named.typed && !!written);
     setTitle(title, code);
     const ok = saveFigure(figure);
     saveDraft();
@@ -583,7 +593,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=3dd4dcbde6", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=74c7687a31", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);
