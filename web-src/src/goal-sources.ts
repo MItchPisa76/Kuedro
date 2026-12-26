@@ -2,7 +2,7 @@
 // database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
 import { dbQuery } from "./db.js";
 import { codeOfName, encodeFigure, isCustomName, toGoal } from "./figures.js";
-import { goalsFromUnity, type Goal } from "./game.js";
+import { goalsFromUnity, inDatabase, type Goal } from "./game.js";
 import { sharedFigures } from "./shared-figures.js";
 
 /** Each table of figures, with that of its solutions. */
@@ -66,4 +66,20 @@ export function shownGoals(goals: Goal[], on: Source[]): boolean[] {
     const code = codeOf(g);
     return !seen.has(code) && !!seen.add(code);
   });
+}
+
+/** Where the menu says a figure comes from: its table; "file": it only comes with the game; "browser": only kept in this one. */
+export type Origin = Source | "file" | "browser";
+export const ORIGINS: Record<Origin, string> = {
+  goals: "Dalla tabella goals; le soluzioni sono in solutions",
+  goalsNT: "Dalla tabella goalsNT; le soluzioni sono in solutionsNT",
+  figures: "Dalla tabella figures; le soluzioni sono in figure_solutions",
+  file: "Dal file del gioco: non è in nessuna delle tabelle lette",
+  browser: "Solo in questo browser: non è in nessuna delle tabelle lette",
+};
+/** The origin of each figure. One of the game's file or of the player that a table has too (hidden, as a second one) comes from that table. */
+export function originsOf(goals: Goal[], on: Source[]): Origin[] {
+  const tables = new Map<string, Source>();
+  for (const g of goals) if (g.source && on.includes(g.source) && !tables.has(codeOf(g))) tables.set(codeOf(g), g.source);
+  return goals.map((g) => (inDatabase(g) ? "goals" : g.source ?? tables.get(codeOf(g)) ?? (g.custom ? "browser" : "file")));
 }
