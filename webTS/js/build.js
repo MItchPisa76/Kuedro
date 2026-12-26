@@ -1,18 +1,20 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=5cf3c242cf"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=5cf3c242cf";
-import { createStage, RED, S } from "./view3d.js?v=5cf3c242cf";
-import { $ } from "./dom.js?v=5cf3c242cf";
-import { inDatabase, key } from "./game.js?v=5cf3c242cf";
-import { GOAL_NAMES } from "./goal-names.js?v=5cf3c242cf";
-import { findSolution } from "./solver.js?v=5cf3c242cf";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=5cf3c242cf";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=5cf3c242cf";
-import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=5cf3c242cf";
-import { createTagsPanel } from "./build-tags.js?v=5cf3c242cf";
-import { createSearchView } from "./search-view.js?v=5cf3c242cf";
+import "./webgl-check.js?v=836c0a8bd9"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=836c0a8bd9";
+import { createStage, RED, S } from "./view3d.js?v=836c0a8bd9";
+import { $ } from "./dom.js?v=836c0a8bd9";
+import { inDatabase, key } from "./game.js?v=836c0a8bd9";
+import { GOAL_NAMES } from "./goal-names.js?v=836c0a8bd9";
+import { findSolution } from "./solver.js?v=836c0a8bd9";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, } from "./figures.js?v=836c0a8bd9";
+import { goalsOf } from "./goal-sources.js?v=836c0a8bd9";
+import { resetSolutions, sendFigure, sendUnsent } from "./shared-figures.js?v=836c0a8bd9";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=836c0a8bd9";
+import { createGoalBoxes } from "./build-goal.js?v=836c0a8bd9";
+import { createTagsPanel } from "./build-tags.js?v=836c0a8bd9";
+import { createSearchView } from "./search-view.js?v=836c0a8bd9";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -270,8 +272,8 @@ function leaveSolutions() {
     solutions = begun = asked = null;
     old?.stop();
 }
-/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. restart: from the beginning, for the statistics. */
-function solve(restart = false) {
+/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
+function solve() {
     if (searching()) {
         solutions.stop();
         return;
@@ -279,11 +281,8 @@ function solve(restart = false) {
     save();
     const mine = solutions = searchSolutions(check.code, sending, {
         onChange: () => {
-            if (solutions !== mine)
-                return;
-            showSolutions();
-            if (mine.state.phase === "all")
-                void countDoubles(mine.state.server, (server) => { mine.state.server = server; });
+            if (solutions === mine)
+                showSolutions();
         },
         onFirst: (text) => {
             // this search is longer than the check: it can find what that one did not
@@ -294,7 +293,7 @@ function solve(restart = false) {
         },
         onLook: (placed, nodes) => { if (solutions === mine)
             view.look(placed, nodes); },
-    }, restart);
+    });
     showSolutions();
 }
 /** The search of this figure may have been begun before, or by others. */
@@ -304,16 +303,6 @@ async function askBegun() {
         return;
     asked = status;
     begun = "server" in status ? status.server ?? null : null;
-    showSolutions();
-    if (begun)
-        void countDoubles(begun, (server) => { begun = server; });
-}
-/** A search finished before the server kept statistics: they are counted now, if they can be. */
-async function countDoubles(server, keep) {
-    const code = check.code, counted = await countSaved(code, server);
-    if (!counted || code !== check.code)
-        return;
-    keep(counted);
     showSolutions();
 }
 /** The game's figure with this shape, if any. */
@@ -325,6 +314,36 @@ function whyNot(server) {
     if (impossible())
         return "Questa figura non ha soluzioni.";
     return server?.finished ? solutionsText({ phase: "all", server, waiting: false }) : "";
+}
+/** «Azzera soluzioni» asks again: it acts when pressed a second time within some seconds. sure: the figure it asked for, or "". */
+const clearButton = $("clear"), SURE = 5000;
+let sure = "", sureTimer = 0;
+function askSure(code) {
+    clearTimeout(sureTimer);
+    sure = code;
+    if (code)
+        sureTimer = window.setTimeout(() => { askSure(""); showSolutions(); }, SURE);
+}
+/** Takes the solutions of this figure and its search off the server: the next search starts from the beginning. */
+async function clearSolutions() {
+    const again = sure === check.code;
+    askSure(again ? "" : check.code);
+    showSolutions();
+    if (!again)
+        return;
+    clearButton.disabled = true;
+    const code = check.code, removed = await resetSolutions(code);
+    clearButton.disabled = false;
+    if (removed === null) {
+        say("Il server non risponde, o va aggiornato: le soluzioni sono ancora lì.");
+        return;
+    }
+    if (code === check.code) {
+        solutions = begun = null;
+        asked = { is: "never" };
+        showSolutions();
+    }
+    say(removed === 1 ? "Tolta 1 soluzione dal server." : `Tolte ${removed.toLocaleString("it-IT")} soluzioni dal server.`);
 }
 function showSolutions() {
     const button = $("solve"), server = solutions?.state.server ?? begun, no = searching() ? "" : whyNot(server);
@@ -338,7 +357,8 @@ function showSolutions() {
     $("searchDone").textContent = done && cubes.size === CUBES && !impossible() ? statusText(done) : "";
     $("stats").hidden = !server || cubes.size !== CUBES;
     $("statsLines").replaceChildren(...(server ? statsLines(server) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
-    $("redo").hidden = !server || searching() || !needsRestart(server);
+    clearButton.hidden = !server || searching() || cubes.size !== CUBES;
+    clearButton.textContent = sure && sure === check.code ? "Sicuro? Si tolgono per tutti" : "Azzera soluzioni";
     showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
@@ -368,6 +388,7 @@ const showTags = createTagsPanel({
         save(); },
     say: (text) => say(text),
 });
+const goalBoxes = createGoalBoxes({ code: () => (whole() ? check.code : ""), say: (text) => say(text) });
 function status(text, err = false) {
     $("status").textContent = text;
     $("status").classList.toggle("err", err);
@@ -391,6 +412,7 @@ function showState() {
     $("undo").disabled = !past.length;
     showSolutions();
     showTags();
+    goalBoxes.show();
     showMine();
 }
 function showMine() {
@@ -435,6 +457,8 @@ function save() {
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
     sending = sendFigure(figure);
     sending.then((sent) => {
+        if (sent)
+            goalBoxes.reload();
         if ($("status").textContent !== saved)
             return; // something newer is told
         say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
@@ -461,7 +485,7 @@ $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
 $("solve").addEventListener("click", () => solve());
-$("redo").addEventListener("click", () => solve(true));
+clearButton.addEventListener("click", clearSolutions);
 watchBox.addEventListener("change", showSearch);
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
@@ -494,7 +518,13 @@ window.addEventListener("keydown", (e) => {
 $("toGame").href = gameUrl(false);
 // «Parti da…»: the empty floor or one of the game's figures
 const startFrom = $("startFrom");
-const option = (value, text) => startFrom.append(new Option(text, value));
+const option = (value, text, to = startFrom) => to.append(new Option(text, value));
+const group = (label) => {
+    const g = document.createElement("optgroup");
+    g.label = label;
+    startFrom.append(g);
+    return g;
+};
 option("", "Parti da…");
 option("empty", "Piano vuoto");
 let goals = [];
@@ -521,16 +551,20 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=5cf3c242cf", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=836c0a8bd9", import.meta.url))).json());
+    const game = group("Figure del gioco (goals)");
     for (const g of goals)
-        option(g.name, GOAL_NAMES[g.name] || g.name);
+        option(g.name, GOAL_NAMES[g.name] || g.name, game);
     showSolutions();
     showTags();
 }
 catch { /* only the empty floor */ }
 await sendUnsent();
-for (const g of (await sharedFigures()).map(toGoal))
-    if (g) {
+const newer = await goalsOf("goalsNT"), made = newer ?? (await goalsOf("figures")) ?? []; // a server not updated has only the older table
+if (made.length) {
+    const theirs = group(`Figure create (${newer ? "goalsNT" : "figures"})`);
+    for (const g of made) {
         goals.push(g);
-        option(g.name, g.title);
+        option(g.name, g.title, theirs);
     }
+}

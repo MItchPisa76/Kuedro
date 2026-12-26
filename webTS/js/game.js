@@ -1128,10 +1128,10 @@ export function placedHashes(game) {
     return out;
 }
 /** The SQL that counts the database's solutions of the figure holding these [column, hash] pairs. */
-export function countSql(goalName, hashes = []) {
+export function countSql(goalName, hashes = [], table = "solutions") {
     const name = String(goalName).replace(/'/g, "''");
     const cond = hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
-    return `SELECT COUNT(*) AS n FROM solutions WHERE goal='${name}'${cond}`;
+    return `SELECT COUNT(*) AS n FROM ${table} WHERE goal='${name}'${cond}`;
 }
 /**
  * The empty cells of the figure that cannot be seen from outside: looking along each of the 6 axis

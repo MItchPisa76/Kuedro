@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
-// Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws, but for figureSolutions.
-import { DB_URL } from "./db.js?v=83336ff720";
-import { loadFigures, markSent } from "./figures.js?v=83336ff720";
+// Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
+import { DB_URL } from "./db.js?v=c9ac99fa05";
+import { loadFigures, markSent } from "./figures.js?v=c9ac99fa05";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -35,13 +35,13 @@ export async function sendFigure({ title, code, solution }) {
         return false;
     }
 }
-/** POST with JSON: the answer, its status alone when refused, or null if there is none. */
-async function post(page, body) {
+/** With JSON: the answer, its status alone when refused, or null if there is none. */
+async function post(page, body, method = "POST") {
     if (DB_URL === "off")
         return null;
     try {
         const r = await fetch(URL_FIGURES + page, {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+            method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
         });
         return r.ok ? (await r.json()) : r.status;
     }
@@ -54,15 +54,27 @@ export async function sendSolutions(code, solutions) {
     const answer = await post("/solutions", { code, solutions });
     return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
 }
-/** The solutions of a figure on the server: how many, and some of them (texts) starting at an index. Throws without an answer. */
-export async function figureSolutions(code, from) {
+/** Takes the solutions of a figure and its search off the server: how many they were, or null if it did not go. */
+export async function resetSolutions(code) {
+    const answer = await post(`/solutions?${new URLSearchParams({ code })}`, undefined, "DELETE");
+    return answer && typeof answer === "object" ? answer.removed : null;
+}
+/** That of a figure, or null: not there, or no answer. */
+export async function figureGoal(code) {
     if (DB_URL === "off")
-        throw new Error("no database");
-    const r = await fetch(`${URL_FIGURES}/solutions?${new URLSearchParams({ code, from: String(from) })}`, { signal: AbortSignal.timeout(8000) });
-    const answer = r.ok ? (await r.json()) : null;
-    if (!(answer && answer.total >= 0 && Array.isArray(answer.solutions)))
-        throw new Error("no solutions page");
-    return answer;
+        return null;
+    try {
+        const r = await fetch(`${URL_FIGURES}/goal?${new URLSearchParams({ code })}`, { signal: AbortSignal.timeout(15000) });
+        return r.ok ? (await r.json()).goal : null;
+    }
+    catch {
+        return null;
+    }
+}
+/** Changes its level or its author, for everyone: how it is now, or null if it did not go. */
+export async function changeGoal(code, change) {
+    const answer = await post("/goal", { code, ...change }, "PUT");
+    return answer && typeof answer === "object" ? answer.goal : null;
 }
 /** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request) {
