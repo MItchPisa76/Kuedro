@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=976a442285">
+  <link rel="stylesheet" href="css/style.css?v=2bf22528b2">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -186,6 +186,9 @@
         <div class="setrow" data-set="color"><span>Colore dei pezzi</span>
           <input id="colorPick" type="color" value="#e01c29" aria-label="Colore dei pezzi">
           <button id="colorMulti" class="btn btn--small" title="Ogni pezzo con il suo colore">Multicolore</button></div>
+        <div class="setrow" data-set="logoColor"><span>Colore della serigrafia (pezzo 2×2)</span>
+          <input id="logoPick" type="color" value="#dba34d" aria-label="Colore della serigrafia Kuedro sul pezzo 2×2">
+          <button id="logoDefault" class="btn btn--small" title="L'oro del gioco vero">Oro</button></div>
         <div class="setrow" data-set="bg"><span>Sfondo</span>
           <input id="bgPick" type="color" value="#ece0c8" aria-label="Colore dello sfondo">
           <button id="bgDefault" class="btn btn--small">Predefinito</button></div>
@@ -319,6 +322,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=976a442285"></script>
+  <script type="module" src="js/app.js?v=2bf22528b2"></script>
 </body>
 </html>

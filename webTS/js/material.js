@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=976a442285";
+import * as THREE from "../vendor/three.module.min.js?v=2bf22528b2";
 // ------------------------------------------------------------------ geometry
 const FACES = [
     { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -251,6 +251,8 @@ float kTurn(float x) {
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
 let logoMat = null;
+/** The gold of the real set, the logo's colour unless another is chosen. */
+export const LOGO_GOLD = "#dba34d";
 export function logoMaterial() {
     if (logoMat)
         return logoMat;
@@ -258,12 +260,24 @@ export function logoMaterial() {
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 8;
     logoMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(0.86, 0.64, 0.3), map: tex, transparent: true, depthWrite: false,
-        metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.86, 0.64, 0.3), emissiveIntensity: 0.12,
+        map: tex, transparent: true, depthWrite: false, roughness: 0.32, emissiveIntensity: 0.12,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     logoMat.userData.shared = true;
+    setLogoColor(LOGO_GOLD);
     return logoMat;
+}
+/** A logo colour as "#rrggbb"; gold if it is not a colour. */
+export function logoColor(v) {
+    const c = parseColor(v);
+    return c ? colorHex(c) : LOGO_GOLD;
+}
+/** Paints the logo, on every piece at once: gold shines like metal, any other colour is a plain print (as metal it would look darker than chosen). */
+export function setLogoColor(v) {
+    const m = logoMaterial(), color = logoColor(v);
+    m.color.set(color);
+    m.emissive.set(color);
+    m.metalness = color === LOGO_GOLD ? 0.75 : 0;
 }
 /**
  * Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes.

@@ -1,22 +1,19 @@
-// The worker of «Trova le soluzioni» (solutions-search.ts): it runs one part of the search at a time, for a while.
-import { Game, partialProblem } from "./game.js?v=fa3d861f8f";
-import { LEVEL } from "./level-data.js?v=fa3d861f8f";
-import { decodeFigure } from "./figures.js?v=fa3d861f8f";
-import { CoverSearch, pathOf, pathText } from "./cover-search.js?v=fa3d861f8f";
-import { createCounter, noTally } from "./solution-tally.js?v=fa3d861f8f";
+import { LEVEL } from "./level-data.js?v=718be5cdfd";
+import { decodeFigure } from "./figures.js?v=718be5cdfd";
+import { pathOf, pathText } from "./cover-search.js?v=718be5cdfd";
+import { searchOf } from "./figure-search.js?v=718be5cdfd";
+import { createCounter, noTally } from "./solution-tally.js?v=718be5cdfd";
 /** Milliseconds between two looks. */
 const LOOK_EVERY = 150;
 const worker = self;
-/** What is needed to search a figure: the rows of the exact cover (partialProblem) and what each one stands for. */
+/** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
-    const cells = decodeFigure(code);
-    const game = new Game(LEVEL, { name: "", level: 0, solutions: 0, cells, solution: null });
-    const { rows, ncol, meta } = partialProblem(game, []);
-    const names = meta.map(({ pi }) => (game.pieces[pi].isJolly ? "J" : game.pieces[pi].name));
-    const columns = game.targetCells; // the column of a cell is its place here; the pieces' own columns come after
+    const columns = decodeFigure(code), search = searchOf(LEVEL, columns), { rows, meta } = search;
+    const names = meta.map(({ pi }) => LEVEL.pieces[pi]?.name ?? "J");
+    // the column of a cell is its place here; the pieces' own columns come after
     const cellsOf = rows.map((row) => row.filter((c) => c < columns.length));
     return {
-        search: new CoverSearch(rows, ncol),
+        search,
         count: createCounter(columns),
         placed: (row) => ({ name: names[row], cells: cellsOf[row].map((c) => columns[c]) }),
         /** The letters of a solution, as the server keeps it (figures.ts solutionOf). */
@@ -33,7 +30,7 @@ let job = null;
 worker.onmessage = ({ data }) => {
     if (data.type === "open") {
         job = open(data.code);
-        worker.postMessage({ type: "plan", plan: job.search.plan().map(pathText) });
+        worker.postMessage({ type: "plans", plans: job.search.plans().map((parts) => parts.map(pathText)) });
         return;
     }
     if (data.type === "split") {

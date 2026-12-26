@@ -3,10 +3,10 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js?v=fa3d861f8f";
-import { solutionsWord } from "./solution-counts.js?v=fa3d861f8f";
-import { addTally, noTally } from "./solution-tally.js?v=fa3d861f8f";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=fa3d861f8f";
+import { FIRST_VERSION, SEARCH_VERSION, missing } from "./figure-search.js?v=718be5cdfd";
+import { solutionsWord } from "./solution-counts.js?v=718be5cdfd";
+import { addTally, noTally } from "./solution-tally.js?v=718be5cdfd";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=718be5cdfd";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -30,7 +30,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=fa3d861f8f", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=718be5cdfd", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -42,7 +42,7 @@ function openWorker(code, onLook) {
         w.postMessage(request);
     });
     return {
-        plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
+        plans: ask({ type: "open", code }, "plans").then((a) => a.plans),
         run: (part, watch) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, watch }, "end"),
         split: (part) => ask({ type: "split", prefix: part.prefix, at: part.at }, "split").then((a) => a.split),
         close: () => w.terminate(),
@@ -135,7 +135,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                 return null;
             extra += dropped;
         }
-        const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take, report: reports, extra, ...(plan ? { plan } : {}) }));
+        const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, since: FIRST_VERSION, worker: me, take, report: reports, extra, ...plan }));
         if (answer === null || answer === "old" || "needPlan" in answer)
             return answer;
         told.forEach((p, i) => {
@@ -171,30 +171,30 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
     };
     /** Takes part in the search until it ends: how it ended. */
     async function search() {
-        const plan = await workers[0].plan;
+        const plans = await workers[0].plans;
         await ready; // even if it did not go: a busy server may have the figure already, and says so if not
-        let more = true, withPlan = false, last = false;
+        let more = true, plan, last = false; // plan: the parts the server asked for
         for (;;) {
             if (stopping && !state.server)
                 return "stopped"; // before it began: nothing to give back
             // more than one each, so as to ask seldom; but not when others could be waiting for them
             const finished = [...held.values()].filter((p) => p.done).length;
             const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 2, finished * 2, held.size - finished)) : cores;
-            const answer = await talk(last ? 0 : take, withPlan ? plan : undefined);
+            const answer = await talk(last ? 0 : take, plan);
             if (answer === null)
                 return state.server ? "stopped" : "off";
             if (answer === "old")
                 return "old";
             if ("needPlan" in answer) {
-                if (withPlan)
+                if (plan && plan.from === answer.from)
                     return "off";
                 if (last)
                     return "stopped";
                 held.clear(); // begun already: the search was reset («Azzera soluzioni»), its parts are no more
-                withPlan = true;
+                plan = { plan: missing(plans, answer.from), from: answer.from };
                 continue;
             }
-            withPlan = false;
+            plan = undefined;
             const server = answer.state;
             if (server.finished)
                 return "all";
@@ -207,7 +207,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                 for (let i = 1; i < cores; i++) {
                     const worker = openWorker(code, () => { });
                     workers.push(worker);
-                    worker.plan.then(() => start(worker, false), () => { broken = true; need.ring(); });
+                    worker.plans.then(() => start(worker, false), () => { broken = true; need.ring(); });
                 }
             }
             more = server.busy === undefined ? answer.work.length > 0 : server.parts > server.done + server.busy;
@@ -259,10 +259,12 @@ export function statusOf(server) {
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code) {
-    const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [], extra: 0 });
+    const answer = await exchangeWork({ code, version: SEARCH_VERSION, since: FIRST_VERSION, worker: "look", take: 0, report: [], extra: 0 });
     if (!answer || answer === "old")
         return { is: "unknown" };
-    return "state" in answer ? statusOf(answer.state) : { is: "never" };
+    if ("needPlan" in answer)
+        return answer.state ? { is: "grown", server: answer.state } : { is: "never" };
+    return statusOf(answer.state);
 }
 // ---------------------------------------------------------------- in words
 const number = (n) => n.toLocaleString("it-IT");
@@ -303,6 +305,7 @@ export function statusText(status) {
         case "done": return "✓ Ricerca completata";
         case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
         case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
+        case "grown": return "Ricerca non completata: il jolly ha una forma nuova, ancora da cercare";
         case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
         case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
     }
