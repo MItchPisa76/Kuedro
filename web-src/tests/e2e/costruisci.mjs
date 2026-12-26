@@ -223,6 +223,19 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   // a figure with a great many: the pieces tried are shown, the search is stopped and gone on with in another browser
   await page.goto(build + new URL(link).search);
   await ready();
+  const many = new URL(link).searchParams.get("goal").slice(4);
+  /** «Trova una soluzione»: how many solutions with a shape the jolly has are on the server after it. */
+  const one = async () => {
+    await page.click("#solveOne");
+    await solved("Si può riprendere da qui"); // the text of the search before went away with the click
+    return solutions[many].size - (Number(/più (\d+) con/.exec(await page.textContent("#solutions"))?.[1]) || 0);
+  };
+  const firstOne = await one();
+  check(firstOne <= 2 && (await page.textContent("#solve")) === "Riprendi la ricerca", `build: «Trova una soluzione» stops at the first, and it is on the server (${await page.textContent("#solutions")})`);
+  check(/La soluzione trovata/.test(await page.textContent("#looking")), "build: and it is shown in the place of the cubes");
+  check((await one()) === firstOne + 1, `build: pressed again, it finds another (${await page.textContent("#solutions")})`);
+  await page.click("#showCubes");
+  check(!(await page.isVisible("#looking")) && (await page.textContent("#solveOne")) === "Trova una soluzione", "build: then the cubes are back");
   await page.check("#watch");
   await page.click("#solve");
   const pieces = await page.waitForFunction(() => document.querySelectorAll("#looking .tries span").length > 5, null, { timeout: 30000 }).then(() => true, () => false);
