@@ -186,6 +186,7 @@ La pagina è `stats.html` nel sorgente e si apre a https://mitchpisa76.github.io
 
 - **Percorso**: i range nell'ordine in cui la ricerca li incontra, dalla prima all'ultima combinazione, in 50 tratti uguali. Si misura in combinazioni (quanto è grande ogni range, una stima che si conosce dall'inizio) o in prove fatte. Le soluzioni di un range più lungo di un tratto si dividono in parti uguali tra i tratti che occupa.
 - **Postazioni**: il nome in `worker` è scelto a caso ogni volta che si preme «Trova le soluzioni», quindi lo stesso computer può comparire più volte, e di un range passato di mano resta chi l'ha finito.
+- **Soluzioni doppie**: due soluzioni che si ottengono scambiando il jolly con il pezzo di cui ha la forma. Le girate di una figura simmetrica sono contate a parte. La pagina lo spiega con un esempio (`src/doubles.ts`).
 - «Azzera soluzioni», e una versione nuova della ricerca, ricominciano anche le statistiche.
 - Parametri: `?goal=NOME` (in `goalsNT`), `&by=tries`, più `db=` e `dbkey=` come nel gioco.
 

@@ -20,9 +20,9 @@ export function sampleDatabase(n) {
 /** Two searches of /build: «Città», finished by three stations with the solutions in the first 40 ranges of 100, and «Onda», begun. */
 export function searchDatabase() {
   const db = new DatabaseSync(":memory:");
-  db.exec(`CREATE TABLE goalsNT_stats (goal TEXT, parts INTEGER, nodes INTEGER, finished INTEGER, found INTEGER, different INTEGER, shapes INTEGER, ms INTEGER, started INTEGER, updated INTEGER);
+  db.exec(`CREATE TABLE goalsNT_stats (goal TEXT, parts INTEGER, nodes INTEGER, finished INTEGER, found INTEGER, twins INTEGER, different INTEGER, shapes INTEGER, ms INTEGER, started INTEGER, updated INTEGER);
     CREATE TABLE goalsNT_part (goal TEXT, part INTEGER, prefix TEXT, share REAL, done INTEGER, worker TEXT, weight REAL, nodes INTEGER, found INTEGER, ms INTEGER);
-    INSERT INTO goalsNT_stats VALUES ('Città', 100, 5000, 1, 4000, 3000, 3000, 9000000, 1766000000, 1766003600), ('Onda', 2, 20, 0, 2, 2, 2, 900, 1, 2);
+    INSERT INTO goalsNT_stats VALUES ('Città', 100, 5000, 1, 4000, 2000, 3000, 1500, 9000000, 1766000000, 1766003600), ('Onda', 2, 20, 0, 5, 4, 1, 1, 900, 1, 2);
     INSERT INTO goalsNT_part VALUES ('Onda', 0, '1', 1, 1, 'aaaa1', 1, 20, 2, 900), ('Onda', 1, '2', 0, 0, '', 1, 0, 0, 0);`);
   const add = db.prepare("INSERT INTO goalsNT_part VALUES ('Città', ?, ?, 1, 1, ?, 1, 50, ?, 90000)");
   for (let i = 0; i < 100; i++) add.run(i, String(i), ["aaaa1", "bbbb2", "cccc3"][i % 3], i < 40 ? 100 : 0);

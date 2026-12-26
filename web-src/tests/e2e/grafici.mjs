@@ -15,6 +15,8 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   check((await page.textContent("#stationsTitle")) === "Ci hanno lavorato 3 postazioni" && (await page.$$("#stations .station")).length === 3, "charts: how many stations worked on the search, a bar each");
   check((await page.$$("#path .bar")).length === 20 && /30 tratti esplorati non ne hanno/.test(await page.textContent("#pathNote")) && (await page.isHidden("#pathKey")), "charts: the solutions are in the first 40% of the way: " + (await page.textContent("#pathNote")));
   check(/primo 20%/.test(await page.textContent("#growNote")), "charts: where half of them are");
+  const counted = () => page.$$eval("#doublesCount dd", (l) => l.map((x) => x.textContent).join(" "));
+  check((await counted()) === "4.000 − 1.000 3.000 − 1.500 1.500" && (await page.$$("#doubles .square")).length === 3, "charts: the doubles and the turned ones taken from the solutions found, with an example: " + (await counted()));
   await page.focus("#path svg");
   await page.keyboard.press("ArrowRight");
   check(/^200 soluzioni/.test(await page.textContent(".tip")), "charts: the values of a column with the arrow keys: " + (await page.textContent(".tip")));
@@ -23,6 +25,7 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   await page.selectOption("#goal", "Onda");
   await page.waitForFunction(() => /1 postazione$/.test(document.getElementById("stationsTitle").textContent));
   check(/non finita/.test(await page.textContent("#tiles")) && new URL(page.url()).searchParams.get("goal") === "Onda", "charts: another figure, not finished");
+  check((await counted()) === "5 circa − 2 circa 3" && /stima/.test(await page.textContent("#doublesNote")), "charts: before the end the doubles are a guess, and the page says so");
   check((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && asked.every((q) => /^SELECT /.test(q)), "charts: they fit a phone, and the page only reads");
   await ctx.close();
 });

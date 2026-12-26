@@ -25,6 +25,12 @@ export function addTally(to: Tally, more: Tally, sign = 1): void {
 
 const JOLLY = "J";
 const pieceOfShape = new Map(LEVEL.pieces.filter((p) => !p.isJolly).map((p) => [shapeOf(p.cells), p.name]));
+/** The pieces the jolly can look like, in alphabetical order. */
+export const TWINS = (LEVEL.jollyForms ?? []).flatMap((f) => pieceOfShape.get(shapeOf(f.cells)) ?? []).sort();
+
+/** How many are really different. Before the end a guess: of two alike only one may have been found, and it may not be the one that counts. */
+export const reallyDifferent = ({ found, twins, different }: Tally, finished: boolean): number =>
+  (finished ? different : Math.max(different, found - Math.floor(twins / 2)));
 
 /** Counts the solutions (texts: a letter for each of `cells`) of a figure into a tally. */
 export function createCounter(cells: Cell[]): (text: string, into: Tally) => void {

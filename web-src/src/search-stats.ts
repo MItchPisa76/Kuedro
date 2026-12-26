@@ -6,7 +6,7 @@ import { dbQuery, textOfHex, type DbRow } from "./db.js";
 /** The search of a figure (a row of goalsNT_stats). null: a page not updated took part, and did not say. */
 export interface SearchInfo {
   goal: string; parts: number; nodes: number; finished: boolean;
-  found: number | null; different: number | null; shapes: number | null; ms: number | null;
+  found: number | null; twins: number | null; different: number | null; shapes: number | null; ms: number | null;
   /** seconds from 1970 */
   started: number | null; updated: number | null;
 }
@@ -18,7 +18,7 @@ export interface Range {
 
 // ---- the questions
 
-export const SEARCHES_SQL = "SELECT hex(goal) AS goal, parts, nodes, finished, found, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
+export const SEARCHES_SQL = "SELECT hex(goal) AS goal, parts, nodes, finished, found, twins, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
 const hexOf = (text: string): string => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
 /** The name goes as hexadecimal digits: /query would spoil an accent. */
 export const rangesSql = (goal: string): string =>
@@ -27,7 +27,7 @@ export const rangesSql = (goal: string): string =>
 const orNull = (v: unknown): number | null => (v == null ? null : Number(v));
 export const readSearches = (rows: DbRow[]): SearchInfo[] => rows.map((r) => ({
   goal: textOfHex(r.goal), parts: Number(r.parts), nodes: Number(r.nodes), finished: Number(r.finished) === 1,
-  found: orNull(r.found), different: orNull(r.different), shapes: orNull(r.shapes), ms: orNull(r.ms), started: orNull(r.started), updated: orNull(r.updated),
+  found: orNull(r.found), twins: orNull(r.twins), different: orNull(r.different), shapes: orNull(r.shapes), ms: orNull(r.ms), started: orNull(r.started), updated: orNull(r.updated),
 }));
 export const readRanges = (rows: DbRow[]): Range[] => rows.map((r) => ({
   part: Number(r.part), prefix: String(r.prefix ?? ""), share: Number(r.share), done: Number(r.done) === 1, worker: String(r.worker ?? ""),
