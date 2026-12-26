@@ -3,12 +3,13 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it says how far it got, and takes others. The solutions are gathered here and
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
+// While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=ba6c13e9a0";
-import { isJollys } from "./jolly-shapes.js?v=ba6c13e9a0";
-import { solutionsWord } from "./solution-counts.js?v=ba6c13e9a0";
-import { addTally, noTally } from "./solution-tally.js?v=ba6c13e9a0";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=ba6c13e9a0";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=84589c374d";
+import { isJollys } from "./jolly-shapes.js?v=84589c374d";
+import { solutionsWord } from "./solution-counts.js?v=84589c374d";
+import { addTally, noTally } from "./solution-tally.js?v=84589c374d";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=84589c374d";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -21,8 +22,6 @@ const LONG = 5000;
 const BATCH = 1000;
 /** Milliseconds between two updates of what the page shows of the work here. */
 const TELL = 500;
-/** Solutions not sent yet past which the workers wait for the server, when it is slower than they are. */
-const MAX_UNSENT = 50000;
 /** Milliseconds after which the solutions go even if they are few: a page that closes loses them, and the work done since the first of them. */
 const MAX_KEPT = 5 * 60000;
 /** Processors to use: all but one, so the computer stays usable; ?cores= says how many. */
@@ -55,7 +54,7 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=ba6c13e9a0", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=84589c374d", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -68,7 +67,7 @@ function openWorker(code, onLook) {
     });
     return {
         plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-        run: (part, looks) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, looks }, "end"),
+        run: (part, most, looks) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, most, looks }, "end"),
         split: (part) => ask({ type: "split", prefix: part.prefix, at: part.at }, "split").then((a) => a.split),
         close: () => w.terminate(),
     };
@@ -145,7 +144,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
             const free = (p) => held.get(p.part) === p && !p.done && !p.busy && !p.split;
             if (!mine || !free(mine))
                 mine = [...held.values()].find(free);
-            if (state.waiting || !mine || found.length >= MAX_UNSENT + here.collect) {
+            if (state.waiting || !mine || enough()) {
                 const more = news.next;
                 idle++;
                 if (shown === worker)
@@ -158,7 +157,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
             }
             const p = mine, begun = performance.now();
             p.busy = true;
-            const got = await worker.run(p, looksOf(worker));
+            const got = await worker.run(p, Math.ceil((here.collect - found.length) / cores), looksOf(worker));
             if (held.get(p.part) === p) { // else the server took it back meanwhile: somebody else does it
                 const ms = Math.round(performance.now() - begun);
                 Object.assign(p, { at: got.at, share: got.share, nodes: p.nodes + got.nodes, done: got.at === null, time: p.time + ms, ms: p.ms + ms });

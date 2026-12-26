@@ -1,32 +1,51 @@
-import { HOME, SIDES, ZOOM, cleanPlace, printedSide } from "./face-print.js?v=b9c276061b";
-import { picture } from "./print-picture.js?v=b9c276061b";
+import { HOME, SIDES, ZOOM, cleanPlace, printedSide } from "./face-print.js?v=abd2f9c48c";
+import { picture } from "./print-picture.js?v=abd2f9c48c";
 const LONG = 132; // the longer side of a view, in CSS pixels
 const WOOD = "#e2c08d", LINE = "rgba(90, 60, 20, 0.35)", INK = "#6b3f10";
 const WHEEL = 0.0012, KEY_STEP = 2;
-/** The pads in `holder`; moved: the player moves or resizes a picture (`print.places` is changed). */
+/** The pads in `holder`; moved: the player moves, resizes or turns a picture (`print.places` is changed). */
 export function createPrintPads(holder, moved) {
     let print = { sides: [], text: "", places: {} }, cells = [];
     const pads = new Map();
     function createPad(side) {
         const box = document.createElement("div"), canvas = document.createElement("canvas");
-        const slider = document.createElement("input"), home = document.createElement("button"), value = document.createElement("output");
+        const home = document.createElement("button"), quarter = document.createElement("button"), value = document.createElement("output");
         const { label } = SIDES[side];
         box.className = "pad";
         box.dataset.side = side;
         canvas.tabIndex = 0;
         canvas.setAttribute("role", "group");
         canvas.setAttribute("aria-label", `${label}: trascina il disegno, o spostalo con le frecce`);
-        canvas.title = "Trascina per spostare, rotella o due dita per ingrandire";
-        slider.type = "range";
-        slider.min = String(ZOOM.min);
-        slider.max = String(ZOOM.max);
-        slider.setAttribute("aria-label", `${label}: grandezza del disegno`);
+        canvas.title = "Trascina per spostare, rotella per ingrandire; due dita per ingrandire e girare";
+        const range = (key, min, max, what) => {
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.dataset.key = key;
+            slider.min = String(min);
+            slider.max = String(max);
+            slider.title = what;
+            slider.setAttribute("aria-label", `${label}: ${what.toLowerCase()}`);
+            slider.addEventListener("input", () => put({ ...place(), [key]: Number(slider.value) }));
+            return slider;
+        };
+        const zoom = range("zoom", ZOOM.min, ZOOM.max, "Grandezza del disegno"), turn = range("turn", -180, 180, "Rotazione del disegno");
+        quarter.textContent = "↻ 90°";
+        quarter.title = "Gira il disegno di un quarto di giro";
+        quarter.dataset.act = "quarter";
+        quarter.addEventListener("click", () => put({ ...place(), turn: place().turn + 90 }));
+        home.dataset.act = "home";
         home.textContent = "Centra";
-        home.title = "Di nuovo in mezzo, alla grandezza di partenza";
-        const name = document.createElement("b"), head = document.createElement("div");
+        home.title = "Di nuovo in mezzo, dritto e alla grandezza di partenza";
+        const name = document.createElement("b"), head = document.createElement("div"), buttons = document.createElement("div");
         name.textContent = label;
         head.append(name, value);
-        box.append(head, canvas, slider, home);
+        buttons.append(quarter, home);
+        const row = (text, slider) => {
+            const l = document.createElement("label");
+            l.append(text, slider);
+            return l;
+        };
+        box.append(head, canvas, row("Zoom", zoom), row("Ruota", turn), buttons);
         let on = null, asked = 0;
         const place = () => print.places[side] ?? HOME;
         function put(p) {
@@ -37,8 +56,10 @@ export function createPrintPads(holder, moved) {
         /** The side as seen from there, the picture on it; what falls outside the cubes is faint. */
         async function show() {
             const p = place(), mine = ++asked;
-            slider.value = String(p.zoom);
-            value.textContent = p.zoom + "%";
+            zoom.value = String(p.zoom);
+            if (Number(turn.value) !== -180 || p.turn !== 180)
+                turn.value = String(p.turn); // the two ends are the same turn
+            value.textContent = p.zoom + "%" + (p.turn ? ` ${p.turn}°` : "");
             on = printedSide(cells, side);
             const { width, height, at } = on, k = LONG / Math.max(width, height), dpr = Math.min(2, devicePixelRatio || 1);
             const image = await picture(on, print.text, p, LONG * dpr).catch(() => null);
@@ -68,10 +89,10 @@ export function createPrintPads(holder, moved) {
             g.drawImage(image, 0, 0);
         }
         const fingers = new Map();
-        /** Where the fingers are: their middle, and how far apart. */
+        /** Where the fingers are: their middle, how far apart, and the direction from one to the other (degrees, clockwise). */
         const grip = () => {
             const [a, b = a] = [...fingers.values()];
-            return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) };
+            return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y), angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI };
         };
         let from = null;
         const hold = () => { from = fingers.size ? { grip: grip(), place: { ...place() } } : null; };
@@ -86,11 +107,12 @@ export function createPrintPads(holder, moved) {
             if (!from || !fingers.has(e.pointerId))
                 return;
             fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            const now = grip(), r = canvas.getBoundingClientRect(), start = from.place;
+            const now = grip(), r = canvas.getBoundingClientRect(), start = from.place, two = from.grip.apart > 10;
             put({
                 x: start.x + ((now.x - from.grip.x) / r.width) * 100,
                 y: start.y - ((now.y - from.grip.y) / r.height) * 100,
-                zoom: from.grip.apart > 10 ? start.zoom * (now.apart / from.grip.apart) : start.zoom,
+                zoom: two ? start.zoom * (now.apart / from.grip.apart) : start.zoom,
+                turn: two ? start.turn + now.angle - from.grip.angle : start.turn,
             });
         });
         for (const end of ["pointerup", "pointercancel"])
@@ -109,7 +131,6 @@ export function createPrintPads(holder, moved) {
             e.stopPropagation();
             put({ ...place(), x: place().x + dx * KEY_STEP, y: place().y + dy * KEY_STEP });
         });
-        slider.addEventListener("input", () => put({ ...place(), zoom: Number(slider.value) }));
         home.addEventListener("click", () => put(HOME));
         return { box, show };
     }

@@ -1,12 +1,12 @@
 // The print on the sides of the figure (face-print.ts) in viewer.html: its controls («Serigrafia») and its parts on the
 // pieces. A figure of goalsNT may have its own (the option print of its row): it shows until another is chosen here.
 // In the address: ?print=front.top or front.top~TEXT, none for no print; ?logocolor=rrggbb the ink (gold without it).
-import { $ } from "./dom.js?v=b9c276061b";
-import { decodePrint } from "./face-print.js?v=b9c276061b";
-import { LOGO_GOLD, logoColor, setLogoColor } from "./material.js?v=b9c276061b";
-import { createPrintBox } from "./print-box.js?v=b9c276061b";
-import { printDecals } from "./print-decals.js?v=b9c276061b";
-import { GAP, S } from "./view3d.js?v=b9c276061b";
+import { $ } from "./dom.js?v=abd2f9c48c";
+import { decodePrint } from "./face-print.js?v=abd2f9c48c";
+import { LOGO_GOLD, logoColor, setLogoColor } from "./material.js?v=abd2f9c48c";
+import { createPrintBox } from "./print-box.js?v=abd2f9c48c";
+import { printDecals } from "./print-decals.js?v=abd2f9c48c";
+import { GAP, S } from "./view3d.js?v=abd2f9c48c";
 const NONE = "none";
 /** changed: the player chose something (the address is to be written again). */
 export function createViewerPrint(stage, params, changed) {

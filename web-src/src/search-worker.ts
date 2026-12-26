@@ -8,8 +8,8 @@ import { isJollys, jollyNamer } from "./jolly-shapes.js";
 import { createCounter, noTally, type Tally } from "./solution-tally.js";
 import type { PartSplit } from "./shared-figures.js";
 
-/** open: the figure to work on (answer: plan). run: goes on with a part for `ms` (answers: looks, if `looks`, then end). split: cuts what is left of a part (answer: split). */
-export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; looks: Looks | null } | { type: "split"; prefix: string; at: string };
+/** open: the figure to work on (answer: plan). run: goes on with a part for `ms`, or until about `most` solutions are found (answers: looks, if `looks`, then end). split: cuts what is left of a part (answer: split). */
+export type SearchRequest = { type: "open"; code: string } | { type: "run"; prefix: string; at: string | null; ms: number; most: number; looks: Looks | null } | { type: "split"; prefix: string; at: string };
 /** When to show the pieces tried: the first time after `wait` milliseconds, then every `every`. */
 export interface Looks { wait: number; every: number }
 /** A piece the search has placed: the nth of the `of` ways tried there. */
@@ -73,7 +73,7 @@ worker.onmessage = ({ data }) => {
         worker.postMessage({ type: "look", look: { placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), fixed: prefix.length, nodes } });
         next = now + looks.every;
       }
-      return now - start > data.ms;
+      return now - start > data.ms || solutions.length >= data.most;
     },
   });
   for (const s of solutions) if (isJollys(s.jolly)) count(s.text, tally);

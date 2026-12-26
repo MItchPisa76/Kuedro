@@ -1,0 +1,27 @@
+// The party when the figure is finished.
+import { celebrate } from "../celebrate.js?v=84589c374d";
+import { ui } from "./ui.js?v=84589c374d";
+// celebration: the figure finished (js/celebrate.js draws the fireworks, the pieces do the surprise)
+/** The party going on: { surprise, start, seconds }, or null. */
+export let party = null;
+/** Seconds since the party started, or null when there is none. */
+export function partyTime() {
+    if (!party)
+        return null;
+    const s = (performance.now() - party.start) / 1000;
+    if (s < party.seconds)
+        return s;
+    party = null;
+    return null;
+}
+export function startParty() {
+    const c = celebrate(document.body, 6);
+    party = { surprise: c.surprise, start: performance.now(), seconds: c.seconds, stop: c.stop };
+    ui.solvedCheer.textContent = c.message;
+}
+export function stopParty() {
+    if (party)
+        party.stop();
+    party = null;
+    ui.solvedCheer.textContent = "";
+}

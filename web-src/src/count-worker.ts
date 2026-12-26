@@ -2,7 +2,7 @@
 // Message in: {id, rows, ncol, maxNodes, limit}. Messages out: {id, count, done, complete}.
 import { countCovers, type CoverRows } from "./game.js";
 
-/** The message the page sends (see countSolutions and the hint worker in app.ts). */
+/** The message the page sends (see app/solution-count.ts and app/hints.ts). */
 export interface CountRequest { id: number; rows: CoverRows; ncol: number; maxNodes?: number; limit?: number; keep?: boolean }
 
 // this file runs in a worker: `self` is its global scope, not a window

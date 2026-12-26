@@ -1,6 +1,6 @@
 // The fixed options of a figure (the column opts of goalsNT, SQLServer goals-nt.js): settings of the game (⚙) by name, that
 // hold when that figure is played in the place of the general ones: {"print":"front.top~TEXT","hints":0}.
-// They are chosen in ?admin=1 (app.ts, «the figure's own options») and, the print, in build.html. Tested in tests/level-options.test.mjs.
+// They are chosen in ?admin=1 (app/figure-options.ts) and, the print, in build.html. Tested in tests/level-options.test.mjs.
 import type { SettingValue } from "./profiles.js";
 
 export type LevelOptions = Record<string, SettingValue>;
