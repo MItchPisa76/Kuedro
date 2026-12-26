@@ -12,7 +12,7 @@ import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js";
-import { SOURCES, SOURCE_NAMES, goalsOf, readSources, shownGoals, toggleSource, type Source } from "./goal-sources.js";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource, type Source } from "./goal-sources.js";
 import { findSolution } from "./solver.js";
 import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
 import { createSolutionsDb } from "./solutions-db.js";
@@ -926,7 +926,7 @@ function showCardCount(el: HTMLElement, gl: Goal) {
 const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
   el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
-  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__label"></span>`;
+  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__table"></span><span class="card__label"></span>`;
   find(el, ".card__label").textContent = goalLabel(gl);
   showCardCount(el, gl);
   onTap(el, () => {
@@ -958,7 +958,13 @@ function showGoalTags() {
   const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
   const menu = tagMenu(tagBook, listed, { off: settings.tagsOff, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
   const shows = new Set(listed.filter((_, i) => menu.shows[i]));
-  goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
+  const origins = originsOf(goals, menuSources());
+  goalCards.forEach(({ el }, i) => {
+    el.classList.toggle("hidden", !shows.has(goals[i]));
+    const table = find(el, ".card__table");
+    table.textContent = table.dataset.table = origins[i];
+    table.title = ORIGINS[origins[i]];
+  });
   $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
   $("goalTabs").classList.toggle("hidden", !menu.tabs.length);
   $("goalTabs").replaceChildren(...menu.tabs.map((tag) => {

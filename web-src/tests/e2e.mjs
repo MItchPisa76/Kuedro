@@ -1502,8 +1502,12 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   const game = "Quadrato 8×8,Triangolo,Cubo 4×4×4,Piramide,Prisma 6×6×2,Tre cubi,Rock n' Roll";
   await openMenu("goal=Cube4x4x4");
   await becomes(game + ",Mattone d'oro", "at first goals and goalsNT, a figure in both once");
+  /** The table written on each card shown. */
+  const tables = () => page.$$eval("#goalGrid .card", (l) => l.filter((e) => e.offsetParent).map((e) => e.querySelector(".card__table").textContent).join());
+  check((await tables()) === "goals,goals,goals,goals,goals,goals,goalsNT,goalsNT", `sources: each card tells its table, the game's own figure that of the server (${await tables()})`);
   await tap("figures");
   await becomes(game + ",Mattone d'oro,Solo vecchia", "with figures, those only there");
+  check((await tables()).endsWith("goalsNT,goalsNT,figures"), `sources: also that of figures (${await tables()})`);
   await tap("figures");
   await tap("goals");
   await becomes("Il mio cubo,Corna,Mattone d'oro", "goalsNT alone, in the order of the levels");
