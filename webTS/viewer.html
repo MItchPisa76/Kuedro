@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — soluzioni in 3D</title>
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/viewer.css?v=92354acaee">
+  <link rel="stylesheet" href="css/viewer.css?v=14e5f7a15d">
 </head>
 <body>
   <canvas id="view" aria-label="Soluzione in 3D"></canvas>
@@ -24,25 +24,47 @@
   </div>
 
   <div id="side" class="panel">
-    <div id="pieces" aria-label="Pezzi: il quadratino sceglie il colore, il nome nasconde o mostra"></div>
-    <label>Esplodi <input id="explode" type="range" min="0" max="100" value="0"></label>
-    <button id="spin" title="Gira da sola">Gira</button>
-    <button id="inertiaBtn" title="Trascinando veloce e lasciando, la figura continua a girare e rallenta">Inerzia</button>
-    <button id="colors" title="Pezzi colorati o tutti di un colore">Colori</button>
-    <input id="colorPick" type="color" title="Il colore dei pezzi" aria-label="Il colore dei pezzi" hidden>
-    <button id="pieceColorsReset" title="Toglie i colori scelti pezzo per pezzo" hidden>Azzera colori</button>
-    <label title="Il colore dello sfondo">Sfondo <input id="bgPick" type="color"></label>
-    <label title="Quanto è forte la luce: al centro com'è di solito">Luce <input id="lightRange" type="range" min="20" max="200" step="5" value="100"></label>
-    <input id="lightPick" type="color" value="#ffffff" title="Il colore della luce" aria-label="Il colore della luce">
-    <button id="clearBtn" title="Sfondo trasparente: in un'altra pagina si vede quello che c'è sotto">Trasparente</button>
-    <button id="shadowsBtn" title="Le ombre sul piano e tra i pezzi">Ombre</button>
-    <label title="La fessura tra un pezzo e l'altro: a sinistra i pezzi si toccano">Fessure <input id="gapRange" type="range" min="0" max="100" value="50"></label>
-    <label title="Gli spigoli arrotondati dei pezzi: a sinistra spigoli vivi">Smussatura <input id="bevelRange" type="range" min="0" max="100" value="50"></label>
-    <button id="roundBtn" title="Spigoli arrotondati come un quarto di cerchio (spento: smussatura classica)">Tonda</button>
-    <button id="reset" title="Vista iniziale">⌂ Vista</button>
-    <button id="embedBtn" title="Link, iframe o script per mettere questa vista in un'altra pagina">Incorpora</button>
+    <div id="tabs" class="group">
+      <button data-tab="piecesBox">Pezzi e colori</button>
+      <button data-tab="lookBox">Aspetto</button>
+      <button id="printBtn" data-tab="printBox" title="Un disegno che copre le facce della figura, diviso tra i pezzi">Serigrafia</button>
+      <span class="gap"></span>
+      <button id="spin" title="Gira da sola">Gira</button>
+      <button id="reset" title="Vista iniziale">⌂ Vista</button>
+      <button id="embedBtn" title="Link, iframe o script per mettere questa vista in un'altra pagina">Incorpora</button>
+    </div>
+    <div id="piecesBox" class="group">
+      <div id="piecesHelp">🎨 Tocca il <b>quadratino</b> per il colore del pezzo, il <b>nome</b> per nasconderlo.</div>
+      <div id="pieces" aria-label="Pezzi: il quadratino sceglie il colore, il nome nasconde o mostra"></div>
+      <button id="colors" title="Pezzi colorati o tutti di un colore">Colori</button>
+      <input id="colorPick" type="color" title="Il colore dei pezzi" aria-label="Il colore dei pezzi" hidden>
+      <button id="pieceColorsReset" title="Toglie i colori scelti pezzo per pezzo" hidden>Azzera colori</button>
+      <label>Esplodi <input id="explode" type="range" min="0" max="100" value="0"></label>
+    </div>
+    <div id="lookBox" class="group" hidden>
+      <label title="Il colore dello sfondo">Sfondo <input id="bgPick" type="color"></label>
+      <button id="clearBtn" title="Sfondo trasparente: in un'altra pagina si vede quello che c'è sotto">Trasparente</button>
+      <label title="Quanto è forte la luce: al centro com'è di solito">Luce <input id="lightRange" type="range" min="20" max="200" step="5" value="100"></label>
+      <input id="lightPick" type="color" value="#ffffff" title="Il colore della luce" aria-label="Il colore della luce">
+      <button id="shadowsBtn" title="Le ombre sul piano e tra i pezzi">Ombre</button>
+      <label title="La fessura tra un pezzo e l'altro: a sinistra i pezzi si toccano">Fessure <input id="gapRange" type="range" min="0" max="100" value="50"></label>
+      <label title="Gli spigoli arrotondati dei pezzi: a sinistra spigoli vivi">Smussatura <input id="bevelRange" type="range" min="0" max="100" value="50"></label>
+      <button id="roundBtn" title="Spigoli arrotondati come un quarto di cerchio (spento: smussatura classica)">Tonda</button>
+      <button id="inertiaBtn" title="Trascinando veloce e lasciando, la figura continua a girare e rallenta">Inerzia</button>
+    </div>
+    <div id="printBox" class="group" hidden>
+      <span id="printSides"></span>
+      <select id="printWhat" aria-label="Che cosa si stampa">
+        <option value="logo">Logo Kuedro</option>
+        <option value="text">Testo</option>
+      </select>
+      <input id="printText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare" autocomplete="off" hidden>
+      <input id="logoPick" type="color" title="Il colore della serigrafia" aria-label="Il colore della serigrafia">
+      <button id="logoDefault" title="La serigrafia color oro, come sul gioco vero">Oro</button>
+      <button id="printOwn" title="Rimette la serigrafia che questa figura ha di suo" hidden>Della figura</button>
+    </div>
   </div>
 
-  <script type="module" src="js/viewer.js?v=92354acaee"></script>
+  <script type="module" src="js/viewer.js?v=14e5f7a15d"></script>
 </body>
 </html>
