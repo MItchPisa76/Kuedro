@@ -96,6 +96,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | Dove | Testo / cosa | id |
 |---|---|---|
 | Barra in alto | logo Kuedro e versione in piccolo, in alto a sinistra, con il bottone della figura SOTTO (`.brandwrap`, grandezza `--logo`; prova: blocco «TRY» in fondo a `css/style.css`, cancellarlo riporta il logo dietro il bottone) (scritta da `scripts/build.mjs`: versione di `package.json` e data; «sviluppo» senza build; sparisce se il menu figure o «Soluzione da giocare» lo coprono: `syncLogo`) | `brandLogo`, `version` |
+| | etichetta gialla «🚧 Build · Test · Grow» accanto al logo (si nasconde sotto i pannelli come il logo: `syncLogo`; stile `.wip`) | `wip` |
 | | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
 | | «0 / 13» pezzi messi | `progress` |
 | | ↶ annulla, «Aiuto», ⚙ | `undo`, `hint`, `settingsBtn` |

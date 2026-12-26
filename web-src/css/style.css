@@ -474,3 +474,26 @@ body.gestures.dragging canvas { cursor: grabbing; }
   .solcount { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px); }
   .holes { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 84px); }
 }
+
+/* ---------- "work in progress" sticker (#wip): out of the layout, beside the logo and below the top bar's buttons ---------- */
+.wip {
+  position: absolute; left: calc(100% + 10px); top: 46px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; padding: 4px 9px 5px; border-radius: 5px;
+  background: #ffd24a; color: #2b2417; border-bottom: 4px solid;
+  border-image: repeating-linear-gradient(-45deg, #2b2417 0 6px, #ffd24a 6px 12px) 4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transform: rotate(-2deg);
+  font-size: 10px; line-height: 1.15; white-space: nowrap;
+}
+.wip b { font-size: 12px; }
+.wip--covered { visibility: hidden; } /* like the logo (syncLogo in app.ts) */
+@media (max-width: 700px) and (orientation: portrait) {
+  /* a phone: against the zoom buttons; a long figure name passes over it (.brand is above) */
+  .wip { position: fixed; z-index: 0; left: auto; right: 64px; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 44px); }
+}
+/* little room: only the first line */
+@media (max-width: 380px), (orientation: landscape) and (max-height: 600px) {
+  .wip { padding: 2px 6px 3px; border-bottom-width: 3px; }
+  .wip b { font-size: 11px; }
+  .wip span { display: none; }
+}
+@media (orientation: landscape) and (max-height: 600px) { .wip { top: 27px; transform: none; } }
