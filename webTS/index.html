@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=8fc5f24eda">
+  <link rel="stylesheet" href="css/style.css?v=8ca33f552f">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -181,7 +181,8 @@
             <button id="adPublish" class="btn btn--small btn--accent" title="Copia il file dei profili e apre GitHub per metterlo nel sito">Pubblica per tutti</button>
             <button id="adLink" class="btn btn--small" title="Copia il link del gioco con questo profilo">Copia link</button>
             <button id="adExport" class="btn btn--small" title="Scarica il file dei profili condivisi con questo: messo in web-src/data/profiles.json vale per tutti">Scarica profiles.json</button></div>
-          <div id="adStatus" class="admin__help">Ogni modifica si salva da sola nel profilo. Spunta ☑ le righe che i giocatori con il profilo possono ancora cambiare; le altre restano come le hai messe.</div>
+          <div class="setrow"><span>Questa figura</span><b id="adLevel"></b></div>
+          <div id="adStatus" class="admin__help">Ogni modifica si salva da sola nel profilo. Spunta ☑ le righe che i giocatori con il profilo possono ancora cambiare; le altre restano come le hai messe. Con 📌 una riga diventa fissa per questa figura: vale solo quando la si gioca, per tutti.</div>
         </div>
         <h3>Aspetto</h3>
         <div class="setrow" data-set="shadows"><span>Ombre</span><button id="setShadows" class="btn btn--small btn--toggle">Sì</button></div>
@@ -191,7 +192,12 @@
         <div class="setrow" data-set="logoColor"><span>Colore della serigrafia</span>
           <input id="logoPick" type="color" value="#dba34d" aria-label="Colore della serigrafia, sul pezzo 2×2 e sulle facce">
           <button id="logoDefault" class="btn btn--small" title="L'oro del gioco vero">Oro</button></div>
-        <div class="setrow" data-set="facePrint"><span>Serigrafia sulle facce (figure che ce l'hanno)</span><button id="setFacePrint" class="btn btn--small btn--toggle" title="Il disegno scelto in «Crea una figura»: ogni pezzo ne porta la sua parte quando è al suo posto">Sì</button></div>
+        <div class="setrow" data-set="facePrint"><span>Serigrafia sulle facce</span><button id="setFacePrint" class="btn btn--small btn--toggle" title="Un disegno che copre le facce della figura: ogni pezzo ne porta la sua parte quando è messo bene">Sì</button></div>
+        <div class="setrow" data-set="print"><span>Disegno sulle facce, per le figure che non ne hanno uno loro</span>
+          <span id="setPrintSides" class="printsides"></span>
+          <select id="setPrintWhat" aria-label="Che cosa si stampa sulle facce"><option value="logo">Logo Kuedro</option><option value="text">Testo</option></select>
+          <input id="setPrintText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare sulle facce" autocomplete="off" hidden>
+          <small id="setPrintOwn" class="hidden">Questa figura ha già il suo.</small></div>
         <div class="setrow" data-set="bg"><span>Sfondo</span>
           <input id="bgPick" type="color" value="#ece0c8" aria-label="Colore dello sfondo">
           <button id="bgDefault" class="btn btn--small">Predefinito</button></div>
@@ -326,6 +332,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=8fc5f24eda"></script>
+  <script type="module" src="js/app.js?v=8ca33f552f"></script>
 </body>
 </html>

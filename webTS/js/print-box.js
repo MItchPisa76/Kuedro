@@ -1,14 +1,14 @@
-// The box «Serigrafia» of build.html: the sides of the figure to print on, and the logo or a text.
-import { $ } from "./dom.js?v=8fc5f24eda";
-import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=8fc5f24eda";
-/** The box; changed: the player chose something. */
-export function createPrintBox(changed) {
+// The controls to choose a print (face-print.ts): the sides of the figure, and the logo or a text. Used by build.html and by ⚙.
+import { $ } from "./dom.js?v=8ca33f552f";
+import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=8ca33f552f";
+/** Makes them work; changed: the player chose something. */
+export function createPrintBox(parts, changed) {
     const print = { sides: [], text: "" };
-    const what = $("printWhat"), text = $("printText");
+    const what = $(parts.what), text = $(parts.text);
     text.maxLength = PRINT_TEXT_MAX;
     const chips = SIDE_NAMES.map((side) => {
         const b = document.createElement("button");
-        b.className = "chip";
+        b.className = parts.button;
         b.dataset.side = side;
         b.textContent = SIDES[side].label;
         b.addEventListener("click", () => {
@@ -18,11 +18,11 @@ export function createPrintBox(changed) {
         });
         return b;
     });
-    $("printSides").append(...chips);
+    $(parts.sides).append(...chips);
     function show() {
         for (const b of chips) {
             const on = print.sides.some((s) => s === b.dataset.side);
-            b.classList.toggle("sel", on);
+            b.classList.toggle(parts.on, on);
             b.setAttribute("aria-pressed", String(on));
         }
         text.hidden = what.value !== "text";

@@ -361,6 +361,14 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .setrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 3px 4px; color: #faf8f0; font-size: 14px; }
 .setrow > span:first-child { flex: 1 1 150px; min-width: 120px; }
 .setrow input[type=range] { flex: 1 1 140px; accent-color: #3f8f5a; }
+.setrow select, .setrow input[type=text] { height: 32px; border-radius: 8px; background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.5); font: inherit; padding: 0 8px; max-width: 100%; }
+.setrow [hidden] { display: none; }
+.printsides { display: flex; flex-wrap: wrap; gap: 4px; }
+.setrow--fixed { background: rgba(255, 210, 74, .14); border-radius: 8px; }
+.setrow--fixed[inert] { opacity: .6; }
+.setrow--fixed[inert] > span:first-child::after { content: " 📌"; }
+.admin__pin { opacity: .55; }
+.admin__pin.btn--on { opacity: 1; }
 .setrow output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 .setrow input[type=color] { width: 44px; height: 32px; border: 2px solid rgba(255,255,255,.6); border-radius: 8px; padding: 0; background: none; }
 .seg { display: inline-flex; flex-wrap: wrap; }

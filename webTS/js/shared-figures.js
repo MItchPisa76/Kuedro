@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=8fc5f24eda";
-import { loadFigures, markSent } from "./figures.js?v=8fc5f24eda";
+import { DB_URL } from "./db.js?v=8ca33f552f";
+import { loadFigures, markPrintSent, markSent } from "./figures.js?v=8ca33f552f";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -76,10 +76,17 @@ export async function figureGoal(code) {
         return null;
     }
 }
-/** Changes its level or its author, for everyone: how it is now, or null if it did not go. */
+/** Changes its level, its author or some of its options (null takes one off), for everyone: how it is now, or null if it did not go. */
 export async function changeGoal(code, change) {
     const answer = await post("/goal", { code, ...change }, "PUT");
     return answer && typeof answer === "object" ? answer.goal : null;
+}
+/** Sends the print of a figure that is on the server ("" takes it off), for everyone; false if it did not take it: no answer, or not updated. */
+export async function sendPrint(code, print) {
+    const { opts } = (await changeGoal(code, { opts: { print: print || null } })) ?? {}, taken = !!opts && (opts.print ?? "") === print;
+    if (taken)
+        markPrintSent(code, print);
+    return taken;
 }
 /** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request) {
@@ -88,9 +95,12 @@ export async function exchangeWork(request) {
         return "old";
     return answer && typeof answer === "object" ? answer : null;
 }
-/** The figures saved while the server did not answer: sent now. Stops at the first that does not go. */
+/** The figures and the prints saved while the server did not take them: sent now. Stops at the first that does not go. */
 export async function sendUnsent() {
-    for (const f of loadFigures())
+    for (const f of loadFigures()) {
         if (!f.sent && (await sendFigure(f)) === null)
             return;
+        if ((f.print ?? "") !== (f.printSent ?? "") && !(await sendPrint(f.code, f.print ?? "")))
+            return;
+    }
 }

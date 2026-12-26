@@ -5,8 +5,8 @@
 // - the figure looks the same when turned: a solution turned with it is another one.
 // Each solution is judged on its own (is it the first, in alphabetical order, of the ones alike?), so that the counts
 // of many computers just add up, without keeping the solutions. The count is exact once all of them were found.
-import { ROTATIONS } from "./game.js?v=8fc5f24eda";
-import { LEVEL } from "./level-data.js?v=8fc5f24eda";
+import { ROTATIONS } from "./game.js?v=8ca33f552f";
+import { LEVEL } from "./level-data.js?v=8ca33f552f";
 export const noTally = () => ({ found: 0, twins: 0, different: 0, shapes: 0 });
 export function addTally(to, more, sign = 1) {
     for (const k of ["found", "twins", "different", "shapes"])
