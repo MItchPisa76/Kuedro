@@ -1,31 +1,30 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=053bf2275e"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=053bf2275e";
-import { LEVEL } from "./level-data.js?v=053bf2275e";
-import { $, find, kids } from "./dom.js?v=053bf2275e";
-import { tableProfiles, sendProfile, removeProfile } from "./profiles-db.js?v=053bf2275e";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=053bf2275e";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=053bf2275e";
-import { History, applySnapshot } from "./history.js?v=053bf2275e";
-import { dbQuery, firstNumber } from "./db.js?v=053bf2275e";
-import { GOAL_NAMES } from "./goal-names.js?v=053bf2275e";
-import { codeOfName, customGoals, encodeFigure, isCustomName, loadFigures } from "./figures.js?v=053bf2275e";
-import { decodePrint } from "./face-print.js?v=053bf2275e";
-import { FixedOptions, canBeFixed, readOpts } from "./level-options.js?v=053bf2275e";
-import { createPrintBox } from "./print-box.js?v=053bf2275e";
-import { changeGoal } from "./shared-figures.js?v=053bf2275e";
-import { printDecals } from "./print-decals.js?v=053bf2275e";
-import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, newGoals, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=053bf2275e";
-import { findSolution } from "./solver.js?v=053bf2275e";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=053bf2275e";
-import { createSolutionsDb } from "./solutions-db.js?v=053bf2275e";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=053bf2275e";
-import { searchStatus, statusText } from "./solutions-search.js?v=053bf2275e";
-import { REACTIONS, reactionPose } from "./reactions.js?v=053bf2275e";
-import { celebrate } from "./celebrate.js?v=053bf2275e";
-import { findProfile, fileProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, importOldAdminChoices } from "./profiles.js?v=053bf2275e";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=053bf2275e";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=053bf2275e";
+import "./webgl-check.js?v=0a2feda9b2"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=0a2feda9b2";
+import { LEVEL } from "./level-data.js?v=0a2feda9b2";
+import { $, find, kids } from "./dom.js?v=0a2feda9b2";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=0a2feda9b2";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=0a2feda9b2";
+import { History, applySnapshot } from "./history.js?v=0a2feda9b2";
+import { dbQuery, firstNumber } from "./db.js?v=0a2feda9b2";
+import { GOAL_NAMES } from "./goal-names.js?v=0a2feda9b2";
+import { codeOfName, customGoals, encodeFigure, isCustomName, loadFigures } from "./figures.js?v=0a2feda9b2";
+import { decodePrint } from "./face-print.js?v=0a2feda9b2";
+import { FixedOptions, canBeFixed, readOpts } from "./level-options.js?v=0a2feda9b2";
+import { createPrintBox } from "./print-box.js?v=0a2feda9b2";
+import { changeGoal } from "./shared-figures.js?v=0a2feda9b2";
+import { printDecals } from "./print-decals.js?v=0a2feda9b2";
+import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, newGoals, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=0a2feda9b2";
+import { findSolution } from "./solver.js?v=0a2feda9b2";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=0a2feda9b2";
+import { createSolutionsDb } from "./solutions-db.js?v=0a2feda9b2";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=0a2feda9b2";
+import { ownSolutions, searchStatus, statusText } from "./solutions-search.js?v=0a2feda9b2";
+import { REACTIONS, reactionPose } from "./reactions.js?v=0a2feda9b2";
+import { celebrate } from "./celebrate.js?v=0a2feda9b2";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=0a2feda9b2";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=0a2feda9b2";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=0a2feda9b2";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -121,7 +120,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=053bf2275e");
+        const data = await get(q.get("goals") || "data/goals.json?v=0a2feda9b2");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -1414,7 +1413,7 @@ function searchDoneText() {
     if (goal.layouts && counts.known(goal).origin === "file")
         return statusText({ is: "done" });
     // the search of build.html has its own solutions, apart from the Unity game's table: its number is told too
-    const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(searchDone.server.solutions)} trovate da «Crea una figura»` : "";
+    const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(ownSolutions(searchDone.server))} trovate da «Crea una figura»` : "";
     return statusText(searchDone) + found;
 }
 /** Asked each time the dialog opens: the search may go on elsewhere. */
@@ -1895,11 +1894,7 @@ if (ADMIN) {
         box.addEventListener("change", () => saveEditing());
         r.prepend(box);
     }
-    let [inTable, inFile] = await Promise.all([tableProfiles(), fileProfiles()]);
-    /** The profiles everyone has: the server's table, and the file for the ones it lacks. */
-    let shared = {};
-    function setTable(table) { inTable = table; shared = { ...inFile, ...table }; }
-    setTable(inTable);
+    const shared = await sharedProfiles();
     const all = () => ({ ...shared, ...localProfiles() });
     const status = (t) => { $("adStatus").textContent = t; };
     /** The profile the changes go into. */
@@ -1974,7 +1969,7 @@ if (ADMIN) {
             status(`«${editing}» ripristinato.`);
         },
     };
-    // once published, the copy of this browser is no longer needed: from then on it follows the shared one
+    // once published, the copy of this browser is no longer needed: from then on it follows the shared file
     if (shared[editing] && JSON.stringify(localProfiles()[editing]) === JSON.stringify(shared[editing]))
         deleteLocalProfile(editing);
     tick(profile?.panel || DEFAULT_PANEL);
@@ -1984,7 +1979,7 @@ if (ADMIN) {
         status(`Caricato «${editing}»: le modifiche vanno lì.`);
     });
     $("adSave").addEventListener("click", () => {
-        const name = $("adName").value.trim().replace(/[^\w\- àèéìòù]/gi, "").slice(0, 40).trim();
+        const name = $("adName").value.trim().replace(/[^\w\- àèéìòù]/gi, "").slice(0, 40);
         if (!name) {
             status("Scrivi un nome per il profilo.");
             return;
@@ -1992,44 +1987,22 @@ if (ADMIN) {
         setEditing(name);
         saveEditing();
     });
-    /** Why the server did not take a change, for the admin. */
-    const WHY = {
-        old: "il server va aggiornato e riavviato (non ha ancora la tabella watermarksNT)", refused: "non hai il permesso",
-        invalid: "il server non accetta questo nome o un valore", silent: "il server non risponde",
-    };
-    let toDelete = ""; // a profile of everyone goes away at the second press
-    $("adProfiles").addEventListener("change", () => { toDelete = ""; });
-    $("adDelete").addEventListener("click", async () => {
+    $("adDelete").addEventListener("click", () => {
         const n = $("adProfiles").value;
-        const gone = (text) => { if (n === editing)
-            edit(all()[n] ? n : DEFAULT_PROFILE);
-        else
-            fillList(); status(text); };
-        if (localProfiles()[n]) {
-            deleteLocalProfile(n);
-            gone(`Eliminato «${n}» da questo browser.` + (shared[n] ? " Resta quello di tutti." : ""));
-        }
-        else if (!inTable[n])
-            status(`«${n}» sta in data/profiles.json: si toglie solo da lì, su GitHub.`);
-        else if (toDelete !== n) {
-            toDelete = n;
-            status(`«${n}» è di tutti: tocca ancora «Elimina» per toglierlo dal database.`);
+        if (!localProfiles()[n]) {
+            status("Si eliminano solo i profili di questo browser: quelli condivisi stanno in data/profiles.json.");
             return;
         }
-        else {
-            const now = await removeProfile(n);
-            if (typeof now === "string")
-                status(`«${n}» non è stato eliminato: ${WHY[now]}.`);
-            else {
-                setTable(now);
-                gone(`Eliminato «${n}» dal database.` + (inFile[n] ? " Ora vale quello di data/profiles.json." : ""));
-            }
-        }
-        toDelete = "";
+        deleteLocalProfile(n);
+        if (n === editing)
+            edit(shared[n] ? n : DEFAULT_PROFILE);
+        else
+            fillList();
+        status(`Eliminato «${n}» da questo browser.`);
     });
     $("adLink").addEventListener("click", () => {
         const p = currentProfile(editing);
-        // the name when everyone has this very profile, otherwise the profile itself in the link
+        // the shared file's name when it holds this very profile, otherwise the profile itself in the link
         const same = shared[editing] && JSON.stringify(shared[editing]) === JSON.stringify(p);
         const url = new URL(location.pathname, location.href);
         url.search = "?profile=" + (same ? encodeURIComponent(editing) : encodeProfile(p)); // base64url: nothing to escape
@@ -2038,7 +2011,7 @@ if (ADMIN) {
         $("adStatus").dataset.link = url.href;
         navigator.clipboard?.writeText(url.href).then(() => status("Link copiato: " + url.href), () => { });
     });
-    /** The file of the profiles, with all those of everyone and the one being edited in it. */
+    /** The shared file with the profile being edited in it. */
     const newSharedFile = () => JSON.stringify({ ...shared, [editing]: currentProfile(editing) }, null, 2) + "\n";
     function download() {
         const a = document.createElement("a");
@@ -2047,27 +2020,23 @@ if (ADMIN) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
-    $("adPublish").addEventListener("click", async (e) => {
-        const button = e.currentTarget, p = currentProfile(editing), text = JSON.stringify(p);
-        button.disabled = true;
-        status(`Salvo «${p.name}» nel database…`);
-        const now = await sendProfile(p);
-        button.disabled = false;
-        if (typeof now === "string") {
-            status(`«${p.name}» non è nel database: ${WHY[now]}. Le modifiche restano in questo browser.`);
-            return;
+    // the site is static: the shared file changes with a commit, made by who can write in the repository
+    $("adPublish").addEventListener("click", async () => {
+        let copied = false;
+        try {
+            await navigator.clipboard.writeText(newSharedFile());
+            copied = true;
         }
-        setTable(now);
-        // the copy of this browser gives way, unless it was changed meanwhile
-        if (JSON.stringify(localProfiles()[p.name]) === text)
-            deleteLocalProfile(p.name);
-        clearOwnChoices(p.name, OWN_KEYS);
-        fillList();
-        status(`«${p.name}» è nel database: vale per tutti, da adesso.`);
+        catch {
+            download();
+        }
+        window.open(SHARED_EDIT_URL, "_blank", "noopener");
+        status(copied ? "File copiato. Nella pagina di GitHub: seleziona tutto, incolla, «Commit changes». Dopo i test vale per tutti."
+            : "Scaricato profiles.json: copia il suo contenuto nella pagina di GitHub al posto di quello che c'è, poi «Commit changes».");
     });
     $("adExport").addEventListener("click", () => {
         download();
-        status("Scaricato profiles.json: è la copia di riserva, per i profili che non sono nel database (web-src/data/ su GitHub).");
+        status("Scaricato profiles.json: mettilo in web-src/data/ perché valga per tutti.");
     });
 }
 // ---- the figure's own options: fixed for it in the admin version, for everyone, on the server (the column opts of
@@ -3003,7 +2972,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=053bf2275e", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=0a2feda9b2", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -3134,7 +3103,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=053bf2275e", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=0a2feda9b2", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3540,7 +3509,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=053bf2275e", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=0a2feda9b2", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3596,7 +3565,7 @@ function checkPutDown(p, quiet = false) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=053bf2275e", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=0a2feda9b2", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

@@ -3,10 +3,11 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { FIRST_VERSION, SEARCH_VERSION, missing } from "./figure-search.js?v=053bf2275e";
-import { solutionsWord } from "./solution-counts.js?v=053bf2275e";
-import { addTally, noTally } from "./solution-tally.js?v=053bf2275e";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=053bf2275e";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=0a2feda9b2";
+import { isJollys } from "./jolly-shapes.js?v=0a2feda9b2";
+import { solutionsWord } from "./solution-counts.js?v=0a2feda9b2";
+import { addTally, noTally } from "./solution-tally.js?v=0a2feda9b2";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=0a2feda9b2";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -30,7 +31,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=053bf2275e", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=0a2feda9b2", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -42,7 +43,7 @@ function openWorker(code, onLook) {
         w.postMessage(request);
     });
     return {
-        plans: ask({ type: "open", code }, "plans").then((a) => a.plans),
+        plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
         run: (part, watch) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, watch }, "end"),
         split: (part) => ask({ type: "split", prefix: part.prefix, at: part.at }, "split").then((a) => a.split),
         close: () => w.terminate(),
@@ -110,9 +111,10 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                 addTally(p.tally, got.tally);
                 for (const s of got.solutions)
                     found.push(s);
-                if (got.solutions.length && first) {
+                const own = first && got.solutions.find((s) => isJollys(s.jolly));
+                if (own) {
                     first = false;
-                    onFirst(got.solutions[0]);
+                    onFirst(own.text);
                 }
                 if (p.cut && !p.done)
                     p.split = await worker.split(p);
@@ -135,7 +137,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                 return null;
             extra += dropped;
         }
-        const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, since: FIRST_VERSION, worker: me, take, report: reports, extra, ...plan }));
+        const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take, report: reports, extra, ...(plan ? { plan, strategy: STRATEGY } : {}) }));
         if (answer === null || answer === "old" || "needPlan" in answer)
             return answer;
         told.forEach((p, i) => {
@@ -171,30 +173,32 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
     };
     /** Takes part in the search until it ends: how it ended. */
     async function search() {
-        const plans = await workers[0].plans;
+        const plan = await workers[0].plan;
         await ready; // even if it did not go: a busy server may have the figure already, and says so if not
-        let more = true, plan, last = false; // plan: the parts the server asked for
+        let more = true, withPlan = false, last = false;
         for (;;) {
             if (stopping && !state.server)
                 return "stopped"; // before it began: nothing to give back
             // more than one each, so as to ask seldom; but not when others could be waiting for them
             const finished = [...held.values()].filter((p) => p.done).length;
             const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 2, finished * 2, held.size - finished)) : cores;
-            const answer = await talk(last ? 0 : take, plan);
+            const answer = await talk(last ? 0 : take, withPlan ? plan : undefined);
             if (answer === null)
                 return state.server ? "stopped" : "off";
             if (answer === "old")
                 return "old";
+            if (!("needPlan" in answer ? answer : answer.state).jolly)
+                return "outdated";
             if ("needPlan" in answer) {
-                if (plan && plan.from === answer.from)
+                if (withPlan)
                     return "off";
                 if (last)
                     return "stopped";
                 held.clear(); // begun already: the search was reset («Azzera soluzioni»), its parts are no more
-                plan = { plan: missing(plans, answer.from), from: answer.from };
+                withPlan = true;
                 continue;
             }
-            plan = undefined;
+            withPlan = false;
             const server = answer.state;
             if (server.finished)
                 return "all";
@@ -207,7 +211,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
                 for (let i = 1; i < cores; i++) {
                     const worker = openWorker(code, () => { });
                     workers.push(worker);
-                    worker.plans.then(() => start(worker, false), () => { broken = true; need.ring(); });
+                    worker.plan.then(() => start(worker, false), () => { broken = true; need.ring(); });
                 }
             }
             more = server.busy === undefined ? answer.work.length > 0 : server.parts > server.done + server.busy;
@@ -259,12 +263,12 @@ export function statusOf(server) {
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code) {
-    const answer = await exchangeWork({ code, version: SEARCH_VERSION, since: FIRST_VERSION, worker: "look", take: 0, report: [], extra: 0 });
+    const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [], extra: 0 });
     if (!answer || answer === "old")
         return { is: "unknown" };
-    if ("needPlan" in answer)
-        return answer.state ? { is: "grown", server: answer.state } : { is: "never" };
-    return statusOf(answer.state);
+    if ("state" in answer)
+        return statusOf(answer.state);
+    return { is: Object.keys(answer.jolly ?? {}).length ? "again" : "never" };
 }
 // ---------------------------------------------------------------- in words
 const number = (n) => n.toLocaleString("it-IT");
@@ -273,17 +277,26 @@ function percent(share) {
     const p = Math.min(share * 100, 99.9);
     return p.toLocaleString("it-IT", p < 1 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }) + "%";
 }
+/** How many solutions have a shape the jolly has: the ones that can be played. */
+export function ownSolutions({ solutions, finished, stats, jolly = {} }) {
+    if (finished && stats)
+        return stats.found; // also the ones the server had no room for
+    return Object.entries(jolly).reduce((n, [name, its]) => n - (isJollys(name) ? 0 : its), solutions);
+}
 export function solutionsText({ phase, server, waiting }) {
     if (phase === "off")
         return "Il server non risponde: le soluzioni si tengono lì, riprova più tardi.";
     if (phase === "old")
         return "C'è una versione più nuova di questa pagina: ricaricala.";
+    if (phase === "outdated")
+        return "Il server va aggiornato prima di cercare: riavvia il suo Docker.";
     if (phase === "unable")
         return "Questo browser non riesce a cercarle.";
     if (!server)
         return phase === "stopped" ? "Ricerca fermata." : "Comincio a cercare…";
-    const { solutions, saved = solutions } = server, many = solutionsWord(solutions);
-    const found = solutions > saved ? `${many} (sul server le prime ${number(saved)})` : `${many} sul server`;
+    const { solutions, saved = solutions } = server, own = ownSolutions(server), others = solutions - own, many = solutionsWord(own);
+    const found = (solutions > saved ? `${many} (sul server le prime ${number(saved)})` : `${many} sul server`)
+        + (others ? `, più ${number(others)} con il jolly in una forma che non ha` : "");
     if (server.finished)
         return solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
     if (phase === "full")
@@ -305,7 +318,7 @@ export function statusText(status) {
         case "done": return "✓ Ricerca completata";
         case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
         case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
-        case "grown": return "Ricerca non completata: il jolly ha una forma nuova, ancora da cercare";
+        case "again": return "Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano";
         case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
         case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
     }
@@ -321,20 +334,26 @@ function duration(ms) {
 export function statsLines(server) {
     const { stats, nodes, finished } = server;
     const ms = stats?.ms, lines = [`Prove fatte: ${number(nodes)}` + (ms ? `, in ${duration(ms)} di lavoro dei processori (${number(Math.round(nodes / ms * 1000))} al secondo)` : "") + "."];
-    lines.push(`Soluzioni trovate in tutto: ${number(server.solutions)}${finished ? "" : ", finora"}.`);
+    lines.push(`Soluzioni trovate in tutto: ${number(ownSolutions(server))}${finished ? "" : ", finora"}.`);
+    const shapes = Object.entries(server.jolly ?? {}).filter(([name, n]) => name && n).sort((a, b) => b[1] - a[1]);
+    const list = (own) => shapes.filter(([name]) => isJollys(name) === own).map(([name, n]) => `${name.replace(/^M/, "")} ${number(n)}`).join(", ");
+    if (list(true))
+        lines.push(`Per forma del jolly: ${list(true)}.`);
+    if (list(false))
+        lines.push(`A parte, con 5 cubi attaccati in una forma che il jolly non ha: ${list(false)}.`);
     if (stats === undefined)
         return [...lines, "Per contare i doppioni il server va aggiornato."];
     if (stats === null)
         return [...lines, "Doppioni non contati: ha partecipato una versione vecchia di questa pagina. Per averli: «Azzera soluzioni», e si cerca di nuovo."];
     if (!stats.found)
         return lines;
-    const { found, twins, different, shapes } = stats;
+    const { found, twins, different, shapes: turned } = stats;
     if (!finished)
         return [...lines, `Con il jolly uguale a un altro pezzo: ${number(twins)}. Sono doppioni a due a due: quelle davvero diverse sono circa ${number(Math.max(different, found - Math.floor(twins / 2)))}, il numero esatto si sa alla fine.`];
     lines.push(different === found
         ? `Soluzioni davvero diverse: ${number(different)}. I due numeri coincidono: il jolly non prende mai la forma di un altro pezzo.`
         : `Soluzioni davvero diverse: ${number(different)}. I due numeri non coincidono: in ${number(twins)} il jolly ha la forma di un altro pezzo, e scambiandoli si ottiene la stessa costruzione (${number(found - different)} doppioni).`);
-    if (shapes !== different)
-        lines.push(`La figura è uguale a se stessa anche girata: senza contare le stesse soluzioni girate restano ${number(shapes)}.`);
+    if (turned !== different)
+        lines.push(`La figura è uguale a se stessa anche girata: senza contare le stesse soluzioni girate restano ${number(turned)}.`);
     return lines;
 }
