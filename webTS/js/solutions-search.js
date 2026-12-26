@@ -5,11 +5,11 @@
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
 // While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=460aa00759";
-import { isJollys } from "./jolly-shapes.js?v=460aa00759";
-import { solutionsWord } from "./solution-counts.js?v=460aa00759";
-import { addTally, noTally } from "./solution-tally.js?v=460aa00759";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=460aa00759";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=d4851a73a4";
+import { isJollys } from "./jolly-shapes.js?v=d4851a73a4";
+import { solutionsWord } from "./solution-counts.js?v=d4851a73a4";
+import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=d4851a73a4";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=d4851a73a4";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -54,7 +54,7 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=460aa00759", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=d4851a73a4", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -475,7 +475,7 @@ export function statsLines(server) {
         return lines;
     const { found, twins, different, shapes: turned } = stats;
     if (!finished)
-        return [...lines, `Con il jolly uguale a un altro pezzo: ${number(twins)}. Sono doppioni a due a due: quelle davvero diverse sono circa ${number(Math.max(different, found - Math.floor(twins / 2)))}, il numero esatto si sa alla fine.`];
+        return [...lines, `Con il jolly uguale a un altro pezzo: ${number(twins)}. Sono doppioni a due a due: quelle davvero diverse sono circa ${number(reallyDifferent(stats, false))}, il numero esatto si sa alla fine.`];
     lines.push(different === found
         ? `Soluzioni davvero diverse: ${number(different)}. I due numeri coincidono: il jolly non prende mai la forma di un altro pezzo.`
         : `Soluzioni davvero diverse: ${number(different)}. I due numeri non coincidono: in ${number(twins)} il jolly ha la forma di un altro pezzo, e scambiandoli si ottiene la stessa costruzione (${number(found - different)} doppioni).`);

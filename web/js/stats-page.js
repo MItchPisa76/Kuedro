@@ -1,12 +1,14 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave. What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import { createChart } from "./charts.js?v=a9220fee7d";
-import { DB_URL } from "./db.js?v=a9220fee7d";
-import { $ } from "./dom.js?v=a9220fee7d";
-import { GOAL_NAMES } from "./goal-names.js?v=a9220fee7d";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=a9220fee7d";
-import { duration } from "./solutions-search.js?v=a9220fee7d";
+import { createChart } from "./charts.js?v=ee143d3d21";
+import { DB_URL } from "./db.js?v=ee143d3d21";
+import { $ } from "./dom.js?v=ee143d3d21";
+import { drawDoubles, showDoubles } from "./doubles.js?v=ee143d3d21";
+import { GOAL_NAMES } from "./goal-names.js?v=ee143d3d21";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=ee143d3d21";
+import { reallyDifferent } from "./solution-tally.js?v=ee143d3d21";
+import { duration } from "./solutions-search.js?v=ee143d3d21";
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;
 const number = (n) => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });
@@ -38,18 +40,24 @@ let asked = 0; // the last request: the answers to older ones are dropped
         measureSelect.value = by;
 }
 // ---- the parts of the page
+function whyLink() {
+    const a = el("a", "", "perché?");
+    a.href = "#doubles";
+    return a;
+}
 function showTiles(s, team) {
     const lasted = s.started && s.updated ? (s.updated - s.started) * 1000 : 0, working = team.filter((t) => t.name).length;
     const explored = ranges.reduce((sum, r) => sum + r.weight * (r.done ? 1 : r.share), 0) / (ranges.reduce((sum, r) => sum + r.weight, 0) || 1);
     const tiles = [
-        ["Soluzioni trovate", s.found === null ? "–" : number(s.found), s.found === null ? "non contate da una pagina vecchia" : s.different === null ? "" : `davvero diverse: ${number(s.different)}`],
+        ["Soluzioni trovate", s.found === null ? "–" : number(s.found), s.found === null ? "non contate da una pagina vecchia" : s.twins === null || s.different === null || s.shapes === null ? ""
+                : `davvero diverse: ${s.finished ? "" : "circa "}${number(reallyDifferent({ found: s.found, twins: s.twins, different: s.different, shapes: s.shapes }, s.finished))}`],
         ["Percorso esplorato", s.finished ? "100%" : percent(Math.min(explored, 0.999), 1), s.finished ? "ricerca completata" : "ricerca non finita"],
         ["Postazioni", number(working), `${number(ranges.length)} range in tutto`],
         ["Prove fatte", short(s.nodes), s.ms ? `${short(s.nodes / s.ms * 1000)} al secondo per processore` : ""],
         ["Lavoro dei processori", s.ms ? duration(s.ms) : "–", "la somma di tutti"],
         ["Dall'inizio alla fine", lasted ? duration(lasted) : "–", s.started ? `dal ${when(s.started)}, pause comprese` : ""],
     ];
-    $("tiles").replaceChildren(...tiles.map(([name, value, more]) => el("div", "", el("dt", "", name), el("dd", "", value, el("small", "", more)))));
+    $("tiles").replaceChildren(...tiles.map(([name, value, more]) => el("div", "", el("dt", "", name), el("dd", "", value, el("small", "", more, ...(name === "Soluzioni trovate" && more ? [" ", whyLink()] : []))))));
 }
 const PATH_MARKS = [0, 0.25, 0.5, 0.75, 1].map((at) => ({ at, text: percent(at) }));
 const whereText = (s) => `dal ${percent(s.from)} al ${percent(s.to)} del percorso`;
@@ -108,6 +116,7 @@ function show() {
     const measure = measureSelect.value, team = stations(ranges);
     $("charts").hidden = false;
     showTiles(search, team);
+    showDoubles(search);
     showPath(stretches(inOrder(ranges), measure, STRETCHES), measure);
     showStations(team);
     showYield();
@@ -178,4 +187,5 @@ goalSelect.onchange = () => void open(goalSelect.value);
 measureSelect.onchange = () => { show(); if (search)
     keepAddress(); };
 $("again").onclick = () => void read();
+drawDoubles();
 void read();

@@ -5,9 +5,9 @@
 // - the figure looks the same when turned: a solution turned with it is another one.
 // Each solution is judged on its own (is it the first, in alphabetical order, of the ones alike?), so that the counts
 // of many computers just add up, without keeping the solutions. The count is exact once all of them were found.
-import { ROTATIONS } from "./game.js?v=460aa00759";
-import { jollyReader, shapeOf, turned } from "./jolly-shapes.js?v=460aa00759";
-import { LEVEL } from "./level-data.js?v=460aa00759";
+import { ROTATIONS } from "./game.js?v=d4851a73a4";
+import { jollyReader, shapeOf, turned } from "./jolly-shapes.js?v=d4851a73a4";
+import { LEVEL } from "./level-data.js?v=d4851a73a4";
 export const noTally = () => ({ found: 0, twins: 0, different: 0, shapes: 0 });
 export function addTally(to, more, sign = 1) {
     for (const k of ["found", "twins", "different", "shapes"])
@@ -15,6 +15,10 @@ export function addTally(to, more, sign = 1) {
 }
 const JOLLY = "J";
 const pieceOfShape = new Map(LEVEL.pieces.filter((p) => !p.isJolly).map((p) => [shapeOf(p.cells), p.name]));
+/** The pieces the jolly can look like, in alphabetical order. */
+export const TWINS = (LEVEL.jollyForms ?? []).flatMap((f) => pieceOfShape.get(shapeOf(f.cells)) ?? []).sort();
+/** How many are really different. Before the end a guess: of two alike only one may have been found, and it may not be the one that counts. */
+export const reallyDifferent = ({ found, twins, different }, finished) => (finished ? different : Math.max(different, found - Math.floor(twins / 2)));
 /** Counts the solutions (texts: a letter for each of `cells`) of a figure into a tally. */
 export function createCounter(cells) {
     const at = new Map(turned(ROTATIONS[0], cells).map((k, i) => [k, i]));

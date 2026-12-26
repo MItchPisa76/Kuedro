@@ -1,16 +1,16 @@
 // What the page /stats (stats-page.ts) knows of a search, without the page: the questions to the server (only SELECTs, on
 // goalsNT_stats and goalsNT_part, written by SQLServer figure-search.js) and what the charts are made of: the ranges in the
 // order the search meets them, where the solutions are on that way, and who worked on them. Tested in tests/search-stats.test.mjs.
-import { dbQuery, textOfHex } from "./db.js?v=460aa00759";
+import { dbQuery, textOfHex } from "./db.js?v=d4851a73a4";
 // ---- the questions
-export const SEARCHES_SQL = "SELECT hex(goal) AS goal, parts, nodes, finished, found, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
+export const SEARCHES_SQL = "SELECT hex(goal) AS goal, parts, nodes, finished, found, twins, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
 const hexOf = (text) => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
 /** The name goes as hexadecimal digits: /query would spoil an accent. */
 export const rangesSql = (goal) => `SELECT part, prefix, share, done, worker, weight, nodes, found, ms FROM goalsNT_part WHERE goal = CAST(X'${hexOf(goal)}' AS TEXT) ORDER BY part`;
 const orNull = (v) => (v == null ? null : Number(v));
 export const readSearches = (rows) => rows.map((r) => ({
     goal: textOfHex(r.goal), parts: Number(r.parts), nodes: Number(r.nodes), finished: Number(r.finished) === 1,
-    found: orNull(r.found), different: orNull(r.different), shapes: orNull(r.shapes), ms: orNull(r.ms), started: orNull(r.started), updated: orNull(r.updated),
+    found: orNull(r.found), twins: orNull(r.twins), different: orNull(r.different), shapes: orNull(r.shapes), ms: orNull(r.ms), started: orNull(r.started), updated: orNull(r.updated),
 }));
 export const readRanges = (rows) => rows.map((r) => ({
     part: Number(r.part), prefix: String(r.prefix ?? ""), share: Number(r.share), done: Number(r.done) === 1, worker: String(r.worker ?? ""),

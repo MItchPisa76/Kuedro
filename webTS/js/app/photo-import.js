@@ -1,13 +1,13 @@
 // «Da una foto».
-import { analyse, cameraFromBase, detectCells, findCorners, fitOrbit, homography, outline, overlap, pieceMask, poseCamera, project, refineFit } from "../photo.js?v=460aa00759";
-import { countCovers, coverProblem, findLayouts, partialProblem } from "../game.js?v=460aa00759";
-import { $, find } from "../dom.js?v=460aa00759";
-import { game, goal, goalLabel } from "./current-game.js?v=460aa00759";
-import { toast } from "./ui.js?v=460aa00759";
-import { select, setJollyPanel } from "./selection.js?v=460aa00759";
-import { setGoalPanel } from "./goal-menu.js?v=460aa00759";
-import { layStart, placeLayout, start } from "./restart.js?v=460aa00759";
-import { provide } from "./links.js?v=460aa00759";
+import { analyse, cameraFromBase, detectCells, findCorners, fitOrbit, homography, outline, overlap, pieceMask, poseCamera, project, refineFit } from "../photo.js?v=d4851a73a4";
+import { countCovers, coverProblem, findLayouts, partialProblem } from "../game.js?v=d4851a73a4";
+import { $, find } from "../dom.js?v=d4851a73a4";
+import { game, goal, goalLabel } from "./current-game.js?v=d4851a73a4";
+import { toast } from "./ui.js?v=d4851a73a4";
+import { select, setJollyPanel } from "./selection.js?v=d4851a73a4";
+import { setGoalPanel } from "./goal-menu.js?v=d4851a73a4";
+import { layStart, placeLayout, start } from "./restart.js?v=d4851a73a4";
+import { provide } from "./links.js?v=d4851a73a4";
 // photos of a real board: the cells that hold a piece, then whether a whole solution keeps them
 // One photo from above per layer of the figure (a flat figure has one); a layer without a photo is a
 // plain grid whose cells are marked by hand. The answer comes from one search over the whole figure:
@@ -842,7 +842,7 @@ export function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("../count-worker.js?v=460aa00759", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("../count-worker.js?v=d4851a73a4", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
