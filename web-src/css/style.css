@@ -104,6 +104,22 @@ html, body {
 
 .cambar { position: absolute; right: 8px; top: 64px; display: flex; flex-direction: column; }
 
+/* the sign over a piece just checked (js/reactions.js): a solution is still there, or none is left */
+.reaction {
+  position: fixed; z-index: 6; pointer-events: none; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+  display: grid; place-items: center; border-radius: 50%; color: #fff; font: 700 28px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .35); animation: reaction 1s ease-out both;
+}
+.reaction--good { background: #23a63c; }
+.reaction--bad { background: #d92d20; }
+@keyframes reaction {
+  0% { transform: scale(0); opacity: 0; }
+  25% { transform: translateY(-26px) scale(1.25); opacity: 1; }
+  40%, 70% { transform: translateY(-30px) scale(1); opacity: 1; }
+  100% { transform: translateY(-52px) scale(.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .reaction { animation: none; } }
+
 .toast {
   position: absolute; left: 50%; top: 100px; transform: translateX(-50%);
   max-width: 86vw; padding: 10px 16px; border-radius: 14px;
