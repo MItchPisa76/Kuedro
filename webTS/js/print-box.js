@@ -1,9 +1,9 @@
 // The controls to choose a print (face-print.ts): the sides of the figure, and the logo or a text. Used by build.html and by ⚙.
-import { $ } from "./dom.js?v=9ead149ab1";
-import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=9ead149ab1";
+import { $ } from "./dom.js?v=dfc176b0ce";
+import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint } from "./face-print.js?v=dfc176b0ce";
 /** Makes them work; changed: the player chose something. */
 export function createPrintBox(parts, changed) {
-    const print = { sides: [], text: "" };
+    const print = { sides: [], text: "", places: {} };
     const what = $(parts.what), text = $(parts.text);
     text.maxLength = PRINT_TEXT_MAX;
     const chips = SIDE_NAMES.map((side) => {
@@ -33,11 +33,13 @@ export function createPrintBox(parts, changed) {
     text.addEventListener("input", readText);
     show();
     return {
+        /** The choice as it is: print-pads.ts changes its places. */
+        print,
         /** The choice as a code (face-print.ts), "" for no print. */
         code: () => encodePrint(print),
         set(code) {
-            const { sides, text: words } = decodePrint(code) ?? { sides: [], text: "" };
-            Object.assign(print, { sides, text: words });
+            const { sides, text: words, places } = decodePrint(code) ?? { sides: [], text: "", places: {} };
+            Object.assign(print, { sides, text: words, places });
             what.value = words ? "text" : "logo";
             text.value = words;
             show();
