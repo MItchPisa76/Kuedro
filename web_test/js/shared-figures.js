@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=395eba1147";
-import { loadFigures, markPrintSent, markSent } from "./figures.js?v=395eba1147";
+import { DB_URL } from "./db.js?v=7728d52947";
+import { loadFigures, markPrintSent, markSent } from "./figures.js?v=7728d52947";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
@@ -54,7 +54,7 @@ async function post(page, body, method = "POST") {
         return null;
     }
 }
-/** Adds solutions (1000 at most) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
+/** Adds solutions (no more than the server takes at a time: SearchState.batch) to a figure of the server; how many new ones it had no room for, or null if they did not go. */
 export async function sendSolutions(code, solutions) {
     const answer = await post("/solutions", { code, solutions: solutions.map((s) => s.text), jolly: solutions.map((s) => s.jolly) });
     return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
@@ -103,4 +103,10 @@ export async function sendUnsent() {
         if ((f.print ?? "") !== (f.printSent ?? "") && !(await sendPrint(f.code, f.print ?? "")))
             return;
     }
+}
+/** Gives back the parts of a page that is closing: sent also if the page is gone, nobody waits for the answer. */
+export function freeWork(request) {
+    if (DB_URL === "off")
+        return;
+    fetch(URL_FIGURES + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), keepalive: true }).catch(() => { });
 }
