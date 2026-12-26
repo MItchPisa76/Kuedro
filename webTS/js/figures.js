@@ -1,6 +1,6 @@
 // The figures made by the player (build.html): how they are written in an address, checked and kept in
 // this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
-import { boxCells, key } from "./game.js?v=dfc176b0ce";
+import { boxCells, key } from "./game.js?v=f31cb7a792";
 /** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
 export const CUBES = 64;
 /** The largest side of a figure, in cubes. */

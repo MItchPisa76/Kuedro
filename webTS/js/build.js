@@ -1,24 +1,24 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=dfc176b0ce"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=dfc176b0ce";
-import { createStage, GAP, RED, S } from "./view3d.js?v=dfc176b0ce";
-import { $ } from "./dom.js?v=dfc176b0ce";
-import { inDatabase, key } from "./game.js?v=dfc176b0ce";
-import { GOAL_NAMES } from "./goal-names.js?v=dfc176b0ce";
-import { findSolution } from "./solver.js?v=dfc176b0ce";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=dfc176b0ce";
-import { goalsOf } from "./goal-sources.js?v=dfc176b0ce";
-import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=dfc176b0ce";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=dfc176b0ce";
-import { createGoalBoxes } from "./build-goal.js?v=dfc176b0ce";
-import { createPrintBox } from "./print-box.js?v=dfc176b0ce";
-import { createPrintPads } from "./print-pads.js?v=dfc176b0ce";
-import { createTagsPanel } from "./build-tags.js?v=dfc176b0ce";
-import { decodePrint } from "./face-print.js?v=dfc176b0ce";
-import { printDecals } from "./print-decals.js?v=dfc176b0ce";
-import { createSearchView } from "./search-view.js?v=dfc176b0ce";
+import "./webgl-check.js?v=f31cb7a792"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=f31cb7a792";
+import { createStage, GAP, RED, S } from "./view3d.js?v=f31cb7a792";
+import { $ } from "./dom.js?v=f31cb7a792";
+import { inDatabase, key } from "./game.js?v=f31cb7a792";
+import { GOAL_NAMES } from "./goal-names.js?v=f31cb7a792";
+import { findSolution } from "./solver.js?v=f31cb7a792";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=f31cb7a792";
+import { goalsOf } from "./goal-sources.js?v=f31cb7a792";
+import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=f31cb7a792";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=f31cb7a792";
+import { createGoalBoxes } from "./build-goal.js?v=f31cb7a792";
+import { createPrintBox } from "./print-box.js?v=f31cb7a792";
+import { createPrintPads } from "./print-pads.js?v=f31cb7a792";
+import { createTagsPanel } from "./build-tags.js?v=f31cb7a792";
+import { decodePrint } from "./face-print.js?v=f31cb7a792";
+import { printDecals } from "./print-decals.js?v=f31cb7a792";
+import { createSearchView } from "./search-view.js?v=f31cb7a792";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -293,7 +293,9 @@ let begun = null;
 /** Whether the search is complete, as the server said when the figure was opened; null: not known yet. */
 let asked = null;
 const view = createSearchView(stage, $("looking"));
-const watchBox = $("watch");
+const watchBox = $("watch"), everyBox = $("watchEvery");
+/** Where the choice of how often the picture changes is kept. */
+const EVERY = "kuedro.watchEvery";
 const searching = () => solutions?.state.phase === "searching" || solutions?.state.phase === "stopping";
 /** Another figure: the search ends (what it found still goes to the server). */
 function leaveSolutions() {
@@ -322,8 +324,8 @@ function solve() {
             Object.assign(check, { state: "found", solution: solutionOf(text, normalise(cells())) });
             showState();
         },
-        onLook: (placed, nodes) => { if (solutions === mine)
-            view.look(placed, nodes); },
+        onLook: (look) => { if (solutions === mine)
+            view.look(look); },
     });
     showSolutions();
 }
@@ -395,7 +397,7 @@ function showSolutions() {
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
 function showSearch() {
     const on = watchBox.checked && searching();
-    solutions?.watch(on);
+    solutions?.watch(on ? Number(everyBox.value) : 0);
     if (on === view.visible)
         return;
     if (on) {
@@ -404,6 +406,7 @@ function showSearch() {
     }
     else
         view.close();
+    document.body.classList.toggle("watching", on);
     cubesGroup.visible = !on;
     showGhost(null);
     stage.render();
@@ -575,6 +578,19 @@ $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(
 $("solve").addEventListener("click", () => solve());
 clearButton.addEventListener("click", clearSolutions);
 watchBox.addEventListener("change", showSearch);
+try {
+    everyBox.value = localStorage.getItem(EVERY) ?? everyBox.value;
+}
+catch { /* the usual one */ }
+if (!everyBox.value)
+    everyBox.value = "200"; // a choice there is no more
+everyBox.addEventListener("change", () => {
+    try {
+        localStorage.setItem(EVERY, everyBox.value);
+    }
+    catch { /* not kept */ }
+    showSearch();
+});
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
 $("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });
@@ -641,7 +657,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=dfc176b0ce", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=f31cb7a792", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);

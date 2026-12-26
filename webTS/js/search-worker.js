@@ -1,11 +1,9 @@
-import { LEVEL } from "./level-data.js?v=dfc176b0ce";
-import { decodeFigure } from "./figures.js?v=dfc176b0ce";
-import { pathOf, pathText } from "./cover-search.js?v=dfc176b0ce";
-import { searchOf } from "./figure-search.js?v=dfc176b0ce";
-import { isJollys, jollyNamer } from "./jolly-shapes.js?v=dfc176b0ce";
-import { createCounter, noTally } from "./solution-tally.js?v=dfc176b0ce";
-/** Milliseconds between two looks. */
-const LOOK_EVERY = 150;
+import { LEVEL } from "./level-data.js?v=f31cb7a792";
+import { decodeFigure } from "./figures.js?v=f31cb7a792";
+import { pathOf, pathText } from "./cover-search.js?v=f31cb7a792";
+import { searchOf } from "./figure-search.js?v=f31cb7a792";
+import { isJollys, jollyNamer } from "./jolly-shapes.js?v=f31cb7a792";
+import { createCounter, noTally } from "./solution-tally.js?v=f31cb7a792";
 const worker = self;
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
@@ -43,16 +41,16 @@ worker.onmessage = ({ data }) => {
     }
     const { search, count, jolly, placed, text } = job, solutions = [], tally = noTally();
     const start = performance.now();
-    let looked = 0, steps = 0;
+    const prefix = pathOf(data.prefix), { looks } = data;
+    let next = looks ? start + looks.wait : Infinity;
     const end = search.run({
-        prefix: pathOf(data.prefix), at: data.at === null ? null : pathOf(data.at),
+        prefix, at: data.at === null ? null : pathOf(data.at),
         onSolution: (path) => { const found = text(path); solutions.push({ text: found, jolly: jolly(found) }); },
         pause: (nodes, tries) => {
             const now = performance.now();
-            if (data.watch && now - looked > LOOK_EVERY) {
-                worker.postMessage({ type: "look", placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), nodes: nodes - steps });
-                looked = now;
-                steps = nodes;
+            if (looks && now >= next) {
+                worker.postMessage({ type: "look", look: { placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), fixed: prefix.length, nodes } });
+                next = now + looks.every;
             }
             return now - start > data.ms;
         },

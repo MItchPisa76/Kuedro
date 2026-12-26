@@ -1,12 +1,12 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave. What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import { createChart } from "./charts.js?v=dfc176b0ce";
-import { DB_URL } from "./db.js?v=dfc176b0ce";
-import { $ } from "./dom.js?v=dfc176b0ce";
-import { GOAL_NAMES } from "./goal-names.js?v=dfc176b0ce";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=dfc176b0ce";
-import { duration } from "./solutions-search.js?v=dfc176b0ce";
+import { createChart } from "./charts.js?v=f31cb7a792";
+import { DB_URL } from "./db.js?v=f31cb7a792";
+import { $ } from "./dom.js?v=f31cb7a792";
+import { GOAL_NAMES } from "./goal-names.js?v=f31cb7a792";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=f31cb7a792";
+import { duration } from "./solutions-search.js?v=f31cb7a792";
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;
 const number = (n) => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });
