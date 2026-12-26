@@ -48,6 +48,9 @@ th, td { text-align: left; vertical-align: top; padding: 4px 10px; border-bottom
 .columns td:empty { display: none; }
 details { max-height: 15em; overflow: auto; }
 
+.help { max-height: none; margin-top: 8px; font-size: 14px; }
+.help ul { margin: 4px 0; padding-left: 20px; }
+
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 #range { font-variant-numeric: tabular-nums; padding: 0 4px; }
 .pager label { font-size: 14px; }
@@ -59,6 +62,7 @@ details { max-height: 15em; overflow: auto; }
 #grid { font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0; }
 #grid thead th { position: sticky; top: 0; z-index: 1; background: #f4ead5; white-space: nowrap; }
 #grid thead small { display: block; font-weight: 400; color: var(--soft); }
+#grid .filter { display: block; width: 100%; min-width: 7.5em; margin-top: 4px; padding: 3px 6px; font-weight: 400; font-size: 13px; }
 #grid tbody th { font-weight: 400; color: var(--soft); text-align: right; }
 #grid .integer, #grid .real { text-align: right; }
 #grid .null { color: var(--soft); font-style: italic; font-size: 12px; }

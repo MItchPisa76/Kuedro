@@ -1,8 +1,9 @@
 // db.html (published at /db): the game's database, to look at: how the server is, the tables with their columns, and the
 // rows of a table a page at a time. What it asks the server is in db-tables.ts; nothing here changes the database.
-// Address: ?table=NAME&row=1&size=50 (row: the first one shown, from 1), plus ?db= and ?dbkey= as in the game.
+// Address: ?table=NAME&row=1&size=50 (row: the first one shown, from 1) and ?filter.COLUMN=text (column-filters.ts), plus ?db= and ?dbkey= as in the game.
+import { isHash, type Filters } from "./column-filters.js";
 import { DB_URL } from "./db.js";
-import { $ } from "./dom.js";
+import { $, find } from "./dom.js";
 import { TEXT_MAX, checkServer, countRows, loadRows, loadTables, type Cell, type Place, type Program, type Row, type ServerState, type Table } from "./db-tables.js";
 
 const CHECK_EVERY = 30000; // ms between two looks at the server, while the page is in sight
@@ -26,8 +27,12 @@ const sizeSelect = $<HTMLSelectElement>("size");
 let tables: Table[] = [];
 const counts = new Map<string, number | null>(); // rows of each table; null: the count did not come
 let table: Table | null = null;
+let filters: Filters = {}; // of the table shown
+let matches: number | null | undefined; // the rows they let through; undefined: not counted yet, null: the count did not come
 let rows: Row[] = [];
 let from = 0; // index of the first row shown
+/** How many rows there are to walk: all of them, or the filtered ones. */
+const total = (): number | null | undefined => (Object.keys(filters).length ? matches : counts.get(table!.name));
 let asked = 0; // the last request for rows: the answers to older ones are dropped
 const wantedSize = new URLSearchParams(location.search).get("size");
 if ([...sizeSelect.options].some((o) => o.value === wantedSize)) sizeSelect.value = wantedSize!;
@@ -89,7 +94,7 @@ async function readTables(): Promise<void> {
   $("tablesNote").textContent = tables.length ? "" : "Il database non ha tabelle.";
   const query = new URLSearchParams(location.search); // as it is now: «Aggiorna» stays where the page was
   const first = tables.find((t) => t.name === query.get("table")) ?? tables[0];
-  if (first) void openTable(first, Math.max(0, (parseInt(query.get("row") ?? "", 10) || 1) - 1));
+  if (first) void openTable(first, Math.max(0, (parseInt(query.get("row") ?? "", 10) || 1) - 1), filtersIn(query, first));
   void countAll(first);
 }
 
@@ -127,15 +132,64 @@ function showColumns(t: Table): void {
   $("columnsTitle").textContent = `Colonne (${t.columns.length})`;
 }
 
-function openTable(t: Table, index = 0): Promise<void> {
+function openTable(t: Table, index = 0, only: Filters = {}): Promise<void> {
   table = t;
+  filters = only;
   rows = [];
   $("content").hidden = false;
   $("name").textContent = t.name;
   showTables();
   showColumns(t);
-  $("grid").replaceChildren();
+  showHead(t);
+  void countMatches();
   return go(index ? { at: "index", index } : { at: "first" }, index);
+}
+
+// ---- the filters
+
+const FILTER = "filter."; // before the name of the column, in the address
+const filtersIn = (query: URLSearchParams, t: Table): Filters =>
+  Object.fromEntries(t.columns.map((c) => [c.name, query.get(FILTER + c.name)?.trim() ?? ""]).filter(([, text]) => text));
+
+/** The names of the columns, each with its filter under it. It stays while the rows change, so a filter keeps the cursor. */
+function showHead(t: Table): void {
+  const heads = t.columns.map((c) => {
+    const input = el("input", "filter");
+    input.type = "search";
+    input.name = c.name;
+    input.value = filters[c.name] ?? "";
+    input.placeholder = isHash(c) ? "caselle" : "filtra";
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", `Filtra ${c.name}`);
+    input.onchange = () => filterBy(c.name, input.value); // Enter, or leaving the box: not at each letter, the NAS reads the whole table
+    input.addEventListener("search", () => filterBy(c.name, input.value)); // its ✕
+    return el("th", "", c.name, el("small", "", c.type), input);
+  });
+  $("grid").replaceChildren(el("thead", "", el("tr", "", el("th", "", "#"), ...heads)), el("tbody"));
+}
+
+function filterBy(column: string, written: string): void {
+  const text = written.trim();
+  if (text === (filters[column] ?? "")) return;
+  const { [column]: _, ...others } = filters;
+  setFilters(text ? { ...others, [column]: text } : others);
+}
+function setFilters(next: Filters): void {
+  filters = next;
+  void countMatches();
+  void byIndex(0);
+}
+
+/** How many rows the filters let through; nothing to ask without filters. */
+async function countMatches(): Promise<void> {
+  const mine = filters, some = Object.keys(mine).length > 0;
+  matches = undefined;
+  $("noFilters").hidden = !some;
+  if (!some) return;
+  const n = await countRows(table!, mine).catch(() => NaN);
+  if (filters !== mine) return; // other filters meanwhile
+  matches = n >= 0 ? n : null;
+  showPager();
 }
 
 // ---- the rows
@@ -143,14 +197,14 @@ function openTable(t: Table, index = 0): Promise<void> {
 /** Shows the rows at a place; index: where the first of them is in the table ("last" works it out from the count). */
 async function go(place: Place, index: number): Promise<void> {
   const t = table!, mine = ++asked;
-  $("rowsNote").textContent = "Leggo le righe…";
+  $("rowsNote").textContent = Object.keys(filters).length ? "Cerco le righe…" : "Leggo le righe…";
   try {
-    const list = await loadRows(t, place, size());
+    const list = await loadRows(t, place, size(), filters);
     if (mine !== asked) return;
     rows = list;
-    from = place.at === "last" ? Math.max(0, (counts.get(t.name) ?? 0) - list.length) : place.at === "before" ? Math.max(0, from - list.length) : index;
-    $("rowsNote").textContent = list.length ? "" : index ? "Da qui in poi non ci sono righe." : "La tabella è vuota.";
-    showRows(t);
+    from = place.at === "last" ? Math.max(0, (total() ?? 0) - list.length) : place.at === "before" ? Math.max(0, from - list.length) : index;
+    $("rowsNote").textContent = list.length ? "" : index ? "Da qui in poi non ci sono righe." : Object.keys(filters).length ? "Nessuna riga con questi filtri." : "La tabella è vuota.";
+    showRows();
     showPager();
     keepAddress(t);
   } catch (e) {
@@ -160,10 +214,8 @@ async function go(place: Place, index: number): Promise<void> {
   }
 }
 
-function showRows(t: Table): void {
-  const head = el("tr", "", el("th", "", "#"), ...t.columns.map((c) => el("th", "", c.name, el("small", "", c.type))));
-  const body = rows.map((r, i) => el("tr", "", el("th", "", number(from + i + 1)), ...r.cells.map(cellOf)));
-  $("grid").replaceChildren(el("thead", "", head), el("tbody", "", ...body));
+function showRows(): void {
+  find($("grid"), "tbody").replaceChildren(...rows.map((r, i) => el("tr", "", el("th", "", number(from + i + 1)), ...r.cells.map(cellOf))));
   $("scroller").scrollTop = 0;
 }
 
@@ -180,8 +232,9 @@ function cellOf(c: Cell): HTMLTableCellElement {
 }
 
 function showPager(): void {
-  const n = counts.get(table!.name), end = from + rows.length;
+  const n = total(), end = from + rows.length;
   $("range").textContent = rows.length ? `${number(from + 1)}–${number(end)}${n == null ? "" : ` di ${number(n)}`}` : "";
+  if (rows.length && Object.keys(filters).length) $("range").textContent += n === undefined ? " · conto…" : " con i filtri";
   const more = n == null ? rows.length === size() : end < n;
   $<HTMLButtonElement>("first").disabled = $<HTMLButtonElement>("prev").disabled = from === 0;
   $<HTMLButtonElement>("next").disabled = !rows.length || !more;
@@ -193,6 +246,8 @@ function keepAddress(t: Table): void {
   url.searchParams.set("table", t.name);
   url.searchParams.set("row", String(from + 1));
   url.searchParams.set("size", String(size()));
+  for (const name of [...url.searchParams.keys()]) if (name.startsWith(FILTER)) url.searchParams.delete(name);
+  for (const [name, text] of Object.entries(filters)) url.searchParams.set(FILTER + name, text);
   history.replaceState(null, "", url);
 }
 
@@ -212,13 +267,14 @@ $("prev").onclick = () => {
   // near the top: the first page, whole
   void (rowid === null || from <= size() ? byIndex(Math.max(0, from - size())) : go({ at: "before", rowid }, 0));
 };
-$("last").onclick = () => void (table!.byRowid ? go({ at: "last" }, 0) : byIndex(Math.max(0, (counts.get(table!.name) ?? 0) - size())));
+$("last").onclick = () => void (table!.byRowid ? go({ at: "last" }, 0) : byIndex(Math.max(0, (total() ?? 0) - size())));
 sizeSelect.onchange = () => { if (table) void byIndex(from); };
 $<HTMLFormElement>("jump").onsubmit = (e) => {
   e.preventDefault();
   const wanted = $<HTMLInputElement>("jumpTo").valueAsNumber;
   if (table && wanted >= 1) void byIndex(Math.floor(wanted) - 1);
 };
+$("noFilters").onclick = () => { setFilters({}); showHead(table!); };
 $("again").onclick = () => { tables = []; counts.clear(); void check(); };
 
 $("address").textContent = DB_URL;

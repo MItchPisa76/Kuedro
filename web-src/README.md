@@ -165,7 +165,8 @@ La pagina è `db.html` nel sorgente e si apre a https://mitchpisa76.github.io/Ku
 
 - In alto lo stato della connessione (ricontrollato ogni 30 secondi), la versione del programma SQLServer con il suo ultimo commit, da quando è in funzione, la versione di SQLite e la grandezza del database. La versione del programma viene da `GET /version`: un server non ancora aggiornato non ce l'ha, e la pagina lo dice; il resto funziona lo stesso.
 - Le tabelle con il numero di righe e, per quella aperta, le colonne (tipo, chiave, obbligatoria) e le righe a pagine, con «Vai alla riga». Un testo lungo si apre toccandolo.
-- Parametri: `?table=solutions&row=1001&size=50`, più `db=` e `dbkey=` come nel gioco.
+- Sotto il nome di ogni colonna c'è un filtro (Invio per cercare): `testo` contenuto, `=testo`, `!=testo`, `>5`, `<=5`, `NULL`, `!NULL`; nelle colonne `hash_` i numeri sono le caselle occupate dal pezzo (`5 12` = tutte e due). Più filtri valgono insieme.
+- Parametri: `?table=solutions&row=1001&size=50&filter.goal=Cube4x4x4&filter.hash_X=5 12`, più `db=` e `dbkey=` come nel gioco.
 
 ## Creare una figura (`/build` e `/buildTS`)
 
