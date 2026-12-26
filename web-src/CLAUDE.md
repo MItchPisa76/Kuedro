@@ -61,9 +61,11 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`tagMenu`); testata in `tests/tags.test.mjs` |
 | `src/build-goal.ts` | «Livello» e «Autore» di build.html: quelli della figura sul server (`GET` e `PUT /figures/goal`, tabella `goalsNT`) |
 | `src/build-tags.ts` | Il riquadro «TAG» di build.html: creare, dare, togliere, eliminare |
-| `src/face-print.ts` | **Serigrafia sulle facce** di una figura, senza pagina (testata in `tests/face-print.test.mjs`): i lati (`SIDES`), il codice `front.top~TESTO` (`encodePrint`/`decodePrint`; senza testo il logo), quali caselle si vedono da un lato (`printedSide`). Sta nella figura salvata nel browser e nel link (`&print=`, `printFor` in `figures.ts`) e sul server tra le opzioni della figura (`print` in `opts`). Nel gioco vince, in ordine: indirizzo, figura salvata qui e non ancora sul server, `goalsNT.opts`, ⚙ (`printCode` in `app.ts`) |
+| `src/face-print.ts` | **Serigrafia sulle facce** di una figura, senza pagina (testata in `tests/face-print.test.mjs`): i lati (`SIDES`), il codice `front.top~TESTO` (`encodePrint`/`decodePrint`; senza testo il logo; `front(10,-5,150)` il disegno spostato e ingrandito, in %: `Place`, controllato anche dal server in `goals-nt.js`), quali caselle si vedono da un lato (`printedSide`). Sta nella figura salvata nel browser e nel link (`&print=`, `printFor` in `figures.ts`) e sul server tra le opzioni della figura (`print` in `opts`). Nel gioco vince, in ordine: indirizzo, figura salvata qui e non ancora sul server, `goalsNT.opts`, ⚙ (`printCode` in `app.ts`) |
 | `src/print-decals.ts` | Disegna la serigrafia sui pezzi (`printDecals`): il disegno intero di ogni lato e la parte che cade sulle caselle di un pezzo; inchiostro uguale al logo (`inkMaterial` in `material.ts`). Nel gioco `PieceView.showPrint`: solo sui pezzi messi dove resta una soluzione (`refused`, `unchecked`), e compare brillando (`shine`) |
 | `src/print-box.ts` | I comandi per scegliere la serigrafia: riquadro di build.html e riga di ⚙ |
+| `src/print-picture.ts` | Il disegno di un lato (logo o testo) alla sua posizione e grandezza, su un canvas |
+| `src/print-pads.ts` | In build.html, ogni faccia stampata vista piatta: si trascina e si ingrandisce il disegno (`printPads`, `.pad[data-side]`) |
 | `src/level-options.ts` | **Opzioni fisse di una figura** (colonna `opts` di `goalsNT`, JSON con i nomi delle impostazioni): valgono al posto di quelle generali quando la si gioca e non si salvano tra quelle del giocatore (`FixedOptions`). In `app.ts` sezione «the figure's own options»: 📌 in admin (`.admin__pin`), `adLevel`, `sendOptions` |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
@@ -156,7 +158,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | «Statistiche della ricerca», «Come funziona la ricerca» | `stats` (`statsLines`), `method` |
 | | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |
 | | «Livello», «Autore» | `level`, `author` |
-| | SERIGRAFIA: facce, logo o testo | `printSides` (`data-side`), `printWhat`, `printText` |
+| | SERIGRAFIA: facce, logo o testo | `printSides` (`data-side`), `printWhat`, `printText`; posizione e zoom `printPads` |
 | | TAG: tag della figura, ✕ elimina il tag per tutti, «Crea tag» | `tags`, `tagName`, `tagAdd`, `tagsOff` |
 | | nome (è di una forma sola: `followTitle`, `setTitle`; le soluzioni sul server vanno sotto il nome della figura), Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
 

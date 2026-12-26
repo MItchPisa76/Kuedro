@@ -6,7 +6,7 @@ import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint, type FaceP
 export interface PrintBoxParts { sides: string; what: string; text: string; button: string; on: string }
 /** Makes them work; changed: the player chose something. */
 export function createPrintBox(parts: PrintBoxParts, changed: () => void) {
-  const print: FacePrint = { sides: [], text: "" };
+  const print: FacePrint = { sides: [], text: "", places: {} };
   const what = $<HTMLSelectElement>(parts.what), text = $<HTMLInputElement>(parts.text);
   text.maxLength = PRINT_TEXT_MAX;
   const chips = SIDE_NAMES.map((side) => {
@@ -35,11 +35,13 @@ export function createPrintBox(parts: PrintBoxParts, changed: () => void) {
   text.addEventListener("input", readText);
   show();
   return {
+    /** The choice as it is: print-pads.ts changes its places. */
+    print,
     /** The choice as a code (face-print.ts), "" for no print. */
     code: () => encodePrint(print),
     set(code: string | undefined) {
-      const { sides, text: words } = decodePrint(code) ?? { sides: [], text: "" };
-      Object.assign(print, { sides, text: words });
+      const { sides, text: words, places } = decodePrint(code) ?? { sides: [], text: "", places: {} };
+      Object.assign(print, { sides, text: words, places });
       what.value = words ? "text" : "logo";
       text.value = words;
       show();
