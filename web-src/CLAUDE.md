@@ -139,7 +139,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |
 | | «Livello», «Autore» | `level`, `author` |
 | | TAG: tag della figura, ✕ elimina il tag per tutti, «Crea tag» | `tags`, `tagName`, `tagAdd`, `tagsOff` |
-| | nome, Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
+| | nome (è di una forma sola: `followTitle`, `setTitle`; le soluzioni sul server vanno sotto il nome della figura), Salva, Gioca, Copia link, Elimina, «Le mie figure» | `title`, `save`, `play`, `link`, `delete`, `mine` |
 
 ## Test: lancia solo quelli che servono
 

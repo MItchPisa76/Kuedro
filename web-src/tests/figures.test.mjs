@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boxCells } from "../js/game.js";
-import { encodeFigure, decodeFigure, partsFit, parts, toGoal, customGoals, saveFigure, loadFigures, deleteFigure, freeTitle, goalName } from "../js/figures.js";
+import { encodeFigure, decodeFigure, partsFit, parts, toGoal, customGoals, saveFigure, loadFigures, deleteFigure, freeTitle, uniqueTitle, goalName } from "../js/figures.js";
 
 const goals = JSON.parse(readFileSync(new URL("../data/goals.json", import.meta.url), "utf8"));
 const set = (cells) => cells.map(String).sort().join("|");
@@ -37,18 +37,24 @@ test("parts: each takes whole pieces, one of them the square of 4", () => {
   assert.ok(!partsFit(apart([7, 1, 9], [1, 1, 1]))); // 63 + 1
 });
 
-test("figures kept: same title or same shape replaced, then listed as goals of the game", () => {
+test("figures kept: same shape replaced, then listed as goals of the game", () => {
   fakeStorage();
   const cube = encodeFigure(boxCells([4, 4, 4])), flat = encodeFigure(boxCells([8, 1, 8])), slab = encodeFigure(boxCells([8, 2, 4]));
-  assert.equal(freeTitle(), "Figura 1");
+  const titles = () => new Set(loadFigures().map((f) => f.title));
+  assert.equal(freeTitle(titles()), "Figura 1");
   saveFigure({ title: "Figura 1", code: cube, solution: null });
   saveFigure({ title: "B", code: flat, solution: null });
+  assert.equal(uniqueTitle("B", titles()), "B (2)", "another figure does not take its name");
+  assert.equal(uniqueTitle("C", titles()), "C");
+  assert.equal(uniqueTitle("x".repeat(30), new Set(["x".repeat(30)])), "x".repeat(26) + " (2)", "never longer than a title");
+  saveFigure({ title: "A", code: cube, solution: null });
+  assert.deepEqual(loadFigures().map((f) => f.title + f.code), ["A" + cube, "B" + flat]);
   saveFigure({ title: "Figura 1", code: slab, solution: null });
-  assert.deepEqual(loadFigures().map((f) => f.title + f.code), ["Figura 1" + slab, "B" + flat]);
-  assert.equal(freeTitle(), "Figura 2");
-  assert.deepEqual(customGoals("").map((g) => g.title), ["Figura 1", "B"]);
+  assert.equal(freeTitle(titles()), "Figura 2");
+  deleteFigure(cube);
+  assert.deepEqual(customGoals("").map((g) => g.title), ["B", "Figura 1"]);
   // a link holds the whole figure; one already kept is not listed twice
-  assert.deepEqual(customGoals(`?goal=${goalName(cube)}&title=Dal+link`).map((g) => g.title), ["Figura 1", "B", "Dal link"]);
+  assert.deepEqual(customGoals(`?goal=${goalName(cube)}&title=Dal+link`).map((g) => g.title), ["B", "Figura 1", "Dal link"]);
   assert.equal(customGoals(`?goal=${goalName(flat)}`).length, 2);
   assert.equal(customGoals("?goal=mia-rotto").length, 2);
   deleteFigure(flat);

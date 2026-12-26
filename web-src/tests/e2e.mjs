@@ -1606,6 +1606,33 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.fill("#author", "Anna");
   await page.press("#author", "Enter");
   check((await told("Autore «Anna» salvato")) && onServer[0].goal.author === "Anna" && (await level("12")), "build: its author too");
+  // the name is of that shape: other cubes are another figure, and its solutions do not go by the name of the first
+  const title = () => page.inputValue("#title"), brick = await page.evaluate(() => window.kuedroBuild.cells());
+  await click(await face([7, 1, 7], [0, 1, 0]), { button: "right" });
+  check((await title()) === "", `build: with other cubes the name of the figure before goes away (${await title()})`);
+  await page.click("#undo");
+  check((await title()) === "Mattone <b>", "build: and with the same ones it is back");
+  await page.evaluate(() => {
+    const l = [];
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 4; z++) l.push([x, 0, z]);
+    window.kuedroBuild.load(l);
+  });
+  const strip = await page.evaluate(() => window.kuedroBuild.code()), onServerNow = () => onServer.find((f) => f.code === strip)?.title;
+  await page.click("#solve");
+  await page.waitForFunction(() => document.getElementById("solve").textContent === "Ferma");
+  for (let i = 0; i < 50 && !onServerNow(); i++) await page.waitForTimeout(100);
+  check(/^Figura \d+$/.test(onServerNow()) && (await title()) === onServerNow() && onServer.some((f) => f.title === "Mattone <b>"), `build: «Trova le soluzioni» saves it by a name of its own (${onServerNow()})`);
+  await page.click("#solve");
+  await page.fill("#title", "Mattone <b>");
+  await page.click("#save");
+  check((await told("anche sul server")) && onServerNow() === "Mattone <b> (2)" && (await title()) === "Mattone <b> (2)", `build: the name of another figure is not taken (${onServerNow()})`);
+  onServer.find((f) => f.code === strip).title = "Striscia"; // as if another player had named it
+  await page.click("#save");
+  check((await told("si chiama «Striscia»")) && (await title()) === "Striscia" && (await page.textContent("#mine")).includes("Striscia"), "build: the page shows the name the server has for it");
+  await page.click("#delete");
+  onServer.splice(onServer.findIndex((f) => f.code === strip), 1);
+  await page.evaluate((l) => window.kuedroBuild.load(l), brick);
+  check((await title()) === "Mattone <b>", "build: a figure opened again has its own name");
   await page.click("#play");
   await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   const link = page.url();

@@ -62,7 +62,7 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       return route.fulfill({ headers, json: { removed } });
     }
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
-    const f = r.postDataJSON(), there = list.some((x) => x.code === f.code);
+    const { rename, ...f } = r.postDataJSON(), there = list.some((x) => x.code === f.code);
     if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true } });
     if (page !== "/figures" && !there) return route.fulfill({ status: 404, headers, json: {} });
     if (page === "/figures/search") return route.fulfill({ headers, json: search(f) });
@@ -74,7 +74,9 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       return route.fulfill({ headers, json: { total: kept.size, dropped } });
     }
     if (!there) list.unshift(f);
-    return route.fulfill({ status: there ? 200 : 201, headers, json: {} });
+    const kept = list.find((x) => x.code === f.code);
+    if (rename) kept.title = f.title;
+    return route.fulfill({ status: there ? 200 : 201, headers, json: { name: kept.title } });
   };
 }
 
