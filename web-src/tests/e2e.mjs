@@ -2027,6 +2027,21 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.click("#solve");
   const pieces = await page.waitForFunction(() => document.querySelectorAll("#looking .tries span").length > 5, null, { timeout: 30000 }).then(() => true, () => false);
   check(pieces && /Pezzi messi: \d+ di 13 · [\d.]+ prove/.test(await page.textContent("#looking")), `build: «Mostra la ricerca» shows the pieces placed and the tries (${await page.textContent("#looking")})`);
+  check(/Fissi in questo range:[A-Z].*Cambiano:[A-Z]/.test(await page.textContent("#looking")), "build: the pieces of the range are told from the ones that change");
+  /** How many times the pieces shown change in 2 seconds. */
+  const changes = () => page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const eye = new MutationObserver(() => n++);
+    eye.observe(document.querySelector("#looking .tries"), { childList: true });
+    setTimeout(() => { eye.disconnect(); done(n); }, 2000);
+  }));
+  await page.selectOption("#watchEvery", "100");
+  await page.waitForTimeout(1500); // what a worker is doing ends in the old way
+  const often = await changes();
+  await page.selectOption("#watchEvery", "5000");
+  await page.waitForTimeout(1500);
+  const seldom = await changes();
+  check(often > 4 && seldom <= 1, `build: the picture changes as often as chosen (in 2 s: ${often} times, then ${seldom})`);
   await page.mouse.click(550, 300);
   check((await count()) === "64 / 64" && (await page.textContent("#solve")) === "Ferma", "build: a tap on the pieces tried changes nothing");
   await page.uncheck("#watch");
