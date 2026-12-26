@@ -3,10 +3,10 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js?v=aa3e0a536b";
-import { solutionsWord } from "./solution-counts.js?v=aa3e0a536b";
-import { addTally, noTally } from "./solution-tally.js?v=aa3e0a536b";
-import { exchangeWork, sendSolutions } from "./shared-figures.js?v=aa3e0a536b";
+import { SEARCH_VERSION } from "./cover-search.js?v=976a442285";
+import { solutionsWord } from "./solution-counts.js?v=976a442285";
+import { addTally, noTally } from "./solution-tally.js?v=976a442285";
+import { exchangeWork, sendSolutions } from "./shared-figures.js?v=976a442285";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -17,6 +17,8 @@ const WAIT = 1500, RETRY = 8000, SOON = 100;
 const LONG = 5000;
 /** Solutions sent at a time: the server's limit. */
 const BATCH = 1000;
+/** Solutions not sent yet past which the workers wait for the server, when it is slower than they are. */
+const MAX_UNSENT = 20000;
 /** Processors to use: all but one, so the computer stays usable; ?cores= says how many. */
 function processors() {
     const asked = Number(new URLSearchParams(location.search).get("cores"));
@@ -28,7 +30,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=aa3e0a536b", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=976a442285", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -55,7 +57,7 @@ function createSignal() {
     };
 }
 const hold = (p) => ({ ...p, share: 0, done: false, nodes: 0, tally: noTally(), ms: 0, told: p.at, busy: false, time: 0, cut: false, split: null });
-/** ready: whether the server has the figure, once known. */
+/** ready: settled when the figure was sent to the server. */
 export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
     const state = { phase: "searching", server: null, waiting: false };
     const me = randomName(), held = new Map();
@@ -91,7 +93,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
             const free = (p) => held.get(p.part) === p && !p.done && !p.busy && !p.split;
             if (!mine || !free(mine))
                 mine = [...held.values()].find(free);
-            if (state.waiting || !mine) {
+            if (state.waiting || !mine || found.length >= MAX_UNSENT) {
                 const more = news.next;
                 idle++;
                 need.ring();
@@ -170,10 +172,11 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook }) {
     /** Takes part in the search until it ends: how it ended. */
     async function search() {
         const plan = await workers[0].plan;
-        if (!(await ready))
-            return "off";
+        await ready; // even if it did not go: a busy server may have the figure already, and says so if not
         let more = true, withPlan = false, last = false;
         for (;;) {
+            if (stopping && !state.server)
+                return "stopped"; // before it began: nothing to give back
             // more than one each, so as to ask seldom; but not when others could be waiting for them
             const finished = [...held.values()].filter((p) => p.done).length;
             const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 2, finished * 2, held.size - finished)) : cores;
