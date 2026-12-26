@@ -14,13 +14,17 @@ test("a print is written in an address and read back", () => {
 });
 
 test("a picture moved and resized: its place is in the code, only where it is not the usual one", () => {
-  const places = { front: { x: 10, y: -5, zoom: 150 }, top: { x: 0, y: 0, zoom: 100 }, left: { x: 1, y: 1, zoom: 50 } };
+  const places = { front: { x: 10, y: -5, zoom: 150, turn: 0 }, top: { x: 0, y: 0, zoom: 100, turn: 0 }, left: { x: 1, y: 1, zoom: 50, turn: 0 } };
   const code = encodePrint({ sides: ["front", "top"], text: "A(1,2,3).b", places });
   assert.equal(code, "front(10,-5,150).top~A(1,2,3).b");
   assert.deepEqual(decodePrint(code), { sides: ["front", "top"], text: "A(1,2,3).b", places: { front: places.front } });
-  assert.deepEqual(decodePrint("front(999,-999,9999)").places.front, { x: 100, y: -100, zoom: 400 });
-  assert.equal(encodePrint({ sides: ["front"], text: "", places: { front: { x: 0.2, y: -0.4, zoom: 100.3 } } }), "front");
-  for (const c of ["front(1,2)", "front()", "(1,2,3)", "front(1,2,3"]) assert.equal(decodePrint(c), null, c);
+  assert.deepEqual(decodePrint("front(999,-999,9999)").places.front, { x: 100, y: -100, zoom: 400, turn: 0 });
+  assert.equal(encodePrint({ sides: ["front"], text: "", places: { front: { x: 0.2, y: -0.4, zoom: 100.3, turn: 0.4 } } }), "front");
+  // turned: a fourth number, always the short way of writing it
+  const turned = (turn) => encodePrint({ sides: ["front"], text: "", places: { front: { x: 0, y: 0, zoom: 100, turn } } });
+  assert.deepEqual([45, -90, 180, -180, 270, 360, 725].map(turned), ["(0,0,100,45)", "(0,0,100,-90)", "(0,0,100,180)", "(0,0,100,180)", "(0,0,100,-90)", "", "(0,0,100,5)"].map((p) => "front" + p));
+  assert.deepEqual(decodePrint("front(0,0,100,-90)").places.front, { x: 0, y: 0, zoom: 100, turn: -90 });
+  for (const c of ["front(1,2)", "front()", "(1,2,3)", "front(1,2,3", "front(1,2,3,4,5)"]) assert.equal(decodePrint(c), null, c);
 });
 
 test("the sides are seen from outside: right x up = outwards", () => {

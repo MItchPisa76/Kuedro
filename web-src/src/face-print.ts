@@ -16,30 +16,30 @@ export type Side = keyof typeof SIDES;
 export const SIDE_NAMES = Object.keys(SIDES) as Side[];
 
 export const PRINT_TEXT_MAX = 24;
-/** Where the picture is on its side: moved to the right and up by x and y, and how large, all in % (of the side's width and height, and of its own size). */
-export interface Place { x: number; y: number; zoom: number }
-export const HOME: Readonly<Place> = { x: 0, y: 0, zoom: 100 };
+/** Where the picture is on its side: moved to the right and up by x and y, and how large, all in % (of the side's width and height, and of its own size); turn: clockwise, in degrees. */
+export interface Place { x: number; y: number; zoom: number; turn: number }
+export const HOME: Readonly<Place> = { x: 0, y: 0, zoom: 100, turn: 0 };
 export const MOVE_MAX = 100, ZOOM = { min: 20, max: 400 };
 /** What is printed, and where. text: "" is the Kuedro logo; places: the sides where the picture is not in the middle at its own size. */
 export interface FacePrint { sides: Side[]; text: string; places: Partial<Record<Side, Place>> }
-/** A place within its limits, in whole numbers. */
-export function cleanPlace({ x, y, zoom }: Place): Place {
+/** A place within its limits, in whole numbers; the turn goes round, from -179 to 180. */
+export function cleanPlace({ x, y, zoom, turn }: Place): Place {
   const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v) || 0));
-  return { x: within(x, -MOVE_MAX, MOVE_MAX), y: within(y, -MOVE_MAX, MOVE_MAX), zoom: within(zoom, ZOOM.min, ZOOM.max) };
+  return { x: within(x, -MOVE_MAX, MOVE_MAX), y: within(y, -MOVE_MAX, MOVE_MAX), zoom: within(zoom, ZOOM.min, ZOOM.max), turn: 180 - ((((180 - Math.round(turn)) % 360) + 360) % 360) };
 }
-const atHome = (p: Place) => p.x === HOME.x && p.y === HOME.y && p.zoom === HOME.zoom;
+const atHome = (p: Place) => p.x === HOME.x && p.y === HOME.y && p.zoom === HOME.zoom && p.turn === HOME.turn;
 
 export const cleanPrintText = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, PRINT_TEXT_MAX);
 
 /**
  * As it is kept and put in an address: "front.top" (the logo) or "front.top~TEXT"; "" for no print. A side with its
- * picture moved or resized has its place, x,y,zoom: "front(10,-5,150).top". The server checks it (SQLServer goals-nt.js).
+ * picture moved, resized or turned has its place, x,y,zoom and, if turned, turn: "front(10,-5,150).top(0,0,100,45)". The server checks it (SQLServer goals-nt.js).
  */
 export function encodePrint({ sides, text, places }: FacePrint): string {
   const words = cleanPrintText(text);
   const written = SIDE_NAMES.filter((s) => sides.includes(s)).map((s) => {
     const p = cleanPlace(places[s] ?? HOME);
-    return atHome(p) ? s : `${s}(${p.x},${p.y},${p.zoom})`;
+    return atHome(p) ? s : `${s}(${p.x},${p.y},${p.zoom}${p.turn ? "," + p.turn : ""})`;
   });
   return written.length ? written.join(".") + (words ? "~" + words : "") : "";
 }
@@ -47,8 +47,8 @@ export function encodePrint({ sides, text, places }: FacePrint): string {
 export function decodePrint(code: string | null | undefined): FacePrint | null {
   const [, names = "", text = ""] = /^([a-z.\d(),-]+)(?:~(.*))?$/s.exec(code ?? "") ?? [];
   const asked = new Map(names.split(".").map((one): [string, Place | null] => {
-    const [, side = "", x, y, zoom] = /^([a-z]+)(?:\((-?\d+),(-?\d+),(\d+)\))?$/.exec(one) ?? [];
-    return [side, zoom ? cleanPlace({ x: +x, y: +y, zoom: +zoom }) : null];
+    const [, side = "", x, y, zoom, turn = 0] = /^([a-z]+)(?:\((-?\d+),(-?\d+),(\d+)(?:,(-?\d+))?\))?$/.exec(one) ?? [];
+    return [side, zoom ? cleanPlace({ x: +x, y: +y, zoom: +zoom, turn: +turn }) : null];
   }));
   const sides = SIDE_NAMES.filter((s) => asked.has(s)), places: FacePrint["places"] = {};
   for (const s of sides) { const p = asked.get(s); if (p && !atHome(p)) places[s] = p; }
