@@ -17,6 +17,7 @@ import { resetSolutions, sendFigure, sendPrint, sendUnsent, type SearchState } f
 import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createGoalBoxes } from "./build-goal.js";
 import { createPrintBox } from "./print-box.js";
+import { createPrintPads } from "./print-pads.js";
 import { createTagsPanel } from "./build-tags.js";
 import { decodePrint } from "./face-print.js";
 import { printDecals, type PrintDecals } from "./print-decals.js";
@@ -87,6 +88,7 @@ function centred(list: Cell[]): Cell[] {
 
 // ------------------------------------------------------------------ the print on its sides
 const printBox = createPrintBox({ sides: "printSides", what: "printWhat", text: "printText", button: "chip", on: "sel" }, () => { showPrint(); saveDraft(); });
+const printPads = createPrintPads($("printPads"), () => { print?.move(printBox.print.places); saveDraft(); });
 let print: PrintDecals | null = null;
 /** Puts the print on the cubes as they are now: each one has the part of the picture that falls on it. */
 function showPrint() {
@@ -98,6 +100,7 @@ function showPrint() {
   const choice = decodePrint(printBox.code());
   print = choice && cubes.size ? printDecals(choice, cells(), stage.render) : null;
   if (print) for (const { cell, group } of cubes.values()) for (const m of print.on([cell], cell, S, GAP)) group.children[0].add(m);
+  printPads.show(printBox.print, cells());
   stage.render();
 }
 
