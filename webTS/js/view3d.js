@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=40961438bd";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js?v=40961438bd";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=40961438bd";
+import * as THREE from "../vendor/three.module.min.js?v=59624b514a";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=59624b514a";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=59624b514a";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -79,9 +79,11 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
         const mat = woodMaterial({ color, map, normalMap, normalScale: 0.2, roughness: 0.42, bevel: 0.14 * (bevel / BEVEL_DEFAULT), cavity: 0.32, round });
         const g = GAP * gap / GAP_DEFAULT;
         const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], S, g, seed), mat);
-        if (logo)
+        if (logo) {
             for (const d of logoDecals(cells, [0, 0, 0], S, g))
                 mesh.add(d);
+            logoLoaded.then(render);
+        }
         mesh.castShadow = mesh.receiveShadow = true;
         const group = new THREE.Group();
         group.add(mesh, new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, g), gap ? edgeMat : thinEdgeMat));
@@ -545,8 +547,11 @@ export function embedPanel(button, params, stage) {
         showZoom();
         fill();
     } });
+    // the view has settled: not over a zoom limit being written
+    const writing = () => ["embZMin", "embZMax"].some((id) => $(id) === document.activeElement);
     return { refresh: () => { if (!box.hidden) {
-            showZoom();
+            if (!writing())
+                showZoom();
             fill();
         } } };
 }
