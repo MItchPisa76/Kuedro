@@ -2,8 +2,8 @@
 // a table a few at a time, and how the server is. Only SELECTs, sent with POST /query (db.ts), so all but the version of
 // the program works with a server not updated too. The builders of the SQL and the readers of the answers are tested on a
 // real SQLite in tests/db-tables.test.mjs.
-import { conditions, quoted } from "./column-filters.js?v=a9220fee7d";
-import { DB_URL, dbQuery, firstNumber } from "./db.js?v=a9220fee7d";
+import { conditions, quoted } from "./column-filters.js?v=ee143d3d21";
+import { DB_URL, dbQuery, firstNumber } from "./db.js?v=ee143d3d21";
 export const TEXT_MAX = 2000;
 /** One row for each column of each table (the tables SQLite keeps for itself are left out). */
 export const TABLES_SQL = "SELECT m.name AS tab, m.type AS kind, m.type = 'table' AND m.sql NOT LIKE '%WITHOUT ROWID%' AND m.sql NOT LIKE 'CREATE VIRTUAL%' AS byrowid, " +

@@ -1,11 +1,11 @@
 // The empty places no one can see.
-import * as THREE from "../../vendor/three.module.min.js?v=a9220fee7d";
-import { hiddenEmpty } from "../game.js?v=a9220fee7d";
-import { pieceEdges } from "../material.js?v=a9220fee7d";
-import { S, game } from "./current-game.js?v=a9220fee7d";
-import { ui } from "./ui.js?v=a9220fee7d";
-import { cellToWorld, scene } from "./scene.js?v=a9220fee7d";
-import { pieceGeometry } from "./piece-look.js?v=a9220fee7d";
+import * as THREE from "../../vendor/three.module.min.js?v=ee143d3d21";
+import { hiddenEmpty } from "../game.js?v=ee143d3d21";
+import { pieceEdges } from "../material.js?v=ee143d3d21";
+import { S, game } from "./current-game.js?v=ee143d3d21";
+import { ui } from "./ui.js?v=ee143d3d21";
+import { cellToWorld, scene } from "./scene.js?v=ee143d3d21";
+import { pieceGeometry } from "./piece-look.js?v=ee143d3d21";
 // Empty cells of the figure walled in on every side by the pieces placed: shown in light blue through
 // the pieces (red would vanish on red wood), with a warning, since there is no way to look at them.
 export const holeMat = new THREE.MeshBasicMaterial({ color: 0x2ec4ff, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });

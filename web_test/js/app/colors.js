@@ -1,12 +1,12 @@
 // The colour of the pieces.
-import { $ } from "../dom.js?v=a9220fee7d";
-import { colorHex, parseColor } from "../material.js?v=a9220fee7d";
-import { LOOK, LOOK_NAME } from "./looks.js?v=a9220fee7d";
-import { store } from "./settings.js?v=a9220fee7d";
-import { pieceColor } from "./piece-look.js?v=a9220fee7d";
-import { views } from "./views.js?v=a9220fee7d";
-import { formThumbs, goalThumbs } from "./thumbs.js?v=a9220fee7d";
-import { state } from "./state.js?v=a9220fee7d";
+import { $ } from "../dom.js?v=ee143d3d21";
+import { colorHex, parseColor } from "../material.js?v=ee143d3d21";
+import { LOOK, LOOK_NAME } from "./looks.js?v=ee143d3d21";
+import { store } from "./settings.js?v=ee143d3d21";
+import { pieceColor } from "./piece-look.js?v=ee143d3d21";
+import { views } from "./views.js?v=ee143d3d21";
+import { formThumbs, goalThumbs } from "./thumbs.js?v=ee143d3d21";
+import { state } from "./state.js?v=ee143d3d21";
 // colour of the pieces
 const colorPick = $("colorPick"), colorMulti = $("colorMulti");
 export function applyColors() {
