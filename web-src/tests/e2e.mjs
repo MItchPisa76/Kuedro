@@ -1961,6 +1961,20 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     const q = new URL(page.url()).searchParams;
     check(q.get("explode") === "30" && q.get("hide") === "X,T" && q.get("yaw") === "40" && q.get("pitch") === "20" && q.get("zoom") === "1.3" && q.get("color") === "2050c0" && q.get("db") === "off"
       && (await page.$$("#pieces .chip.off")).length === 2 && (await page.inputValue("#explode")) === "30", `viewer: the options in the address are used and kept (${q})`);
+    // a colour for one piece: it wins over the one for all, stays in the address, «Azzera colori» takes it away
+    {
+      const colors = () => page.evaluate(() => window.kuedroViewer.colors());
+      const inAddress = () => new URL(page.url()).searchParams.get("piececolors");
+      await page.fill('#pieces [data-piece="F"] input', "#00ff00");
+      let c = await colors();
+      check(c.F === "#00ff00" && c.L === "#2050c0" && inAddress() === "F-00ff00", `viewer: a piece with its own colour, the others as before (F ${c.F}, L ${c.L})`);
+      await page.reload();
+      await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
+      c = await colors();
+      check(c.F === "#00ff00" && c.L === "#2050c0" && (await page.inputValue('#pieces [data-piece="F"] input')) === "#00ff00", "viewer: the piece's colour is there again from the address");
+      await page.click("#pieceColorsReset");
+      check((await colors()).F === "#2050c0" && inAddress() === null && !(await page.isVisible("#pieceColorsReset")), "viewer: «Azzera colori» gives the piece the others' colour back");
+    }
     // a quick drag let go while moving: the figure goes on turning by itself, then stops
     // (the gesture is made inside the page, so its timing does not depend on how busy the test machine is)
     const y0 = await page.evaluate(async () => {

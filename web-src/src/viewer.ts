@@ -8,6 +8,8 @@ import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./ga
 import { GOAL_NAMES } from "./goal-names.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js";
+import { PieceColors } from "./piece-colors.js";
+import { colorHex, parseColor } from "./material.js";
 import { $ } from "./dom.js";
 import type { Cell, Goal, RGB, Solution } from "./game.js";
 import type { DbRow } from "./db.js";
@@ -25,6 +27,7 @@ declare global {
       loaded: { goal: string; id: number; where?: string; pieces: string[]; cells: number } | null;
       view: unknown;
       logos: () => string[];
+      colors: () => Record<string, string>;
       flinging: () => boolean;
       explode: (v: number) => void;
     };
@@ -82,6 +85,9 @@ const figure = new THREE.Group();
 stage.scene.add(figure);
 
 let mono: RGB | null = null; // one colour for every piece, or null for their own (colorChoice below)
+const chosen = new PieceColors(params); // the colours chosen piece by piece
+/** The colour a piece is shown with: the one chosen for it, else the one for all, else its own. */
+const colorOf = (p: { name: string; color: RGB }): RGB => chosen.get(p.name) ?? mono ?? p.color;
 type PieceInfo = { name: string; pretty?: string; color: RGB };
 const pieceInfo = new Map<string, PieceInfo>([...LEVEL.pieces.map((p): [string, PieceInfo] => [p.name, p]), ["J", { name: "J", pretty: "Jolly", color: JOLLY_COLOR }]]);
 const jollyByShape = new Map((LEVEL.jollyForms ?? []).map((f) => [shapeKey(f.cells), f]));
@@ -110,7 +116,7 @@ function showSolution(sol: Solution) {
     const jf = name === "J" ? jollyByShape.get(shapeKey(cells)) : null;
     const color = jf ? jf.color : info.color;
     const label = jf ? `Jolly ${jf.name}` : info.pretty ?? name;
-    const { group, mat } = stage.piece(cells, mono || color, i + 1, name === "O"); // the logo, as on the real set
+    const { group, mat } = stage.piece(cells, colorOf({ name, color }), i + 1, name === "O"); // the logo, as on the real set
     // cells -> world: the figure centred on the origin, standing on the floor (y = 0)
     const home = new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S);
     const c = [0, 1, 2].map((k) => cells.reduce((s, q) => s + q[k], 0) / cells.length - mid[k]);
@@ -136,27 +142,45 @@ function applyExplode() {
   render();
 }
 
+/** Paints the pieces again after a change of colour. */
+function paint() {
+  for (const p of shown) { const c = colorOf(p); p.mat.color.setRGB(c[0], c[1], c[2]); p.mat.emissive.setRGB(c[0], c[1], c[2]); }
+  $("pieceColorsReset").hidden = !chosen.any;
+  render();
+  sync();
+}
+
+/** A chip for each piece: the square chooses its colour, the name hides or shows it. */
 function pieceChips() {
   const box = $("pieces");
   box.textContent = "";
+  $("pieceColorsReset").hidden = !chosen.any;
   for (const p of shown) {
+    const chip = document.createElement("span");
+    chip.className = "chip chip--piece" + (p.visible ? "" : " off");
+    chip.dataset.piece = p.name;
+    const pick = document.createElement("input");
+    pick.type = "color";
+    pick.value = colorHex(colorOf(p));
+    pick.title = "Scegli il colore del pezzo";
+    pick.setAttribute("aria-label", `Colore del pezzo ${p.label}`);
+    pick.addEventListener("input", () => {
+      const c = parseColor(pick.value);
+      if (c) { chosen.set(p.name, c); paint(); } // the chips stay: the picker is open on this one
+    });
     const b = document.createElement("button");
-    b.className = "chip" + (p.visible ? "" : " off");
     b.title = "Nascondi o mostra il pezzo";
-    b.dataset.piece = p.name;
-    const sw = document.createElement("i");
-    const c = mono || p.color;
-    sw.style.background = `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
-    b.append(sw, p.label);
+    b.textContent = p.label;
+    chip.append(pick, b);
     b.addEventListener("click", () => {
       p.visible = !p.visible;
       p.group.visible = p.visible;
       if (p.visible) hidden.delete(p.name); else hidden.add(p.name);
-      b.classList.toggle("off", !p.visible);
+      chip.classList.toggle("off", !p.visible);
       render();
       sync();
     });
-    box.append(b);
+    box.append(chip);
   }
 }
 
@@ -217,23 +241,23 @@ lookOptions(stage, { picker: $<HTMLInputElement>("bgPick"), clear: $("clearBtn")
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $<HTMLInputElement>("colorPick"), (one) => {
   mono = one;
-  for (const p of shown) { const c = mono || p.color; p.mat.color.setRGB(c[0], c[1], c[2]); p.mat.emissive.setRGB(c[0], c[1], c[2]); }
   pieceChips();
-  render();
-  sync();
+  paint();
 });
 mono = monoNow();
+$("pieceColorsReset").addEventListener("click", () => { chosen.clear(); pieceChips(); paint(); });
 
 /** Every option of the page, in its address and in the embed panel. */
 const options = () => ({
   goal: goalSelect().value, id: String(readId()),
   explode: explodeRange().value !== "0" ? explodeRange().value : "",
   hide: [...hidden].join(","),
+  piececolors: chosen.param(),
 });
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow), stage);
 function sync() { if (!goalSelect().value) return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 
-window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), flinging: stage.isFlinging, explode: (v: number) => { explodeRange().value = String(v); applyExplode(); } };
+window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), colors: () => Object.fromEntries(shown.map((p) => [p.name, "#" + p.mat.color.getHexString()])), flinging: stage.isFlinging, explode: (v: number) => { explodeRange().value = String(v); applyExplode(); } };
 
 try {
   goals = readGoals(await (await fetch("data/goals.json")).json());

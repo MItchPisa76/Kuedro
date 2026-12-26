@@ -24,12 +24,13 @@
   </div>
 
   <div id="side" class="panel">
-    <div id="pieces" aria-label="Pezzi: tocca per nascondere o mostrare"></div>
+    <div id="pieces" aria-label="Pezzi: il quadratino sceglie il colore, il nome nasconde o mostra"></div>
     <label>Esplodi <input id="explode" type="range" min="0" max="100" value="0"></label>
     <button id="spin" title="Gira da sola">Gira</button>
     <button id="inertiaBtn" title="Trascinando veloce e lasciando, la figura continua a girare e rallenta">Inerzia</button>
     <button id="colors" title="Pezzi colorati o tutti di un colore">Colori</button>
     <input id="colorPick" type="color" title="Il colore dei pezzi" aria-label="Il colore dei pezzi" hidden>
+    <button id="pieceColorsReset" title="Toglie i colori scelti pezzo per pezzo" hidden>Azzera colori</button>
     <label title="Il colore dello sfondo">Sfondo <input id="bgPick" type="color"></label>
     <label title="Quanto è forte la luce: al centro com'è di solito">Luce <input id="lightRange" type="range" min="20" max="200" step="5" value="100"></label>
     <input id="lightPick" type="color" value="#ffffff" title="Il colore della luce" aria-label="Il colore della luce">

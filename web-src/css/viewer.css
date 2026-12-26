@@ -24,6 +24,13 @@ button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 999px; font-size: 13px; font-weight: 600; }
 .chip i { width: 16px; height: 16px; border-radius: 4px; display: inline-block; border: 1px solid rgba(0, 0, 0, 0.25); }
 .chip.off { opacity: 0.35; }
+/* viewer.html: the square chooses the piece's colour, the name hides or shows it */
+.chip--piece { gap: 0; padding: 0; border: 1px solid #b9a888; background: #fffaf0; overflow: hidden; }
+.chip--piece input[type=color] { appearance: none; width: 30px; height: 28px; padding: 5px 3px 5px 7px; border: 0; border-radius: 0; background: none; }
+.chip--piece input::-webkit-color-swatch-wrapper { padding: 0; }
+.chip--piece input::-webkit-color-swatch { border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px; }
+.chip--piece input::-moz-color-swatch { border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px; }
+.chip--piece button { border: 0; border-radius: 0; background: none; padding: 3px 9px 3px 4px; min-height: 28px; font-weight: 600; }
 input[type=range] { width: 130px; }
 a.nav { font-size: 13px; color: var(--ink); text-decoration: underline; margin-left: auto; }
 .group { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex: 1 1 100%; }
