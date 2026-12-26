@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=83336ff720">
+  <link rel="stylesheet" href="css/style.css?v=c9ac99fa05">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -226,6 +226,7 @@
           </span></div>
 
         <h3>Scelta della figura</h3>
+        <div class="setrow" data-set="sources"><span title="Le tabelle del database da cui il menu legge le figure e le loro soluzioni. Una figura che è in più tabelle c'è una volta sola">Leggi figure e soluzioni da</span><span class="seg" id="setSources"></span></div>
         <div class="setrow" data-set="tagsOff"><span title="Nel menu ci sono le figure con almeno uno dei tag accesi. I tag si creano e si danno alle figure in «Crea una figura»">Tag disponibili</span><span class="seg" id="setTags"></span></div>
         <div class="setrow" data-set="tagTabs"><span>Visualizza in tab, una per tag</span><button id="setTagTabs" class="btn btn--small btn--toggle">No</button></div>
 
@@ -318,6 +319,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=83336ff720"></script>
+  <script type="module" src="js/app.js?v=c9ac99fa05"></script>
 </body>
 </html>
