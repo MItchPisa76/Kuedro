@@ -1,0 +1,75 @@
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=b9c276061b";
+import { setGoalPanel } from "./goal-menu.js?v=b9c276061b";
+import { placeLayout, start } from "./restart.js?v=b9c276061b";
+import { challenge, challengeUi, setPreview } from "./challenge.js?v=b9c276061b";
+import { refresh } from "./progress.js?v=b9c276061b";
+import { forgetMoves } from "./undo.js?v=b9c276061b";
+import { frame } from "./frame.js?v=b9c276061b";
+import { state } from "./state.js?v=b9c276061b";
+// The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
+// another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
+const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
+let restoring = false;
+const packStep = (s) => ({ i: s.piece.index, pos: s.pos, rot: s.rot, form: s.formIndex });
+const unpackSteps = (list = []) => list.map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form }))
+    .filter((s) => s.piece && (s.formIndex == null || game.jollyChoice.includes(s.formIndex))); // a form no longer offered: back in the tray
+function saveSession() {
+    if (restoring)
+        return;
+    const data = {
+        pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
+        locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
+        start: { steps: start.steps.map(packStep), locked: start.locked },
+        challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm } : null,
+    };
+    try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    }
+    catch { /* not kept */ }
+}
+function restoreSession() {
+    let data = null;
+    try {
+        data = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    }
+    catch { /* none */ }
+    const list = unpackSteps(data?.pieces);
+    if (!list.length)
+        return false;
+    restoring = true;
+    const c = data?.challenge;
+    if (c && c.sol && goal) {
+        game.goal = { ...goal, solution: c.sol };
+        challenge.on = true;
+        Object.assign(challenge, { where: c.where, last: c.last, jollyForm: c.jollyForm });
+        if (game.jolly)
+            game.jolly.allowed = challenge.jollyOnly && c.jollyForm != null ? new Set([c.jollyForm]) : null;
+    }
+    if (data?.start)
+        Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
+    placeLayout(list);
+    forgetMoves();
+    for (const i of data?.locked || [])
+        if (game.pieces[i])
+            lockedPieces.add(game.pieces[i]);
+    restoring = false;
+    state.countKey = "";
+    challengeUi();
+    refresh();
+    return true;
+}
+const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
+state.partyReady = true;
+game.onChange(saveSession);
+let menuAgain = false;
+try {
+    menuAgain = sessionStorage.getItem("kuedro.menu") === "1";
+    sessionStorage.removeItem("kuedro.menu");
+}
+catch { }
+// a figure just chosen: the dialog with the solution to play; opened with no figure: the figure picker
+if (goals.length > 1 && menuAgain && goal)
+    setPreview(true);
+else if (goals.length > 1 && !restored && !new URLSearchParams(location.search).has("goal"))
+    setGoalPanel(true);
+requestAnimationFrame(frame);

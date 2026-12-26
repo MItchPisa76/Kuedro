@@ -1,0 +1,81 @@
+// The level, the figure asked for and the game being played on it.
+import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=b9c276061b";
+import { LEVEL } from "../level-data.js?v=b9c276061b";
+import { GOAL_NAMES } from "../goal-names.js?v=b9c276061b";
+import { readSources } from "../goal-sources.js?v=b9c276061b";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=b9c276061b";
+import { parseColor } from "../material.js?v=b9c276061b";
+import { LOOK, LOOK_NAME } from "./looks.js?v=b9c276061b";
+import { profile, settings, store } from "./settings.js?v=b9c276061b";
+import { state } from "./state.js?v=b9c276061b";
+async function loadLevel() {
+    const q = new URLSearchParams(location.search).get("level");
+    if (!q)
+        return LEVEL;
+    try {
+        const res = await fetch(q);
+        const data = await res.json();
+        if (Array.isArray(data))
+            return levelFromUnityBlocks(data, [4, 4, 4]);
+        return data;
+    }
+    catch (e) {
+        console.warn("Level not loaded, using the built-in one", e);
+        return LEVEL;
+    }
+}
+/**
+ * Target figures (the Unity "goals" table with solution counts and one stored solution each).
+ * data/goals.json by default; ?goals=URL loads them from elsewhere, either in that format or as raw
+ * Unity rows (then ?solutions=URL adds the stored solutions). Returns [] if nothing loads.
+ */
+async function loadGoals() {
+    const q = new URLSearchParams(location.search);
+    const get = async (url) => (await fetch(url)).json();
+    try {
+        const data = await get(q.get("goals") || "data/goals.json?v=b9c276061b");
+        if (!Array.isArray(data))
+            return [];
+        if (data.length && data[0].hashSeeds !== undefined) {
+            const solUrl = q.get("solutions");
+            const sols = solUrl ? await get(solUrl).catch(() => []) : [];
+            return goalsFromUnity(data, Array.isArray(sols) ? sols : []);
+        }
+        return readGoals(data);
+    }
+    catch (e) {
+        console.warn("Target figures not loaded, using the plain box", e);
+        return [];
+    }
+}
+export const goalLabel = (g) => (g ? g.title || GOAL_NAMES[g.name] || g.name : "Cubo");
+const DEFAULT_GOAL = "Cube4x4x4";
+export const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
+/** The tables the figures are read from (⚙). */
+export const sourcesOn = () => readSources(settings.sources);
+/** The game's own figure with the shape of a player's one (goal=mia-CODE), if any: the menu shows it once. */
+const builtInOf = (name) => (!sourcesOn().includes("goals") ? undefined : unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name)));
+export const goals = [...unityGoals, ...customGoals(location.search).filter((g) => !builtInOf(g.name))]; // the player's own figures (build.html) last
+const asked = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+const wanted = (isCustomName(asked) && builtInOf(asked)?.name) || asked;
+export const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+export const ownGoal = !!goal && !inDatabase(goal); // not one of the Unity database: its solutions come with it
+if (goal)
+    store.set("kuedro.goal", goal.name);
+// One colour for every piece (like the real set), or each piece its own colour ("multi").
+// ?color=rrggbb or ?color=multi; the last choice from the picker is kept.
+const colorChoice = new URLSearchParams(location.search).get("color") || store.get("kuedro.color." + LOOK_NAME) || profile?.color;
+state.mono = colorChoice === "multi" ? null : parseColor(colorChoice) || (LOOK.multicolor ? null : LOOK.color);
+export const game = new Game(level, goal);
+export const S = LOOK.cell;
+export const D = game.dims;
+/** The pieces put down whose check is not over, and the ones it found no solution with (and where they are): no print on them. */
+export const unchecked = new Set(), refused = new Map();
+export const placeKey = (p) => [p.pos, p.rot, p.formIndex].join();
+/** The pieces laid by the challenge: not to be moved or turned until a new game. */
+export const lockedPieces = new Set();
+export const isLocked = (p) => lockedPieces.has(p) && p.onBoard;
+// what the hint depends on: the other pieces well placed (the hinted piece itself may move freely)
+export const boardKey = (except) => game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
+    .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
+export const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
