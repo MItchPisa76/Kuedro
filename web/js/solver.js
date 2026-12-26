@@ -1,6 +1,6 @@
 // Finds one solution of a figure, in a worker (count-worker.ts). The search starts over a few times with
 // the placements shuffled: an unlucky start can take minutes, another one a few milliseconds.
-import { Game, countCovers, partialProblem } from "./game.js?v=6ac2490f54";
+import { Game, countCovers, partialProblem } from "./game.js?v=eb86c87a0f";
 /** Search steps of each start: short ones first, then longer ones (about half a minute in all). */
 const STARTS = [50000, 50000, 100000, 100000, 200000, 200000, 400000, 400000, 800000, 800000];
 function shuffled(list) {
@@ -16,7 +16,7 @@ export function findSolution(level, cells) {
     const { rows, ncol, meta } = partialProblem(game, []);
     let worker = null, stopped = false;
     try {
-        worker = new Worker(new URL("./count-worker.js?v=6ac2490f54", import.meta.url), { type: "module" });
+        worker = new Worker(new URL("./count-worker.js?v=eb86c87a0f", import.meta.url), { type: "module" });
     }
     catch { /* on the page, below */ }
     const attempt = (list, maxNodes) => {

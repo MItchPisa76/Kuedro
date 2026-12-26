@@ -7,10 +7,10 @@
 // - the shadows on a ShadowMaterial floor (each piece projected on its plane, from the lights that cast);
 // - decals (the logo on the square piece: a map and a negative polygonOffset) with their image, tinted by the light.
 // Not drawn: normal maps, the rounded-edge shading of the wood shader, shadows on the pieces themselves.
-import * as THREE from "../vendor/three-full.module.min.js?v=d47769cc31";
-import { DepthBuffer } from "./depth.js?v=d47769cc31";
-import { prepareGeometry } from "./prepare.js?v=d47769cc31";
-import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js?v=d47769cc31";
+import * as THREE from "../vendor/three-full.module.min.js?v=87f131f3b9";
+import { DepthBuffer } from "./depth.js?v=87f131f3b9";
+import { prepareGeometry } from "./prepare.js?v=87f131f3b9";
+import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js?v=87f131f3b9";
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 const viewProj = new THREE.Matrix4();
 const INV_PI = 1 / Math.PI;
@@ -449,6 +449,18 @@ export class CanvasRenderer {
             const k = distanceAttenuation(dist, pt.dist, pt.decay);
             if (k > 0)
                 direct(l, [pt.color[0] * k, pt.color[1] * k, pt.color[2] * k]);
+        }
+        // the shine of the logo (addShine in material.ts), one value for the whole face
+        const s = m.userData.shine;
+        if (s) {
+            const r = tmpB.copy(n).multiplyScalar(2 * n.dot(v)).sub(v);
+            const band = Math.pow(0.5 + 0.5 * Math.cos((r.x * s.dir[0] + r.y * s.dir[1] + r.z * s.dir[2]) * s.bands), s.sharp);
+            for (let i = 0; i < 3; i++) {
+                let light = L.ambient[i];
+                for (const h of L.hemi)
+                    light += h.ground[i] + (h.sky[i] - h.ground[i]) * (0.5 * n.dot(h.up) + 0.5);
+                out[i] += light * INV_PI * (base[i] * (s.base + s.glint * band) + s.white * band);
+            }
         }
         if (m.emissive) {
             const e = m.emissiveIntensity ?? 1;

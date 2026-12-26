@@ -1,8 +1,8 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=6ac2490f54";
-import { loadFigures, markSent } from "./figures.js?v=6ac2490f54";
+import { DB_URL } from "./db.js?v=eb86c87a0f";
+import { loadFigures, markSent } from "./figures.js?v=eb86c87a0f";
 const URL_FIGURES = DB_URL + "/figures";
 /** The newest figures of the server, or [] when it does not answer. */
 export async function sharedFigures() {
