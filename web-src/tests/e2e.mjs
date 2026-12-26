@@ -1969,7 +1969,12 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     check(frame.startsWith("<iframe src=") && frame.includes("ui=0") && frame.includes("hide=X%2CT") && script.includes('data-kuedro="viewer"') && script.includes('data-explode="30"') && script.includes("js/embed.js"),
       "viewer: «Incorpora» gives the iframe and the script with every option");
     // the zoom fixed or within limits, and the live preview at the chosen size
-    await page.fill("#embZMin", "0.8"); await page.fill("#embZMax", "1.5"); await page.dispatchEvent("#embZMax", "change");
+    await page.fill("#embZMin", "0.8");
+    // the view settles while the limits are being written (its address is written again): what is typed stays
+    await page.evaluate(() => { for (const key of ["ArrowUp", "ArrowDown"]) window.dispatchEvent(new KeyboardEvent("keydown", { key })); });
+    await page.waitForTimeout(400);
+    check((await page.inputValue("#embZMin")) === "0.8", "viewer: a limit being written is not erased when the view settles");
+    await page.fill("#embZMax", "1.5"); await page.dispatchEvent("#embZMax", "change");
     await page.waitForFunction(() => { const p = new URL(location.href).searchParams; return p.get("zoommin") === "0.8" && p.get("zoommax") === "1.5"; }, null, { timeout: 20000 })
       .then(() => check(true, "viewer: zoom limits from «Incorpora», in the address"), () => check(false, `viewer: zoom limits from «Incorpora», in the address (${page.url()})`));
     await page.check("#embZLock"); await page.dispatchEvent("#embZLock", "change");

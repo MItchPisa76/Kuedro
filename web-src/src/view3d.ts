@@ -506,5 +506,7 @@ export function embedPanel(button: HTMLElement, params: () => Record<string, str
     $(btn).addEventListener("click", (e) => copy(id, e.currentTarget as HTMLElement));
   $("embClose").addEventListener("click", () => { box.hidden = true; });
   button.addEventListener("click", () => { box.hidden = !box.hidden; if (!box.hidden) { showZoom(); fill(); } });
-  return { refresh: () => { if (!box.hidden) { showZoom(); fill(); } } };
+  // the view has settled: not over a zoom limit being written
+  const writing = () => ["embZMin", "embZMax"].some((id) => $(id) === document.activeElement);
+  return { refresh: () => { if (!box.hidden) { if (!writing()) showZoom(); fill(); } } };
 }
