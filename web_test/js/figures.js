@@ -1,6 +1,6 @@
 // The figures made by the player (build.html): how they are written in an address, checked and kept in
 // this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
-import { boxCells, key } from "./game.js?v=938e2f7829";
+import { boxCells, key } from "./game.js?v=6641365ecc";
 /** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
 export const CUBES = 64;
 /** The largest side of a figure, in cubes. */
@@ -96,6 +96,13 @@ export function customGoals(search) {
     if (asked && isCustomName(asked) && !list.some((f) => goalName(f.code) === asked))
         list.push({ title: q.get("title") ?? "", code: codeOfName(asked), solution: null });
     return list.map(toGoal).filter((g) => !!g);
+}
+/** The print of the figure with this code: that of the address when it is its figure (?goal=...&print=...), else the one kept here; "" for none. */
+export function printFor(code, goal, search) {
+    const q = new URLSearchParams(search), asked = q.get("goal"), print = q.get("print");
+    if (print !== null && asked && (asked === goal || asked === goalName(code)))
+        return print;
+    return loadFigures().find((f) => f.code === code)?.print ?? "";
 }
 // ---------------------------------------------------------------- kept in this browser
 const KEY = "kuedro.figures";

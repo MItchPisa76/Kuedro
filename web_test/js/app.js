@@ -1,25 +1,26 @@
 // Kuedro prototype: three.js rendering + phone UI on top of game.js.
-import "./webgl-check.js?v=938e2f7829"; // first: stops here with a message if there is no WebGL
-import * as THREE from "../vendor/three.module.min.js?v=938e2f7829";
-import { LEVEL } from "./level-data.js?v=938e2f7829";
-import { $, find, kids } from "./dom.js?v=938e2f7829";
-import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=938e2f7829";
-import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=938e2f7829";
-import { History, applySnapshot } from "./history.js?v=938e2f7829";
-import { dbQuery, firstNumber } from "./db.js?v=938e2f7829";
-import { GOAL_NAMES } from "./goal-names.js?v=938e2f7829";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js?v=938e2f7829";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=938e2f7829";
-import { findSolution } from "./solver.js?v=938e2f7829";
-import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=938e2f7829";
-import { createSolutionsDb } from "./solutions-db.js?v=938e2f7829";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=938e2f7829";
-import { searchStatus, statusText } from "./solutions-search.js?v=938e2f7829";
-import { REACTIONS, reactionPose } from "./reactions.js?v=938e2f7829";
-import { celebrate } from "./celebrate.js?v=938e2f7829";
-import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=938e2f7829";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=938e2f7829";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=938e2f7829";
+import "./webgl-check.js?v=6641365ecc"; // first: stops here with a message if there is no WebGL
+import * as THREE from "../vendor/three.module.min.js?v=6641365ecc";
+import { LEVEL } from "./level-data.js?v=6641365ecc";
+import { $, find, kids } from "./dom.js?v=6641365ecc";
+import { Game, ROTATIONS, usefulTurns, hintFromSolution, mixedHintPiece, hintCandidates, goalsFromUnity, levelFromUnityBlocks, coverProblem, countCovers, findLayouts, partialProblem, challengeFrom, fewerPieces, placedHashes, countSql, hiddenEmpty, readGoals, inDatabase } from "./game.js?v=6641365ecc";
+import { homography, project, cameraFromBase, analyse, findCorners, pieceMask, refineFit, poseCamera, outline, overlap, detectCells, fitOrbit } from "./photo.js?v=6641365ecc";
+import { History, applySnapshot } from "./history.js?v=6641365ecc";
+import { dbQuery, firstNumber } from "./db.js?v=6641365ecc";
+import { GOAL_NAMES } from "./goal-names.js?v=6641365ecc";
+import { codeOfName, customGoals, encodeFigure, isCustomName, printFor } from "./figures.js?v=6641365ecc";
+import { decodePrint } from "./face-print.js?v=6641365ecc";
+import { printDecals } from "./print-decals.js?v=6641365ecc";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, readSources, shownGoals, toggleSource } from "./goal-sources.js?v=6641365ecc";
+import { findSolution } from "./solver.js?v=6641365ecc";
+import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js?v=6641365ecc";
+import { createSolutionsDb } from "./solutions-db.js?v=6641365ecc";
+import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js?v=6641365ecc";
+import { searchStatus, statusText } from "./solutions-search.js?v=6641365ecc";
+import { celebrate } from "./celebrate.js?v=6641365ecc";
+import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js?v=6641365ecc";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js?v=6641365ecc";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6641365ecc";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;
@@ -115,7 +116,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=938e2f7829");
+        const data = await get(q.get("goals") || "data/goals.json?v=6641365ecc");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -174,8 +175,8 @@ const store = {
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE, logoColor: LOGO_GOLD };
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+    zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 const byName = (s) => s;
 // the choices of the settings made of a few words
@@ -375,6 +376,9 @@ function applyBevel() {
 }
 // Kuedro logo engraved in gold on the square piece (like the real set): material.js, shared with the viewers
 const LOGO_PIECE = "O";
+// the print on the sides of the figure, if it has one (chosen in build.html): each piece in its place carries its part
+const figurePrint = goal && decodePrint(printFor(encodeFigure(goal.cells), goal.name, location.search));
+const facePrint = figurePrint && printDecals(figurePrint, game.targetCells);
 /** Colour of a piece: the chosen colour, or its own (the jolly takes the colour of its form). */
 const pieceColor = (p) => mono || (p.forms ? p.forms[p.formIndex].color : p.color);
 const rotQuat = ROTATIONS.map((m) => {
@@ -392,8 +396,6 @@ class PieceView {
     material;
     edgeMat;
     group;
-    /** what is drawn, inside `group`: a reaction moves this one, so the piece's pose is never touched */
-    body;
     mesh;
     edges;
     /** the thick frame that tells the selected piece (setting selFrame) */
@@ -403,6 +405,9 @@ class PieceView {
     thumbMesh;
     thumbRadius = 1;
     logos;
+    /** its part of the print on the figure, and where the piece was when it was put on ("": none) */
+    prints = [];
+    printedAt = "";
     /** the groove the geometry was built with */
     gap = 0;
     targetPos;
@@ -421,8 +426,6 @@ class PieceView {
     /** the party's hop, undone at the next frame */
     hopY = 0;
     partyColored = false;
-    /** the answer to the check after it was put down, t seconds after its start (reactions.ts) */
-    reaction = null;
     constructor(piece) {
         this.piece = piece;
         this.material = pieceMaterial(pieceColor(piece));
@@ -434,9 +437,7 @@ class PieceView {
         this.edges = new THREE.LineSegments(undefined, this.edgeMat);
         this.frame = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SEL_COLOR }));
         this.frame.visible = false;
-        this.body = new THREE.Group();
-        this.body.add(this.mesh, this.edges, this.frame);
-        this.group.add(this.body);
+        this.group.add(this.mesh, this.edges, this.frame);
         this.group.visible = false;
         scene.add(this.group);
         // thumbnail copy (shares geometry and material)
@@ -505,54 +506,9 @@ class PieceView {
         }
         this.targetQuat.copy(this.swings.length ? at((s) => s.now) : own);
     }
-    /** The piece answers the check: a solution is still there («good») or none is left («bad»). */
-    react(kind) {
-        this.endReaction();
-        const mark = document.createElement("div");
-        mark.className = `reaction reaction--${kind}`;
-        mark.setAttribute("aria-hidden", "true");
-        mark.textContent = REACTIONS[kind].mark;
-        document.body.appendChild(mark);
-        this.reaction = { kind, t: 0, mark };
-    }
-    endReaction() {
-        if (!this.reaction)
-            return;
-        this.reaction.mark.remove();
-        this.reaction = null;
-        this.body.position.set(0, 0, 0);
-        this.body.quaternion.identity();
-        this.body.scale.setScalar(1);
-        this.setColor(pieceColor(this.piece));
-    }
-    /** One step of the reaction, over the pose of `group`; gives how much light it adds. */
-    playReaction(dt) {
-        if (!this.reaction)
-            return 0;
-        const { kind, mark } = this.reaction;
-        const pose = reactionPose(kind, (this.reaction.t += dt), stillMQ.matches);
-        if (!pose) {
-            this.endReaction();
-            return 0;
-        }
-        // up and tilting as seen on the screen, round the middle of the piece, in the axes of `group`
-        const back = this.group.quaternion.clone().invert(), middle = this.thumbMesh.position.clone().negate();
-        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-        const toward = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion).applyQuaternion(back);
-        this.body.quaternion.setFromAxisAngle(toward, pose.tilt);
-        this.body.scale.setScalar(pose.scale);
-        this.body.position.copy(right.multiplyScalar(pose.side * S)).add(new THREE.Vector3(0, pose.lift * S, 0)).applyQuaternion(back)
-            .add(middle).sub(middle.clone().multiplyScalar(pose.scale).applyQuaternion(this.body.quaternion));
-        this.material.emissive.set(REACTIONS[kind].color);
-        const at = toScreen(this.group.localToWorld(middle.clone()));
-        mark.style.left = at.x + "px";
-        mark.style.top = at.y + "px";
-        return pose.glow * 0.55;
-    }
     /** Taken off the board: it flies back to its card, then its picture takes over. */
     updateHome(dt) {
         this.wait = 0;
-        this.endReaction();
         this.swings = [];
         this.slide.set(0, 0, 0);
         if (!this.inTray) {
@@ -574,6 +530,30 @@ class PieceView {
         }
         this.group.visible = !this.inTray;
     }
+    /** The part of the figure's print on the piece: only while it rests in its place, whatever the solution. */
+    showPrint() {
+        if (!facePrint)
+            return;
+        const p = this.piece;
+        const rests = settings.facePrint && p.onBoard && p.state === "ok" && !this.swings.length
+            && this.group.position.distanceTo(this.targetPos) < S * 0.1 && this.group.quaternion.angleTo(this.targetQuat) < 0.1;
+        const at = rests ? [p.pos, p.rot, p.formIndex, this.gap].join() : "";
+        if (at === this.printedAt)
+            return;
+        this.printedAt = at;
+        for (const m of this.prints) {
+            m.removeFromParent();
+            m.geometry.dispose();
+        }
+        this.prints = rests ? facePrint.on(p.worldCells(), p.pos, S, this.gap) : [];
+        for (const m of this.prints) {
+            m.quaternion.copy(rotQuat[p.rot]).invert();
+            this.mesh.add(m);
+        }
+    }
+    /** The square piece's own logo gives way to the print of the figure, on the board and in the tray. */
+    showLogos() { for (const d of this.logos)
+        d.visible = !(facePrint && settings.facePrint); }
     /** The groove this piece should have now: by what it is (laid by the challenge, held, put down). */
     gapKind() { return isLocked(this.piece) ? "start" : this.piece === selected ? "move" : "fixed"; }
     rebuild() {
@@ -597,6 +577,7 @@ class PieceView {
                     parent.add(d);
                     this.logos.push(d);
                 }
+        this.showLogos();
         // centre the thumbnail on the piece's bounding box
         g.computeBoundingBox();
         const ctr = g.boundingBox.getCenter(new THREE.Vector3());
@@ -616,6 +597,7 @@ class PieceView {
             this.hopY = 0;
         } // the party's hop, undone before moving on
         if (!p.onBoard) {
+            this.showPrint();
             this.updateHome(dt);
             return;
         }
@@ -642,6 +624,7 @@ class PieceView {
             this.rate = FLY.move;
             this.group.scale.setScalar(1);
         }
+        this.showPrint();
         const bad = p.state === "outside" || p.state === "overlap";
         let em = LOOK.emission;
         if (selected)
@@ -652,10 +635,7 @@ class PieceView {
             em += 0.35 + 0.3 * Math.sin(performance.now() / 140);
         if (solved)
             em += LOOK.solvedPulse * (1 + Math.sin(performance.now() / 180));
-        if (selected || solved)
-            this.endReaction(); // taken again, or the party
         this.partyLook();
-        em += this.playReaction(dt);
         this.material.emissiveIntensity = em;
         this.material.opacity = bad ? 0.72 : 1;
         this.material.depthWrite = !bad;
@@ -695,7 +675,6 @@ class PieceView {
 /** The party going on: { surprise, start, seconds }, or null. */
 let party = null;
 let partyReady = false; // no party for a figure already finished when the page opens
-const stillMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** Seconds since the party started, or null when there is none. */
 function partyTime() {
     if (!party)
@@ -1019,6 +998,7 @@ const goalCard = (gl, i) => {
             q.set("title", goalLabel(gl)); // one of the server's is not kept here: the address holds it
         else
             q.delete("title");
+        q.delete("print"); // it was of the figure left
         location.search = q.toString();
     });
     ui.goalGrid.appendChild(el);
@@ -1341,8 +1321,13 @@ function buildPreview() {
         const cells = pieceSolCells(preview.sol, p);
         if (!cells)
             return;
-        if (laid.has(i))
-            inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p)));
+        if (laid.has(i)) {
+            const mesh = new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], pieceGap("start"), i + 1), previewMaterial(p));
+            if (facePrint && settings.facePrint)
+                for (const m of facePrint.on(cells, [0, 0, 0], S, pieceGap("start")))
+                    mesh.add(m);
+            inner.add(mesh);
+        }
         else {
             inner.add(new THREE.Mesh(pieceGeometry(cells, [0, 0, 0], LOOK.gap * S * 2), previewGhost));
             inner.add(new THREE.LineSegments(pieceEdges(cells, [0, 0, 0], S, LOOK.gap * S * 2), previewLine));
@@ -1647,6 +1632,8 @@ function showSettings() {
     showGoalTags();
     updateTags();
     applyBevel();
+    for (const v of views)
+        v.showLogos();
     applyScreen();
     showOverlap();
     applyBackground();
@@ -1660,7 +1647,7 @@ const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS = [["setLight", "light"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
     $(id).addEventListener("click", () => {
         settings[k] = !settings[k];
@@ -1673,6 +1660,8 @@ for (const [id, k] of TOGGLES)
         }
         if (k === "searchDone")
             updateSearchDone();
+        if (k === "facePrint")
+            buildPreview();
         showSettings();
     });
 for (const [id, k] of GAP_SLIDERS)
@@ -2770,7 +2759,7 @@ function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=938e2f7829", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -2901,7 +2890,7 @@ function countLocal(note = "") {
                 showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("./count-worker.js?v=938e2f7829", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -3307,7 +3296,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("./count-worker.js?v=938e2f7829", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -3325,9 +3314,8 @@ function placeWorks(piece, cells) {
     });
 }
 /**
- * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
- * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
- * Not known within the steps: nothing said.
+ * After a piece is put down: a solution with every piece placed as now? If surely none (the whole
+ * search done), the piece glows until the board changes. Not known within the steps: nothing said.
  */
 let deadWorker = null, deadSeq = 0;
 function checkPutDown(p) {
@@ -3338,11 +3326,7 @@ function checkPutDown(p) {
     const done = (count, complete) => {
         if (seq !== deadSeq || boardKey(null) !== key || !p.onBoard)
             return;
-        if (count === 0 && !complete)
-            return;
-        if (settings.reactions)
-            viewOf(p).react(count > 0 ? "good" : "bad");
-        if (count === 0) {
+        if (count === 0 && complete) {
             deadPiece = p;
             deadKey = key;
             toast(`${pieceLabel(p)}: messo così non c'è più nessuna soluzione.`, 4000);
@@ -3350,7 +3334,7 @@ function checkPutDown(p) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("./count-worker.js?v=938e2f7829", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("./count-worker.js?v=6641365ecc", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
@@ -3615,11 +3599,6 @@ const kuedroTest = {
     /** Puts a piece at a cell and turn, as a move would (it stays selected if it was). */
     put: (name, pos, rot) => { const p = pieceNamed(name); p.pos = pos.slice(); p.rot = rot; p.onBoard = true; game.emit(); },
     dead: () => (deadPiece ? deadPiece.name : null),
-    /** The piece's answer going on, and how far it is drawn from its place (cells). */
-    reaction: (name) => {
-        const v = viewOf(pieceNamed(name)), middle = v.thumbMesh.position.clone().negate();
-        return v.reaction && { kind: v.reaction.kind, mark: v.reaction.mark.textContent, moved: v.body.localToWorld(middle.clone()).distanceTo(v.group.localToWorld(middle)) / S };
-    },
     gapOf: (name) => viewOf(pieceNamed(name)).gap / S,
     bevelOf: (name) => viewOf(pieceNamed(name)).material.userData.bevel.value,
     /** What the board shows of the figure: the see-through figure, the floor grid, the empty cubes drawn. */
@@ -3647,6 +3626,10 @@ const kuedroTest = {
     floorDepth: () => { const f = scene.getObjectByName("shadowFloor"); return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
     settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
         clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+    /** The pieces on the board with a part of the figure's print, by name. */
+    printed: () => views.filter((v) => v.prints.length).map((v) => (v.piece.isJolly ? "J" : v.piece.name)),
+    /** Whether the square piece shows its own logo. */
+    logoShown: () => views.some((v) => v.logos.some((d) => d.visible)),
     /** The colour of the Kuedro logo on the square piece. */
     logoColor: () => "#" + logoMaterial().color.getHexString(),
     /** The lamps now: the board's key light, the cards' one (intensity and colour). */
@@ -4470,7 +4453,7 @@ function atRest() {
     lastOrbit = sig;
     const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
         && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
-    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.reaction && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
+    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
 }
 let last = performance.now();
 function frame(now) {

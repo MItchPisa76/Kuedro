@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=938e2f7829";
+import * as THREE from "../vendor/three.module.min.js?v=6641365ecc";
 // ------------------------------------------------------------------ geometry
 const FACES = [
     { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -250,16 +250,38 @@ float kTurn(float x) {
 // ------------------------------------------------------------------ logo
 // The Kuedro logo engraved in gold on the two large faces of the square piece (like the real set),
 // in the game and in the viewers. One material and texture for every piece (userData.shared: not disposed).
+/** The logo's picture: white, see-through where there is no ink. */
+export const LOGO_IMAGE = new URL("../textures/kuedro_logo_engraved.png", import.meta.url).href; // also for a page outside the game's folder (/build)
 let logoMat = null;
+const inks = new Set(); // the other prints with the logo's look (inkMaterial)
 let logoSeen;
 /** The logo's picture has arrived: a page that draws only when something changes draws again. */
 export const logoLoaded = new Promise((done) => { logoSeen = done; });
 /** The gold of the real set, the logo's colour unless another is chosen. */
 export const LOGO_GOLD = "#dba34d";
+const LOGO_SHINE = {
+    dir: [0.7, 0.3, 0.65], bands: 12, sharp: 3,
+    base: 1, // the light it always gives back, in its own colour
+    glint: 0.6, white: 0.15, // what a band adds: in its own colour, and in white
+};
+/** Adds the shine to a material; the canvas renderer (/webTS) reads it from userData.shine. */
+function addShine(m, s) {
+    const f = (v) => v.toFixed(4);
+    m.userData.shine = s;
+    m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `{
+  vec3 mirrored = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+  float band = pow(0.5 + 0.5 * cos(dot(mirrored, vec3(${s.dir.map(f).join()})) * ${f(s.bands)}), ${f(s.sharp)});
+  outgoingLight += irradiance * RECIPROCAL_PI * (diffuseColor.rgb * (${f(s.base)} + ${f(s.glint)} * band) + ${f(s.white)} * band);
+}
+#include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => "kuedro-shine";
+}
 export function logoMaterial() {
     if (logoMat)
         return logoMat;
-    const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png", () => logoSeen());
+    const tex = new THREE.TextureLoader().load(LOGO_IMAGE, () => logoSeen());
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 8;
     logoMat = new THREE.MeshStandardMaterial({
@@ -267,6 +289,7 @@ export function logoMaterial() {
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     logoMat.userData.shared = true;
+    addShine(logoMat, LOGO_SHINE);
     setLogoColor(LOGO_GOLD);
     return logoMat;
 }
@@ -277,10 +300,20 @@ export function logoColor(v) {
 }
 /** Paints the logo, on every piece at once: gold shines like metal, any other colour is a plain print (as metal it would look darker than chosen). */
 export function setLogoColor(v) {
-    const m = logoMaterial(), color = logoColor(v);
-    m.color.set(color);
-    m.emissive.set(color);
-    m.metalness = color === LOGO_GOLD ? 0.75 : 0;
+    const color = logoColor(v);
+    for (const m of [logoMaterial(), ...inks]) {
+        m.color.set(color);
+        m.emissive.set(color);
+        m.metalness = color === LOGO_GOLD ? 0.75 : 0;
+    }
+}
+/** The logo's look and colour for another picture (print-decals.ts); dispose when it is no longer used. */
+export function inkMaterial(map) {
+    const material = logoMaterial().clone();
+    material.map = map;
+    addShine(material, LOGO_SHINE); // a clone does not take the shader with it
+    inks.add(material);
+    return { material, dispose: () => { inks.delete(material); material.dispose(); } };
 }
 /**
  * Logo planes on the two large faces of a flat piece (2 x 2 x 1), or [] for other shapes.

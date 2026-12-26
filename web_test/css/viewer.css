@@ -74,7 +74,11 @@ body.bare .panel { display: none !important; }
 .build #mine { max-height: 5.5em; overflow-y: auto; }
 .build #mine[hidden] { display: none; }
 .build #mine .chip { padding: 4px 10px; }
-.build #tags { display: contents; }
+.build #tags, .build #printSides { display: contents; }
+.build #printSides .chip { padding: 4px 10px; }
+.build #printWhat { padding: 4px 8px; }
+.build #printText { font: inherit; color: inherit; width: 11em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
+.build #printText[hidden] { display: none; }
 .build .tag { display: inline-flex; }
 .build .tag .chip { padding: 4px 10px; }
 .build .tag:has(.tag__away) .chip:first-child { border-radius: 999px 0 0 999px; }
