@@ -83,7 +83,7 @@ function tinted(img: CanvasImageSource & { width: number; height: number }, colo
   if (c) return c;
   if (tintCache.size > 64) tintCache.clear();
   c = document.createElement("canvas");
-  const k = Math.min(1, 256 / Math.max(img.width, img.height));
+  const k = Math.min(1, 512 / Math.max(img.width, img.height));
   c.width = Math.max(1, Math.round(img.width * k));
   c.height = Math.max(1, Math.round(img.height * k));
   const g = c.getContext("2d")!;

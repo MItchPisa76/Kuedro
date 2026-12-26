@@ -10,7 +10,8 @@ export const TITLE_MAX = 30;
 
 /** A figure made by the player, as it is kept in the browser. */
 /** sent: the server has it (shared-figures.ts). */
-export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean }
+/** print: what is printed on its sides (face-print.ts), kept only here and in the links. */
+export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean; print?: string }
 
 /** The cells moved so that the lowest corner of their box is at 0,0,0. */
 export function normalise(cells: Cell[]): Cell[] {
@@ -102,6 +103,13 @@ export function customGoals(search: string): Goal[] {
   if (asked && isCustomName(asked) && !list.some((f) => goalName(f.code) === asked))
     list.push({ title: q.get("title") ?? "", code: codeOfName(asked), solution: null });
   return list.map(toGoal).filter((g): g is Goal => !!g);
+}
+
+/** The print of the figure with this code: that of the address when it is its figure (?goal=...&print=...), else the one kept here; "" for none. */
+export function printFor(code: string, goal: string, search: string): string {
+  const q = new URLSearchParams(search), asked = q.get("goal"), print = q.get("print");
+  if (print !== null && asked && (asked === goal || asked === goalName(code))) return print;
+  return loadFigures().find((f) => f.code === code)?.print ?? "";
 }
 
 // ---------------------------------------------------------------- kept in this browser

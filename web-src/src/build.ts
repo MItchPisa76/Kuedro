@@ -3,22 +3,25 @@
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
 import "./webgl-check.js"; // first: stops here with a message if there is no WebGL
 import { LEVEL } from "./level-data.js";
-import { createStage, RED, S } from "./view3d.js";
+import { createStage, GAP, RED, S } from "./view3d.js";
 import { $ } from "./dom.js";
 import { inDatabase, key, type Cell, type Goal } from "./game.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { findSolution, type Search, type SearchResult } from "./solver.js";
 import {
   CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName,
-  loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, uniqueTitle,
+  loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle,
 } from "./figures.js";
 import { goalsOf } from "./goal-sources.js";
 import { resetSolutions, sendFigure, sendUnsent, type SearchState } from "./shared-figures.js";
 import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createGoalBoxes } from "./build-goal.js";
+import { createPrintBox } from "./build-print.js";
 import { createTagsPanel } from "./build-tags.js";
+import { decodePrint } from "./face-print.js";
+import { printDecals, type PrintDecals } from "./print-decals.js";
 import { createSearchView } from "./search-view.js";
-import type { Group } from "../vendor/three.module.min.js";
+import type { Group, Mesh } from "../vendor/three.module.min.js";
 
 /** For the tests: the figure, and where things are on the page. */
 declare global {
@@ -27,6 +30,8 @@ declare global {
       cells: () => Cell[];
       code: () => string;
       check: () => string;
+      /** how many cubes have a part of the print */
+      printed: () => number;
       load: (cells: Cell[]) => void;
       /** the middle of a square of the floor */
       floorAt: (x: number, z: number) => { x: number; y: number };
@@ -80,6 +85,22 @@ function centred(list: Cell[]): Cell[] {
   return at.map(([x, y, z]) => [x + dx, y, z + dz]);
 }
 
+// ------------------------------------------------------------------ the print on its sides
+const printBox = createPrintBox(() => { showPrint(); saveDraft(); });
+let print: PrintDecals | null = null;
+/** Puts the print on the cubes as they are now: each one has the part of the picture that falls on it. */
+function showPrint() {
+  for (const { group } of cubes.values()) {
+    const old = group.getObjectsByProperty("name", "print") as Mesh[];
+    for (const m of old) { m.removeFromParent(); m.geometry.dispose(); }
+  }
+  print?.dispose();
+  const choice = decodePrint(printBox.code());
+  print = choice && cubes.size ? printDecals(choice, cells(), stage.render) : null;
+  if (print) for (const { cell, group } of cubes.values()) for (const m of print.on([cell], cell, S, GAP)) group.children[0].add(m);
+  stage.render();
+}
+
 // ------------------------------------------------------------------ changes, undo, draft
 const DRAFT = "kuedro.build.draft";
 const past: Cell[][] = [];
@@ -99,6 +120,7 @@ function undo() {
 function changed() {
   told = false;
   frameFigure();
+  showPrint();
   startCheck();
   followTitle();
   saveDraft();
@@ -107,13 +129,13 @@ function changed() {
 }
 /** What is being built is kept, so a reload does not lose it. */
 function saveDraft() {
-  try { localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed })); } catch { /* not kept */ }
+  try { localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed, print: printBox.code() })); } catch { /* not kept */ }
 }
-function loadDraft(): { cells: Cell[]; title: string; typed: boolean } {
+function loadDraft(): { cells: Cell[]; title: string; typed: boolean; print: string } {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT) || "{}");
-    return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true };
-  } catch { return { cells: [], title: "", typed: false }; }
+    return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true, print: String(d.print ?? "") };
+  } catch { return { cells: [], title: "", typed: false, print: "" }; }
 }
 
 // ------------------------------------------------------------------ the view
@@ -416,6 +438,7 @@ function showMine() {
 function open(list: Cell[], title = "") {
   const code = encodeFigure(list);
   setTitle(gameTitle(code) || title, code);
+  printBox.set(loadFigures().find((f) => f.code === code)?.print);
   change(() => setCells(centred(list)));
   frameFigure(true);
 }
@@ -458,7 +481,7 @@ function save(): boolean {
   const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
   const wanted = written || knownTitle() || freeTitle(others), own = wanted === gameTitle(code);
   const title = own ? wanted : uniqueTitle(wanted, others); // the game's name is of its figure, even if another one took it
-  const figure = { title, code, solution: check.solution }, rename = own || (named.typed && !!written);
+  const figure = { title, code, solution: check.solution, print: printBox.code() }, rename = own || (named.typed && !!written);
   setTitle(title, code);
   const ok = saveFigure(figure);
   saveDraft();
@@ -489,7 +512,12 @@ function gameUrl(figure: boolean): string {
   const q = new URLSearchParams(location.search);
   q.delete("goal");
   q.delete("title");
-  if (figure) { q.set("goal", goalName(check.code)); q.set("title", cleanTitle(titleInput.value) || "Figura"); }
+  q.delete("print");
+  if (figure) {
+    q.set("goal", goalName(check.code));
+    q.set("title", cleanTitle(titleInput.value) || "Figura");
+    if (printBox.code()) q.set("print", printBox.code());
+  }
   const u = new URL(GAME);
   u.search = q.toString();
   return u.href;
@@ -545,6 +573,7 @@ startFrom.addEventListener("change", () => {
 // ------------------------------------------------------------------ start
 window.kuedroBuild = {
   cells, code: () => check.code, check: () => check.state,
+  printed: () => [...cubes.values()].filter(({ group }) => group.getObjectByName("print")).length,
   load: (list) => open(list),
   floorAt: (x, z) => stage.toScreen(toWorld([x, 0, z]).setY(0)),
   faceAt: (c, d) => stage.toScreen(toWorld(c).add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(S * 0.47))),
@@ -552,8 +581,9 @@ window.kuedroBuild = {
 {
   const q = new URLSearchParams(location.search), asked = q.get("goal");
   const linked = asked && isCustomName(asked) ? decodeFigure(codeOfName(asked)) : null;
-  const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false } : loadDraft();
+  const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false, print: printFor(encodeFigure(linked), asked!, location.search) } : loadDraft();
   setTitle(first.title, encodeFigure(first.cells), first.typed);
+  printBox.set(first.print);
   setCells(centred(first.cells).slice(0, CUBES));
   setMode("add");
   changed();

@@ -53,6 +53,14 @@
         <p><b>Doppioni</b>: un pezzo simmetrico non ne crea, perché ogni gruppo di caselle si prova una volta sola per pezzo. Ne crea il jolly quando ha la forma di L, N, P, U, V, W o Z: scambiato con quel pezzo dà la stessa costruzione. Se la figura è simmetrica, anche la stessa soluzione girata conta come un'altra.</p>
       </details>
     </div>
+    <div class="group"><b title="Un disegno che copre una o più facce della figura: nel gioco ogni pezzo ne porta la sua parte, quando è al suo posto">SERIGRAFIA</b>
+      <span id="printSides"></span>
+      <select id="printWhat" aria-label="Che cosa si stampa">
+        <option value="logo">Logo Kuedro</option>
+        <option value="text">Testo</option>
+      </select>
+      <input id="printText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare" autocomplete="off" hidden>
+    </div>
     <div class="group"><b>TAG</b>
       <span id="tags"></span>
       <input id="tagName" type="text" placeholder="Nuovo tag" aria-label="Nome del nuovo tag" autocomplete="off">
