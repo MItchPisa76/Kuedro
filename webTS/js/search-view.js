@@ -1,9 +1,9 @@
 // «Mostra la ricerca» of build.html: the pieces the search has placed at this moment, in the place of the cubes, and
 // the choices it is trying: solid the pieces of the range it is in, which stay until it is finished, see-through the
 // ones that change. A picture every now and then: the search itself makes many thousands of steps a second.
-import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=2c80a50e1f";
-import { S } from "./view3d.js?v=2c80a50e1f";
-import { key } from "./game.js?v=2c80a50e1f";
+import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=be78ba5086";
+import { S } from "./view3d.js?v=be78ba5086";
+import { key } from "./game.js?v=be78ba5086";
 const PIECES = LEVEL.pieces.length + 1; // and the jolly
 const colorOf = (name) => LEVEL.pieces.find((p) => p.name === name)?.color ?? JOLLY_COLOR;
 /** How solid the pieces that change are. */
