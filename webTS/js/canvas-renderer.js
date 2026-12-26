@@ -7,10 +7,10 @@
 // - the shadows on a ShadowMaterial floor (each piece projected on its plane, from the lights that cast);
 // - decals (the logo on the square piece: a map and a negative polygonOffset) with their image, tinted by the light.
 // Not drawn: normal maps, the rounded-edge shading of the wood shader, shadows on the pieces themselves.
-import * as THREE from "../vendor/three-full.module.min.js?v=87f131f3b9";
-import { DepthBuffer } from "./depth.js?v=87f131f3b9";
-import { prepareGeometry } from "./prepare.js?v=87f131f3b9";
-import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js?v=87f131f3b9";
+import * as THREE from "../vendor/three-full.module.min.js?v=8fc5f24eda";
+import { DepthBuffer } from "./depth.js?v=8fc5f24eda";
+import { prepareGeometry } from "./prepare.js?v=8fc5f24eda";
+import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js?v=8fc5f24eda";
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 const viewProj = new THREE.Matrix4();
 const INV_PI = 1 / Math.PI;
@@ -62,7 +62,7 @@ function tinted(img, color) {
     if (tintCache.size > 64)
         tintCache.clear();
     c = document.createElement("canvas");
-    const k = Math.min(1, 256 / Math.max(img.width, img.height));
+    const k = Math.min(1, 512 / Math.max(img.width, img.height));
     c.width = Math.max(1, Math.round(img.width * k));
     c.height = Math.max(1, Math.round(img.height * k));
     const g = c.getContext("2d");
