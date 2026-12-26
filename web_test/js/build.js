@@ -1,18 +1,19 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=3f98eeb322"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=3f98eeb322";
-import { createStage, RED, S } from "./view3d.js?v=3f98eeb322";
-import { $ } from "./dom.js?v=3f98eeb322";
-import { inDatabase, key } from "./game.js?v=3f98eeb322";
-import { GOAL_NAMES } from "./goal-names.js?v=3f98eeb322";
-import { findSolution } from "./solver.js?v=3f98eeb322";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=3f98eeb322";
-import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=3f98eeb322";
-import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=3f98eeb322";
-import { createTagsPanel } from "./build-tags.js?v=3f98eeb322";
-import { createSearchView } from "./search-view.js?v=3f98eeb322";
+import "./webgl-check.js?v=9cd6f2fb10"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=9cd6f2fb10";
+import { createStage, RED, S } from "./view3d.js?v=9cd6f2fb10";
+import { $ } from "./dom.js?v=9cd6f2fb10";
+import { inDatabase, key } from "./game.js?v=9cd6f2fb10";
+import { GOAL_NAMES } from "./goal-names.js?v=9cd6f2fb10";
+import { findSolution } from "./solver.js?v=9cd6f2fb10";
+import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal, } from "./figures.js?v=9cd6f2fb10";
+import { sendFigure, sendUnsent, sharedFigures } from "./shared-figures.js?v=9cd6f2fb10";
+import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText } from "./solutions-search.js?v=9cd6f2fb10";
+import { createGoalBoxes } from "./build-goal.js?v=9cd6f2fb10";
+import { createTagsPanel } from "./build-tags.js?v=9cd6f2fb10";
+import { createSearchView } from "./search-view.js?v=9cd6f2fb10";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -368,6 +369,7 @@ const showTags = createTagsPanel({
         save(); },
     say: (text) => say(text),
 });
+const goalBoxes = createGoalBoxes({ code: () => (whole() ? check.code : ""), say: (text) => say(text) });
 function status(text, err = false) {
     $("status").textContent = text;
     $("status").classList.toggle("err", err);
@@ -391,6 +393,7 @@ function showState() {
     $("undo").disabled = !past.length;
     showSolutions();
     showTags();
+    goalBoxes.show();
     showMine();
 }
 function showMine() {
@@ -435,6 +438,8 @@ function save() {
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
     sending = sendFigure(figure);
     sending.then((sent) => {
+        if (sent)
+            goalBoxes.reload();
         if ($("status").textContent !== saved)
             return; // something newer is told
         say(saved + (sent ? " È anche sul server, per tutti." : " Il server non risponde: per ora è solo in questo browser."));
@@ -521,7 +526,7 @@ window.kuedroBuild = {
     changed();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=3f98eeb322", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=9cd6f2fb10", import.meta.url))).json());
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name);
     showSolutions();

@@ -3,11 +3,11 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js?v=3f98eeb322";
-import { decodeFigure } from "./figures.js?v=3f98eeb322";
-import { solutionsWord } from "./solution-counts.js?v=3f98eeb322";
-import { addTally, createCounter, noTally } from "./solution-tally.js?v=3f98eeb322";
-import { exchangeWork, figureSolutions, sendSolutions } from "./shared-figures.js?v=3f98eeb322";
+import { SEARCH_VERSION } from "./cover-search.js?v=9cd6f2fb10";
+import { decodeFigure } from "./figures.js?v=9cd6f2fb10";
+import { solutionsWord } from "./solution-counts.js?v=9cd6f2fb10";
+import { addTally, createCounter, noTally } from "./solution-tally.js?v=9cd6f2fb10";
+import { exchangeWork, figureSolutions, sendSolutions } from "./shared-figures.js?v=9cd6f2fb10";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -29,7 +29,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomName = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=3f98eeb322", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=9cd6f2fb10", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
