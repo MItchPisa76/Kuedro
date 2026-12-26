@@ -115,6 +115,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | Scegli foto, Ruota griglia, Inverti, Rileva, Pulisci | `photoPick`, `photoTurn`, `photoInvert`, `photoDetect`, `photoReset` |
 | | Controlla, Altra disposizione, Mostra la soluzione, «▶ Gioca con questi pezzi» | `photoBuild`, `photoNext`, `photoSolve`, `photoPlay` |
 | **Impostazioni ⚙** | Ombre, colore, Multicolore, sfondo | `setShadows`, `colorPick`, `colorMulti`, `bgPick`, `bgSwatches`, `bgDefault` |
+| | colore della serigrafia sul pezzo 2×2, «Oro» | `logoPick`, `logoDefault` (`applyLogo`; `setLogoColor` in `material.ts`) |
 | | luce: intensità, colore, «Bianca» | `setLight`, `lightPick`, `lightDefault` (`applyLight`); nei viewer `lightRange`, `lightPick` |
 | | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
 | | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app.ts`, `usefulTurns` in `game.ts`) |

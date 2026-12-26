@@ -20,7 +20,7 @@ import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.
 import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
 import { celebrate, type Surprise } from "./celebrate.js";
 import { findProfile, sharedProfiles, localProfiles, saveLocalProfile, deleteLocalProfile, encodeProfile, DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, ownKey, SHARED_EDIT_URL, importOldAdminChoices } from "./profiles.js";
-import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, shadowFloor } from "./material.js";
+import { pieceGeometry as buildGeometry, pieceEdges, edgeBars, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoMaterial, LOGO_GOLD, logoColor, setLogoColor, shadowFloor } from "./material.js";
 import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js";
 
 // The Unity project renders in Gamma colour space with no tone mapping:
@@ -195,7 +195,7 @@ const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE };
+  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
 type SettingKey = keyof Settings;
@@ -217,6 +217,7 @@ for (const [k, d] of Object.entries(SETTINGS)) {
 for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
 settings.light = lightLevel(settings.light);
 settings.lightColor = lightColor(settings.lightColor);
+settings.logoColor = logoColor(settings.logoColor);
 // the groove between pieces, in % of a cell, one for each kind of piece: laid by the challenge, the one
 // being moved, the ones put down (0 allowed: ?gapMove=0). The old on/off «gap» setting maps to all three.
 {
@@ -1471,6 +1472,11 @@ function applyLight() {
   $<HTMLInputElement>("lightPick").value = settings.lightColor;
   $("lightDefault").classList.toggle("btn--on", settings.lightColor === WHITE);
 }
+function applyLogo() {
+  setLogoColor(settings.logoColor);
+  $<HTMLInputElement>("logoPick").value = settings.logoColor;
+  $("logoDefault").classList.toggle("btn--on", settings.logoColor === LOGO_GOLD);
+}
 function applyHints() {
   $<HTMLButtonElement>("hint").classList.toggle("hidden", settings.hints === HINT.none);
   for (const b of kids($("setHints"))) b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
@@ -1497,6 +1503,7 @@ function showSettings() {
   showOverlap();
   applyBackground();
   applyLight();
+  applyLogo();
   applyHints();
 }
 /** The settings whose value is of type T. */
@@ -1532,6 +1539,8 @@ for (const b of kids($("bgSwatches"))) b.addEventListener("click", () => { setti
 $<HTMLButtonElement>("bgDefault").addEventListener("click", () => { settings.bg = ""; saveSettings(); applyBackground(); });
 for (const ev of ["input", "change"]) $("lightPick").addEventListener(ev, () => { settings.lightColor = lightColor($<HTMLInputElement>("lightPick").value); saveSettings(); applyLight(); });
 $("lightDefault").addEventListener("click", () => { settings.lightColor = WHITE; saveSettings(); applyLight(); });
+for (const ev of ["input", "change"]) $("logoPick").addEventListener(ev, () => { settings.logoColor = logoColor($<HTMLInputElement>("logoPick").value); saveSettings(); applyLogo(); });
+$("logoDefault").addEventListener("click", () => { settings.logoColor = LOGO_GOLD; saveSettings(); applyLogo(); });
 for (const [id, k] of CHOICE_SEGS)
   for (const b of kids($(id))) b.addEventListener("click", () => { settings[k] = b.dataset.v ?? ""; saveSettings(); showSettings(); });
 for (const b of kids($("setHints")))
@@ -3063,6 +3072,8 @@ const kuedroTest = {
   floorDepth: () => { const f = scene.getObjectByName("shadowFloor") as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; return { depthWrite: f.material.depthWrite, renderOrder: f.renderOrder }; },
   settings: () => ({ ...settings, shadowMap: renderer.shadowMap.enabled, floor: !!scene.getObjectByName("shadowFloor")?.visible,
     clear: "#" + renderer.getClearColor(new THREE.Color()).getHexString() }),
+  /** The colour of the Kuedro logo on the square piece. */
+  logoColor: () => "#" + logoMaterial().color.getHexString(),
   /** The lamps now: the board's key light, the cards' one (intensity and colour). */
   lamps: () => [key ?? spot, thumbKey].map((l) => ({ intensity: l.intensity, color: "#" + l.color.getHexString() })),
   hintCount: () => hintSeq,
