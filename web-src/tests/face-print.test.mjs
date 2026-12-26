@@ -5,12 +5,22 @@ import { decodePrint, encodePrint, printedSide, SIDES, SIDE_NAMES } from "../js/
 import { encodeFigure, goalName, printFor, saveFigure } from "../js/figures.js";
 
 test("a print is written in an address and read back", () => {
-  assert.equal(encodePrint({ sides: ["top", "front"], text: "" }), "front.top");
-  assert.equal(encodePrint({ sides: ["top"], text: "  Ciao~ a  tutti " }), "top~Ciao~ a tutti");
-  assert.equal(encodePrint({ sides: [], text: "x" }), "");
-  assert.deepEqual(decodePrint("top~Ciao~ a tutti"), { sides: ["top"], text: "Ciao~ a tutti" });
-  assert.deepEqual(decodePrint("top.front"), { sides: ["front", "top"], text: "" });
+  assert.equal(encodePrint({ sides: ["top", "front"], text: "", places: {} }), "front.top");
+  assert.equal(encodePrint({ sides: ["top"], text: "  Ciao~ a  tutti ", places: {} }), "top~Ciao~ a tutti");
+  assert.equal(encodePrint({ sides: [], text: "x", places: {} }), "");
+  assert.deepEqual(decodePrint("top~Ciao~ a tutti"), { sides: ["top"], text: "Ciao~ a tutti", places: {} });
+  assert.deepEqual(decodePrint("top.front"), { sides: ["front", "top"], text: "", places: {} });
   for (const c of [null, undefined, "", "inside", "~x", "<b>"]) assert.equal(decodePrint(c), null, String(c));
+});
+
+test("a picture moved and resized: its place is in the code, only where it is not the usual one", () => {
+  const places = { front: { x: 10, y: -5, zoom: 150 }, top: { x: 0, y: 0, zoom: 100 }, left: { x: 1, y: 1, zoom: 50 } };
+  const code = encodePrint({ sides: ["front", "top"], text: "A(1,2,3).b", places });
+  assert.equal(code, "front(10,-5,150).top~A(1,2,3).b");
+  assert.deepEqual(decodePrint(code), { sides: ["front", "top"], text: "A(1,2,3).b", places: { front: places.front } });
+  assert.deepEqual(decodePrint("front(999,-999,9999)").places.front, { x: 100, y: -100, zoom: 400 });
+  assert.equal(encodePrint({ sides: ["front"], text: "", places: { front: { x: 0.2, y: -0.4, zoom: 100.3 } } }), "front");
+  for (const c of ["front(1,2)", "front()", "(1,2,3)", "front(1,2,3"]) assert.equal(decodePrint(c), null, c);
 });
 
 test("the sides are seen from outside: right x up = outwards", () => {

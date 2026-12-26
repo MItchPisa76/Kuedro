@@ -1,8 +1,8 @@
 // «Mostra la ricerca» of build.html: the pieces the search has placed at this moment, in the place of the cubes, and
 // the choices it is trying. A picture every now and then: the search itself makes many thousands of steps a second.
-import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=73bab38aa4";
-import { S } from "./view3d.js?v=73bab38aa4";
-import { key } from "./game.js?v=73bab38aa4";
+import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=7728d52947";
+import { S } from "./view3d.js?v=7728d52947";
+import { key } from "./game.js?v=7728d52947";
 const PIECES = LEVEL.pieces.length + 1; // and the jolly
 const colorOf = (name) => LEVEL.pieces.find((p) => p.name === name)?.color ?? JOLLY_COLOR;
 const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
@@ -17,9 +17,9 @@ export function createSearchView(stage, box) {
     const empty = new Map();
     const emptyShape = new THREE.BoxGeometry(S * 0.96, S * 0.96, S * 0.96);
     const emptyLook = new THREE.MeshBasicMaterial({ color: 0x8a6a3a, transparent: true, opacity: 0.12, depthWrite: false });
-    const words = document.createElement("div"), tries = document.createElement("div");
+    const words = document.createElement("div"), waits = document.createElement("div"), tries = document.createElement("div");
     tries.className = "tries";
-    box.append(words, tries);
+    box.append(words, waits, tries);
     let steps = 0;
     function clear() {
         stage.dispose([...shown.values()]);
@@ -27,7 +27,7 @@ export function createSearchView(stage, box) {
         shown.clear();
         empty.clear();
         steps = 0;
-        words.textContent = tries.textContent = "";
+        words.textContent = waits.textContent = tries.textContent = "";
     }
     return {
         get visible() { return root.visible; },
@@ -50,6 +50,9 @@ export function createSearchView(stage, box) {
             root.visible = false;
             box.hidden = true;
         },
+        /** Why the picture stands still, or "". */
+        wait(text) { if (root.visible)
+            waits.textContent = text; },
         look(placed, nodes) {
             if (!root.visible)
                 return;
