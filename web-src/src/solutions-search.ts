@@ -3,12 +3,12 @@
 // once. This page takes some parts and keeps them until they are finished, working on one with each processor
 // (search-worker.ts); every few seconds it sends what it found and how far it got, and takes others.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION } from "./cover-search.js";
+import { FIRST_VERSION, SEARCH_VERSION, missing } from "./figure-search.js";
 import type { Placed, SearchAnswer, SearchRequest } from "./search-worker.js";
 import { decodeFigure } from "./figures.js";
 import { solutionsWord } from "./solution-counts.js";
 import { addTally, noTally, type Tally } from "./solution-tally.js";
-import { exchangeWork, sendSolutions, type PartReport, type PartSplit, type SearchState, type WorkPart } from "./shared-figures.js";
+import { exchangeWork, sendSolutions, type PartReport, type PartSplit, type SearchState, type WorkPart, type WorkRequest } from "./shared-figures.js";
 
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
@@ -73,7 +73,7 @@ function openWorker(code: string, onLook: SearchEvents["onLook"]) {
     w.postMessage(request);
   });
   return {
-    plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
+    plans: ask({ type: "open", code }, "plans").then((a) => a.plans),
     run: (part: WorkPart, watch: boolean) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, watch }, "end"),
     split: (part: WorkPart) => ask({ type: "split", prefix: part.prefix, at: part.at! }, "split").then((a) => a.split),
     close: () => w.terminate(),
@@ -167,7 +167,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
   /** What the server is told of a part. */
   const report = ({ part, at, share, nodes, done, split, tally, ms }: HeldPart): PartReport => ({ part, at, share, nodes, done, tally: { ...tally, ms }, ...(split ? { split } : {}) });
   /** Sends what was found and how far the parts got, and takes others up to `take` (0: gives them all back). Null, "old": see exchangeWork. */
-  async function talk(take: number, plan?: string[]) {
+  async function talk(take: number, plan?: Partial<WorkRequest>) {
     // the solutions before the report: a part is done only when what it gave is safe
     const solutions = found, told = [...held.values()].filter((p) => p.nodes || p.done || p.split), reports = told.map(report);
     found = [];
@@ -177,7 +177,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       if (dropped === null) return null;
       extra += dropped;
     }
-    const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take, report: reports, extra, ...(plan ? { plan } : {}) }));
+    const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, since: FIRST_VERSION, worker: me, take, report: reports, extra, ...plan }));
     if (answer === null || answer === "old" || "needPlan" in answer) return answer;
     told.forEach((p, i) => {
       const r = reports[i];
@@ -208,25 +208,25 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
   };
   /** Takes part in the search until it ends: how it ended. */
   async function search(): Promise<Phase> {
-    const plan = await workers[0].plan;
+    const plans = await workers[0].plans;
     await ready; // even if it did not go: a busy server may have the figure already, and says so if not
-    let more = true, withPlan = false, last = false;
+    let more = true, plan: Partial<WorkRequest> | undefined, last = false; // plan: the parts the server asked for
     for (;;) {
       if (stopping && !state.server) return "stopped"; // before it began: nothing to give back
       // more than one each, so as to ask seldom; but not when others could be waiting for them
       const finished = [...held.values()].filter((p) => p.done).length;
       const begun = performance.now(), take = more ? Math.min(MAX_TAKE, Math.max(cores * 2, finished * 2, held.size - finished)) : cores;
-      const answer = await talk(last ? 0 : take, withPlan ? plan : undefined);
+      const answer = await talk(last ? 0 : take, plan);
       if (answer === null) return state.server ? "stopped" : "off";
       if (answer === "old") return "old";
       if ("needPlan" in answer) {
-        if (withPlan) return "off";
+        if (plan && plan.from === answer.from) return "off";
         if (last) return "stopped";
         held.clear(); // begun already: the search was reset («Azzera soluzioni»), its parts are no more
-        withPlan = true;
+        plan = { plan: missing(plans, answer.from), from: answer.from };
         continue;
       }
-      withPlan = false;
+      plan = undefined;
       const server = answer.state;
       if (server.finished) return "all";
       if (stuck(server)) return "full";
@@ -236,7 +236,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
         for (let i = 1; i < cores; i++) {
           const worker = openWorker(code, () => {});
           workers.push(worker);
-          worker.plan.then(() => start(worker, false), () => { broken = true; need.ring(); });
+          worker.plans.then(() => start(worker, false), () => { broken = true; need.ring(); });
         }
       }
       more = server.busy === undefined ? answer.work.length > 0 : server.parts > server.done + server.busy;
@@ -275,17 +275,19 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
 
 /**
  * Whether every solution of a figure was looked for. done; open: begun, not finished; full: ended before the last,
- * a server not updated goes no further; never: not begun; unknown: the server did not say.
+ * a server not updated goes no further; grown: the jolly has
+ * new forms, still to be searched (figure-search.ts); never: not begun; unknown: the server did not say.
  */
-export type SearchStatus = { is: "done"; server?: SearchState } | { is: "open" | "full"; server: SearchState } | { is: "never" | "unknown" };
+export type SearchStatus = { is: "done"; server?: SearchState } | { is: "open" | "full" | "grown"; server: SearchState } | { is: "never" | "unknown" };
 export function statusOf(server: SearchState): SearchStatus {
   return { is: server.finished ? "done" : stuck(server) ? "full" : "open", server };
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code: string): Promise<SearchStatus> {
-  const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [], extra: 0 });
+  const answer = await exchangeWork({ code, version: SEARCH_VERSION, since: FIRST_VERSION, worker: "look", take: 0, report: [], extra: 0 });
   if (!answer || answer === "old") return { is: "unknown" };
-  return "state" in answer ? statusOf(answer.state) : { is: "never" };
+  if ("needPlan" in answer) return answer.state ? { is: "grown", server: answer.state } : { is: "never" };
+  return statusOf(answer.state);
 }
 
 // ---------------------------------------------------------------- in words
@@ -320,6 +322,7 @@ export function statusText(status: SearchStatus): string {
     case "done": return "✓ Ricerca completata";
     case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
     case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
+    case "grown": return "Ricerca non completata: il jolly ha una forma nuova, ancora da cercare";
     case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
     case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
   }

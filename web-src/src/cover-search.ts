@@ -1,10 +1,8 @@
 // The search of all the solutions, cut in parts: any of them can be stopped, written as a short text, and gone on
-// with later or by another computer (solutions-search.ts shares them out, search-worker.ts runs them). Same method
-// as countCovers in game.ts (exact cover, "dancing links"), but the order of the search depends only on the rows.
+// with later or by another computer (solutions-search.ts shares them out, search-worker.ts runs them, figure-search.ts says of what). Same method
+// as countCovers in game.ts (exact cover, "dancing links"), but the order of the search depends only on the rows:
+// if it changes, see FIRST_VERSION in figure-search.ts.
 import type { CoverRows } from "./game.js";
-
-/** To be raised when the rows (partialProblem in game.ts, LEVEL) or the order of this search change: the positions kept on the server would mean something else. */
-export const SEARCH_VERSION = 1;
 
 /** Where a search is: the rows chosen so far, one per piece placed. */
 export type Path = number[];
@@ -40,14 +38,17 @@ export class CoverSearch {
   private readonly C: Int32Array;
   private readonly S: Int32Array;
   private readonly rowOf: Int32Array;
+  private readonly first: number;
 
-  constructor(rows: CoverRows, ncol: number) {
+  /** rows: an empty one is never chosen. first: the column to fill before the others, if any. */
+  constructor(rows: CoverRows, ncol: number, first = -1) {
     const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
     const [L, R, U, D, C, rowOf] = Array.from({ length: 6 }, () => new Int32Array(n)), S = new Int32Array(ncol + 1);
     for (let i = 0; i <= ncol; i++) { L[i] = i - 1; R[i] = i + 1; U[i] = D[i] = C[i] = i; }
     L[0] = ncol; R[ncol] = 0;
     let k = ncol + 1;
     rows.forEach((row, ri) => {
+      if (!row.length) return;
       const first = k;
       for (const col of row) {
         const c = col + 1;
@@ -58,7 +59,7 @@ export class CoverSearch {
       }
       L[first] = k - 1; R[k - 1] = first;
     });
-    this.L = L; this.R = R; this.U = U; this.D = D; this.C = C; this.S = S; this.rowOf = rowOf;
+    this.L = L; this.R = R; this.U = U; this.D = D; this.C = C; this.S = S; this.rowOf = rowOf; this.first = first + 1;
   }
 
   private cover(c: number) {
@@ -75,7 +76,8 @@ export class CoverSearch {
   }
   /** The column with the fewest rows left: the next one to fill. */
   private hardest(): number {
-    const { R, S } = this;
+    const { L, R, S, first } = this;
+    if (first && R[L[first]] === first) return first; // not covered yet
     let best = R[0];
     for (let j = R[best]; j !== 0; j = R[j]) if (S[j] < S[best]) best = j;
     return best;

@@ -1,5 +1,3 @@
-/** To be raised when the rows (partialProblem in game.ts, LEVEL) or the order of this search change: the positions kept on the server would mean something else. */
-export const SEARCH_VERSION = 1;
 export const pathText = (p) => p.join(".");
 export const pathOf = (text) => (text ? text.split(".").map(Number) : []);
 /** Steps between two calls of pause. */
@@ -12,7 +10,9 @@ export class CoverSearch {
     C;
     S;
     rowOf;
-    constructor(rows, ncol) {
+    first;
+    /** rows: an empty one is never chosen. first: the column to fill before the others, if any. */
+    constructor(rows, ncol, first = -1) {
         const n = 1 + ncol + rows.reduce((s, r) => s + r.length, 0);
         const [L, R, U, D, C, rowOf] = Array.from({ length: 6 }, () => new Int32Array(n)), S = new Int32Array(ncol + 1);
         for (let i = 0; i <= ncol; i++) {
@@ -24,6 +24,8 @@ export class CoverSearch {
         R[ncol] = 0;
         let k = ncol + 1;
         rows.forEach((row, ri) => {
+            if (!row.length)
+                return;
             const first = k;
             for (const col of row) {
                 const c = col + 1;
@@ -48,6 +50,7 @@ export class CoverSearch {
         this.C = C;
         this.S = S;
         this.rowOf = rowOf;
+        this.first = first + 1;
     }
     cover(c) {
         const { L, R, U, D, C, S } = this;
@@ -73,7 +76,9 @@ export class CoverSearch {
     }
     /** The column with the fewest rows left: the next one to fill. */
     hardest() {
-        const { R, S } = this;
+        const { L, R, S, first } = this;
+        if (first && R[L[first]] === first)
+            return first; // not covered yet
         let best = R[0];
         for (let j = R[best]; j !== 0; j = R[j])
             if (S[j] < S[best])
