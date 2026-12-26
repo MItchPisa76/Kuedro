@@ -1,6 +1,6 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
-// Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws, but for figureSolutions.
+// Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
 import { DB_URL } from "./db.js";
 import type { Tally } from "./solution-tally.js";
 import { loadFigures, markSent, type CustomFigure } from "./figures.js";
@@ -48,13 +48,10 @@ export async function sendSolutions(code: string, solutions: string[]): Promise<
   return answer && typeof answer === "object" ? answer.dropped ?? 0 : null;
 }
 
-/** The solutions of a figure on the server: how many, and some of them (texts) starting at an index. Throws without an answer. */
-export async function figureSolutions(code: string, from: number): Promise<{ total: number; solutions: string[] }> {
-  if (DB_URL === "off") throw new Error("no database");
-  const r = await fetch(`${URL_FIGURES}/solutions?${new URLSearchParams({ code, from: String(from) })}`, { signal: AbortSignal.timeout(8000) });
-  const answer = r.ok ? ((await r.json()) as { total: number; solutions: string[] }) : null;
-  if (!(answer && answer.total >= 0 && Array.isArray(answer.solutions))) throw new Error("no solutions page");
-  return answer;
+/** Takes the solutions of a figure and its search off the server: how many they were, or null if it did not go. */
+export async function resetSolutions(code: string): Promise<number | null> {
+  const answer = await post<{ removed: number }>(`/solutions?${new URLSearchParams({ code })}`, undefined, "DELETE");
+  return answer && typeof answer === "object" ? answer.removed : null;
 }
 
 /** What the server's table goalsNT says of a figure, besides its shape. created: seconds. */
@@ -83,13 +80,12 @@ export interface PartReport { part: number; at: string | null; share: number; no
 /**
  * A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment.
  * busy: the parts somebody is working on (a server not updated does not say). solutions: the ones found; saved: the ones it keeps, fewer when it is full (a server not updated does not say, and stops there).
- * atLeast: some more were found, before the server counted them. stats: of all the solutions and the time of all the processors;
- * null: the search began before they were kept, undefined: a server not updated.
+ * stats: of all the solutions and the time of all the processors;
+ * null: an older page took part and did not tell them, undefined: a server not updated.
  */
-export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; atLeast?: boolean; full: boolean; stats?: (Tally & { ms: number | null }) | null }
-/** extra: the solutions found in these parts that the server had no room for: they are only counted. restart: from the beginning,
- * if the search has no statistics. tally: the solutions the server keeps of a finished search that has none. */
-export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[]; restart?: boolean; tally?: Tally }
+export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; full: boolean; stats?: (Tally & { ms: number | null }) | null }
+/** extra: the solutions found in these parts that the server had no room for: they are only counted. */
+export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[] }
 
 /** Tells how far the parts of this computer got, and takes others up to `take` in all (0: gives them back); "old": a newer page began this search; null: no answer. */
 export async function exchangeWork(request: WorkRequest): Promise<{ state: SearchState; work: WorkPart[] } | { needPlan: true } | "old" | null> {

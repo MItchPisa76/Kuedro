@@ -41,12 +41,13 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/db-tables.ts` | Le domande di `/db` al server, senza pagina: solo `SELECT` con `/query` (`rowsSql`, `readRows`), più `GET /version` (`server-info.js` in SQLServer) in `checkServer`; testata su un SQLite vero in `tests/db-tables.test.mjs` (`tests/sqlite-server.mjs`) |
 | `src/figures.ts` | Le figure del giocatore, senza pagina (testata in `tests/figures.test.mjs`): codice nell'indirizzo (`encodeFigure`/`decodeFigure`), controlli (`partsFit`), elenco in `localStorage` (`kuedro.figures`, `sent` = già sul server), `customGoals` per il gioco (`goal=mia-CODICE&title=NOME`) |
 | `src/solution-counts.ts` | Quante soluzioni ha una figura e da dove viene il numero (`SolutionCounts`, `countText`): vale sempre il **database**, poi la **cache** (ultima risposta, `kuedro.counts` in `localStorage`), poi il **file** `goals.json`; testata in `tests/solution-counts.test.mjs` |
-| `src/solutions-db.ts` | Le domande al database: tabella del gioco Unity (`/query`) per le sue figure, `GET /figures/solutions` per tutte le altre |
+| `src/goal-sources.ts` | Le **tabelle** da cui il gioco legge figure e soluzioni (⚙, impostazione `sources`): `goals`, `goalsNT`, `figures`; le righe di `goalsNT` (`newGoals`), quali figure mostra il menu (`shownGoals`) |
+| `src/solutions-db.ts` | Le domande al database sulle soluzioni (`/query`): `solutions` per le figure del gioco Unity, `solutionsNT` per le altre, `figure_solutions` se `goalsNT` è spenta o non ha la figura |
 | `src/solutions-search.ts` | «Trova le soluzioni» di build.html: prende range della ricerca dal server e li tiene finché non li ha finiti, con un worker per processore (`labour`); ogni pochi secondi manda soluzioni, punto raggiunto e statistiche (`talk`) (`POST /figures/solutions` e `/figures/search`, `figure-search.js` in SQLServer); testo dello stato in `solutionsText`, statistiche in `statsLines`; ricerca completa o no: `searchStatus`, `statusText` |
 | `src/cover-search.ts`, `src/search-worker.ts` | La ricerca divisa in parti che si fermano, riprendono e si dividono (`plan`, `run`, `split`, testata in `tests/cover-search.test.mjs`) e il worker che la esegue. Se cambiano l'ordine della ricerca o le righe di `partialProblem`, alzare `SEARCH_VERSION`: le posizioni salvate sul server non varrebbero più |
 | `src/solution-tally.ts` | Statistiche delle soluzioni: doppioni col jolly uguale a un altro pezzo o con la figura girata (`tests/solution-tally.test.mjs`) |
 | `src/search-view.ts` | «Mostra la ricerca»: i pezzi che la ricerca sta provando, al posto dei cubi |
-| `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
+| `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`, `resetSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
 | `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`tagMenu`); testata in `tests/tags.test.mjs` |
 | `src/build-goal.ts` | «Livello» e «Autore» di build.html: quelli della figura sul server (`GET` e `PUT /figures/goal`, tabella `goalsNT`) |
 | `src/build-tags.ts` | Il riquadro «TAG» di build.html: creare, dare, togliere, eliminare |
@@ -123,6 +124,7 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
 | | scelta della figura: tag disponibili, visualizza in tab | `setTags` (`tagsOff`: i tag spenti, `showTagSetting`), `setTagTabs` (`tagTabs`) |
 | | bottoni zoom, «0 / 13», caselle vuote | `setZoomBtns`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
+| | leggi figure e soluzioni da | `setSources` (`sources`, `showSourceSetting`) |
 | | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, ricerca completata, Ripristina | `setSolCount`, `setSolLocal`, `setSearchDone`, `setReset` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
@@ -131,7 +133,8 @@ Ogni sezione inizia con una riga `// ------` (o `// ----`). Per trovarle: `grep 
 | **Crea una figura** (`build.html`) | «N / 64», «Parti da…», stato | `count`, `startFrom`, `status` |
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
 | | «Trova le soluzioni» / «Ferma», stato della ricerca, completata o no | `solve`, `solutions`, `searchDone` |
-| | «Statistiche della ricerca», «Rifai la ricerca da capo», «Come funziona la ricerca» | `stats` (`statsLines`), `redo`, `method` |
+| | «Azzera soluzioni» (due tocchi) | `clear` (`clearSolutions`) |
+| | «Statistiche della ricerca», «Come funziona la ricerca» | `stats` (`statsLines`), `method` |
 | | «Mostra la ricerca»: pezzi messi e prove | `watch`, `looking` |
 | | «Livello», «Autore» | `level`, `author` |
 | | TAG: tag della figura, ✕ elimina il tag per tutti, «Crea tag» | `tags`, `tagName`, `tagAdd`, `tagsOff` |
@@ -167,6 +170,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione | ~10 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |
+| `fonti` | ⚙ «Leggi figure e soluzioni da»: `goals`, `goalsNT`, `figures` | ~5 s |
 | `tag` | tag delle figure: build.html, ⚙ e menu, tab | ~10 s |
 | `database` | db.html: stato del server, tabelle, righe a pagine | ~2 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |

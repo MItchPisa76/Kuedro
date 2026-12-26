@@ -11,11 +11,11 @@ import { homography, project, sampleCell, splitColours, cameraFromBase, analyse,
 import { History, applySnapshot } from "./history.js";
 import { dbQuery, firstNumber } from "./db.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { codeOfName, customGoals, encodeFigure, isCustomName, toGoal } from "./figures.js";
-import { sharedFigures } from "./shared-figures.js";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "./figures.js";
+import { SOURCES, SOURCE_NAMES, goalsOf, readSources, shownGoals, toggleSource, type Source } from "./goal-sources.js";
 import { findSolution } from "./solver.js";
 import { SolutionCounts, countText, solutionsWord } from "./solution-counts.js";
-import { solutionsDb } from "./solutions-db.js";
+import { createSolutionsDb } from "./solutions-db.js";
 import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "./tags.js";
 import { searchStatus, statusText, type SearchStatus } from "./solutions-search.js";
 import { celebrate, type Surprise } from "./celebrate.js";
@@ -194,7 +194,7 @@ const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE };
 /** The settings of ⚙, by name. */
 type Settings = typeof SETTINGS;
@@ -245,8 +245,10 @@ const saveSettings = () => {
 };
 
 const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
+/** The tables the figures are read from (⚙). */
+const sourcesOn = () => readSources(settings.sources);
 /** The game's own figure with the shape of a player's one (goal=mia-CODE), if any: the menu shows it once. */
-const builtInOf = (name: string) => unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name));
+const builtInOf = (name: string) => (!sourcesOn().includes("goals") ? undefined : unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name)));
 const goals = [...unityGoals, ...customGoals(location.search).filter((g) => !builtInOf(g.name))]; // the player's own figures (build.html) last
 const asked = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
 const wanted = (isCustomName(asked) && builtInOf(asked)?.name) || asked;
@@ -913,7 +915,7 @@ function setJollyPanel(open: boolean) {
 
 // target figure picker: a new figure reloads the page with ?goal=
 const fmt = (n: number) => n.toLocaleString("it-IT");
-const counts = new SolutionCounts(solutionsDb, store);
+const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
 /** The number on the card of a figure, or who made it. */
 function showCardCount(el: HTMLElement, gl: Goal) {
   const { total, origin } = counts.known(gl);
@@ -953,8 +955,10 @@ async function updateTags() {
   showTagSetting();
 }
 function showGoalTags() {
-  const menu = tagMenu(tagBook, goals, { off: settings.tagsOff, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
-  goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !menu.shows[i]));
+  const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
+  const menu = tagMenu(tagBook, listed, { off: settings.tagsOff, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
+  const shows = new Set(listed.filter((_, i) => menu.shows[i]));
+  goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
   $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
   $("goalTabs").classList.toggle("hidden", !menu.tabs.length);
   $("goalTabs").replaceChildren(...menu.tabs.map((tag) => {
@@ -979,20 +983,37 @@ function showTagSetting() {
     return b;
   }));
 }
-let sharedAsked = false;
-/** The other players' figures, from the server: added to the menu the first time it opens. */
+/** ⚙ «Leggi figure e soluzioni da»: a button for each table. */
+function showSourceSetting() {
+  const on = sourcesOn();
+  $("setSources").replaceChildren(...SOURCE_NAMES.map((source) => {
+    const b = document.createElement("button");
+    b.className = "btn btn--small" + (on.includes(source) ? " btn--on" : "");
+    b.textContent = source;
+    b.title = SOURCES[source];
+    b.setAttribute("aria-pressed", String(on.includes(source)));
+    b.addEventListener("click", () => { settings.sources = toggleSource(settings.sources, source); saveSettings(); showSettings(); addSharedGoals(); });
+    return b;
+  }));
+}
+const sourcesAsked = new Set<Source>();
+let noNewTable = false; // a server not updated: the older table stands in
+const menuSources = (): Source[] => (noNewTable && sourcesOn().includes("goalsNT") ? [...sourcesOn(), "figures"] : sourcesOn());
+/** The figures on the server, from the tables chosen: added to the menu when it opens, each table once. */
 async function addSharedGoals() {
-  if (sharedAsked) return;
-  sharedAsked = true;
-  for (const f of await sharedFigures()) {
-    const gl = toGoal(f);
-    if (!gl || builtInOf(gl.name) || goals.some((g) => g.name === gl.name)) continue;
-    gl.shared = true;
-    goals.push(gl);
-    goalThumbs.push(goalThumb(gl));
-    goalCards.push(goalCard(gl, goals.length - 1));
+  for (const source of ["goalsNT", "figures"] as const) {
+    if (sourcesAsked.has(source) || !menuSources().includes(source)) continue;
+    sourcesAsked.add(source);
+    const list = await goalsOf(source);
+    if (!list) noNewTable = true;
+    for (const gl of list ?? []) {
+      goals.push(gl);
+      goalThumbs.push(goalThumb(gl));
+      goalCards.push(goalCard(gl, goals.length - 1));
+    }
   }
   showGoalTags();
+  updateTotals();
 }
 /** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
 function showTotals() {
@@ -1000,9 +1021,9 @@ function showTotals() {
   challengeUi();
   solvedInfoUi();
 }
-/** The numbers of the game's figures, asked to the database when the menu opens. */
+/** The numbers of the figures of the tables made like the Unity game's, asked to the database when the menu opens. */
 async function updateTotals() {
-  if (await counts.countAll(unityGoals)) showTotals();
+  if (await counts.countAll([...unityGoals, ...goals.filter((g) => g.source === "goalsNT")])) showTotals();
 }
 /** The tray of pieces, like the board, only once the game starts: hidden under the figure menu and the solution dialog. */
 function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previewPanel").classList.contains("hidden")) {
@@ -1011,7 +1032,7 @@ function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$("previ
 function setGoalPanel(open: boolean) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); $("previewPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
-  if (open) { showGoalTags(); updateTags(); addSharedGoals(); updateTotals(); }
+  if (open) { showGoalTags(); updateTags(); addSharedGoals(); }
   syncMenu();
   if (open && typeof goalImported === "function") goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);
@@ -1460,6 +1481,7 @@ function showSettings() {
   }
   for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + "%"; }
   for (const [id, k] of CHOICE_SEGS) for (const b of kids($(id))) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
+  showSourceSetting();
   showTagSetting();
   showGoalTags();
   updateTags();

@@ -10,10 +10,11 @@ import { GOAL_NAMES } from "./goal-names.js";
 import { findSolution, type Search, type SearchResult } from "./solver.js";
 import {
   CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName,
-  loadFigures, normalise, partsFit, saveFigure, sides, solutionOf, toGoal,
+  loadFigures, normalise, partsFit, saveFigure, sides, solutionOf,
 } from "./figures.js";
-import { sendFigure, sendUnsent, sharedFigures, type SearchState } from "./shared-figures.js";
-import { countSaved, needsRestart, searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
+import { goalsOf } from "./goal-sources.js";
+import { resetSolutions, sendFigure, sendUnsent, type SearchState } from "./shared-figures.js";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createGoalBoxes } from "./build-goal.js";
 import { createTagsPanel } from "./build-tags.js";
 import { createSearchView } from "./search-view.js";
@@ -267,15 +268,13 @@ function leaveSolutions() {
   solutions = begun = asked = null;
   old?.stop();
 }
-/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. restart: from the beginning, for the statistics. */
-function solve(restart = false) {
+/** «Trova le soluzioni»: keeps the figure, here and on the server, then takes part in the search; pressed again, stops. */
+function solve() {
   if (searching()) { solutions!.stop(); return; }
   save();
   const mine: SolutionsSearch = solutions = searchSolutions(check.code, sending, {
     onChange: () => {
-      if (solutions !== mine) return;
-      showSolutions();
-      if (mine.state.phase === "all") void countDoubles(mine.state.server!, (server) => { mine.state.server = server; });
+      if (solutions === mine) showSolutions();
     },
     onFirst: (text) => {
       // this search is longer than the check: it can find what that one did not
@@ -284,7 +283,7 @@ function solve(restart = false) {
       showState();
     },
     onLook: (placed, nodes) => { if (solutions === mine) view.look(placed, nodes); },
-  }, restart);
+  });
   showSolutions();
 }
 /** The search of this figure may have been begun before, or by others. */
@@ -294,14 +293,6 @@ async function askBegun() {
   asked = status;
   begun = "server" in status ? status.server ?? null : null;
   showSolutions();
-  if (begun) void countDoubles(begun, (server) => { begun = server; });
-}
-/** A search finished before the server kept statistics: they are counted now, if they can be. */
-async function countDoubles(server: SearchState, keep: (counted: SearchState) => void) {
-  const code = check.code, counted = await countSaved(code, server);
-  if (!counted || code !== check.code) return;
-  keep(counted);
-  showSolutions();
 }
 /** The game's figure with this shape, if any. */
 const gameFigure = () => goals.find((g) => encodeFigure(g.cells) === check.code);
@@ -310,6 +301,32 @@ function whyNot(server: SearchState | null): string {
   if (cubes.size !== CUBES) return `Le soluzioni si cercano con ${CUBES} cubi: ora sono ${cubes.size}.`;
   if (impossible()) return "Questa figura non ha soluzioni.";
   return server?.finished ? solutionsText({ phase: "all", server, waiting: false }) : "";
+}
+
+/** «Azzera soluzioni» asks again: it acts when pressed a second time within some seconds. sure: the figure it asked for, or "". */
+const clearButton = $<HTMLButtonElement>("clear"), SURE = 5000;
+let sure = "", sureTimer = 0;
+function askSure(code: string) {
+  clearTimeout(sureTimer);
+  sure = code;
+  if (code) sureTimer = window.setTimeout(() => { askSure(""); showSolutions(); }, SURE);
+}
+/** Takes the solutions of this figure and its search off the server: the next search starts from the beginning. */
+async function clearSolutions() {
+  const again = sure === check.code;
+  askSure(again ? "" : check.code);
+  showSolutions();
+  if (!again) return;
+  clearButton.disabled = true;
+  const code = check.code, removed = await resetSolutions(code);
+  clearButton.disabled = false;
+  if (removed === null) { say("Il server non risponde, o va aggiornato: le soluzioni sono ancora lì."); return; }
+  if (code === check.code) {
+    solutions = begun = null;
+    asked = { is: "never" };
+    showSolutions();
+  }
+  say(removed === 1 ? "Tolta 1 soluzione dal server." : `Tolte ${removed.toLocaleString("it-IT")} soluzioni dal server.`);
 }
 
 function showSolutions() {
@@ -324,7 +341,8 @@ function showSolutions() {
   $("searchDone").textContent = done && cubes.size === CUBES && !impossible() ? statusText(done) : "";
   $("stats").hidden = !server || cubes.size !== CUBES;
   $("statsLines").replaceChildren(...(server ? statsLines(server) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
-  $("redo").hidden = !server || searching() || !needsRestart(server);
+  clearButton.hidden = !server || searching() || cubes.size !== CUBES;
+  clearButton.textContent = sure && sure === check.code ? "Sicuro? Si tolgono per tutti" : "Azzera soluzioni";
   showSearch();
 }
 /** «Mostra la ricerca»: the pieces being tried in the place of the cubes, while it goes on. */
@@ -445,7 +463,7 @@ $("modeRemove").addEventListener("click", () => setMode("remove"));
 $("undo").addEventListener("click", undo);
 $("reset").addEventListener("click", () => { frameFigure(true); stage.resetView(); });
 $("solve").addEventListener("click", () => solve());
-$("redo").addEventListener("click", () => solve(true));
+clearButton.addEventListener("click", clearSolutions);
 watchBox.addEventListener("change", showSearch);
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
@@ -471,7 +489,13 @@ $<HTMLAnchorElement>("toGame").href = gameUrl(false);
 
 // «Parti da…»: the empty floor or one of the game's figures
 const startFrom = $<HTMLSelectElement>("startFrom");
-const option = (value: string, text: string) => startFrom.append(new Option(text, value));
+const option = (value: string, text: string, to: HTMLElement = startFrom) => to.append(new Option(text, value));
+const group = (label: string) => {
+  const g = document.createElement("optgroup");
+  g.label = label;
+  startFrom.append(g);
+  return g;
+};
 option("", "Parti da…");
 option("empty", "Piano vuoto");
 let goals: Goal[] = [];
@@ -499,9 +523,14 @@ window.kuedroBuild = {
 }
 try {
   goals = (await (await fetch(new URL("../data/goals.json", import.meta.url))).json()) as Goal[];
-  for (const g of goals) option(g.name, GOAL_NAMES[g.name] || g.name);
+  const game = group("Figure del gioco (goals)");
+  for (const g of goals) option(g.name, GOAL_NAMES[g.name] || g.name, game);
   showSolutions();
   showTags();
 } catch { /* only the empty floor */ }
 await sendUnsent();
-for (const g of (await sharedFigures()).map(toGoal)) if (g) { goals.push(g); option(g.name, g.title!); }
+const newer = await goalsOf("goalsNT"), made = newer ?? (await goalsOf("figures")) ?? []; // a server not updated has only the older table
+if (made.length) {
+  const theirs = group(`Figure create (${newer ? "goalsNT" : "figures"})`);
+  for (const g of made) { goals.push(g); option(g.name, g.title!, theirs); }
+}

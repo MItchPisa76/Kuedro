@@ -7,8 +7,8 @@ import { SEARCH_VERSION } from "./cover-search.js";
 import type { Placed, SearchAnswer, SearchRequest } from "./search-worker.js";
 import { decodeFigure } from "./figures.js";
 import { solutionsWord } from "./solution-counts.js";
-import { addTally, createCounter, noTally, type Tally } from "./solution-tally.js";
-import { exchangeWork, figureSolutions, sendSolutions, type PartReport, type PartSplit, type SearchState, type WorkPart } from "./shared-figures.js";
+import { addTally, noTally, type Tally } from "./solution-tally.js";
+import { exchangeWork, sendSolutions, type PartReport, type PartSplit, type SearchState, type WorkPart } from "./shared-figures.js";
 
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
@@ -110,8 +110,8 @@ interface HeldPart extends WorkPart {
 }
 const hold = (p: WorkPart): HeldPart => ({ ...p, share: 0, done: false, nodes: 0, tally: noTally(), ms: 0, told: p.at, busy: false, time: 0, cut: false, split: null });
 
-/** ready: whether the server has the figure, once known. restart: from the beginning, if the search has no statistics. */
-export function searchSolutions(code: string, ready: Promise<boolean>, { onChange, onFirst, onLook }: SearchEvents, restart = false): SolutionsSearch {
+/** ready: whether the server has the figure, once known. */
+export function searchSolutions(code: string, ready: Promise<boolean>, { onChange, onFirst, onLook }: SearchEvents): SolutionsSearch {
   const state: SolutionsState = { phase: "searching", server: null, waiting: false };
   const me = randomName(), held = new Map<number, HeldPart>();
   /** found, and not sent yet */
@@ -175,7 +175,7 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       if (dropped === null) return null;
       extra += dropped;
     }
-    const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take, report: reports, extra, ...(plan ? { plan } : {}), ...(restart ? { restart } : {}) }));
+    const answer = await insist(() => exchangeWork({ code, version: SEARCH_VERSION, worker: me, take, report: reports, extra, ...(plan ? { plan } : {}) }));
     if (answer === null || answer === "old" || "needPlan" in answer) return answer;
     told.forEach((p, i) => {
       const r = reports[i];
@@ -218,10 +218,12 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
       if (answer === "old") return "old";
       if ("needPlan" in answer) {
         if (withPlan) return "off";
+        if (last) return "stopped";
+        held.clear(); // begun already: the search was reset («Azzera soluzioni»), its parts are no more
         withPlan = true;
         continue;
       }
-      withPlan = restart = false;
+      withPlan = false;
       const server = answer.state;
       if (server.finished) return "all";
       if (stuck(server)) return "full";
@@ -283,25 +285,6 @@ export async function searchStatus(code: string): Promise<SearchStatus> {
   return "state" in answer ? statusOf(answer.state) : { is: "never" };
 }
 
-/** Whether the server keeps every solution it knows of. */
-const keepsAll = (server: SearchState) => !server.atLeast && (server.saved ?? server.solutions) === server.solutions;
-/** A search without statistics can have them from the solutions kept (once it is finished), or by doing it again. */
-export const needsRestart = (server: SearchState) => server.stats === null && !keepsAll(server);
-/** The statistics of a search finished before they were kept: counted here from its solutions, and told to the server. Null: not possible. */
-export async function countSaved(code: string, server: SearchState): Promise<SearchState | null> {
-  if (server.stats !== null || !server.finished || !keepsAll(server)) return null;
-  const tally = noTally(), count = createCounter(decodeFigure(code)!);
-  try {
-    while (tally.found < server.solutions) {
-      const { solutions } = await figureSolutions(code, tally.found);
-      if (!solutions.length) return null;
-      for (const s of solutions) count(s, tally);
-    }
-  } catch { return null; }
-  const answer = await exchangeWork({ code, version: SEARCH_VERSION, worker: "look", take: 0, report: [], extra: 0, tally });
-  return answer && answer !== "old" && "state" in answer ? answer.state : null;
-}
-
 // ---------------------------------------------------------------- in words
 const number = (n: number) => n.toLocaleString("it-IT");
 /** "37%", "0,002%": never 100% before the end. */
@@ -315,7 +298,7 @@ export function solutionsText({ phase, server, waiting }: SolutionsState): strin
   if (phase === "old") return "C'è una versione più nuova di questa pagina: ricaricala.";
   if (phase === "unable") return "Questo browser non riesce a cercarle.";
   if (!server) return phase === "stopped" ? "Ricerca fermata." : "Comincio a cercare…";
-  const { solutions, saved = solutions } = server, many = (server.atLeast ? "almeno " : "") + solutionsWord(solutions);
+  const { solutions, saved = solutions } = server, many = solutionsWord(solutions);
   const found = solutions > saved ? `${many} (sul server le prime ${number(saved)})` : `${many} sul server`;
   if (server.finished) return solutions ? `Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
   if (phase === "full") return `${found}: per andare oltre il server va aggiornato.`;
@@ -350,11 +333,9 @@ function duration(ms: number): string {
 export function statsLines(server: SearchState): string[] {
   const { stats, nodes, finished } = server;
   const ms = stats?.ms, lines = [`Prove fatte: ${number(nodes)}` + (ms ? `, in ${duration(ms)} di lavoro dei processori (${number(Math.round(nodes / ms * 1000))} al secondo)` : "") + "."];
-  lines.push(`Soluzioni trovate in tutto: ${server.atLeast ? "almeno " : ""}${number(server.solutions)}${finished ? "" : ", finora"}.`);
+  lines.push(`Soluzioni trovate in tutto: ${number(server.solutions)}${finished ? "" : ", finora"}.`);
   if (stats === undefined) return [...lines, "Per contare i doppioni il server va aggiornato."];
-  if (stats === null) return [...lines, needsRestart(server)
-    ? "Doppioni non contati: la ricerca è cominciata prima delle statistiche e sul server non ci sono tutte le soluzioni. Per averli va rifatta da capo."
-    : finished ? "Doppioni: li sto contando…" : "Doppioni: la ricerca è cominciata prima delle statistiche, si contano alla fine."];
+  if (stats === null) return [...lines, "Doppioni non contati: ha partecipato una versione vecchia di questa pagina. Per averli: «Azzera soluzioni», e si cerca di nuovo."];
   if (!stats.found) return lines;
   const { found, twins, different, shapes } = stats;
   if (!finished) return [...lines, `Con il jolly uguale a un altro pezzo: ${number(twins)}. Sono doppioni a due a due: quelle davvero diverse sono circa ${number(Math.max(different, found - Math.floor(twins / 2)))}, il numero esatto si sa alla fine.`];
