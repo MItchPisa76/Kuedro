@@ -1611,7 +1611,10 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   const link = page.url();
   check((await page.textContent("#goalName")) === "Mattone <b>" && /goal=mia-8x2x4-/.test(link), `build: «Gioca» opens the game on the new figure (${link.split("?")[1]})`);
   await page.click("#goalBtn");
-  check((await page.$$("#goalGrid .card")).length === 8, "build: the menu lists it with the 7 figures");
+  // the server's copy of the same figure comes later, and stays hidden
+  await page.waitForFunction(() => document.querySelectorAll("#goalGrid .card").length > 8, null, { timeout: 10000 });
+  const shown = await page.$$eval("#goalGrid .card", (l) => l.filter((e) => e.offsetParent).length);
+  check(shown === 8, `build: the menu lists it with the 7 figures (${shown})`);
   await page.click("#chStart");
   await page.waitForFunction(() => !document.getElementById("pvPlay").disabled, null, { timeout: 30000 });
   await page.click("#pvPlay");

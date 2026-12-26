@@ -1011,6 +1011,7 @@ async function addSharedGoals() {
       goalThumbs.push(goalThumb(gl));
       goalCards.push(goalCard(gl, goals.length - 1));
     }
+    showGoalTags(); // before asking the next table: a figure that is there already must not show twice
   }
   showGoalTags();
   updateTotals();
