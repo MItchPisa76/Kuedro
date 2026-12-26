@@ -1,7 +1,7 @@
 // «Livello» and «Autore» of a figure in build.html: kept on the server (table goalsNT, SQLServer goals-nt.js), for the
 // figures saved there.
-import { $ } from "./dom.js?v=73bab38aa4";
-import { changeGoal, figureGoal } from "./shared-figures.js?v=73bab38aa4";
+import { $ } from "./dom.js?v=395eba1147";
+import { changeGoal, figureGoal } from "./shared-figures.js?v=395eba1147";
 const NOT_THERE = "Si sceglie dopo aver salvato la figura sul server";
 /** Makes the boxes work. show: the figure may be another; reload: it may be on the server now. */
 export function createGoalBoxes(page) {
