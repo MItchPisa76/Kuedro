@@ -1,20 +1,20 @@
-import { $, find, kids } from "../dom.js?v=b9c276061b";
-import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=b9c276061b";
-import { WHITE, lightColor } from "../light.js?v=b9c276061b";
-import { createPrintBox } from "../print-box.js?v=b9c276061b";
-import { LOOK, rgb } from "./looks.js?v=b9c276061b";
-import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=b9c276061b";
-import { toast } from "./ui.js?v=b9c276061b";
-import { key, renderer, scene, selLight, spot } from "./scene.js?v=b9c276061b";
-import { applyBevel } from "./piece-look.js?v=b9c276061b";
-import { applyFacePrint } from "./figure-print.js?v=b9c276061b";
-import { views } from "./views.js?v=b9c276061b";
-import { setLight } from "./thumbs.js?v=b9c276061b";
-import { setJollyPanel } from "./selection.js?v=b9c276061b";
-import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=b9c276061b";
-import { buildPreview, updateSearchDone } from "./challenge.js?v=b9c276061b";
-import { state } from "./state.js?v=b9c276061b";
-import { later, provide } from "./links.js?v=b9c276061b";
+import { $, find, kids } from "../dom.js?v=84589c374d";
+import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=84589c374d";
+import { WHITE, lightColor } from "../light.js?v=84589c374d";
+import { createPrintBox } from "../print-box.js?v=84589c374d";
+import { LOOK, rgb } from "./looks.js?v=84589c374d";
+import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=84589c374d";
+import { toast } from "./ui.js?v=84589c374d";
+import { key, renderer, scene, selLight, spot } from "./scene.js?v=84589c374d";
+import { applyBevel } from "./piece-look.js?v=84589c374d";
+import { applyFacePrint } from "./figure-print.js?v=84589c374d";
+import { views } from "./views.js?v=84589c374d";
+import { setLight } from "./thumbs.js?v=84589c374d";
+import { setJollyPanel } from "./selection.js?v=84589c374d";
+import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=84589c374d";
+import { buildPreview, updateSearchDone } from "./challenge.js?v=84589c374d";
+import { state } from "./state.js?v=84589c374d";
+import { later, provide } from "./links.js?v=84589c374d";
 export function setSettingsPanel(open) {
     if (open) {
         setGoalPanel(false);

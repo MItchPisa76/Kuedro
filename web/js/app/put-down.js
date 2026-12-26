@@ -1,13 +1,13 @@
 // The piece just put down: is there still a solution with it there?
-import { countCovers, coverProblem } from "../game.js?v=b9c276061b";
-import { settings } from "./settings.js?v=b9c276061b";
-import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=b9c276061b";
-import { toast } from "./ui.js?v=b9c276061b";
-import { facePrint } from "./figure-print.js?v=b9c276061b";
-import { viewOf } from "./views.js?v=b9c276061b";
-import { HINT_STEPS } from "./hints.js?v=b9c276061b";
-import { state } from "./state.js?v=b9c276061b";
-import { provide } from "./links.js?v=b9c276061b";
+import { countCovers, coverProblem } from "../game.js?v=84589c374d";
+import { settings } from "./settings.js?v=84589c374d";
+import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=84589c374d";
+import { toast } from "./ui.js?v=84589c374d";
+import { facePrint } from "./figure-print.js?v=84589c374d";
+import { viewOf } from "./views.js?v=84589c374d";
+import { HINT_STEPS } from "./hints.js?v=84589c374d";
+import { state } from "./state.js?v=84589c374d";
+import { provide } from "./links.js?v=84589c374d";
 /**
  * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
  * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
@@ -47,7 +47,7 @@ export function checkPutDown(p, quiet = false) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("../count-worker.js?v=b9c276061b", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("../count-worker.js?v=84589c374d", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();
