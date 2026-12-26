@@ -1,6 +1,6 @@
 // Where the game reads the figures and their solutions from, chosen in ⚙ (setting «sources»): the tables of the server's
 // database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
-import { dbQuery } from "./db.js";
+import { dbQuery, textOfHex } from "./db.js";
 import { codeOfName, encodeFigure, isCustomName, toGoal } from "./figures.js";
 import { goalsFromUnity, inDatabase, type Goal } from "./game.js";
 import { readOpts, type LevelOptions } from "./level-options.js";
@@ -28,15 +28,16 @@ export const toggleSource = (setting: string, source: Source): string => {
 
 // ---------------------------------------------------------------- the table goalsNT
 
-/** A row of goalsNT: the name its solutions go by, its cells and their ids (goalsFromUnity). */
-export type NewGoal = Pick<Goal, "name" | "cells" | "ids" | "level" | "opts">;
+/** A row of goalsNT: its id, the name its solutions go by, its cells and their ids (goalsFromUnity). */
+export type NewGoal = Pick<Goal, "name" | "cells" | "ids" | "level" | "opts"> & { row: number };
 let asked: Promise<Map<string, NewGoal>> | null = null;
 /** Its figures by code, in the order of their levels; asked once. Throws if the server does not answer or has no such table. */
 export function newGoals(): Promise<Map<string, NewGoal>> {
-  asked ??= dbQuery("SELECT name, hashSeeds, level, opts FROM goalsNT").then((rows) => {
-    if (!Array.isArray(rows)) throw new Error("bad answer");
-    const opts = new Map(rows.map((r) => [r.name, r.opts]));
-    return new Map(goalsFromUnity(rows).map((g) => [encodeFigure(g.cells), { ...g, opts: readOpts(opts.get(g.name)) }]));
+  asked ??= dbQuery("SELECT id, hex(name) AS name, hashSeeds, level, hex(opts) AS opts FROM goalsNT").then((answer) => {
+    if (!Array.isArray(answer)) throw new Error("bad answer");
+    const rows = answer.map((r) => ({ ...r, name: textOfHex(r.name) }));
+    const of = new Map(answer.map((r, i) => [rows[i].name, { row: Number(r.id), opts: readOpts(textOfHex(r.opts)) }]));
+    return new Map(goalsFromUnity(rows).map((g) => [encodeFigure(g.cells), { ...g, ...of.get(g.name)! }]));
   });
   asked.catch(() => { asked = null; }); // asked again the next time
   return asked;
