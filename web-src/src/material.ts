@@ -275,6 +275,28 @@ let logoSeen: () => void;
 export const logoLoaded = new Promise<void>((done) => { logoSeen = done; });
 /** The gold of the real set, the logo's colour unless another is chosen. */
 export const LOGO_GOLD = "#dba34d";
+/** How the logo shines: bands of light that run over it while the piece or the view turns, like a foil print.
+ *  A band is where the mirrored view direction r (in the world) has cos(dot(r, dir) * bands) near 1. */
+export interface Shine { dir: [number, number, number]; bands: number; sharp: number; base: number; glint: number; white: number }
+const LOGO_SHINE: Shine = {
+  dir: [0.7, 0.3, 0.65], bands: 12, sharp: 3,
+  base: 1, // the light it always gives back, in its own colour
+  glint: 0.6, white: 0.15, // what a band adds: in its own colour, and in white
+};
+/** Adds the shine to a material; the canvas renderer (/webTS) reads it from userData.shine. */
+function addShine(m: THREE.MeshStandardMaterial, s: Shine) {
+  const f = (v: number) => v.toFixed(4);
+  m.userData.shine = s;
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `{
+  vec3 mirrored = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+  float band = pow(0.5 + 0.5 * cos(dot(mirrored, vec3(${s.dir.map(f).join()})) * ${f(s.bands)}), ${f(s.sharp)});
+  outgoingLight += irradiance * RECIPROCAL_PI * (diffuseColor.rgb * (${f(s.base)} + ${f(s.glint)} * band) + ${f(s.white)} * band);
+}
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "kuedro-shine";
+}
 export function logoMaterial(): THREE.MeshStandardMaterial {
   if (logoMat) return logoMat;
   const tex = new THREE.TextureLoader().load("textures/kuedro_logo_engraved.png", () => logoSeen());
@@ -285,6 +307,7 @@ export function logoMaterial(): THREE.MeshStandardMaterial {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   logoMat.userData.shared = true;
+  addShine(logoMat, LOGO_SHINE);
   setLogoColor(LOGO_GOLD);
   return logoMat;
 }

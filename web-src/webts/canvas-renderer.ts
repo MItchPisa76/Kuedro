@@ -13,6 +13,8 @@ import { prepareGeometry, type Prepared } from "./prepare.js";
 import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js";
 
 type RGB = [number, number, number];
+/** The logo's shine, as addShine in src/material.ts writes it in userData.shine. */
+interface Shine { dir: RGB; bands: number; sharp: number; base: number; glint: number; white: number }
 
 /** One thing to draw, in screen pixels: a polygon, a line, a shadow layer or a textured triangle. */
 interface Item {
@@ -436,6 +438,17 @@ export class CanvasRenderer {
       l.divideScalar(dist || 1);
       const k = distanceAttenuation(dist, pt.dist, pt.decay);
       if (k > 0) direct(l, [pt.color[0] * k, pt.color[1] * k, pt.color[2] * k]);
+    }
+    // the shine of the logo (addShine in material.ts), one value for the whole face
+    const s = m.userData.shine as Shine | undefined;
+    if (s) {
+      const r = tmpB.copy(n).multiplyScalar(2 * n.dot(v)).sub(v);
+      const band = Math.pow(0.5 + 0.5 * Math.cos((r.x * s.dir[0] + r.y * s.dir[1] + r.z * s.dir[2]) * s.bands), s.sharp);
+      for (let i = 0; i < 3; i++) {
+        let light = L.ambient[i];
+        for (const h of L.hemi) light += h.ground[i] + (h.sky[i] - h.ground[i]) * (0.5 * n.dot(h.up) + 0.5);
+        out[i] += light * INV_PI * (base[i] * (s.base + s.glint * band) + s.white * band);
+      }
     }
     if (m.emissive) {
       const e = m.emissiveIntensity ?? 1;
