@@ -19,6 +19,10 @@ export const REACTIONS = {
         seconds: 1.1, color: 0xffb347, mark: "🐾",
         move: (u) => ({ lift: hop(u, 0, 0.7, 0.95) + hop(u, 0.7, 1, 0.2), side: 0, tilt: 0.7 * wag(u, 2), scale: 1 }),
     },
+    scratch: {
+        seconds: 1.2, color: 0xffb347, mark: "🐾",
+        move: (u) => ({ lift: 0, side: 0.05 * Math.sin(u * Math.PI * 14) * Math.sin(Math.PI * u), tilt: 0.03 * Math.sin(u * Math.PI * 10) * Math.sin(Math.PI * u), scale: 1 }),
+    },
     play: {
         seconds: 0.9, color: 0xffb347, mark: "🧶",
         move: (u) => ({ lift: hop(u, 0, 0.6, 0.6) + hop(u, 0.6, 1, 0.2), side: 0.3 * wag(u, 1), tilt: 0.45 * wag(u, 2), scale: 1 }),

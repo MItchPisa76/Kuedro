@@ -1,6 +1,6 @@
 // The cat's body in 3D (three.js), made of a few round shapes so that it is light on /webTS too. It looks toward +x,
 // its paws on y = 0, about 1 tall: app/visitor.ts sizes and places it.
-import * as THREE from "../../../vendor/three.module.min.js?v=5574798ad8";
+import * as THREE from "../../../vendor/three.module.min.js?v=d8af363234";
 const COLORS = { fur: 0x4a4d57, white: 0xf4efe6, eyes: 0x9be15d, dark: 0x15161a, pink: 0xf29ca3 };
 export function createCat() {
     const mats = Object.fromEntries(Object.entries(COLORS).map(([k, color]) => [k, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 })]));
@@ -53,13 +53,22 @@ export function createCat() {
             legs[1].rotation.z += (1.75 + 0.2 * lick) * g;
             for (const i of [2, 3])
                 legs[i].rotation.z += 0.75 * g;
+            // scratching: up on the back legs, the front paws one after the other
+            const s = p.scratch, claw = Math.sin(time * 20) * 0.45;
+            legs[0].rotation.z += (1.15 + claw) * s;
+            legs[1].rotation.z += (1.15 - claw) * s;
+            for (const i of [2, 3])
+                legs[i].rotation.z -= 0.22 * s;
+            // sniffing: the nose forward and down, in little pulls
+            const nose = p.sniff, pull = Math.max(0, Math.sin(time * 14)) * nose;
+            head.position.set(0.42 + 0.07 * nose + 0.025 * pull, 0.76 - 0.2 * nose - 0.04 * s, 0);
             body.position.y = Math.abs(Math.sin(p.step * Math.PI * 2)) * 0.05 - 0.05 * g - 0.27 * p.rest;
             // napping: down on its folded legs, the eyes shut, breathing
             legs.forEach((leg, i) => { leg.rotation.z += (i < 2 ? 1.35 : -1.35) * p.rest; });
             eyes.forEach((e, i) => { e.scale.y = open[i] * (1 - 0.9 * p.rest); });
-            body.rotation.z = p.pitch + 0.5 * g;
+            body.rotation.z = p.pitch + 0.5 * g + 0.22 * s;
             body.scale.set(1 + 0.08 * p.crouch, 1 - 0.22 * p.crouch + 0.02 * p.rest * Math.sin(time * 2), 1);
-            head.rotation.set(0, -0.5 * p.turn, -p.pitch * 0.5 + 0.12 * p.paw - (0.75 + 0.14 * Math.sin(time * 9)) * g - 0.25 * p.rest);
+            head.rotation.set(0, -0.5 * p.turn, -p.pitch * 0.5 + 0.12 * p.paw - (0.75 + 0.14 * Math.sin(time * 9)) * g - 0.25 * p.rest - (0.4 + 0.12 * pull) * nose - 0.35 * s);
             tail.forEach((g, i) => g.rotation.set(0, Math.sin(time * 5 - i * 0.7) * 0.22 * (1 - 0.7 * p.rest), i ? -0.28 : -0.55));
         },
     };

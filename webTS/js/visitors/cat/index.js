@@ -1,7 +1,7 @@
-import { createCat } from "./model.js?v=5574798ad8";
-import { oneSwipe } from "./modes/one-swipe.js?v=5574798ad8";
-import { oneByOne } from "./modes/one-by-one.js?v=5574798ad8";
-import { allOut } from "./modes/all-out.js?v=5574798ad8";
+import { createCat } from "./model.js?v=d8af363234";
+import { oneSwipe } from "./modes/one-swipe.js?v=d8af363234";
+import { oneByOne } from "./modes/one-by-one.js?v=d8af363234";
+import { allOut } from "./modes/all-out.js?v=d8af363234";
 export const cat = {
     id: "gatto",
     name: "Gatto", icon: "🐈",
@@ -9,7 +9,7 @@ export const cat = {
     settings: { on: "cat", after: "catAfter", mode: "catMode", stays: "catStays", permanent: "catPermanent" },
     modes: [oneSwipe, oneByOne, allOut],
     body: createCat,
-    reactions: { hit: "cat", play: "play" },
+    reactions: { scratch: "scratch", hit: "cat", play: "play" },
     says: {
         hit: "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.",
         hitForGood: "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.",
