@@ -1,6 +1,7 @@
 import { DB, FIGURES, PROFILES, WEBTS, browser, check, goalsJson, rowOf, section, trackErrors, url } from "./harness.mjs";
 import { fakeDb, fakeFigures } from "../fake-db.mjs";
 import { encodeFigure } from "../../js/figures.js";
+import { SEARCH_VERSION } from "../../js/cover-search.js";
 
 section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT e figures", async () => {
   const cube = goalsJson.find((g) => g.name === "Cube4x4x4"), horns = goalsJson.find((g) => g.name === "RockHorns");
@@ -9,7 +10,8 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   const solutionRow = (goal, { idOf }, sol) => ({ goal, ...Object.fromEntries(Object.entries(sol).map(([n, cs]) =>
     ["hash_" + n, cs.map(idOf).sort((a, b) => a - b).map((i) => String(i).padStart(2, "0")).join("").padEnd(10, "0")])) });
   const brick = rowOf("Mattone d'oro", slab, 9), same = rowOf("Il mio cubo", cube.cells, 7), rock = rowOf("Città 🤘", horns.cells, 8);
-  const nt = { goals: [brick.row, same.row, rock.row], solutions: [solutionRow("Il mio cubo", same, cube.solution), solutionRow("Città 🤘", rock, horns.solution), solutionRow("Città 🤘", rock, horns.solution)] };
+  const nt = { goals: [brick.row, same.row, rock.row], solutions: [solutionRow("Il mio cubo", same, cube.solution), solutionRow("Città 🤘", rock, horns.solution), solutionRow("Città 🤘", rock, horns.solution)],
+    searches: [{ goal: "Il mio cubo", version: SEARCH_VERSION, share: 1, found: 4 }, { goal: "Città 🤘", version: SEARCH_VERSION, share: 1, found: 2 }, { goal: "Mattone d'oro", version: SEARCH_VERSION, share: 0.5, found: 3 }] };
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 760 } }), asked = [];
   await ctx.route(DB, fakeDb(goalsJson, { nt, log: asked }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
@@ -39,6 +41,19 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   /** The table written on each card shown. */
   const tables = () => page.$$eval("#goalGrid .card", (l) => l.filter((e) => e.offsetParent).map((e) => e.querySelector(".card__table").textContent).join());
   check((await tables()) === "goals,goals,goals,goals,goals,goals,goalsNT,goalsNT", `sources: each card tells its table, the game's own figure that of the server (${await tables()})`);
+  // the colour of the table's name: are all the solutions there?
+  const coverage = () => page.$$eval("#goalGrid .card", (l) => Object.fromEntries(l.filter((e) => e.offsetParent).map((e) => {
+    const t = e.querySelector(".card__table");
+    return [e.querySelector(".card__label").textContent, { is: t.dataset.coverage, color: getComputedStyle(t).backgroundColor, title: t.title }];
+  })));
+  await page.waitForFunction(() => document.querySelector('.card__table[data-coverage="done"]'), null, { timeout: 15000 }).catch(() => {});
+  {
+    const c = await coverage(), cubeCard = c["Cubo 4×4×4"], brickCard = c["Mattone d'oro"], rockCard = c["Rock n' Roll"];
+    check(rockCard.is === "done" && rockCard.color === "rgb(31, 122, 61)", `sources: a figure searched to the end is green (${JSON.stringify(rockCard)})`);
+    check(brickCard.is === "open" && /esplorato 50%/.test(brickCard.title) && ![rockCard.color, c.Piramide.color].includes(brickCard.color), `sources: half searched, between green and orange (${JSON.stringify(brickCard)})`);
+    check(cubeCard.is === "open" && /1 soluzioni su 4, il 25%/.test(cubeCard.title), `sources: a figure of goals against the search of its shape (${cubeCard.title})`);
+    check(c.Piramide.is === "open" && /non si sa/.test(c.Piramide.title), `sources: never searched, orange (${JSON.stringify(c.Piramide)})`);
+  }
   await tap("figures");
   await becomes(game + ",Mattone d'oro,Solo vecchia", "with figures, those only there");
   check((await tables()).endsWith("goalsNT,goalsNT,figures"), `sources: also that of figures (${await tables()})`);
@@ -95,6 +110,19 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
     await page.goto(viewer + "?goal=Città 🤘&table=goalsNT&db=off");
     await page.waitForFunction(() => document.getElementById("status").classList.contains("err"), null, { timeout: 15000 });
     check(/non si possono leggere/.test(await page.textContent("#status")) && new URL(page.url()).searchParams.get("goal") === "Città 🤘", "sources: viewer.html without the server says so, the address stays");
+  }
+  // the database not answering: red
+  {
+    const down = await browser.newContext({ viewport: { width: 1000, height: 760 } });
+    await down.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+    await down.route(DB, (r) => r.fulfill({ status: 500, headers: { "Access-Control-Allow-Origin": "*" }, body: "SQLITE_ERROR" }));
+    const p = await down.newPage();
+    await p.goto(url + "?advanced=1&shadows=0&goal=Cube4x4x4");
+    await p.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+    if (!(await p.isVisible("#goalPanel"))) await p.click("#goalBtn");
+    const red = await p.waitForFunction(() => document.querySelectorAll('.card__table[data-table="goals"][data-coverage="error"]').length === 6, null, { timeout: 15000 }).then(() => true, () => false);
+    check(red && (await p.$eval('.card__table[data-table="goals"]', (e) => getComputedStyle(e).backgroundColor)) === "rgb(192, 33, 28)", "sources: the database in error, the names of the tables are red");
+    await down.close();
   }
   // build.html: both groups to start from
   await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"));
