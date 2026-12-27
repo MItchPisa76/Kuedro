@@ -1,6 +1,7 @@
 // The options fixed for a figure.
 import { $ } from "../dom.js";
-import { codeOf, newGoals } from "../goal-sources.js";
+import { codeOf } from "../figures.js";
+import { newGoals } from "../goal-sources.js";
 import type { SettingValue } from "../profiles.js";
 import { changeGoal } from "../shared-figures.js";
 import { canBeFixed, readOpts } from "../level-options.js";

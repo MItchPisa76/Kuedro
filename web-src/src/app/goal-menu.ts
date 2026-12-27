@@ -5,7 +5,8 @@ import { inDatabase, type Goal } from "../game.js";
 import { $, find } from "../dom.js";
 import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js";
 import { loadSearches, stateText, tableStates, unityCount, type Searches } from "../search-coverage.js";
-import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
+import { shapeCodeOf } from "../figures.js";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
 import { ADMIN, saveSettings, settings, store } from "./settings.js";
 import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js";
 import { onTap, ui } from "./ui.js";
@@ -56,12 +57,12 @@ export async function updateTags() {
   showTagSetting();
 }
 let searches: Searches | null = null; // null: not asked yet
-const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [codeOf(g), g]));
+const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [shapeCodeOf(g), g]));
 let origins: Origin[] = []; // the table of each card, once the menu has opened
 /** On each card the tables with solutions of its figure: how many, and a colour that says whether they are all there (style.css, data-coverage). */
 function showTables() {
   origins.forEach((origin, i) => {
-    const gl = goals[i], unity = unityByCode.get(codeOf(gl)), { el } = goalCards[i];
+    const gl = goals[i], unity = unityByCode.get(shapeCodeOf(gl)), { el } = goalCards[i];
     const states = tableStates(gl, origin, unityCount(unity && counts.known(unity)), searches);
     find(el, ".card__tables").replaceChildren(...states.map((state) => {
       const tag = document.createElement("span");

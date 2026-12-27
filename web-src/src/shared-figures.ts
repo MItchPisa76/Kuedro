@@ -18,23 +18,29 @@ export async function sharedFigures(): Promise<CustomFigure[]> {
   } catch { return []; }
 }
 
+/** A figure as the server took it: its name and its code there. outdated: it left there the figure this one is instead of. */
+export interface SentFigure { name: string; code: string; outdated: boolean }
 /**
- * Sends a figure to the server, for everyone: the name it has there, which its solutions go by, or null if it did not go.
- * A shape already there keeps its name, unless rename.
+ * Sends a figure to the server, for everyone; null if it did not go. One already there keeps its name, unless rename.
+ * fresh and replaces: see CustomFigure.
  */
-export async function sendFigure({ title, code, solution }: CustomFigure, rename = false): Promise<string | null> {
+export async function sendFigure({ title, code, solution, fresh, replaces = [] }: CustomFigure, rename = false): Promise<SentFigure | null> {
   if (DB_URL === "off") return null;
   try {
-    // keepalive: it goes through even if the page is left at once («Gioca»)
-    const r = await fetch(URL_FIGURES, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, code, solution, rename }),
-      keepalive: true, signal: AbortSignal.timeout(15000),
-    });
-    if (!r.ok) return null;
-    const { name = title } = (await r.json()) as { name?: string }; // a server not updated does not say
-    markSent(code, name);
-    return name;
-  } catch { return null; }
+    for (const before of [...replaces, undefined]) {
+      // keepalive: it goes through even if the page is left at once («Gioca»)
+      const r = await fetch(URL_FIGURES, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, code, solution, rename, fresh, replaces: before }),
+        keepalive: true, signal: AbortSignal.timeout(15000),
+      });
+      if (before && (r.status === 404 || r.status === 403)) continue; // it never had that one, or it is of the game
+      if (!r.ok) return null;
+      const { name = title, code: given = code, replaced } = (await r.json()) as { name?: string; code?: string; replaced?: boolean }; // a server not updated does not say
+      markSent(code, name, given);
+      return { name, code: given, outdated: !!before && !replaced };
+    }
+  } catch { /* no answer */ }
+  return null;
 }
 
 /** With JSON: the answer, its status alone when refused, or null if there is none. */
@@ -94,10 +100,12 @@ export interface PartReport { part: number; at: string | null; share: number; no
  * A search as the server knows it: how much is done (share: 0 to 1) and by how many computers at this moment.
  * busy: the parts somebody is working on (a server not updated does not say). solutions: the ones found; saved: the ones it keeps, fewer when it is full (a server not updated does not say, and stops there).
  * batch: how many solutions it takes at a time. jolly: how many of the saved ones for each shape of the jolly (jolly-shapes.ts; "": not noted, a server not updated does not say).
+ * check: once everything was searched the server reads all the solutions again (running, checked: how much of them, 0 to 1),
+ * then it is ready, or failed if some are missing, and the search is to be done again; a server not updated does not say.
  * stats: of the solutions with a shape the jolly has and the time of all the processors;
  * null: an older page took part and did not tell them, undefined: a server not updated.
  */
-export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; full: boolean; jolly?: Record<string, number>; batch?: number; stats?: (Tally & { ms: number | null }) | null }
+export interface SearchState { parts: number; done: number; busy?: number; share: number; finished: boolean; workers: number; nodes: number; solutions: number; saved?: number; full: boolean; jolly?: Record<string, number>; batch?: number; check?: "running" | "ready" | "failed"; checked?: number; stats?: (Tally & { ms: number | null }) | null }
 /** extra: the solutions found in these parts that the server had no room for: they are only counted. */
 export interface WorkRequest { code: string; version: number; worker: string; take: number; report: PartReport[]; extra: number; plan?: string[]; strategy?: string }
 
@@ -113,8 +121,9 @@ export async function exchangeWork(request: WorkRequest): Promise<{ state: Searc
 /** The figures and the prints saved while the server did not take them: sent now. Stops at the first that does not go. */
 export async function sendUnsent(): Promise<void> {
   for (const f of loadFigures()) {
-    if (!f.sent && (await sendFigure(f)) === null) return;
-    if ((f.print ?? "") !== (f.printSent ?? "") && !(await sendPrint(f.code, f.print ?? ""))) return;
+    const sent = f.sent ? f : await sendFigure(f);
+    if (!sent) return;
+    if ((f.print ?? "") !== (f.printSent ?? "") && !(await sendPrint(sent.code, f.print ?? ""))) return;
   }
 }
 

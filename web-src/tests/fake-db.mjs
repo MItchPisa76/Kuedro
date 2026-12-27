@@ -1,9 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
+import { shapeCode } from "../js/figures.js";
 import { serverAnswer } from "./sqlite-server.mjs";
 
 /**
  * A stand-in for the server's /figures (SQLServer figures.js, figure-search.js). Kept in `list`, `solutions` (code -> Set
  * of texts), `searches` (code -> { plan, parts }) and `book` (figure-tags.js); down.now = true: no such page;
+ * A finished search is checked: running the first time it is asked, then ready, or failed with down.wrong.
+ * The figures with the same shape (code, code.2...) have solutions and searches in common, kept by the code of the shape.
  * down.outdated: a server that does not note the shape of the jolly; down.room: how many solutions it keeps for a figure.
  */
 export function fakeFigures(list = [], down = {}, solutions = {}, searches = {}, book = { tags: ["Origin", "Custom"], figures: {} }) {
@@ -14,6 +17,8 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
   const jollyOf = (code) => { const n = {}; for (const s of solutions[code] ?? []) n[names.get(s) ?? ""] = (n[names.get(s) ?? ""] ?? 0) + 1; return n; };
   /** POST /figures/search: the parts are handed out as the real server does, without leases that expire. */
   const search = ({ code, worker, plan, report, extra, take }) => {
+    if (searches[code]?.failed && take && plan) delete searches[code];
+    if (searches[code]?.failed && take) return { needPlan: true, jolly: jollyOf(code) };
     if (!searches[code] && !plan) return { needPlan: true, ...(down.outdated ? {} : { jolly: jollyOf(code) }) };
     if (!searches[code]) searches[code] = {
       extra: 0, stats: { found: 0, twins: 0, different: 0, shapes: 0, ms: 0 },
@@ -35,8 +40,11 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     for (const p of parts) if (!p.done && p.worker === worker) p.worker = "";
     for (const p of work) p.worker = worker;
     const busy = parts.filter((p) => !p.done && p.worker);
+    const check = !finished ? {} : { check: !s.asked ? "running" : down.wrong ? "failed" : "ready", checked: s.asked ? 1 : 0.4 };
+    if (finished) s.asked = true;
+    s.failed = check.check === "failed";
     return {
-      state: { parts: parts.length, done, busy: busy.length, share: sum((p) => p.share * (p.weight ?? 1)) / sum((p) => p.weight ?? 1), finished, nodes: sum((p) => p.nodes),
+      state: { ...check, parts: parts.length, done, busy: busy.length, share: sum((p) => p.share * (p.weight ?? 1)) / sum((p) => p.weight ?? 1), finished: finished && !s.failed, nodes: sum((p) => p.nodes),
         solutions: size + (s.extra || 0), saved: size, jolly: jollyOf(code), full: size >= room(), stats: s.stats, workers: new Set(busy.map((p) => p.worker)).size },
       work: work.map(({ part, prefix, at }) => ({ part, prefix, at })),
     };
@@ -65,13 +73,15 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       return route.fulfill({ headers, json: book });
     }
     if (r.method() === "DELETE" && page === "/figures/solutions") {
-      const code = new URL(r.url()).searchParams.get("code"), removed = solutions[code]?.size ?? 0;
+      const code = shapeCode(new URL(r.url()).searchParams.get("code")), removed = solutions[code]?.size ?? 0;
       delete solutions[code];
       delete searches[code];
       return route.fulfill({ headers, json: { removed } });
     }
     if (r.method() === "GET") return route.fulfill({ headers, json: list });
-    const { rename, ...f } = r.postDataJSON(), there = list.some((x) => x.code === f.code);
+    const { rename, fresh, replaces, ...f } = r.postDataJSON();
+    if (page !== "/figures") f.code = shapeCode(f.code);
+    const same = list.filter((x) => shapeCode(x.code) === shapeCode(f.code)), there = page === "/figures" ? list.some((x) => x.code === f.code) : same.length > 0;
     if (page === "/figures/search" && !there && !f.plan) return route.fulfill({ headers, json: { needPlan: true, jolly: {} } });
     if (page !== "/figures" && !there) return route.fulfill({ status: 404, headers, json: {} });
     if (page === "/figures/search") return route.fulfill({ headers, json: search(f) });
@@ -83,10 +93,22 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       for (const s of f.solutions) if (kept.size < room()) kept.add(s); else if (!kept.has(s)) dropped++;
       return route.fulfill({ headers, json: { total: kept.size, dropped } });
     }
+    const free = () => { let n = 1, code; do code = shapeCode(f.code) + (n > 1 ? `.${n}` : ""); while (n++ && list.some((x) => x.code === code)); return code; };
+    if (replaces) {
+      const old = list.find((x) => x.code === replaces), shape = shapeCode(replaces);
+      if (!old) return route.fulfill({ status: 404, headers, json: {} });
+      Object.assign(old, f, { code: there ? free() : f.code });
+      if (!list.some((x) => shapeCode(x.code) === shape)) { delete solutions[shape]; delete searches[shape]; }
+      return route.fulfill({ headers, json: { name: old.title, code: old.code, replaced: true } });
+    }
+    if (fresh && there && list.find((x) => x.code === f.code).title !== f.title) {
+      list.unshift({ ...f, code: free() });
+      return route.fulfill({ status: 201, headers, json: { name: f.title, code: list[0].code } });
+    }
     if (!there) list.unshift(f);
     const kept = list.find((x) => x.code === f.code);
     if (rename) kept.title = f.title;
-    return route.fulfill({ status: there ? 200 : 201, headers, json: { name: kept.title } });
+    return route.fulfill({ status: there ? 200 : 201, headers, json: { name: kept.title, code: f.code } });
   };
 }
 

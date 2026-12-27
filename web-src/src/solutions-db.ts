@@ -3,10 +3,10 @@
 // `figure_solutions`, where a solution is a text (figures.ts solutionOf).
 import { dbQuery, firstNumber, type DbRow } from "./db.js";
 import { LEVEL } from "./level-data.js";
-import { encodeFigure, solutionOf } from "./figures.js";
+import { codeOf, encodeFigure, solutionOf } from "./figures.js";
 import { countSql, inDatabase, solutionFromRow, type Goal, type Solution } from "./game.js";
 import { JOLLYS_SQL } from "./jolly-shapes.js";
-import { codeOf, newGoals, type NewGoal } from "./goal-sources.js";
+import { newGoals, type NewGoal } from "./goal-sources.js";
 import type { Database } from "./solution-counts.js";
 
 const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;

@@ -381,13 +381,14 @@ export function searchSolutions(code: string, ready: Promise<boolean>, { onChang
 }
 
 /**
- * Whether every solution of a figure was looked for. done; open: begun, not finished; full: ended before the last,
+ * Whether every solution of a figure was looked for. done; checking: yes, and the server is reading them again; failed: some
+ * of them are missing there; open: begun, not finished; full: ended before the last,
  * a server not updated goes no further; again: done or begun in the way of before (SEARCH_VERSION), its solutions
  * are there; never: not begun; unknown: the server did not say.
  */
-export type SearchStatus = { is: "done"; server?: SearchState } | { is: "open" | "full"; server: SearchState } | { is: "again" | "never" | "unknown" };
+export type SearchStatus = { is: "done"; server?: SearchState } | { is: "open" | "full" | "checking" | "failed"; server: SearchState } | { is: "again" | "never" | "unknown" };
 export function statusOf(server: SearchState): SearchStatus {
-  return { is: server.finished ? "done" : stuck(server) ? "full" : "open", server };
+  return { is: server.check === "failed" ? "failed" : server.check === "running" ? "checking" : server.finished ? "done" : stuck(server) ? "full" : "open", server };
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code: string): Promise<SearchStatus> {
@@ -437,6 +438,7 @@ export function solutionsText(state: SolutionsState): string {
     + (others ? `, più ${number(others)} con il jolly in una forma che non ha` : "");
   const one = state.one ? "Trovata una soluzione nuova, salvata sul server. " : "";
   if (server.finished) return solutions ? `${one}Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
+  if (server.check === "failed") return `Il controllo finale non torna: sul server mancano delle soluzioni, o qualcuna è sbagliata. Con «Rifai la ricerca» si ritrovano; quelle che ci sono restano (${found}).`;
   if (phase === "full") return `${found}: per andare oltre il server va aggiornato.`;
   const todo = server.parts - server.done - (server.busy ?? 0);
   const ranges = server.busy === undefined ? "" : ` Range di combinazioni: ${number(server.done)} finiti, ${number(server.busy)} in corso, ${number(todo)} da fare.`;
@@ -450,7 +452,9 @@ export function solutionsText(state: SolutionsState): string {
 /** Whether the search is complete, in a few words («Soluzione da giocare» and build.html). */
 export function statusText(status: SearchStatus): string {
   switch (status.is) {
-    case "done": return "✓ Ricerca completata";
+    case "done": return status.server?.check ? "✓ Pronto: ricerca completata, soluzioni controllate" : "✓ Ricerca completata";
+    case "checking": return `◔ In riflessione: il server ricontrolla le soluzioni (${percent(status.server.checked ?? 0)})`;
+    case "failed": return "Ricerca da rifare: al controllo finale mancano delle soluzioni";
     case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
     case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
     case "again": return "Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano";
