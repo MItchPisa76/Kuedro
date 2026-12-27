@@ -1,15 +1,15 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=f266e5d34c";
-import { createSolutionsDb } from "../solutions-db.js?v=f266e5d34c";
-import { $, find } from "../dom.js?v=f266e5d34c";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=f266e5d34c";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=f266e5d34c";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=f266e5d34c";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=f266e5d34c";
-import { onTap, ui } from "./ui.js?v=f266e5d34c";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=f266e5d34c";
-import { select } from "./selection.js?v=f266e5d34c";
-import { later, provide } from "./links.js?v=f266e5d34c";
+import { SolutionCounts } from "../solution-counts.js?v=988f60a074";
+import { createSolutionsDb } from "../solutions-db.js?v=988f60a074";
+import { $, find } from "../dom.js?v=988f60a074";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=988f60a074";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=988f60a074";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=988f60a074";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=988f60a074";
+import { onTap, ui } from "./ui.js?v=988f60a074";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=988f60a074";
+import { select } from "./selection.js?v=988f60a074";
+import { later, provide } from "./links.js?v=988f60a074";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString("it-IT");
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
