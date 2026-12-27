@@ -1,14 +1,14 @@
 // The level, the figure asked for and the game being played on it.
-import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=f266e5d34c";
-import { LEVEL } from "../level-data.js?v=f266e5d34c";
-import { GOAL_NAMES } from "../goal-names.js?v=f266e5d34c";
-import { readSources } from "../goal-sources.js?v=f266e5d34c";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=f266e5d34c";
-import { parseColor } from "../material.js?v=f266e5d34c";
-import { LOOK, LOOK_NAME } from "./looks.js?v=f266e5d34c";
-import { keptTags, shownTags } from "../tags.js?v=f266e5d34c";
-import { profile, settings, store } from "./settings.js?v=f266e5d34c";
-import { state } from "./state.js?v=f266e5d34c";
+import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=988f60a074";
+import { LEVEL } from "../level-data.js?v=988f60a074";
+import { GOAL_NAMES } from "../goal-names.js?v=988f60a074";
+import { readSources } from "../goal-sources.js?v=988f60a074";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=988f60a074";
+import { parseColor } from "../material.js?v=988f60a074";
+import { LOOK, LOOK_NAME } from "./looks.js?v=988f60a074";
+import { keptTags, shownTags } from "../tags.js?v=988f60a074";
+import { profile, settings, store } from "./settings.js?v=988f60a074";
+import { state } from "./state.js?v=988f60a074";
 async function loadLevel() {
     const q = new URLSearchParams(location.search).get("level");
     if (!q)
@@ -34,7 +34,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=f266e5d34c");
+        const data = await get(q.get("goals") || "data/goals.json?v=988f60a074");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {

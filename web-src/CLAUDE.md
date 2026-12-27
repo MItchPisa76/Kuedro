@@ -28,7 +28,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/light.ts` | La luce: `lighting(lampade)` scala e colora insieme tutte le luci di una scena (gioco, carte del vassoio, viewer), limiti in `LIGHT` |
 | `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app/piece-view.ts`, la festa in corso è in `app/party.ts`) |
 | `src/reactions.ts` | La risposta del pezzo appena lasciato e controllato (`checkPutDown` in `app/put-down.ts`): `good` (saltello, ✓) se c'è ancora una soluzione, `bad` (scossa, ✗) se non ce n'è più; movimenti, durata e colori in `REACTIONS`, la esegue `PieceView.react`/`playReaction`, segno in `.reaction` (`css/style.css`); testata in `tests/reactions.test.mjs` |
-| `src/visitor.ts` | **I visitatori** (oggi il gatto): animali che arrivano se il giocatore non fa mosse. Qui quello che hanno in comune, senza pagina (testata in `tests/visitor.test.mjs`): `Visitor` (come si muove e che cosa sa fare: `arrive`, `climb`, `swipe`, `groom`, `play`, `down`, `leave`), i pezzi spostati e rimessi (`scatter`, `repair`), la forma di un plugin (`VisitorPlugin`) e di una modalità (`VisitorMode`). Nel gioco: `app/visitor.ts` |
+| `src/visitor.ts` | **I visitatori** (oggi il gatto): animali che arrivano se il giocatore non fa mosse. Qui quello che hanno in comune, senza pagina (testata in `tests/visitor.test.mjs`): `Visitor` (come si muove e che cosa sa fare: `arrive`, `climb`, `swipe`, `groom`, `rest`, `pause`, `play`, `down`; dopo la modalità `stay` o `leave`), i pezzi spostati e rimessi (`scatter`, `push`, `repair`), la forma di un plugin (`VisitorPlugin`) e di una modalità (`VisitorMode`). Nel gioco: `app/visitor.ts` |
 | `src/visitors/` | **Un plugin per animale**, una cartella ciascuno, elencati in `VISITORS` (`index.ts`, dice come aggiungerne; la sezione in ⚙ e i profili vengono da soli). `cat/`: `index.ts` (impostazioni, frasi, elenco delle modalità), `model.ts` (il corpo in 3D), `modes/` (**una modalità per file**). **Per dare al gatto una modalità nuova**: un file in `modes/` e il suo nome in `modes` di `cat/index.ts`; bottone in ⚙, `?catMode=id`, «A caso», profili e test vengono da soli |
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
@@ -155,7 +155,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo con `?admin=1`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
 | | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo con `?admin=1`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |
-| | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatPermanent` (`catPermanent`) |
+| | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatStays` (`catStays`), `setCatPermanent` (`catPermanent`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | aiuto: cerca sul dispositivo se mancano meno pezzi di (5) | `setHintLocal` (`hintLocal`) |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
@@ -214,7 +214,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione, saltello o scossa del pezzo lasciato | ~10 s |
-| `gatto` | il gatto: le modalità, ↶, scacciarlo, danni permanenti, ⚙, profili | ~30 s |
+| `gatto`, `gatto-resta` | il gatto: le modalità, ↶, scacciarlo, danni permanenti, ⚙; resta nei paraggi, i pezzi fissi, i profili | ~50 s l'una |
 | `about` | i due loghi, la finestra About | ~5 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |

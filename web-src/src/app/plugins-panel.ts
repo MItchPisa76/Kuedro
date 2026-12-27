@@ -22,7 +22,7 @@ const change = (key: string, value: SettingValue) => { byName(settings)[key] = v
 
 /** The section of a plugin; `show` brings it up to date with the settings. */
 function sectionOf(p: VisitorPlugin): { section: HTMLElement; show(): void } {
-  const { on, after, mode, permanent } = p.settings, now = (k: string) => byName(settings)[k];
+  const { on, after, mode, stays, permanent } = p.settings, now = (k: string) => byName(settings)[k];
 
   const enable = el("input", { type: "checkbox", id: idOf(on) });
   enable.addEventListener("change", () => change(on, enable.checked));
@@ -39,13 +39,19 @@ function sectionOf(p: VisitorPlugin): { section: HTMLElement; show(): void } {
     b.addEventListener("click", () => change(mode, id));
     return b;
   });
-  const stays = el("button", { className: "btn btn--small btn--toggle", id: idOf(permanent) });
-  stays.addEventListener("click", () => change(permanent, !now(permanent)));
+  const toggles = ([
+    [stays, "Poi resta nei paraggi", "Si ferma vicino alla figura, si lava e riposa; se lo lasci stare gioca con i pezzi fuori, uno alla volta: li allontana e li ripone nel vassoio. No: se ne va"],
+    [permanent, "Danni permanenti anche se lo scacci", "Sì: se lo scacci i pezzi restano dove li ha messi. No: se lo tocchi scappa e la figura torna com'era"],
+  ] as const).map(([key, textContent, title]) => {
+    const b = el("button", { className: "btn btn--small btn--toggle", id: idOf(key) });
+    b.addEventListener("click", () => change(key, !now(key)));
+    return { key, b, row: row(key, el("span", { textContent, title }), b) };
+  });
 
   const section = el("section", { className: "plugin", id: "plugin-" + p.id, ariaLabel: `Plugin ${p.name}` }, head,
     row(after, el("span", { textContent: "Arriva dopo" }), wait, waitOut),
     row(mode, el("span", { textContent: "Che cosa fa" }), el("span", { className: "seg", id: idOf(mode) }, ...modes)),
-    row(permanent, el("span", { textContent: "Danni permanenti anche se lo scacci", title: "Sì: se lo scacci i pezzi restano dove li ha messi. No: se lo tocchi scappa e la figura torna com'era" }), stays));
+    ...toggles.map((t) => t.row));
   return {
     section,
     show() {
@@ -54,8 +60,7 @@ function sectionOf(p: VisitorPlugin): { section: HTMLElement; show(): void } {
       wait.value = String(now(after));
       waitOut.textContent = now(after) + " s";
       for (const b of modes) b.classList.toggle("btn--on", b.dataset.v === now(mode));
-      stays.textContent = now(permanent) ? "Sì" : "No";
-      stays.classList.toggle("btn--on", !!now(permanent));
+      for (const { key, b } of toggles) { b.textContent = now(key) ? "Sì" : "No"; b.classList.toggle("btn--on", !!now(key)); }
     },
   };
 }

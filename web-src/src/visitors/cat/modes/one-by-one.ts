@@ -1,10 +1,10 @@
-// A piece, a wash, another piece: until none is left in the figure.
+// A piece, a wash or a nap, another piece: until none is left in the figure.
 import type { VisitorMode } from "../../../visitor.js";
 
 export const oneByOne: VisitorMode = {
   id: "uno",
   label: "Un pezzo alla volta",
-  title: "Sposta un pezzo, si ripulisce, poi ne sposta un altro, finché ce ne sono",
+  title: "Sposta un pezzo, si lava o riposa, poi ne sposta un altro, finché ce ne sono",
   *visit(cat) {
     yield* cat.arrive();
     while (cat.world.top()) {
@@ -12,8 +12,7 @@ export const oneByOne: VisitorMode = {
       yield* cat.swipe(1);
       if (cat.world.top()) yield* cat.climb();
       else yield* cat.down();
-      yield* cat.groom(3.5);
+      yield* cat.pause();
     }
-    yield* cat.leave();
   },
 };
