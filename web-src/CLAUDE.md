@@ -33,6 +33,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/profiles-db.ts` | I profili per tutti sul server (tabella `watermarksNT`, `/profiles`, `watermarks-nt.js` in SQLServer): `tableProfiles` (con l'ultima risposta in `localStorage`, `kuedro.profiles.db`), `sendProfile` («Pubblica per tutti»), `removeProfile` |
+| `src/auth.ts`, `src/gate.ts`, `src/login-buttons.ts` + `css/auth.css` | **Il login con Google e Facebook** davanti a `/build`, `/db`, `/stats` e `?admin=1`: `requireLogin()` (gate.ts) ferma la pagina finché non si è entrati; per proteggerne un'altra basta `await requireLogin()` all'inizio del suo script e il link a `css/auth.css`; un elemento `data-account` dice chi è entrato, con «Esci». `auth.ts` parla con il server (`/auth`, `auth.js` in SQLServer) e tiene il token: ogni richiesta che scrive usa `jsonHeaders()`. Chi può scrivere lo decide solo il server (`access.js`), e senza `data/auth.json` lì tutto resta aperto. Testata in `tests/auth.test.mjs` |
 | `src/db.ts` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
 | `src/webgl-check.ts` | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`, `build.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
 | `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
@@ -215,6 +216,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `aiuto-misto` | livello «Mista» dell'Aiuto | ~10 s |
 | `aiuto-ricerca` | quando l'Aiuto cerca sul dispositivo (`hintLocal`) | ~5 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
+| `accesso` | il login: pagine chiuse, chi entra e chi no, «Esci», server spento o senza login | ~5 s |
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione, saltello o scossa del pezzo lasciato | ~10 s |
 | `gatto`, `gatto-resta` | il gatto: le modalità, ↶, scacciarlo, danni permanenti, ⚙; resta nei paraggi, i pezzi fissi, i profili | ~50 s l'una |

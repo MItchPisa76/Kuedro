@@ -176,6 +176,12 @@ Il server e la chiave sono quelli del gioco (`src/db.ts`, condiviso con `app.ts`
 I 12 pezzi e le 16 forme del jolly (`src/level-data.ts`), uno alla volta o tutti insieme: `pezzi.html?piece=X`, `?piece=jolly-L3D1`, `?piece=tutti`.
 La vista si gira come nel visualizzatore delle soluzioni (la scena è in `src/view3d.ts`, comune alle due pagine, lo stile in `css/viewer.css`). In «Tutti» un tocco su un pezzo lo apre da solo; «Colori» passa al rosso del gioco vero.
 
+## Il login (`/build`, `/db`, `/stats`, `?admin=1`)
+
+Queste pagine chiedono di entrare con Google o Facebook; il gioco, il viewer e i link alle figure restano aperti a tutti. Si entra una volta e vale per tutte, per 30 giorni dall'ultimo giorno d'uso; «Esci» è accanto all'indirizzo di chi è entrato.
+Chi può entrare e i codici di Google e Facebook si impostano sul server, in `data/auth.json` (README di SQLServer, «Il login»). Finché quel file non c'è le pagine restano aperte e dicono «login non attivo».
+Le pagine sono file pubblici: a proteggere i dati è il server, che senza login non accetta modifiche. Le letture che servono al gioco (figure e soluzioni, con `/query`) restano aperte a tutti.
+
 ## Il database (`/db`)
 
 La pagina è `db.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/db/ (solo da `main`; script e stili sono quelli di `/web`). Si può solo guardare: manda soltanto `SELECT`.
@@ -348,6 +354,6 @@ Le figure vengono dal database del gioco Unity, tabelle `goals`, `counts` e `sol
 
 **Il server del database Unity** è `https://kuedro.myqnapcloud.com:3004` (`SQLite_Server_Address` in `Assets/Mtc/KuedroSQLiteDatabase.cs`):
 - **letture**: `POST /query?` con corpo JSON `{"query": "<SQL in base64>"}`; la risposta è la lista delle righe in JSON, codificata in base64 (fra virgolette);
-- **scritture**: `POST /execute?` con `{"execute": "<SQL in base64>"}`. La versione web non scrive.
+- **scritture**: `POST /execute?` con `{"execute": "<SQL in base64>"}`. La versione web non la usa; con il login attivo sul server serve essere entrati.
 
-La pagina lo usa per il **conto delle soluzioni** (vedi sopra) e per la **soluzione da giocare**: prima `SELECT COUNT(*) AS n FROM solutions WHERE goal='…'` (quante soluzioni ha ora il database, che può non coincidere con quelle salvate col gioco), poi `SELECT * FROM solutions WHERE goal='…' LIMIT n,1` con `n` il numero scelto meno 1 (a caso all'inizio). Manda la chiave che il server chiede (`key`, in base64 come il gioco Unity): è nel JS della pagina, quindi pubblica, e vale anche per `/execute`. `?dbkey=` ne usa un'altra. `?db=URL` sceglie un altro server, `?db=off` nessuno.
+La pagina lo usa per il **conto delle soluzioni** (vedi sopra) e per la **soluzione da giocare**: prima `SELECT COUNT(*) AS n FROM solutions WHERE goal='…'` (quante soluzioni ha ora il database, che può non coincidere con quelle salvate col gioco), poi `SELECT * FROM solutions WHERE goal='…' LIMIT n,1` con `n` il numero scelto meno 1 (a caso all'inizio). Manda la chiave che il server chiede (`key`, in base64 come il gioco Unity): è nel JS della pagina, quindi pubblica, e vale anche per `/execute` finché sul server non c'è il login. `?dbkey=` ne usa un'altra. `?db=URL` sceglie un altro server, `?db=off` nessuno.

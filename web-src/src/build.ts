@@ -26,7 +26,10 @@ import { createTagsPanel } from "./build-tags.js";
 import { decodePrint } from "./face-print.js";
 import { printDecals, type PrintDecals } from "./print-decals.js";
 import { createSearchView } from "./search-view.js";
+import { requireLogin } from "./gate.js";
 import type { Group, Mesh } from "../vendor/three.module.min.js";
+
+await requireLogin();
 
 /** For the tests: the figure, and where things are on the page. */
 declare global {

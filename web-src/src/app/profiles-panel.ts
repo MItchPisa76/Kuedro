@@ -143,7 +143,7 @@ if (ADMIN) {
   });
   /** Why the server did not take a change, for the admin. */
   const WHY: Record<Refusal, string> = {
-    old: "il server va aggiornato e riavviato (non ha ancora la tabella watermarksNT)", refused: "non hai il permesso",
+    old: "il server va aggiornato e riavviato (non ha ancora la tabella watermarksNT)", refused: "non hai il permesso (ricarica la pagina per entrare di nuovo)",
     invalid: "il server non accetta questo nome o un valore", silent: "il server non risponde",
   };
   let toDelete = ""; // a profile of everyone goes away at the second press

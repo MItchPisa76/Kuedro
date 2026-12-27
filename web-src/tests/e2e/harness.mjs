@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../../scripts/serve.mjs";
-import { fakeDb, fakeFigures, fakeProfiles } from "../fake-db.mjs";
+import { fakeAuth, fakeDb, fakeFigures, fakeProfiles } from "../fake-db.mjs";
 
 export const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const here = fileURLToPath(new URL("../..", import.meta.url));
@@ -65,6 +65,7 @@ export async function solveWithHints(page) {
 export const DB = "https://kuedro.myqnapcloud.com:3004/query?*";
 export const FIGURES = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/figures([/?].*)?$/;
 export const SHARED = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/profiles(\?.*)?$/;
+export const AUTH = /^https:\/\/kuedro\.myqnapcloud\.com:3004\/auth(\/\w+)?$/;
 export const allGoals = JSON.parse(readFileSync(new URL("../../data/goals.json", import.meta.url), "utf8"));
 /** Waits until the pieces and the camera are at rest (window.kuedroTest.settled), so screen positions hold. */
 export async function settle(page, timeout = 20000) {
@@ -109,6 +110,7 @@ export async function runSections(picked) {
       const ctx = await newContext(...a);
       await ctx.route(FIGURES, fakeFigures());
       await ctx.route(SHARED, fakeProfiles());
+      await ctx.route(AUTH, fakeAuth()); // no login set up
       if (WEBTS) await ctx.addInitScript(noWebGL);
       return ctx;
     };

@@ -1,6 +1,7 @@
 // The profiles on the game's server, for everyone: the table watermarksNT (GET, PUT and DELETE /profiles, SQLServer
 // watermarks-nt.js). Who may write is decided there alone (access.js). The last answer is kept in this browser, for when
 // the server is slow or off. Nothing here ever throws. Tested in tests/profiles.test.mjs.
+import { jsonHeaders } from "./auth.js";
 import { DB_URL } from "./db.js";
 import type { ProfileMap, Profile } from "./profiles.js";
 
@@ -41,6 +42,6 @@ export async function tableProfiles(): Promise<ProfileMap> {
 }
 /** Saves a profile for everyone, in the place of the one with its name. */
 export const sendProfile = (profile: Profile) =>
-  ask("", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile }) });
+  ask("", { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ profile }) });
 /** Takes a profile off the table, for everyone. */
-export const removeProfile = (name: string) => ask("?" + new URLSearchParams({ name }), { method: "DELETE" });
+export const removeProfile = (name: string) => ask("?" + new URLSearchParams({ name }), { method: "DELETE", headers: jsonHeaders() });
