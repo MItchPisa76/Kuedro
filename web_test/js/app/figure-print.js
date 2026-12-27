@@ -1,15 +1,15 @@
-import { encodeFigure, loadFigures } from "../figures.js?v=06bf0e39c1";
-import { printDecals } from "../print-decals.js?v=06bf0e39c1";
-import { decodePrint } from "../face-print.js?v=06bf0e39c1";
-import { $ } from "../dom.js?v=06bf0e39c1";
-import { settings } from "./settings.js?v=06bf0e39c1";
-import { game, goal } from "./current-game.js?v=06bf0e39c1";
-import { state } from "./state.js?v=06bf0e39c1";
-import { later } from "./links.js?v=06bf0e39c1";
+import { codeOf, loadFigures } from "../figures.js?v=e5d6c54298";
+import { printDecals } from "../print-decals.js?v=e5d6c54298";
+import { decodePrint } from "../face-print.js?v=e5d6c54298";
+import { $ } from "../dom.js?v=e5d6c54298";
+import { settings } from "./settings.js?v=e5d6c54298";
+import { game, goal } from "./current-game.js?v=e5d6c54298";
+import { state } from "./state.js?v=e5d6c54298";
+import { later } from "./links.js?v=e5d6c54298";
 // the print on the sides of the figure: each piece in its place carries its part. It is, first of all, the one of the address,
 // then the one saved in this browser with the figure (build.html), the figure's own on the server, the general one of ⚙
 const addressPrint = new URLSearchParams(location.search).get("print");
-const savedFigure = goal && loadFigures().find((f) => f.code === encodeFigure(goal.cells));
+const savedFigure = goal && loadFigures().find((f) => f.code === codeOf(goal));
 /** The print saved here, until the server says its own: after that only if the server has not taken it. */
 const savedPrint = () => (savedFigure?.print && (!state.levelRow || savedFigure.print !== savedFigure.printSent) ? savedFigure.print : "");
 const printCode = () => addressPrint ?? (savedPrint() || settings.print);

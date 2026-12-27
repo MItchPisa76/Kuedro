@@ -1,17 +1,18 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=06bf0e39c1";
-import { createSolutionsDb } from "../solutions-db.js?v=06bf0e39c1";
-import { inDatabase } from "../game.js?v=06bf0e39c1";
-import { $, find } from "../dom.js?v=06bf0e39c1";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=06bf0e39c1";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=06bf0e39c1";
-import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=06bf0e39c1";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=06bf0e39c1";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=06bf0e39c1";
-import { onTap, ui } from "./ui.js?v=06bf0e39c1";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=06bf0e39c1";
-import { select } from "./selection.js?v=06bf0e39c1";
-import { later, provide } from "./links.js?v=06bf0e39c1";
+import { SolutionCounts } from "../solution-counts.js?v=e5d6c54298";
+import { createSolutionsDb } from "../solutions-db.js?v=e5d6c54298";
+import { inDatabase } from "../game.js?v=e5d6c54298";
+import { $, find } from "../dom.js?v=e5d6c54298";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=e5d6c54298";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=e5d6c54298";
+import { shapeCodeOf } from "../figures.js?v=e5d6c54298";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=e5d6c54298";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=e5d6c54298";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=e5d6c54298";
+import { onTap, ui } from "./ui.js?v=e5d6c54298";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=e5d6c54298";
+import { select } from "./selection.js?v=e5d6c54298";
+import { later, provide } from "./links.js?v=e5d6c54298";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString("it-IT");
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -64,12 +65,12 @@ export async function updateTags() {
     showTagSetting();
 }
 let searches = null; // null: not asked yet
-const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [codeOf(g), g]));
+const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [shapeCodeOf(g), g]));
 let origins = []; // the table of each card, once the menu has opened
 /** On each card the tables with solutions of its figure: how many, and a colour that says whether they are all there (style.css, data-coverage). */
 function showTables() {
     origins.forEach((origin, i) => {
-        const gl = goals[i], unity = unityByCode.get(codeOf(gl)), { el } = goalCards[i];
+        const gl = goals[i], unity = unityByCode.get(shapeCodeOf(gl)), { el } = goalCards[i];
         const states = tableStates(gl, origin, unityCount(unity && counts.known(unity)), searches);
         find(el, ".card__tables").replaceChildren(...states.map((state) => {
             const tag = document.createElement("span");
@@ -90,10 +91,10 @@ async function updateCoverage() {
     showTables();
 }
 export function showGoalTags() {
-    const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
+    const inMenu = shownGoals(goals, sourcesOn()), listed = goals.filter((_, i) => inMenu[i]);
     const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
     const shows = new Set(listed.filter((_, i) => menu.shows[i]));
-    origins = originsOf(goals, menuSources());
+    origins = originsOf(goals, sourcesOn());
     goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
     showTables();
     // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
@@ -139,24 +140,16 @@ export function showSourceSetting() {
         return b;
     }));
 }
-const sourcesAsked = new Set();
-let noNewTable = false; // a server not updated: the older table stands in
-const menuSources = () => (noNewTable && sourcesOn().includes("goalsNT") ? [...sourcesOn(), "figures"] : sourcesOn());
-/** The figures on the server, from the tables chosen: added to the menu when it opens, each table once. */
+let createdAsked = false;
+/** The figures of goalsNT, if that table is chosen: added to the menu when it opens, once. */
 async function addSharedGoals() {
-    for (const source of ["goalsNT", "figures"]) {
-        if (sourcesAsked.has(source) || !menuSources().includes(source))
-            continue;
-        sourcesAsked.add(source);
-        const list = await goalsOf(source);
-        if (!list)
-            noNewTable = true;
-        for (const gl of list ?? []) {
+    if (!createdAsked && sourcesOn().includes("goalsNT")) {
+        createdAsked = true;
+        for (const gl of (await createdGoals()) ?? []) {
             goals.push(gl);
             goalThumbs.push(goalThumb(gl));
             goalCards.push(goalCard(gl, goals.length - 1));
         }
-        showGoalTags(); // before asking the next table: a figure that is there already must not show twice
     }
     showGoalTags();
     updateTotals();

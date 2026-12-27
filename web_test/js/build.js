@@ -1,27 +1,28 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=06bf0e39c1"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=06bf0e39c1";
-import { createStage, GAP, RED, S } from "./view3d.js?v=06bf0e39c1";
-import { $ } from "./dom.js?v=06bf0e39c1";
-import { inDatabase, key } from "./game.js?v=06bf0e39c1";
-import { GOAL_NAMES } from "./goal-names.js?v=06bf0e39c1";
-import { findSolution } from "./solver.js?v=06bf0e39c1";
-import { CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle, } from "./figures.js?v=06bf0e39c1";
-import { codeOf, goalsOf } from "./goal-sources.js?v=06bf0e39c1";
-import { loadSearches, stateText, tableStates, unityCount } from "./search-coverage.js?v=06bf0e39c1";
-import { SolutionCounts } from "./solution-counts.js?v=06bf0e39c1";
-import { createSolutionsDb } from "./solutions-db.js?v=06bf0e39c1";
-import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=06bf0e39c1";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=06bf0e39c1";
-import { createGoalBoxes } from "./build-goal.js?v=06bf0e39c1";
-import { createPrintBox } from "./print-box.js?v=06bf0e39c1";
-import { createPrintPads } from "./print-pads.js?v=06bf0e39c1";
-import { createTagsPanel } from "./build-tags.js?v=06bf0e39c1";
-import { decodePrint } from "./face-print.js?v=06bf0e39c1";
-import { printDecals } from "./print-decals.js?v=06bf0e39c1";
-import { createSearchView } from "./search-view.js?v=06bf0e39c1";
+import "./webgl-check.js?v=e5d6c54298"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=e5d6c54298";
+import { createStage, GAP, RED, S } from "./view3d.js?v=e5d6c54298";
+import { $ } from "./dom.js?v=e5d6c54298";
+import { inDatabase, key } from "./game.js?v=e5d6c54298";
+import { GOAL_NAMES } from "./goal-names.js?v=e5d6c54298";
+import { findSolution } from "./solver.js?v=e5d6c54298";
+import { CUBES, MAX_SIDE, cleanTitle, codeOf, codeOfName, decodeFigure, deleteFigure, encodeFigure, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, shapeCode, shapeCodeOf, sides, solutionOf, } from "./figures.js?v=e5d6c54298";
+import { createdGoals, forgetNewGoals } from "./goal-sources.js?v=e5d6c54298";
+import { planSave, planText } from "./save-plan.js?v=e5d6c54298";
+import { loadSearches, stateText, tableStates, unityCount } from "./search-coverage.js?v=e5d6c54298";
+import { SolutionCounts } from "./solution-counts.js?v=e5d6c54298";
+import { createSolutionsDb } from "./solutions-db.js?v=e5d6c54298";
+import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=e5d6c54298";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=e5d6c54298";
+import { createGoalBoxes } from "./build-goal.js?v=e5d6c54298";
+import { createPrintBox } from "./print-box.js?v=e5d6c54298";
+import { createPrintPads } from "./print-pads.js?v=e5d6c54298";
+import { createTagsPanel } from "./build-tags.js?v=e5d6c54298";
+import { decodePrint } from "./face-print.js?v=e5d6c54298";
+import { printDecals } from "./print-decals.js?v=e5d6c54298";
+import { createSearchView } from "./search-view.js?v=e5d6c54298";
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -91,8 +92,8 @@ function showPrint() {
 const DRAFT = "kuedro.build.draft";
 const past = [];
 /** One change of the figure by the player: it can be undone. */
-function change(edit) {
-    past.push(cells());
+function change(edit, opened) {
+    past.push({ cells: cells(), opened });
     edit();
     changed();
 }
@@ -100,7 +101,11 @@ function undo() {
     const before = past.pop();
     if (!before)
         return;
-    setCells(before);
+    setCells(before.cells);
+    if (before.opened) {
+        editing = before.opened.editing;
+        setTitle(before.opened.title, editing ? shapeCode(editing.code) : encodeFigure(before.cells), before.opened.typed);
+    }
     changed();
 }
 function changed() {
@@ -116,17 +121,18 @@ function changed() {
 /** What is being built is kept, so a reload does not lose it. */
 function saveDraft() {
     try {
-        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed, print: printBox.code() }));
+        localStorage.setItem(DRAFT, JSON.stringify({ code: encodeFigure(cells()), title: titleInput.value, typed: named.typed, print: printBox.code(), editing }));
     }
     catch { /* not kept */ }
 }
 function loadDraft() {
     try {
         const d = JSON.parse(localStorage.getItem(DRAFT) || "{}");
-        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true, print: String(d.print ?? "") };
+        const editing = typeof d.editing?.code === "string" ? { code: d.editing.code, title: cleanTitle(d.editing.title) } : null;
+        return { cells: decodeFigure(String(d.code)) ?? [], title: cleanTitle(d.title), typed: d.typed === true, print: String(d.print ?? ""), editing };
     }
     catch {
-        return { cells: [], title: "", typed: false, print: "" };
+        return { cells: [], title: "", typed: false, print: "", editing: null };
     }
 }
 // ------------------------------------------------------------------ the view
@@ -265,7 +271,7 @@ function startCheck() {
         return;
     }
     void askBegun();
-    const known = loadFigures().find((f) => f.code === code)?.solution;
+    const known = loadFigures().find((f) => shapeCode(f.code) === code && f.solution)?.solution;
     if (known) {
         Object.assign(check, { state: "found", solution: known });
         return;
@@ -327,7 +333,8 @@ function solve(one = false) {
         solutions.stop();
         return;
     }
-    save();
+    if (!save())
+        return;
     const mine = solutions = searchSolutions(check.code, sending, {
         onChange: () => {
             if (solutions !== mine)
@@ -358,8 +365,28 @@ async function askBegun() {
     begun = "server" in status ? status.server ?? null : null;
     showSolutions();
 }
-/** The game's figure with this shape, if any. */
-const gameFigure = () => goals.find((g) => encodeFigure(g.cells) === check.code);
+/** While the server makes its last check of the solutions, it is asked now and then how far it is. */
+const CHECK_EVERY = 2000;
+let checkTimer = 0;
+function followCheck() {
+    const running = (solutions?.state.server ?? begun)?.check === "running";
+    if (!running || checkTimer || searching())
+        return;
+    checkTimer = window.setTimeout(async () => {
+        const code = check.code, status = await searchStatus(code);
+        checkTimer = 0;
+        if (code === check.code && !searching() && "server" in status && status.server) {
+            if (solutions)
+                solutions.state.server = status.server;
+            else
+                begun = status.server;
+            asked = status;
+        }
+        showSolutions(); // and asks again, if it is not over
+    }, CHECK_EVERY);
+}
+/** The figure of the game or of the server on the page, or the first with this shape, if any. */
+const gameFigure = () => goals.find((g) => codeOf(g) === figureCode()) ?? goals.find((g) => shapeCodeOf(g) === check.code);
 /** Why the solutions of this figure cannot be looked for, or "". */
 function whyNot(server) {
     if (cubes.size !== CUBES)
@@ -368,21 +395,32 @@ function whyNot(server) {
         return "Questa figura non ha soluzioni.";
     return server?.finished ? solutionsText({ phase: "all", server, waiting: false }) : "";
 }
-/** «Azzera soluzioni» asks again: it acts when pressed a second time within some seconds. sure: the figure it asked for, or "". */
-const clearButton = $("clear"), SURE = 5000;
-let sure = "", sureTimer = 0;
-function askSure(code) {
-    clearTimeout(sureTimer);
-    sure = code;
-    if (code)
-        sureTimer = window.setTimeout(() => { askSure(""); showSolutions(); }, SURE);
+/** What takes solutions off the server is asked again: it is done when pressed a second time within some seconds. */
+const SURE = 5000;
+function createSure(show) {
+    let asked = "", timer = 0;
+    const ask = (what) => {
+        clearTimeout(timer);
+        asked = what;
+        if (what)
+            timer = window.setTimeout(() => ask(""), SURE);
+        show();
+    };
+    return {
+        /** Whether it was asked for this. */
+        asks: (what) => !!what && asked === what,
+        /** Pressed for this: true if it is the second time. */
+        pressed(what) {
+            const again = asked === what;
+            ask(again ? "" : what);
+            return again;
+        },
+    };
 }
+const clearButton = $("clear"), sureToClear = createSure(() => showSolutions()), sureToSave = createSure(() => { });
 /** Takes the solutions of this figure and its search off the server: the next search starts from the beginning. */
 async function clearSolutions() {
-    const again = sure === check.code;
-    askSure(again ? "" : check.code);
-    showSolutions();
-    if (!again)
+    if (!sureToClear.pressed(check.code))
         return;
     clearButton.disabled = true;
     const code = check.code, removed = await resetSolutions(code);
@@ -400,7 +438,7 @@ async function clearSolutions() {
 }
 function showSolutions() {
     const button = $("solve"), server = solutions?.state.server ?? begun, no = searching() ? "" : whyNot(server);
-    button.textContent = searching() ? "Ferma" : server && !server.finished ? "Riprendi la ricerca" : "Trova le soluzioni";
+    button.textContent = searching() ? "Ferma" : server?.check === "failed" ? "Rifai la ricerca" : server && !server.finished ? "Riprendi la ricerca" : "Trova le soluzioni";
     button.disabled = !!no || solutions?.state.phase === "stopping";
     const oneButton = $("solveOne");
     oneButton.hidden = searching();
@@ -415,7 +453,10 @@ function showSolutions() {
     $("stats").hidden = !server || cubes.size !== CUBES;
     $("statsLines").replaceChildren(...(server ? statsLines(server) : []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
     clearButton.hidden = !server || searching() || cubes.size !== CUBES;
-    clearButton.textContent = sure && sure === check.code ? "Sicuro? Si tolgono per tutti" : "Azzera soluzioni";
+    clearButton.textContent = sureToClear.asks(check.code) ? "Sicuro? Si tolgono per tutti" : "Azzera soluzioni";
+    if (server && editing && shapeCode(editing.code) === check.code)
+        onServerNow = { code: check.code, solutions: server.saved ?? server.solutions };
+    followCheck();
     showSearch();
 }
 /** What is in the place of the cubes: the pieces being tried («Mostra la ricerca»), or the solution found («Trova una soluzione»). */
@@ -445,13 +486,13 @@ const titleInput = $("title");
 const impossible = () => check.state === "none" || check.state === "parts";
 const whole = () => cubes.size === CUBES && !impossible();
 const showTags = createTagsPanel({
-    code: () => (whole() ? check.code : ""),
+    code: () => (whole() ? figureCode() : ""),
     goal: () => gameFigure() ?? null,
-    keep: () => { if (!gameFigure() && !loadFigures().some((f) => f.code === check.code))
+    keep: () => { if (!figures().some((f) => f.code === figureCode()))
         save(); },
     say: (text) => say(text),
 });
-const goalBoxes = createGoalBoxes({ code: () => (whole() ? check.code : ""), say: (text) => say(text) });
+const goalBoxes = createGoalBoxes({ code: () => (whole() ? figureCode() : ""), say: (text) => say(text) });
 function status(text, err = false) {
     $("status").textContent = text;
     $("status").classList.toggle("err", err);
@@ -477,6 +518,7 @@ function showState() {
     showTags();
     goalBoxes.show();
     showMine();
+    showPlan();
 }
 function showMine() {
     const list = loadFigures();
@@ -485,102 +527,162 @@ function showMine() {
     box.querySelectorAll("button").forEach((b) => b.remove());
     for (const f of list) {
         const b = document.createElement("button");
-        b.className = "chip" + (f.code === check.code ? " sel" : "");
+        b.className = "chip" + (f.code === chosenCode() ? " sel" : "");
         b.textContent = f.title;
         b.title = "Apri questa figura";
-        b.addEventListener("click", () => open(decodeFigure(f.code) ?? [], f.title));
+        b.addEventListener("click", () => open(decodeFigure(f.code) ?? [], f));
         box.append(b);
     }
-    $("delete").hidden = !list.some((f) => f.code === check.code);
+    $("delete").hidden = !list.some((f) => f.code === chosenCode());
 }
 /** The print a figure was saved with, here or on the server. */
 const printOf = (g) => String(g.opts?.print ?? "");
-const knownPrint = (code) => loadFigures().find((f) => f.code === code)?.print || goals.filter((g) => encodeFigure(g.cells) === code).map(printOf).find(Boolean) || "";
-/** Opens a figure to change it; «Annulla» goes back to the one before. Without a title it takes the one it is known by. */
-function open(list, title = "") {
-    const code = encodeFigure(list);
-    setTitle(gameTitle(code) || title, code);
-    printBox.set(knownPrint(code));
-    change(() => setCells(centred(list)));
+const knownPrint = (code) => loadFigures().find((f) => f.code === code)?.print || goals.filter((g) => codeOf(g) === code).map(printOf).find(Boolean) || "";
+/** Opens a figure to change it; «Annulla» goes back to the one before. Without saying which, it is the one known by this shape, if any. */
+function open(list, figure) {
+    const shape = encodeFigure(list), opened = { editing, title: titleInput.value, typed: named.typed };
+    editing = figure ? { code: figure.code, title: figure.title } : figures().find((f) => shapeCode(f.code) === shape) ?? null;
+    setTitle(editing?.title ?? "", shape);
+    printBox.set(knownPrint(editing?.code ?? shape));
+    change(() => setCells(centred(list)), opened);
     frameFigure(true);
 }
-// The name in the box is of one shape: with other cubes it is another figure, and its solutions must not go by that name.
-/** The shape the name is of (its code); typed: written by the player and not saved yet, it stays while the cubes change. */
+// ------------------------------------------------------------------ which figure it is (save-plan.ts)
+/** The figure being changed: the one chosen, or saved last. null: a new one. */
+let editing = null;
+/** How many solutions the server has of its shape, as far as the page knows. */
+let onServerNow = { code: "", solutions: 0 };
+const titleOf = (g) => g.title || GOAL_NAMES[g.name] || "";
+/** Every figure there is, once: the game's own, those of this browser, those of the server. */
+function figures() {
+    const all = new Map();
+    const add = (f) => { if (!all.has(f.code))
+        all.set(f.code, f); };
+    for (const g of goals)
+        if (!g.custom)
+            add({ code: codeOf(g), title: titleOf(g), game: true });
+    for (const { code, title } of loadFigures())
+        add({ code, title });
+    for (const g of goals)
+        add({ code: codeOf(g), title: titleOf(g) });
+    return [...all.values()];
+}
+/** The code of the figure on the page; "" if it is one that was changed and is not saved yet. */
+function figureCode() {
+    if (editing)
+        return shapeCode(editing.code) === check.code ? editing.code : "";
+    return figures().find((f) => shapeCode(f.code) === check.code)?.code ?? check.code;
+}
+/** That of the figure chosen, even if it was changed. */
+const chosenCode = () => editing?.code ?? figureCode();
+const plan = () => {
+    const all = figures();
+    return planSave({ shape: check.code, written: titleInput.value, typed: named.typed, editing: editing && (all.find((f) => f.code === editing.code && f.title === editing.title) ?? editing), figures: all });
+};
+/** Says beside the buttons what «Salva» will do, when it is not plain. */
+const showPlan = () => { $("saveNote").textContent = whole() ? planText(plan()) : ""; };
+/** The shape the name in the box is of (its code), while no figure is chosen; typed: written by the player and not saved yet. */
 const named = { code: "", typed: false };
 function setTitle(title, code, typed = false) {
     titleInput.value = title;
     Object.assign(named, { code, typed });
 }
-const titleOf = (g) => g.title || GOAL_NAMES[g.name] || "";
-/** The name of the game's own figure with this shape, or "". It wins over one it was saved by, here or on the server. */
-function gameTitle(code) {
-    const own = goals.find((g) => !g.custom && encodeFigure(g.cells) === code);
-    return own ? titleOf(own) : "";
-}
-/** The name this shape is known by, in the game or here, or "". */
-function knownTitle() {
-    const own = gameTitle(check.code);
-    if (own)
-        return own;
-    const mine = loadFigures().find((f) => f.code === check.code), g = gameFigure();
-    return mine?.title ?? (g ? titleOf(g) : "");
-}
-/** The box follows the shape, unless it holds a name of the player's for it. */
+/** The box has the name of the figure chosen; without one it follows the shape, unless it holds a name of the player's. */
 function followTitle() {
-    if (titleInput.value && (named.typed || (named.code === check.code && !gameTitle(check.code))))
+    if (editing) {
+        // one of the game has the game's name, even if it was saved by another
+        const game = figures().find((f) => f.game && f.code === editing.code);
+        if (game && game.title !== editing.title) {
+            editing = game;
+            if (!named.typed)
+                setTitle(game.title, named.code);
+        }
         return;
-    setTitle(knownTitle(), check.code);
+    }
+    if (titleInput.value && (named.typed || named.code === check.code))
+        return;
+    setTitle(figures().find((f) => shapeCode(f.code) === check.code)?.title ?? "", check.code);
 }
-/** The names of all the other figures. */
-const otherTitles = () => new Set([
-    ...loadFigures().filter((f) => f.code !== check.code).map((f) => f.title),
-    ...goals.filter((g) => encodeFigure(g.cells) !== check.code).map(titleOf),
-]);
+/** The figure the page opens with, if it is one there is: code, as the address or the draft say. */
+function recognise(code) {
+    if (editing || past.length)
+        return;
+    const same = figures().filter((f) => shapeCode(f.code) === shapeCode(code)), found = same.find((f) => f.code === code) ?? same[0];
+    if (!found)
+        return;
+    editing = found;
+    if (!named.typed)
+        setTitle(found.title, check.code);
+}
 /** The figure saved last, on its way to the server: whether it got there. */
 let sending = Promise.resolve(false);
-/** Keeps the figure; false if it could not. */
+/** Whether the solutions of the figure being changed go away with its shape, and how many. */
+function solutionsLost({ is, from }) {
+    if (is !== "change" || onServerNow.code !== shapeCode(from.code))
+        return 0;
+    return figures().some((f) => f.code !== from.code && shapeCode(f.code) === onServerNow.code) ? 0 : onServerNow.solutions;
+}
+/** Keeps the figure as planSave says; false if it waits to be asked again. */
 function save() {
-    const written = cleanTitle(titleInput.value), others = otherTitles(), { code } = check;
-    const wanted = written || knownTitle() || freeTitle(others), own = wanted === gameTitle(code);
-    const title = own ? wanted : uniqueTitle(wanted, others); // the game's name is of its figure, even if another one took it
-    const print = printBox.code(), printSent = loadFigures().find((f) => f.code === code)?.printSent;
-    const onServer = goals.filter((g) => g.source === "goalsNT" && encodeFigure(g.cells) === code);
-    const figure = { title, code, solution: check.solution, print, printSent }, rename = own || (named.typed && !!written);
-    setTitle(title, code);
-    const ok = saveFigure(figure);
+    const what = plan(), { is, code, title, from } = what, lost = solutionsLost(what);
+    if (lost && !sureToSave.pressed(code + title)) {
+        say(`«${title}» cambia forma: ${lost === 1 ? "la sua soluzione" : `le sue ${lost.toLocaleString("it-IT")} soluzioni`} sul server si ${lost === 1 ? "toglie" : "tolgono"}. Premi di nuovo per confermare, o scrivi un altro nome per farne una figura nuova.`);
+        return false;
+    }
+    const before = loadFigures().find((f) => f.code === (is === "change" ? from.code : code)), print = printBox.code(), printSent = before?.printSent;
+    const wasPrinted = !!printSent || goals.some((g) => codeOf(g) === (is === "change" ? from.code : code) && !!printOf(g));
+    const figure = { title, code, solution: check.solution, print, printSent };
+    if (is === "change")
+        Object.assign(figure, { fresh: true, replaces: [from.code, ...(before?.replaces ?? [])] });
+    else if (is === "keep")
+        Object.assign(figure, before?.sent ? {} : { fresh: before?.fresh, replaces: before?.replaces });
+    else if (is === "copy" || named.typed || code !== shapeCode(code))
+        figure.fresh = true;
+    const ok = saveFigure(figure, is === "change" ? from.code : code);
+    if (is === "change") {
+        goals = goals.filter((g) => codeOf(g) !== from.code);
+        for (const { opened } of past)
+            if (opened?.editing?.code === from.code)
+                opened.editing = { code, title };
+    }
+    editing = { code, title };
+    setTitle(title, check.code);
     saveDraft();
     showState();
-    const saved = ok ? `«${title}» salvata: la trovi nel gioco, nel menu delle figure.` : "";
+    const kind = { keep: "salvata", change: "salvata con la forma nuova", copy: `salvata: è una copia, «${from?.title}» resta com'è`, new: "salvata" }[is];
+    const alike = is !== "keep" && what.alike.length ? ` Attenzione: ha la stessa forma di «${what.alike[0].title}».` : "";
+    const saved = ok ? `«${title}» ${kind}: la trovi nel gioco, nel menu delle figure.${alike}` : "";
     if (ok)
         say(saved);
     else
         status("Il browser non permette di salvare: usa «Copia link» per tenerla.", true);
-    const sent = sendFigure(figure, rename);
-    sending = sent.then((name) => name !== null);
-    sent.then(async (name) => {
+    const own = is === "keep" && !!from?.game; // the server may know the game's figure by another name
+    const sent = sending.then(() => sendFigure(figure, own));
+    sending = sent.then((there) => there !== null);
+    void sent.then(async (there) => {
         // the print goes after the figure it is of
-        const wasPrinted = !!printSent || onServer.some(printOf);
-        const printed = name === null || !(print || wasPrinted) || (await sendPrint(code, print));
-        if (printed && name !== null)
-            for (const g of onServer)
-                g.opts = { ...g.opts, print };
-        if (name !== null)
-            goalBoxes.reload();
-        if (name !== null && name !== title) { // the server knows it by another name: the page shows that one
-            if (named.code === code && !named.typed) {
-                setTitle(name, code);
+        const printed = !there || !(print || wasPrinted) || (await sendPrint(there.code, print));
+        if (there) {
+            if (editing?.code === code) { // the server may know it by another name, or have given the code to another
+                editing = { code: there.code, title: there.name };
+                if (!named.typed)
+                    setTitle(there.name, named.code);
                 saveDraft();
             }
+            await loadCreated();
+            goalBoxes.reload();
             showMine();
+            showPlan();
         }
         if ($("status").textContent !== saved)
             return; // something newer is told
-        say(name === null ? saved + " Il server non risponde: per ora è solo in questo browser."
-            : !printed ? saved + " È anche sul server, ma la serigrafia per ora è solo in questo browser: il server va aggiornato."
-                : name === title ? saved + " È anche sul server, per tutti."
-                    : `Salvata. Sul server questa figura si chiama «${name}», e così le sue soluzioni: per cambiare nome scrivilo e premi «Salva».`);
+        say(!there ? saved + " Il server non l'ha presa (non risponde, o va aggiornato): per ora è solo in questo browser."
+            : there.outdated ? saved + " Il server va aggiornato: lì c'è ancora anche quella di prima."
+                : !printed ? saved + " È anche sul server, ma la serigrafia per ora è solo in questo browser: il server va aggiornato."
+                    : there.name === title ? saved + " È anche sul server, per tutti."
+                        : `Salvata. Sul server questa figura si chiama «${there.name}»: con un altro nome «Salva» ne crea un clone.`);
     });
-    return ok;
+    return true;
 }
 /** The game, as the page links it: next to it in the sources, ../web/ or ../webTS/ once built (scripts/build.mjs). */
 const GAME = $("toGame").href;
@@ -591,7 +693,7 @@ function gameUrl(figure) {
     q.delete("title");
     q.delete("print");
     if (figure) {
-        q.set("goal", goalName(check.code));
+        q.set("goal", goalName(figureCode() || check.code));
         q.set("title", cleanTitle(titleInput.value) || "Figura");
         if (printBox.code())
             q.set("print", printBox.code());
@@ -614,7 +716,8 @@ collectBox.addEventListener("change", () => { collectBox.value = String(collecte
 remember(collectBox, "kuedro.collect");
 $("save").addEventListener("click", save);
 // the figure is in the address too, so the game opens it even where nothing can be kept
-$("play").addEventListener("click", () => { save(); location.href = gameUrl(true); });
+$("play").addEventListener("click", () => { if (save())
+    location.href = gameUrl(true); });
 $("link").addEventListener("click", async () => {
     const url = gameUrl(true);
     try {
@@ -626,14 +729,14 @@ $("link").addEventListener("click", async () => {
     }
 });
 $("delete").addEventListener("click", () => {
-    const f = loadFigures().find((x) => x.code === check.code);
+    const f = loadFigures().find((x) => x.code === chosenCode());
     if (!f)
         return;
     deleteFigure(f.code);
     showState();
     say(`«${f.title}» tolta dalle figure salvate. I cubi sono ancora qui: «Salva» la rimette.${f.sent ? " Sul server resta." : ""}`);
 });
-titleInput.addEventListener("input", () => { named.typed = true; saveDraft(); });
+titleInput.addEventListener("input", () => { named.typed = true; saveDraft(); showPlan(); });
 window.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || e.target === titleInput)
         return;
@@ -641,7 +744,7 @@ window.addEventListener("keydown", (e) => {
     undo();
 });
 $("toGame").href = gameUrl(false);
-// «Parti da…»: the empty floor or one of the game's figures
+// «Seleziona…»: the figure to change, or the empty floor for a new one
 const startFrom = $("startFrom");
 const option = (value, text, to = startFrom) => to.append(new Option(text, value));
 const group = (label) => {
@@ -650,8 +753,8 @@ const group = (label) => {
     startFrom.append(g);
     return g;
 };
-option("", "Parti da…");
-option("empty", "Piano vuoto");
+option("", "Seleziona…");
+option("empty", "Nuova (piano vuoto)");
 let goals = [];
 /** Whether the solutions of the figure's own table are all there; a list can show no colours but these. */
 const DOTS = { done: "🟢", checking: "🔵", open: "🟠", error: "🔴", none: "⚪", waiting: "⚪" };
@@ -684,11 +787,25 @@ async function labelOptions() {
             o.textContent = text; // the list may be open
     }
 }
+/** The figures made with this page, as the server has them now: at the start, and after each one saved. */
+let created = null;
+async function loadCreated() {
+    forgetNewGoals();
+    const made = await createdGoals();
+    if (!made?.length)
+        return; // no answer: those of before
+    goals = [...goals.filter((g) => !g.custom), ...made];
+    created ??= group("Figure create (goalsNT)");
+    created.replaceChildren();
+    for (const g of made)
+        option(g.name, g.title, created);
+    void labelOptions();
+}
 startFrom.addEventListener("focus", () => { labelOptions(); }); // the searches go on, also elsewhere
 startFrom.addEventListener("change", () => {
     const g = goals.find((x) => x.name === startFrom.value);
     if (g || startFrom.value === "empty")
-        open(g ? g.cells : [], g ? titleOf(g) : "");
+        open(g ? g.cells : [], g ? { code: codeOf(g), title: titleOf(g) } : undefined);
     startFrom.value = "";
 });
 // ------------------------------------------------------------------ start
@@ -696,41 +813,44 @@ window.kuedroBuild = {
     cells, code: () => check.code, check: () => check.state,
     printed: () => [...cubes.values()].filter(({ group }) => group.getObjectByName("print")).length,
     load: (list) => open(list),
+    reshape: (list) => change(() => setCells(centred(list))),
     floorAt: (x, z) => stage.toScreen(toWorld([x, 0, z]).setY(0)),
     faceAt: (c, d) => stage.toScreen(toWorld(c).add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(S * 0.47))),
 };
+/** The code of the figure the page opens with. */
+let opensWith = "";
 {
     const q = new URLSearchParams(location.search), asked = q.get("goal");
     const linked = asked && isCustomName(asked) ? decodeFigure(codeOfName(asked)) : null;
-    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false, print: printFor(encodeFigure(linked), asked, location.search) } : loadDraft();
+    const first = linked ? { cells: linked, title: cleanTitle(q.get("title")), typed: false, print: printFor(codeOfName(asked), asked, location.search), editing: null } : loadDraft();
+    editing = first.editing;
     setTitle(first.title, encodeFigure(first.cells), first.typed);
     printBox.set(first.print);
     setCells(centred(first.cells).slice(0, CUBES));
     setMode("add");
     changed();
+    opensWith = linked ? codeOfName(asked) : check.code;
+    recognise(opensWith);
+    showState();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=06bf0e39c1", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=e5d6c54298", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);
+    recognise(opensWith);
     followTitle();
-    showSolutions();
-    showTags();
+    saveDraft();
+    showState();
 }
 catch { /* only the empty floor */ }
 await sendUnsent();
-const newer = await goalsOf("goalsNT"), made = newer ?? (await goalsOf("figures")) ?? []; // a server not updated has only the older table
-if (made.length) {
-    const theirs = group(`Figure create (${newer ? "goalsNT" : "figures"})`);
-    for (const g of made) {
-        goals.push(g);
-        option(g.name, g.title, theirs);
-    }
-    followTitle();
-    if (!printBox.code() && knownPrint(check.code)) {
-        printBox.set(knownPrint(check.code));
-        showPrint();
-    }
+await loadCreated();
+recognise(opensWith);
+followTitle();
+if (!printBox.code() && knownPrint(figureCode())) {
+    printBox.set(knownPrint(figureCode()));
+    showPrint();
 }
-labelOptions();
+showState();
+void labelOptions();
