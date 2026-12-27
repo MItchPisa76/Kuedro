@@ -1,14 +1,14 @@
 // The piece being moved, the cards of the tray, the forms of the jolly.
-import * as THREE from "../../vendor/three.module.min.js?v=d8af363234";
-import { find } from "../dom.js?v=d8af363234";
-import { settings } from "./settings.js?v=d8af363234";
-import { S, game, isLocked, pieceLabel } from "./current-game.js?v=d8af363234";
-import { onTap, toast, ui } from "./ui.js?v=d8af363234";
-import { camera, cellToWorld } from "./scene.js?v=d8af363234";
-import { viewOf } from "./views.js?v=d8af363234";
-import { gestures } from "./controls.js?v=d8af363234";
-import { state } from "./state.js?v=d8af363234";
-import { later, provide } from "./links.js?v=d8af363234";
+import * as THREE from "../../vendor/three.module.min.js?v=2001f2a186";
+import { find } from "../dom.js?v=2001f2a186";
+import { settings } from "./settings.js?v=2001f2a186";
+import { S, game, isLocked, pieceLabel } from "./current-game.js?v=2001f2a186";
+import { onTap, toast, ui } from "./ui.js?v=2001f2a186";
+import { camera, cellToWorld } from "./scene.js?v=2001f2a186";
+import { viewOf } from "./views.js?v=2001f2a186";
+import { gestures } from "./controls.js?v=2001f2a186";
+import { state } from "./state.js?v=2001f2a186";
+import { later, provide } from "./links.js?v=2001f2a186";
 /**
  * One piece at a time: with a piece selected, another one already on the board is taken only after
  * a click off the pieces, «Fatto» or Esc lets the first go. A piece from the tray may always be taken. Says why when not.
