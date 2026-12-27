@@ -5,11 +5,11 @@
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
 // While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=376bdf1109";
-import { isJollys } from "./jolly-shapes.js?v=376bdf1109";
-import { solutionsWord } from "./solution-counts.js?v=376bdf1109";
-import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=376bdf1109";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=376bdf1109";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=300d82a497";
+import { isJollys } from "./jolly-shapes.js?v=300d82a497";
+import { solutionsWord } from "./solution-counts.js?v=300d82a497";
+import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=300d82a497";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=300d82a497";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -54,7 +54,7 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=376bdf1109", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=300d82a497", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)

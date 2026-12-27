@@ -1,6 +1,6 @@
 // The About window: what the game is and who made it. The two logos at the top left open it, and «About» in ⚙.
 // It is a modal <dialog>: what was open under it (a menu, the game) stays as it was. To change what it says: `CONTENT`.
-import { $ } from "../dom.js?v=376bdf1109";
+import { $ } from "../dom.js?v=300d82a497";
 const CONTENT = [
     { lines: [
             ["Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure."],
