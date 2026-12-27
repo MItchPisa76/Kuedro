@@ -1,16 +1,17 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=2001f2a186";
-import { createSolutionsDb } from "../solutions-db.js?v=2001f2a186";
-import { $, find } from "../dom.js?v=2001f2a186";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=2001f2a186";
-import { coverageOf, loadSearches } from "../search-coverage.js?v=2001f2a186";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=2001f2a186";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=2001f2a186";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=2001f2a186";
-import { onTap, ui } from "./ui.js?v=2001f2a186";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=2001f2a186";
-import { select } from "./selection.js?v=2001f2a186";
-import { later, provide } from "./links.js?v=2001f2a186";
+import { SolutionCounts } from "../solution-counts.js?v=43db0291d3";
+import { createSolutionsDb } from "../solutions-db.js?v=43db0291d3";
+import { inDatabase } from "../game.js?v=43db0291d3";
+import { $, find } from "../dom.js?v=43db0291d3";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=43db0291d3";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=43db0291d3";
+import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=43db0291d3";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=43db0291d3";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=43db0291d3";
+import { onTap, ui } from "./ui.js?v=43db0291d3";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=43db0291d3";
+import { select } from "./selection.js?v=43db0291d3";
+import { later, provide } from "./links.js?v=43db0291d3";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString("it-IT");
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -24,7 +25,7 @@ function showCardCount(el, gl) {
 const goalCard = (gl, i) => {
     const el = document.createElement("div");
     el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
-    el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__table"></span><span class="card__label"></span>`;
+    el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__tables"></span><span class="card__label"></span>`;
     find(el, ".card__label").textContent = goalLabel(gl);
     showCardCount(el, gl);
     onTap(el, () => {
@@ -63,34 +64,38 @@ export async function updateTags() {
     showTagSetting();
 }
 let searches = null; // null: not asked yet
-/** The colour of the table's name on each card: whether all the solutions are there (style.css, data-coverage). */
-function showCoverage() {
-    goalCards.forEach(({ el }, i) => {
-        const table = find(el, ".card__table"), origin = table.dataset.table;
-        if (!origin)
-            return; // the menu has not opened yet
-        const { is, share, why } = coverageOf(goals[i], origin, counts.known(goals[i]), searches);
-        table.dataset.coverage = is;
-        table.style.setProperty("--share", `${Math.round((share ?? 0) * 100)}%`);
-        table.title = ORIGINS[origin] + (why && ` · ${why}`);
+const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [codeOf(g), g]));
+let origins = []; // the table of each card, once the menu has opened
+/** On each card the tables with solutions of its figure: how many, and a colour that says whether they are all there (style.css, data-coverage). */
+function showTables() {
+    origins.forEach((origin, i) => {
+        const gl = goals[i], unity = unityByCode.get(codeOf(gl)), { el } = goalCards[i];
+        const states = tableStates(gl, origin, unityCount(unity && counts.known(unity)), searches);
+        find(el, ".card__tables").replaceChildren(...states.map((state) => {
+            const tag = document.createElement("span");
+            tag.className = "card__table";
+            tag.dataset.table = state.table;
+            tag.dataset.coverage = state.is;
+            tag.style.setProperty("--share", `${Math.round((state.share ?? 0) * 100)}%`);
+            tag.textContent = stateText(state);
+            tag.title = ORIGINS[state.table] + (state.why && ` · ${state.why}`);
+            return tag;
+        }));
+        find(el, ".card__info").classList.toggle("hidden", states.some(({ total }) => total)); // the same number, said better
     });
 }
 /** Asked each time the menu opens: the searches go on elsewhere. */
 async function updateCoverage() {
-    searches = await loadSearches(menuSources());
-    showCoverage();
+    searches = await loadSearches();
+    showTables();
 }
 export function showGoalTags() {
     const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
     const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
     const shows = new Set(listed.filter((_, i) => menu.shows[i]));
-    const origins = originsOf(goals, menuSources());
-    goalCards.forEach(({ el }, i) => {
-        el.classList.toggle("hidden", !shows.has(goals[i]));
-        const table = find(el, ".card__table");
-        table.textContent = table.dataset.table = origins[i];
-    });
-    showCoverage();
+    origins = originsOf(goals, menuSources());
+    goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
+    showTables();
     // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
     $("chStart").disabled = !linkedGoal && !!goal && !shownTags(tagBook, goal, settings).length;
     $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
@@ -160,7 +165,7 @@ async function addSharedGoals() {
 /** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
 export function showTotals() {
     goalCards.forEach(({ el }, i) => showCardCount(el, goals[i]));
-    showCoverage();
+    showTables();
     later.challengeUi();
     later.solvedInfoUi();
 }

@@ -1,13 +1,13 @@
 // The piece just put down: is there still a solution with it there?
-import { countCovers, coverProblem } from "../game.js?v=ef995e7426";
-import { settings } from "./settings.js?v=ef995e7426";
-import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=ef995e7426";
-import { toast } from "./ui.js?v=ef995e7426";
-import { facePrint } from "./figure-print.js?v=ef995e7426";
-import { viewOf } from "./views.js?v=ef995e7426";
-import { HINT_STEPS } from "./hints.js?v=ef995e7426";
-import { state } from "./state.js?v=ef995e7426";
-import { provide } from "./links.js?v=ef995e7426";
+import { countCovers, coverProblem } from "../game.js?v=081faa70b9";
+import { settings } from "./settings.js?v=081faa70b9";
+import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=081faa70b9";
+import { toast } from "./ui.js?v=081faa70b9";
+import { facePrint } from "./figure-print.js?v=081faa70b9";
+import { viewOf } from "./views.js?v=081faa70b9";
+import { HINT_STEPS } from "./hints.js?v=081faa70b9";
+import { state } from "./state.js?v=081faa70b9";
+import { provide } from "./links.js?v=081faa70b9";
 /**
  * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
  * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
@@ -47,7 +47,7 @@ export function checkPutDown(p, quiet = false) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("../count-worker.js?v=ef995e7426", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("../count-worker.js?v=081faa70b9", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

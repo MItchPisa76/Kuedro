@@ -1,10 +1,10 @@
 // The plugins in ⚙ (../visitors/: the cat): a section each, with its switch at the top right and all its options.
 // The rows are made from the plugin; as every other row of ⚙ they have `data-set`, so the profiles, the ticks and the 📌 of
 // the admin version find them. Loaded before the modules that look for the rows.
-import { $ } from "../dom.js?v=ef995e7426";
-import { VISITOR, modeChoices } from "../visitor.js?v=ef995e7426";
-import { VISITORS } from "../visitors/index.js?v=ef995e7426";
-import { byName, saveSettings, settings } from "./settings.js?v=ef995e7426";
+import { $ } from "../dom.js?v=081faa70b9";
+import { VISITOR, modeChoices } from "../visitor.js?v=081faa70b9";
+import { VISITORS } from "../visitors/index.js?v=081faa70b9";
+import { byName, saveSettings, settings } from "./settings.js?v=081faa70b9";
 function el(tag, props = {}, ...inside) {
     const e = document.createElement(tag);
     Object.assign(e, props);

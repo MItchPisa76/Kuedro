@@ -1,6 +1,6 @@
 // The tags in build.html: the figure's own (a tap gives or takes one), new ones, and tags thrown away for all.
-import { $ } from "./dom.js?v=2001f2a186";
-import { TAG_MAX, cleanTag, createTag, firstTag, giveTags, isBaseTag, keptTags, loadTags, removeTag, tagsOfCode } from "./tags.js?v=2001f2a186";
+import { $ } from "./dom.js?v=43db0291d3";
+import { TAG_MAX, cleanTag, createTag, firstTag, giveTags, isBaseTag, keptTags, loadTags, removeTag, tagsOfCode } from "./tags.js?v=43db0291d3";
 const NO_SERVER = "Il server non risponde: i tag non sono cambiati.";
 /** Fills the panel «TAG»; the function returned draws it again when the figure changes. */
 export function createTagsPanel(page) {
