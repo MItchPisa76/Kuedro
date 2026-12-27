@@ -39,6 +39,7 @@ import "./app/gesture-options.js";
 import "./app/arrows.js";
 import "./app/zones.js";
 import "./app/drag.js";
+import "./app/cat.js";
 import "./app/frame.js";
 import "./app/test-hooks.js";
 import "./app/session.js";

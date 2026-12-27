@@ -25,7 +25,7 @@ function canSelect(p: Piece | null) {
  * Where a piece taken from the tray is laid round the figure (game.parkSpot; lower is better): in
  * sight, away from the edges of the screen and from the controls at the bottom, nearest the viewer.
  */
-function parkScore(cells: Cell[]) {
+export function parkScore(cells: Cell[]) {
   const c = new THREE.Vector3(), w = new THREE.Vector3();
   for (const cell of cells) c.add(cellToWorld(cell, w));
   c.divideScalar(cells.length);

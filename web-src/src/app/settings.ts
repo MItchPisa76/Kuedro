@@ -2,6 +2,7 @@
 import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey, type SettingValue } from "../profiles.js";
 import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js";
+import { CAT } from "../cat.js";
 import { FixedOptions } from "../level-options.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
 import { state } from "./state.js";
@@ -35,7 +36,7 @@ export const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;
@@ -80,6 +81,7 @@ export function tidySettings() {
   for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
   for (const k of ["gapStart", "gapMove", "gapFixed"] as const) settings[k] = within(settings[k], 0, 20);
   for (const k of ["bevel", "bevelFixed"] as const) settings[k] = within(settings[k], 0, 40);
+  settings.catAfter = within(settings.catAfter, CAT.after.min, CAT.after.max);
   settings.light = lightLevel(settings.light);
   settings.lightColor = lightColor(settings.lightColor);
   settings.logoColor = logoColor(settings.logoColor);
