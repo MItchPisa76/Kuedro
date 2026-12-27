@@ -13,7 +13,7 @@ export const cat = {
   settings: { on: "cat", after: "catAfter", mode: "catMode", stays: "catStays", permanent: "catPermanent" },
   modes: [oneSwipe, oneByOne, allOut],
   body: createCat,
-  reactions: { hit: "cat", play: "play" },
+  reactions: { scratch: "scratch", hit: "cat", play: "play" },
   says: {
     hit: "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.",
     hitForGood: "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.",

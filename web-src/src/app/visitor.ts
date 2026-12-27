@@ -63,6 +63,7 @@ function look(mode: () => Visit): VisitorWorld {
     },
     clear: () => !game.pieces.some((p) => p.onBoard && p.state === "ok"),
     hit: (n, piece, stand) => strike(mode(), n, piece, stand),
+    scratch: (p) => { if (p.onBoard && !spared(p)) viewOf(p).react(mode().plugin.reactions.scratch); },
     tease(p) {
       if (!p.onBoard || p.state === "ok" || spared(p)) return;
       const v = mode();
@@ -110,7 +111,7 @@ function strike(v: Visit, n: number, piece: Piece, stand: Piece | null) {
   if (!all.includes(piece)) return; // the player has taken it meanwhile
   noteGap(v, piece);
   const far = (p: Piece) => (p === piece ? -1 : p === stand ? Infinity : apart(p, piece));
-  const hit = act(v, () => scatter(game, all.map((p) => ({ p, d: far(p) })).sort((a, b) => a.d - b.d).map(({ p }) => p), n, parkScore));
+  const hit = act(v, () => scatter(game, all.map((p) => ({ p, d: far(p) })).sort((a, b) => a.d - b.d).map(({ p }) => p), n, parkScore, Math.random, n === 1 ? VISITOR.take : 0));
   if (!hit.length) return;
   for (const { piece } of hit) if (piece.onBoard) viewOf(piece).toss(v.plugin.reactions.hit);
   if (first) toast(setting(v.plugin, "permanent") ? v.plugin.says.hitForGood : v.plugin.says.hit, 5000);

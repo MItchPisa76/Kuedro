@@ -15,7 +15,7 @@ function setup(n = 8) {
 }
 /** A visit with no page: the game is a real one, the loose pieces go back after `patience` teases. */
 function visit(mode, { patience = 6, stays = () => false, quiet = false, again = () => false } = {}) {
-  const { game, prey } = setup(), log = { hits: [], teased: 0, groomed: 0 };
+  const { game, prey } = setup(), log = { hits: [], teased: 0, sniffed: 0, scratched: null };
   let damage = [];
   // beside the first cube of a piece, on the floor or a cube up
   const reach = (piece) => { const [x, y, z] = piece.worldCells()[0], aim = [x - 1.5, y + 0.5, z - 1.5]; return { piece, aim, at: [aim[0] + 1.2, y, aim[2]], on: null }; };
@@ -29,12 +29,14 @@ function visit(mode, { patience = 6, stays = () => false, quiet = false, again =
     clear: () => !prey().length,
     hit: (n, piece) => {
       near(piece);
+      assert.equal(log.scratched, piece, "sniffed, scratched, then hit");
       const hit = scatter(game, prey().sort((a, b) => (b === piece) - (a === piece)), n, flat);
       assert.equal(hit[0].piece, piece);
       damage.push(...hit); log.hits.push(hit.length);
     },
     stays, quiet: () => quiet, again, nook: () => [4, 0, 4],
-    tease: (piece) => { near(piece); if (++log.teased === patience) repair(game, damage, none); },
+    scratch: (piece) => { near(piece); assert.ok(log.sniffed > 0.8); log.scratched = piece; log.sniffed = 0; },
+    tease: (piece) => { near(piece); assert.equal(log.scratched, piece); if (++log.teased === patience) repair(game, damage, none); },
   };
   /** The piece it hits is right before it, wherever that is. */
   const near = (piece) => {
@@ -43,7 +45,8 @@ function visit(mode, { patience = 6, stays = () => false, quiet = false, again =
     const yaw = Math.atan2(at[2] - aim[2], aim[0] - at[0]);
     assert.ok(Math.cos(cat.pose.yaw - yaw) > 0.95, `looking at it: ${cat.pose.yaw} for ${yaw}`);
   };
-  const cat = new Visitor(world, () => mode);
+  const cat = new Visitor(world, () => mode), step = cat.step.bind(cat);
+  cat.step = (dt, held) => { if (cat.pose.sniff > 0.5) log.sniffed += dt; return step(dt, held); };
   return { cat, log, world, game };
 }
 /** Plays the visit to its end; every frame the cat is near where it was and not under the floor. */
@@ -139,6 +142,9 @@ test("scatter: out of the figure, none on another, in one change; the first ones
   assert.deepEqual([last.pos, last.state], [at, "ok"]);
   for (const { piece } of hit) assert.notEqual(piece.state, "ok");
   assert.equal(game.sharedCells().length, 0);
+  const [taken] = scatter(game, [last], 1, flat, Math.random, 1);
+  assert.deepEqual([taken.inTray, last.onBoard], [true, false]);
+  changes = 1;
   assert.deepEqual(scatter(game, [], 5, flat), []);
   assert.equal(changes, 1);
 });
