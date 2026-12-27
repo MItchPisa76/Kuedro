@@ -617,9 +617,9 @@ export function levelFromUnityBlocks(rows, dims) {
 /**
  * Next hint from the stored solution of the target figure (the database), when the pieces already
  * placed right all agree with it. Returns [{piece, pos, rot, formIndex}] for the missing pieces, or null
- * when the board has gone a different way (then use solve()). asked: a piece taken as missing even if it is placed.
+ * when the board has gone a different way (then use solve()).
  */
-export function hintFromSolution(game, asked = null) {
+export function hintFromSolution(game) {
     const sol = game.goal && game.goal.solution;
     if (!sol)
         return null;
@@ -630,7 +630,7 @@ export function hintFromSolution(game, asked = null) {
         const cells = cellsOf(p);
         if (!cells)
             return null;
-        if (p !== asked && p.onBoard && p.state === "ok") {
+        if (p.onBoard && p.state === "ok") {
             if (!same(p.worldCells(), cells))
                 return null;
             continue;
@@ -656,32 +656,13 @@ export function hintFromSolution(game, asked = null) {
     }).filter((s) => !!s);
 }
 /**
- * The places of a piece (keys of Candidate, k) in the solutions that came with the figure (Goal.stored) and hold
- * every other piece placed right where it lies now; the jolly in a shape it may take.
- */
-export function storedPlaces(game, piece) {
-    const keyOf = (cells) => cells.map(key).sort().join("|"), column = (p) => (p.isJolly ? "J" : p.name);
-    const placed = game.pieces.filter((p) => p !== piece && p.onBoard && p.state === "ok").map((p) => [column(p), keyOf(p.worldCells())]);
-    return (game.goal?.stored ?? []).flatMap((sol) => {
-        const cells = sol?.[column(piece)];
-        return sol && cells && jollyFits(game, sol.J, piece) && placed.every(([c, k]) => sol[c] && keyOf(sol[c]) === k) ? [keyOf(cells)] : [];
-    });
-}
-/** Whether the jolly, if it is still to place, may take the shape it has in a solution (a challenge may hold it to one). */
-export function jollyFits(game, cells, asked = null) {
-    const j = game.jolly;
-    if (!j || !cells || (j !== asked && j.onBoard && j.state === "ok"))
-        return true;
-    return j.formIndices().includes(game.jollyFormFor(cells));
-}
-/**
- * The piece the mixed hint is for: the one in hand, wherever it is; else one laid out of its place (off the
- * tray, not well placed); with none of those, the next of the tray. The stored solution's order wins when it holds.
+ * The piece the mixed hint is for: one laid out of its place (off the tray, not well placed), the one in
+ * hand first; with none of those, the next of the tray. The stored solution's order wins when it holds.
  * null: every piece is well placed.
  */
 export function mixedHintPiece(game, inHand) {
     const loose = (p) => p.onBoard && p.state !== "ok";
-    if (inHand)
+    if (inHand && loose(inHand))
         return inHand;
     const next = hintFromSolution(game)?.map((s) => s.piece) || [];
     const left = [...next, ...game.pieces.filter((p) => !p.onBoard || loose(p))];
@@ -958,7 +939,7 @@ export function hintCandidates(game, piece) {
     finally {
         piece.setCells(saved);
     }
-    const step = (hintFromSolution(game, piece) || []).find((s) => s.piece === piece);
+    const step = (hintFromSolution(game) || []).find((s) => s.piece === piece);
     if (step) {
         const saved2 = piece.cells;
         if (step.formIndex != null && piece.forms)
@@ -966,8 +947,6 @@ export function hintCandidates(game, piece) {
         const k = piece.worldCells(step.pos, step.rot).map(key).sort().join("|");
         piece.setCells(saved2);
         const i = out.findIndex((c) => c.k === k);
-        if (i >= 0)
-            out[i].stored = true;
         if (i > 0)
             out.unshift(...out.splice(i, 1));
     }
@@ -1135,12 +1114,12 @@ export function fewerPieces(start, n, rng = Math.random) {
  * cells, 2 digits each, from the lowest; a piece of 4 cubes ends with "00". null if a cell is not
  * in the figure.
  */
-export function cellsHash(goal, cells) {
+export function cellsHash(game, cells) {
+    const goal = game.goal;
     const goalIds = goal?.ids;
     if (!goalIds)
         return null;
-    const low = [0, 1, 2].map((i) => Math.min(...goal.cells.map((c) => c[i]))); // the board begins at 0 (Game.targetCells)
-    const idOf = new Map(goal.cells.map((c, i) => [key(c.map((v, j) => v - low[j])), goalIds[i]]));
+    const idOf = new Map(game.targetCells.map((c, i) => [key(c), goalIds[i]]));
     const ids = cells.map((c) => idOf.get(key(c)));
     if (ids.some((id) => id === undefined))
         return null;
@@ -1152,25 +1131,23 @@ export const hashColumn = (p) => "hash_" + (p.isJolly ? "J" : p.name);
 /**
  * The pieces placed right as conditions on the database's solutions ([column, hash] pairs): the
  * solutions that hold every one of them where it lies now (Unity RequestTargetSolutionPreviewGhost).
- * except: a piece left out, wherever it is; goal: the figure as another table has it (its own cell ids).
  */
-export function placedHashes(game, except = null, goal = game.goal) {
+export function placedHashes(game) {
     const out = [];
     for (const p of game.pieces) {
-        if (p === except || !p.onBoard || p.state !== "ok")
+        if (!p.onBoard || p.state !== "ok")
             continue;
-        const h = cellsHash(goal, p.worldCells());
+        const h = cellsHash(game, p.worldCells());
         if (h)
             out.push([hashColumn(p), h]);
     }
     return out;
 }
-/** These [column, hash] pairs as more conditions of a question. */
-export const solutionsWith = (hashes) => hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
 /** The SQL that counts the database's solutions of the figure holding these [column, hash] pairs. */
 export function countSql(goalName, hashes = [], table = "solutions") {
     const name = String(goalName).replace(/'/g, "''");
-    return `SELECT COUNT(*) AS n FROM ${table} WHERE goal='${name}'${solutionsWith(hashes)}`;
+    const cond = hashes.filter(([c, h]) => /^hash_\w+$/.test(c) && /^\d+$/.test(h)).map(([c, h]) => ` AND ${c}='${h}'`).join("");
+    return `SELECT COUNT(*) AS n FROM ${table} WHERE goal='${name}'${cond}`;
 }
 /**
  * The empty cells of the figure that cannot be seen from outside: looking along each of the 6 axis
