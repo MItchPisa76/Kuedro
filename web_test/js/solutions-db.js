@@ -1,12 +1,12 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
 // for all the others those found from build.html: `solutionsNT`, made like that one, or the first table,
 // `figure_solutions`, where a solution is a text (figures.ts solutionOf).
-import { dbQuery, firstNumber } from "./db.js?v=ef995e7426";
-import { LEVEL } from "./level-data.js?v=ef995e7426";
-import { encodeFigure, solutionOf } from "./figures.js?v=ef995e7426";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=ef995e7426";
-import { JOLLYS_SQL } from "./jolly-shapes.js?v=ef995e7426";
-import { codeOf, newGoals } from "./goal-sources.js?v=ef995e7426";
+import { dbQuery, firstNumber } from "./db.js?v=081faa70b9";
+import { LEVEL } from "./level-data.js?v=081faa70b9";
+import { encodeFigure, solutionOf } from "./figures.js?v=081faa70b9";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=081faa70b9";
+import { JOLLYS_SQL } from "./jolly-shapes.js?v=081faa70b9";
+import { codeOf, newGoals } from "./goal-sources.js?v=081faa70b9";
 const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;
 const inFirst = (code) => `FROM ${FIRST} WHERE code='${code}'`;
 async function foundTotal(goal) {
@@ -51,7 +51,7 @@ export async function newRow(goal, index) {
     return (Array.isArray(rows) && rows[0]) || null;
 }
 /** The number of each figure, by its id in goalsNT. */
-async function newTotals() {
+export async function newTotals() {
     const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name AND ${JOLLYS_SQL}) AS n FROM goalsNT`);
     if (!Array.isArray(rows))
         throw new Error("bad answer");
