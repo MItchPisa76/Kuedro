@@ -1,18 +1,21 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=e5d6c54298";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=e5d6c54298";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=e5d6c54298";
-import { VISITOR, modeChoices } from "../visitor.js?v=e5d6c54298";
-import { VISITORS } from "../visitors/index.js?v=e5d6c54298";
-import { FixedOptions } from "../level-options.js?v=e5d6c54298";
-import { LOOK, LOOK_NAME } from "./looks.js?v=e5d6c54298";
-import { state } from "./state.js?v=e5d6c54298";
+import { requireLogin } from "../gate.js?v=bbea14d040";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=bbea14d040";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=bbea14d040";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=bbea14d040";
+import { VISITOR, modeChoices } from "../visitor.js?v=bbea14d040";
+import { VISITORS } from "../visitors/index.js?v=bbea14d040";
+import { FixedOptions } from "../level-options.js?v=bbea14d040";
+import { LOOK, LOOK_NAME } from "./looks.js?v=bbea14d040";
+import { state } from "./state.js?v=bbea14d040";
 // The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
 // With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
 const yes = (k) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k) ?? "");
 export const ADMIN = yes("admin");
+if (ADMIN)
+    await requireLogin();
 const ADVANCED = yes("advanced");
 export const OWN_KEYS = ["kuedro.settings", "kuedro.color.", "kuedro.controls"]; // the player's own choices
 if (ADMIN)

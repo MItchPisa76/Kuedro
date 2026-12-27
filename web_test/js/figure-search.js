@@ -1,8 +1,8 @@
 // What «Trova le soluzioni» searches of a figure: the places of the 12 pieces that are not the jolly (cover-search.ts leaves
 // the jolly for last), and what the numbers of the rows stand for.
-import { CoverSearch } from "./cover-search.js?v=e5d6c54298";
-import { Game, partialProblem } from "./game.js?v=e5d6c54298";
-import { LEVEL } from "./level-data.js?v=e5d6c54298";
+import { CoverSearch } from "./cover-search.js?v=bbea14d040";
+import { Game, partialProblem } from "./game.js?v=bbea14d040";
+import { LEVEL } from "./level-data.js?v=bbea14d040";
 const PIECES = { ...LEVEL, jollyForms: [] };
 /** cells: of the figure; the column of a cell is its place there. */
 export function searchOf(cells) {
