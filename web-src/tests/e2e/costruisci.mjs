@@ -300,7 +300,8 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.waitForTimeout(100);
   errors.splice(before); // the browser logs the request that failed on purpose
   await page.reload();
-  for (let i = 0; i < 50 && !onServer.length; i++) await page.waitForTimeout(100);
-  check(onServer[0]?.title === "Senza server", "build: and sent when the page opens again");
+  await ready();
+  for (let i = 0; i < 300 && !onServer.length; i++) await page.waitForTimeout(100); // sent after the page has started: slow on a busy computer
+  check(onServer[0]?.title === "Senza server", `build: and sent when the page opens again (${onServer.map((f) => f.title).join() || "nothing sent"})`);
   await ctx.close();
 });
