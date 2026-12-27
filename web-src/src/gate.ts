@@ -2,7 +2,7 @@
 // rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
 // server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
 // Where the page has an element with data-account, it says there who is in, with «Esci».
-import { checkAccess, enter, leave, type Access, type Provider } from "./auth.js";
+import { checkAccess, enter, leave, type Access, type Problem, type Provider } from "./auth.js";
 import { facebookButton, googleButton } from "./login-buttons.js";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", ...content: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -10,6 +10,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", ...co
   if (className) e.className = className;
   e.append(...content);
   return e;
+}
+
+const WRONG: Record<string, string> = {
+  empty: "è vuoto", encoding: "è salvato in UTF-16: salvalo in UTF-8", quotes: 'ha delle virgolette curve: usa quelle dritte (")', extraComma: "ha una virgola di troppo",
+  missingComma: "manca una virgola", notJson: "non è un JSON valido",
+};
+/** What to put right in the server's file, for who set it up. */
+function problemText({ why, line, field, code }: Problem): string {
+  const what = why === "missing" ? (field === "admins" ? "manca l'elenco «admins» con gli indirizzi che possono entrare" : `manca «${field}»`)
+    : why === "unreadable" ? `il server non riesce a leggerlo (${code})` : WRONG[why] ?? "c'è un errore";
+  return `Da correggere in data/auth.json, sul server: ${what}${line ? `, riga ${line}` : ""}. Poi ricarica la pagina.`;
 }
 
 export async function requireLogin(): Promise<void> {
@@ -48,10 +59,11 @@ function ask(first: Access): Promise<Access> {
       again.onclick = async () => { again.disabled = true; note.textContent = "Chiedo al server…"; show(await checkAccess()); };
       return [el("p", "", "Il server non risponde: non posso controllare chi può entrare in questa pagina."), again];
     };
-    const buttons = ({ google, facebook }: { google: string | null; facebook: string | null }): HTMLElement[] => {
-      if (!google && !facebook) return [el("p", "", "L'accesso non è impostato bene sul server: controlla data/auth.json.")];
+    const buttons = ({ google, facebook, problem }: { google: string | null; facebook: string | null; problem?: Problem }): HTMLElement[] => {
+      if (!google && !facebook) return [el("p", "", problem ? problemText(problem) : "L'accesso non è impostato bene sul server: controlla data/auth.json.")];
       const failed = (who: string) => () => { note.textContent = `Il bottone di ${who} non si carica: controlla la rete o un blocco della pubblicità, poi ricarica la pagina.`; };
       const out: HTMLElement[] = [el("p", "", "Questa pagina è riservata. Entra per continuare.")];
+      if (problem) out.push(el("p", "gate__note", problemText(problem)));
       if (google) {
         const at = el("div", "gate__google");
         googleButton(at, google, (credential) => void send("google", credential)).catch(failed("Google"));

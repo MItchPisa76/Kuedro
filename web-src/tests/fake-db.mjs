@@ -138,7 +138,7 @@ export function fakeAuth(state = {}) {
     const person = { email: state.email, name: "Io", via: via ?? "google" };
     if (!via) {
       const inside = !!state.on && r.headers().authorization === "Bearer " + state.token;
-      return route.fulfill({ headers, json: { required: !!state.on, google: state.google ?? null, facebook: state.facebook ?? null, person: inside ? person : null } });
+      return route.fulfill({ headers, json: { required: !!state.on, google: state.google ?? null, facebook: state.facebook ?? null, person: inside ? person : null, problem: state.problem } });
     }
     (state.given ??= []).push([via, r.postDataJSON()]);
     return state.email === state.admin ? route.fulfill({ headers, json: { token: state.token, person } }) : route.fulfill({ status: 403, headers, json: { email: state.email } });

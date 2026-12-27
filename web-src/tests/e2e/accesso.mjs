@@ -94,5 +94,11 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   server.down = server.on = false;
   await page.click("#gate button");
   check((await gone(page)) && /non attivo/.test(await page.textContent("[data-account]")), "login: not set up on the server, the page is open and says so");
+  Object.assign(server, { on: true, google: null, facebook: null, problem: { why: "extraComma", line: 4 } });
+  await page.reload();
+  check(await says(page, "una virgola di troppo, riga 4"), "login: what is wrong in the server's file is told, with the line");
+  server.problem = { why: "missing", field: "google.clientId" };
+  await page.reload();
+  check(await says(page, "manca «google.clientId»"), "login: and what is missing in it");
   await ctx.close();
 });
