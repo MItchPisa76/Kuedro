@@ -55,7 +55,7 @@ export async function newRow(goal: NewGoal, index: number): Promise<DbRow | null
   return (Array.isArray(rows) && rows[0]) || null;
 }
 /** The number of each figure, by its id in goalsNT. */
-async function newTotals(): Promise<Map<number, number>> {
+export async function newTotals(): Promise<Map<number, number>> {
   const rows = await dbQuery(`SELECT id, (SELECT COUNT(*) FROM ${NEW} WHERE goal=goalsNT.name AND ${JOLLYS_SQL}) AS n FROM goalsNT`);
   if (!Array.isArray(rows)) throw new Error("bad answer");
   return new Map(rows.map((r) => [Number(r.id), Number(r.n)]));

@@ -1,11 +1,11 @@
 // The menu of the figures: cards, tags, tables, counts.
 import { SolutionCounts } from "../solution-counts.js";
 import { createSolutionsDb } from "../solutions-db.js";
-import type { Goal } from "../game.js";
+import { inDatabase, type Goal } from "../game.js";
 import { $, find } from "../dom.js";
 import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js";
-import { coverageOf, loadSearches, type Searches } from "../search-coverage.js";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
+import { loadSearches, stateText, tableStates, unityCount, type Searches } from "../search-coverage.js";
+import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
 import { ADMIN, saveSettings, settings, store } from "./settings.js";
 import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js";
 import { onTap, ui } from "./ui.js";
@@ -26,7 +26,7 @@ function showCardCount(el: HTMLElement, gl: Goal) {
 const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
   el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
-  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__table"></span><span class="card__label"></span>`;
+  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__tables"></span><span class="card__label"></span>`;
   find(el, ".card__label").textContent = goalLabel(gl);
   showCardCount(el, gl);
   onTap(el, () => {
@@ -56,33 +56,38 @@ export async function updateTags() {
   showTagSetting();
 }
 let searches: Searches | null = null; // null: not asked yet
-/** The colour of the table's name on each card: whether all the solutions are there (style.css, data-coverage). */
-function showCoverage() {
-  goalCards.forEach(({ el }, i) => {
-    const table = find(el, ".card__table"), origin = table.dataset.table as Origin | undefined;
-    if (!origin) return; // the menu has not opened yet
-    const { is, share, why } = coverageOf(goals[i], origin, counts.known(goals[i]), searches);
-    table.dataset.coverage = is;
-    table.style.setProperty("--share", `${Math.round((share ?? 0) * 100)}%`);
-    table.title = ORIGINS[origin] + (why && ` · ${why}`);
+const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [codeOf(g), g]));
+let origins: Origin[] = []; // the table of each card, once the menu has opened
+/** On each card the tables with solutions of its figure: how many, and a colour that says whether they are all there (style.css, data-coverage). */
+function showTables() {
+  origins.forEach((origin, i) => {
+    const gl = goals[i], unity = unityByCode.get(codeOf(gl)), { el } = goalCards[i];
+    const states = tableStates(gl, origin, unityCount(unity && counts.known(unity)), searches);
+    find(el, ".card__tables").replaceChildren(...states.map((state) => {
+      const tag = document.createElement("span");
+      tag.className = "card__table";
+      tag.dataset.table = state.table;
+      tag.dataset.coverage = state.is;
+      tag.style.setProperty("--share", `${Math.round((state.share ?? 0) * 100)}%`);
+      tag.textContent = stateText(state);
+      tag.title = ORIGINS[state.table] + (state.why && ` · ${state.why}`);
+      return tag;
+    }));
+    find(el, ".card__info").classList.toggle("hidden", states.some(({ total }) => total)); // the same number, said better
   });
 }
 /** Asked each time the menu opens: the searches go on elsewhere. */
 async function updateCoverage() {
-  searches = await loadSearches(menuSources());
-  showCoverage();
+  searches = await loadSearches();
+  showTables();
 }
 export function showGoalTags() {
   const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
   const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
   const shows = new Set(listed.filter((_, i) => menu.shows[i]));
-  const origins = originsOf(goals, menuSources());
-  goalCards.forEach(({ el }, i) => {
-    el.classList.toggle("hidden", !shows.has(goals[i]));
-    const table = find(el, ".card__table");
-    table.textContent = table.dataset.table = origins[i];
-  });
-  showCoverage();
+  origins = originsOf(goals, menuSources());
+  goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
+  showTables();
   // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
   $<HTMLButtonElement>("chStart").disabled = !linkedGoal && !!goal && !shownTags(tagBook, goal, settings).length;
   $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
@@ -150,7 +155,7 @@ async function addSharedGoals() {
 /** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
 export function showTotals() {
   goalCards.forEach(({ el }, i) => showCardCount(el, goals[i]));
-  showCoverage();
+  showTables();
   later.challengeUi();
   later.solvedInfoUi();
 }
