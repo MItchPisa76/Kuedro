@@ -1,21 +1,21 @@
 // The visitors (../visitors/: the cat) in the game: when one comes, what it finds, how it is sent away.
 // How they move: ../visitor.ts.
-import * as THREE from "../../vendor/three.module.min.js?v=14d9f0b4b8";
-import { Visitor, modeOf, preyOf, repair, scatter } from "../visitor.js?v=14d9f0b4b8";
-import { VISITORS } from "../visitors/index.js?v=14d9f0b4b8";
-import { applySnapshot } from "../history.js?v=14d9f0b4b8";
-import { byName, settings } from "./settings.js?v=14d9f0b4b8";
-import { S, game, isLocked } from "./current-game.js?v=14d9f0b4b8";
-import { stillMQ, toast } from "./ui.js?v=14d9f0b4b8";
-import { boardSize, camera, canvas, cellToWorld, scene } from "./scene.js?v=14d9f0b4b8";
-import { orbit } from "./camera.js?v=14d9f0b4b8";
-import { viewOf, views } from "./views.js?v=14d9f0b4b8";
-import { parkScore } from "./selection.js?v=14d9f0b4b8";
-import { clearHint } from "./hints.js?v=14d9f0b4b8";
-import { history } from "./undo.js?v=14d9f0b4b8";
-import { menuOpen } from "./keyboard.js?v=14d9f0b4b8";
-import { hitPiece, raycaster } from "./canvas-pointer.js?v=14d9f0b4b8";
-import { state } from "./state.js?v=14d9f0b4b8";
+import * as THREE from "../../vendor/three.module.min.js?v=8eeb38b479";
+import { Visitor, modeOf, preyOf, repair, scatter } from "../visitor.js?v=8eeb38b479";
+import { VISITORS } from "../visitors/index.js?v=8eeb38b479";
+import { applySnapshot } from "../history.js?v=8eeb38b479";
+import { byName, settings } from "./settings.js?v=8eeb38b479";
+import { S, game, isLocked } from "./current-game.js?v=8eeb38b479";
+import { stillMQ, toast } from "./ui.js?v=8eeb38b479";
+import { boardSize, camera, canvas, cellToWorld, scene } from "./scene.js?v=8eeb38b479";
+import { orbit } from "./camera.js?v=8eeb38b479";
+import { viewOf, views } from "./views.js?v=8eeb38b479";
+import { parkScore } from "./selection.js?v=8eeb38b479";
+import { clearHint } from "./hints.js?v=8eeb38b479";
+import { history } from "./undo.js?v=8eeb38b479";
+import { menuOpen } from "./keyboard.js?v=8eeb38b479";
+import { hitPiece, raycaster } from "./canvas-pointer.js?v=8eeb38b479";
+import { state } from "./state.js?v=8eeb38b479";
 const bodies = new Map(); // each made at its first visit
 let visit = null;
 let idle = 0, pressed = false;
