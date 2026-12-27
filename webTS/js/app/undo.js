@@ -1,13 +1,13 @@
 // «Annulla mossa».
-import { History, applySnapshot } from "../history.js?v=19e2182b6f";
-import { $ } from "../dom.js?v=19e2182b6f";
-import { game, isLocked } from "./current-game.js?v=19e2182b6f";
-import { toast } from "./ui.js?v=19e2182b6f";
-import { views } from "./views.js?v=19e2182b6f";
-import { setJollyPanel } from "./selection.js?v=19e2182b6f";
-import { clearHint } from "./hints.js?v=19e2182b6f";
-import { state } from "./state.js?v=19e2182b6f";
-import { later, provide } from "./links.js?v=19e2182b6f";
+import { History, applySnapshot } from "../history.js?v=440d289448";
+import { $ } from "../dom.js?v=440d289448";
+import { game, isLocked } from "./current-game.js?v=440d289448";
+import { toast } from "./ui.js?v=440d289448";
+import { views } from "./views.js?v=440d289448";
+import { setJollyPanel } from "./selection.js?v=440d289448";
+import { clearHint } from "./hints.js?v=440d289448";
+import { state } from "./state.js?v=440d289448";
+import { later, provide } from "./links.js?v=440d289448";
 // «Annulla» and Ctrl+Z go back one move at a time to the start of the game (history.ts). A press of the
 // pointer is one move, however many cells the piece goes: a drag, a button held down.
 export const history = new History(game);
@@ -15,7 +15,7 @@ const undoBtn = $("undo");
 const undoUi = () => { undoBtn.disabled = !history.canUndo; };
 game.onChange(() => { history.note(); undoUi(); });
 /** A new game (or one found again): nothing before it to go back to. */
-export function forgetMoves() { history.reset(); undoUi(); }
+export function forgetMoves() { state.games++; history.reset(); undoUi(); }
 window.addEventListener("pointerdown", (e) => { if (e.isPrimary)
     history.begin(); }, true);
 /** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */

@@ -3,15 +3,7 @@ export const oneByOne = {
     label: "Un pezzo alla volta",
     title: "Sposta un pezzo, si lava o riposa, poi ne sposta un altro, finché ce ne sono",
     *visit(cat) {
-        yield* cat.arrive();
-        while (cat.world.top()) {
-            yield* cat.climb();
-            yield* cat.swipe(1);
-            if (cat.world.top())
-                yield* cat.climb();
-            else
-                yield* cat.down();
+        while (yield* cat.swipe(1))
             yield* cat.pause();
-        }
     },
 };
