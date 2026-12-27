@@ -1,6 +1,6 @@
 // The print on the sides of the figure (serigrafia).
 import type { NewGoal } from "../goal-sources.js";
-import { encodeFigure, loadFigures } from "../figures.js";
+import { codeOf, loadFigures } from "../figures.js";
 import { printDecals, type PrintDecals } from "../print-decals.js";
 import { decodePrint } from "../face-print.js";
 import { $ } from "../dom.js";
@@ -12,7 +12,7 @@ import { later } from "./links.js";
 // the print on the sides of the figure: each piece in its place carries its part. It is, first of all, the one of the address,
 // then the one saved in this browser with the figure (build.html), the figure's own on the server, the general one of ⚙
 const addressPrint = new URLSearchParams(location.search).get("print");
-const savedFigure = goal && loadFigures().find((f) => f.code === encodeFigure(goal.cells));
+const savedFigure = goal && loadFigures().find((f) => f.code === codeOf(goal));
 /** The print saved here, until the server says its own: after that only if the server has not taken it. */
 const savedPrint = () => (savedFigure?.print && (!state.levelRow || savedFigure.print !== savedFigure.printSent) ? savedFigure.print : "");
 const printCode = () => addressPrint ?? (savedPrint() || settings.print);

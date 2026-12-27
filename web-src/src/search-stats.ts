@@ -25,8 +25,10 @@ export const rangesSql = (goal: string): string =>
   `SELECT part, prefix, share, done, worker, weight, nodes, found, ms FROM goalsNT_part WHERE goal = CAST(X'${hexOf(goal)}' AS TEXT) ORDER BY part`;
 
 const orNull = (v: unknown): number | null => (v == null ? null : Number(v));
+/** 1: ready; 2: all searched too, the server is making its last check. */
+const isOver = (finished: unknown): boolean => [1, 2].includes(Number(finished));
 export const readSearches = (rows: DbRow[]): SearchInfo[] => rows.map((r) => ({
-  goal: textOfHex(r.goal), parts: Number(r.parts), nodes: Number(r.nodes), finished: Number(r.finished) === 1,
+  goal: textOfHex(r.goal), parts: Number(r.parts), nodes: Number(r.nodes), finished: isOver(r.finished),
   found: orNull(r.found), twins: orNull(r.twins), different: orNull(r.different), shapes: orNull(r.shapes), ms: orNull(r.ms), started: orNull(r.started), updated: orNull(r.updated),
 }));
 export const readRanges = (rows: DbRow[]): Range[] => rows.map((r) => ({

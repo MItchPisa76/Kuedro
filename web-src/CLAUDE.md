@@ -171,7 +171,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma: sta in `.spacer`, accanto alla figura (colonna a destra; su telefono una riga sopra i comandi, girato una colonna a sinistra), e `freeArea()` inquadra la figura nel resto; se la figura è piana ci sono solo le forme piane (`jollyChoice` in `game.ts`) | `jollyPanel`, `jollyGrid`, `jollyClose` |
 | In basso | vassoio dei pezzi | `tray` |
-| **Crea una figura** (`build.html`) | «N / 64», «Parti da…», stato | `count`, `startFrom`, `status` |
+| **Crea una figura** (`build.html`) | «N / 64», «Seleziona…», stato, cosa farà «Salva» (`src/save-plan.ts`) | `count`, `startFrom`, `status`, `saveNote` |
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
 | | «Trova le soluzioni» / «Ferma», stato della ricerca, completata o no | `solve`, `solutions`, `searchDone` |
 | | «Trova una soluzione» (si ferma alla prima nuova e la mostra), «Torna ai cubi» | `solveOne`, `showCubes` |
@@ -220,6 +220,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `about` | i due loghi, la finestra About | ~5 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |
+| `seleziona` | build.html: cambiare la figura scelta, cloni, copie di quelle del gioco (`src/save-plan.ts`) | ~5 s |
 | `serigrafia` | il disegno sulle facce: build.html, gioco, ⚙ | ~15 s |
 | `opzioni-figura` | le opzioni fisse di una figura (`goalsNT.opts`) e 📌 in admin | ~8 s |
 | `fonti` | ⚙ «Leggi figure e soluzioni da»: `goals`, `goalsNT`, `figures` | ~5 s |

@@ -14,7 +14,7 @@
   <div id="controls" class="panel">
     <h1>KUEDRO</h1>
     <b id="count">0 / 64</b>
-    <select id="startFrom" aria-label="Parti da una figura" title="Comincia dal piano vuoto o da una figura che c'è già"></select>
+    <select id="startFrom" aria-label="Seleziona una figura" title="La figura da cambiare: «Salva» la tiene con lo stesso nome, con un altro nome ne crea una nuova. Quelle del gioco non cambiano: se ne fa una copia"></select>
     <a class="nav" id="toGame" href="index.html">← Al gioco</a>
     <div id="status" role="status"></div>
   </div>
@@ -32,6 +32,7 @@
       <button id="play" class="primary" title="Salva la figura e giocala">▶ Gioca</button>
       <button id="link" title="Un link che apre il gioco con questa figura">Copia link</button>
       <button id="delete" title="Toglie la figura da quelle salvate; i cubi restano qui" hidden>Elimina</button>
+      <div id="saveNote" role="note"></div>
     </div>
     <div class="row">
       <label>Livello <input id="level" type="number" min="0" max="9999" step="1" inputmode="numeric" title="Il posto della figura tra i livelli, uguale per tutti" disabled></label>

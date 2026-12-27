@@ -2,7 +2,7 @@
 // /figures/tags), made and given in build.html, used by the figure menu of the game. No page here (tests/tags.test.mjs).
 // A figure the server knows no tags of has its first one: ORIGIN for those of the Unity database, CUSTOM for all the others.
 import { DB_URL } from "./db.js";
-import { encodeFigure } from "./figures.js";
+import { codeOf } from "./figures.js";
 import { inDatabase, type Goal } from "./game.js";
 
 export const ORIGIN = "Origin";
@@ -19,7 +19,7 @@ export const firstTag = (goal: Goal | null): string => (inDatabase(goal) ? ORIGI
 /** The tags of the figure with this code; goal: the game's figure, if it is one. */
 export const tagsOfCode = (book: TagBook, code: string, goal: Goal | null): string[] =>
   book.figures[code]?.length ? book.figures[code] : [firstTag(goal)];
-export const tagsOf = (book: TagBook, goal: Goal): string[] => tagsOfCode(book, encodeFigure(goal.cells), goal);
+export const tagsOf = (book: TagBook, goal: Goal): string[] => tagsOfCode(book, codeOf(goal), goal);
 
 // ---------------------------------------------------------------- the figure menu
 // A figure is there with at least one tag that is shown and none that is excluded. The tags not shown are kept,

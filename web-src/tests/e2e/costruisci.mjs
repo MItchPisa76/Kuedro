@@ -82,12 +82,12 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.fill("#author", "Anna");
   await page.press("#author", "Enter");
   check((await told("Autore «Anna» salvato")) && onServer[0].goal.author === "Anna" && (await level("12")), "build: its author too");
-  // the name is of that shape: other cubes are another figure, and its solutions do not go by the name of the first
+  // it is the figure being changed: with other cubes it keeps its name, and «Salva» would change it
   const title = () => page.inputValue("#title"), brick = await page.evaluate(() => window.kuedroBuild.cells());
   await click(await face([7, 1, 7], [0, 1, 0]), { button: "right" });
-  check((await title()) === "", `build: with other cubes the name of the figure before goes away (${await title()})`);
+  check((await title()) === "Mattone <b>" && (await page.isDisabled("#level")), `build: with other cubes the figure chosen keeps its name (${await title()})`);
   await page.click("#undo");
-  check((await title()) === "Mattone <b>", "build: and with the same ones it is back");
+  check((await title()) === "Mattone <b>" && (await level("12")), "build: and with the same ones it is as it was saved");
   await page.evaluate(() => {
     const l = [];
     for (let x = 0; x < 16; x++) for (let z = 0; z < 4; z++) l.push([x, 0, z]);
@@ -102,7 +102,11 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.waitForFunction(() => document.getElementById("solve").textContent !== "Ferma"); // its last request has gone: below the server forgets the figure
   await page.fill("#title", "Mattone <b>");
   await page.click("#save");
-  check((await told("anche sul server")) && onServerNow() === "Mattone <b> (2)" && (await title()) === "Mattone <b> (2)", `build: the name of another figure is not taken (${onServerNow()})`);
+  check((await told("anche sul server")) && onServer.find((f) => f.code === strip + ".2")?.title === "Mattone <b> (2)" && (await title()) === "Mattone <b> (2)" && /^Figura/.test(onServerNow()), `build: by another name it is a clone, and the name of another figure is not taken (${onServer.map((f) => f.title)})`);
+  check(/stessa forma di «Figura/.test(await page.textContent("#status")) && /Questa forma c'è già: «Figura/.test(await page.textContent("#saveNote")), `build: and the page tells that the shape was there (${await page.textContent("#status")})`);
+  await page.click("#delete");
+  onServer.splice(onServer.findIndex((f) => f.code === strip + ".2"), 1);
+  await page.click(`#mine button:text-is("${onServerNow()}")`);
   onServer.find((f) => f.code === strip).title = "Striscia"; // as if another player had named it
   await page.click("#save");
   check((await told("si chiama «Striscia»")) && (await title()) === "Striscia" && (await page.textContent("#mine")).includes("Striscia"), "build: the page shows the name the server has for it");
@@ -184,10 +188,20 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await page.click("#delete");
   onServer.splice(onServer.indexOf(wrong), 1);
   await page.selectOption("#startFrom", "RockHorns");
+  const said = (text) => page.waitForFunction((t) => document.getElementById("searchDone").textContent.includes(t), text, { timeout: 30000 }).then(() => true, () => false);
   await page.click("#solve");
   check((await solved("Trovate tutte: 162 soluzioni sul server, più 94 con il jolly in una forma che non ha.")) && solutions[hornsCode]?.size === 256, `build: «Trova le soluzioni» finds all the 162 and sends them, the 94 with another shape of the jolly apart (${await page.textContent("#solutions")}; ${solutions[hornsCode]?.size})`);
   check(onServer.some((f) => f.code === hornsCode && f.title === "Rock n' Roll") && (await page.isDisabled("#solve")), "build: the figure went to the server too, with its name; nothing else to look for");
-  check((await page.textContent("#searchDone")) === "✓ Ricerca completata", "build: it says the search is complete");
+  check((await page.textContent("#searchDone")) === "✓ Pronto: ricerca completata, soluzioni controllate" || (await said("✓ Pronto")), `build: after the last check of the server it is ready (${await page.textContent("#searchDone")})`);
+  down.wrong = true;
+  await page.reload();
+  await ready();
+  check((await said("Ricerca da rifare")) && (await page.textContent("#solve")) === "Rifai la ricerca" && (await page.isEnabled("#solve")), "build: when the last check finds some missing, the search is to be done again");
+  delete down.wrong;
+  searches[hornsCode].asked = false;
+  await page.click("#solve");
+  check((await said("In riflessione")) && /ricontrolla/.test(await page.textContent("#searchDone")), "build: meanwhile the server is thinking it over");
+  check(await said("✓ Pronto"), "build: then it is ready again");
   const lines = (text, p = page) => p.waitForFunction((t) => document.getElementById("statsLines").textContent.includes(t), text, { timeout: 30000 }).then(() => true, () => false);
   const horn = searches[hornsCode];
   check((await lines("Soluzioni davvero diverse: 91.")) && (await lines("in 142 il jolly ha la forma di un altro pezzo")) && horn.stats.found === 162 && horn.stats.ms > 0,
@@ -212,7 +226,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await solved("Trovate tutte: 162 soluzioni (sul server le prime 100)")) && solutions[hornsCode].size === 100, `build: past the most the server keeps, the search goes to the end (${await page.textContent("#solutions")})`);
   page.off("request", note);
   check(sent.every((n) => n <= 20) && sent.filter((n) => n === 20).length > 5, `build: the solutions are sent as many at a time as asked, the last ones at the end (${sent})`);
-  check(/Ricerca completata/.test(await page.textContent("#searchDone")), "build: and it is told as complete");
+  check(await said("ricerca completata"), "build: and it is told as complete");
   check(await lines("Soluzioni davvero diverse: 91."), "build: the statistics count also the ones not kept");
   delete down.room;
   delete searches[hornsCode];
@@ -303,5 +317,76 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   await ready();
   for (let i = 0; i < 300 && !onServer.length; i++) await page.waitForTimeout(100); // sent after the page has started: slow on a busy computer
   check(onServer[0]?.title === "Senza server", `build: and sent when the page opens again (${onServer.map((f) => f.title).join() || "nothing sent"})`);
+  await ctx.close();
+});
+
+section("seleziona", "build.html: la figura scelta si cambia, con un altro nome è un clone, quelle del gioco non cambiano", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  const shape = (x, y, z) => Array.from({ length: x * y * z }, (_, i) => [i % x, Math.floor(i / (x * z)), Math.floor(i / x) % z]);
+  const slab = shape(8, 2, 4), tower = shape(4, 4, 4).map(([x, y, z]) => [y < 2 ? x : x + 1, y, z]), slabCode = encodeFigure(slab), towerCode = encodeFigure(tower);
+  const onServer = [{ title: "Mattone", code: slabCode, solution: null, goal: { id: 3, level: 9, author: "Anna", created: 0, opts: {} } }];
+  const solutions = { [slabCode]: new Set(["X".repeat(64)]) }, searches = {}, down = {};
+  await ctx.route(DB, fakeDb(allGoals, { first: solutions }));
+  await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
+  await ctx.route(FIGURES, fakeFigures(onServer, down, solutions, searches));
+  const page = await ctx.newPage();
+  trackErrors(page);
+  await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"));
+  const listed = (name) => page.waitForFunction((n) => [...document.querySelectorAll("#startFrom option")].some((o) => o.textContent.includes(n)), name, { timeout: 15000 }).then(() => true, () => false);
+  const told = (text) => page.waitForFunction((t) => document.getElementById("status").textContent.includes(t), text, { timeout: 10000 }).then(() => true, () => false);
+  const note = () => page.textContent("#saveNote"), title = () => page.inputValue("#title"), titles = () => onServer.map((f) => f.title).sort().join();
+  /** Other cubes for the figure on the page. */
+  const reshape = async (cells) => {
+    await page.evaluate((l) => window.kuedroBuild.reshape(l), cells);
+    await page.waitForFunction(() => window.kuedroBuild.check() !== "searching", null, { timeout: 60000 });
+  };
+  await listed("Mattone");
+  check((await page.textContent("#startFrom option")) === "Seleziona…", "seleziona: the list says «Seleziona…»");
+  await page.selectOption("#startFrom", "mia-" + slabCode);
+  check((await title()) === "Mattone" && (await note()) === "", "seleziona: the figure chosen is there, by its name");
+
+  // another name, the same cubes: a clone, and it is told before and after
+  await page.fill("#title", "Gemello");
+  check(/Questa forma c'è già: «Mattone»\. Sarà un clone.*«Mattone» resta com'è/.test(await note()), `seleziona: before saving it warns that the shape is there (${await note()})`);
+  await page.click("#save");
+  check((await told("anche sul server")) && /stessa forma di «Mattone»/.test(await page.textContent("#status")) && titles() === "Gemello,Mattone" && onServer.some((f) => f.code === slabCode + ".2"), `seleziona: another name makes a clone (${titles()})`);
+  check(await listed("Gemello"), "seleziona: it is in the list at once");
+
+  // other cubes, the same name: the clone changes, its twin stays
+  await reshape(tower);
+  check(/cambia la forma di «Gemello»/.test(await note()), `seleziona: it says that the figure will change (${await note()})`);
+  await page.click("#save");
+  check((await told("anche sul server")) && titles() === "Gemello,Mattone" && onServer.find((f) => f.title === "Gemello").code === towerCode && solutions[slabCode]?.size === 1, `seleziona: saved by its name it is the same figure with the new shape (${titles()})`);
+
+  // the last one with a shape takes its solutions away: asked twice
+  await page.selectOption("#startFrom", "mia-" + slabCode);
+  searches[slabCode] = { extra: 0, stats: null, parts: [{ part: 0, prefix: "1", at: null, share: 0, weight: 1, nodes: 0, done: false, worker: "" }] };
+  await page.selectOption("#startFrom", "empty");
+  await page.selectOption("#startFrom", "mia-" + slabCode);
+  await page.waitForFunction(() => /1 soluzione/.test(document.getElementById("solutions").textContent), null, { timeout: 15000 }).catch(() => {});
+  await reshape(shape(16, 1, 4));
+  await page.click("#save");
+  check((await told("Premi di nuovo per confermare")) && onServer.some((f) => f.code === slabCode), `seleziona: before its solutions go away it asks (${await page.textContent("#status")})`);
+  await page.click("#save");
+  check((await told("anche sul server")) && !solutions[slabCode] && onServer.find((f) => f.title === "Mattone").goal.level === 9 && onServer.length === 2, "seleziona: then it changes, and keeps its level");
+
+  // one of the game: a copy
+  await page.selectOption("#startFrom", "Cube4x4x4");
+  await reshape(shape(2, 8, 4));
+  check(/figura del gioco e resta com'è/.test(await note()), `seleziona: a figure of the game stays, it says (${await note()})`);
+  await page.click("#save");
+  check((await told("è una copia")) && (await title()) === "Cubo 4×4×4 (2)" && onServer.some((f) => f.title === "Cubo 4×4×4 (2)"), `seleziona: a copy is made (${await title()})`);
+
+  // the clone in the game: by its own name, beside the other
+  await page.fill("#title", "Copia della copia");
+  await page.click("#save");
+  await told("anche sul server");
+  await page.click("#play");
+  await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
+  check((await page.textContent("#goalName")) === "Copia della copia" && /goal=mia-2x8x4-[\w-]+\.2/.test(page.url()), `seleziona: a clone is played by its own name (${page.url().split("?")[1]})`);
+  await page.click("#goalBtn");
+  await page.waitForFunction(() => document.querySelectorAll("#goalGrid .card").length > 9, null, { timeout: 10000 }).catch(() => {});
+  const names = await page.$$eval("#goalGrid .card__label", (l) => l.filter((e) => e.offsetParent).map((e) => e.textContent));
+  check(names.includes("Copia della copia") && names.includes("Cubo 4×4×4 (2)"), `seleziona: both are in the menu (${names})`);
   await ctx.close();
 });

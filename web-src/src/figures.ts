@@ -10,8 +10,9 @@ export const TITLE_MAX = 30;
 
 /** A figure made by the player, as it is kept in the browser. */
 /** sent: the server has it (shared-figures.ts). */
+/** Until the server has it: fresh, it is a new figure, not the one the server may have with this shape; replaces: the codes it had before, the last first. */
 /** print: what is printed on its sides (face-print.ts); printSent: the print the server has taken. */
-export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean; print?: string; printSent?: string }
+export interface CustomFigure { title: string; code: string; solution: Solution | null; sent?: boolean; fresh?: boolean; replaces?: string[]; print?: string; printSent?: string }
 
 /** The cells moved so that the lowest corner of their box is at 0,0,0. */
 export function normalise(cells: Cell[]): Cell[] {
@@ -23,7 +24,11 @@ export const sides = (cells: Cell[]): number[] => [0, 1, 2].map((i) => Math.max(
 
 // ---------------------------------------------------------------- the code of a figure
 // "4x4x4-__________8": the sides of its box, then one bit per cell (boxCells order) in base64url. The same
-// shape in the same position always has the same code, so the code also names the figure in the game.
+// shape in the same position always has the same code, so the code also names the figure in the game. Another figure with the
+// same shape (a clone) has a number after it: "4x4x4-__________8.2".
+
+/** The code of the shape alone, without the number of a clone. */
+export const shapeCode = (code: string): string => code.replace(/\.\d+$/, "");
 
 export function encodeFigure(cells: Cell[]): string {
   if (!cells.length) return "";
@@ -35,7 +40,7 @@ export function encodeFigure(cells: Cell[]): string {
 
 /** The cells of a code, or null when it is not one. */
 export function decodeFigure(code: string): Cell[] | null {
-  const m = /^(\d+)x(\d+)x(\d+)-([\w-]+)$/.exec(code);
+  const m = /^(\d+)x(\d+)x(\d+)-([\w-]+)(?:\.\d+)?$/.exec(code);
   if (!m) return null;
   const dims = m.slice(1, 4).map(Number);
   if (dims.some((d) => d < 1 || d > MAX_SIDE)) return null;
@@ -88,6 +93,11 @@ export const goalName = (code: string): string => PREFIX + code;
 export const isCustomName = (name: string | null): boolean => !!name?.startsWith(PREFIX);
 export const codeOfName = (name: string): string => name.slice(PREFIX.length);
 
+/** The code of a goal's figure: the same figure has the same one in every table. */
+export const codeOf = (goal: Goal): string => (isCustomName(goal.name) ? codeOfName(goal.name) : encodeFigure(goal.cells));
+/** That of its shape, which its solutions go by. */
+export const shapeCodeOf = (goal: Goal): string => shapeCode(codeOf(goal));
+
 export const cleanTitle = (title: string | null | undefined): string => (title ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
 
 /** The figure as a goal of the game, or null if it is not a whole one. */
@@ -126,15 +136,21 @@ export function loadFigures(): CustomFigure[] {
 function store(list: CustomFigure[]): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; }
 }
-/** Keeps a figure, in the place of the one with the same shape. */
-export function saveFigure(fig: CustomFigure): boolean {
-  const list = loadFigures();
-  const at = list.findIndex((f) => f.code === fig.code);
+/** Keeps a figure, in the place of the one with this code (its own, or the one it had before). */
+export function saveFigure(fig: CustomFigure, place = fig.code): boolean {
+  const list = loadFigures().filter((f) => f.code !== fig.code || f.code === place);
+  const at = list.findIndex((f) => f.code === place);
   list.splice(at < 0 ? list.length : at, 1, fig);
   return store(list);
 }
-/** The server has this figure, by this name: not to be sent again. */
-export const markSent = (code: string, title: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, title, sent: true } : f)));
+/** The server has this figure, by this name and code (`given`): not to be sent again. */
+export function markSent(code: string, title: string, given = code): boolean {
+  return store(loadFigures().filter((f) => f.code !== given || given === code).map((f) => {
+    if (f.code !== code) return f;
+    const { fresh, replaces, ...kept } = f;
+    return { ...kept, title, code: given, sent: true };
+  }));
+}
 /** The server has this print of the figure. */
 export const markPrintSent = (code: string, print: string): boolean => store(loadFigures().map((f) => (f.code === code ? { ...f, printSent: print } : f)));
 export const deleteFigure = (code: string): boolean => store(loadFigures().filter((f) => f.code !== code));

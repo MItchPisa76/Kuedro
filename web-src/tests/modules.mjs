@@ -14,13 +14,13 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "tag", "gatto", "gatto-resta", "about"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "tag", "gatto", "gatto-resta", "about"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
 export const PAGES = {
   "src/app.ts": GAME,
-  "src/build.ts": ["costruisci", "tag", "fonti", "serigrafia"],
+  "src/build.ts": ["costruisci", "seleziona", "tag", "fonti", "serigrafia"],
   "src/viewer.ts": ["viewer"],
   "src/pezzi.ts": ["viewer"],
   "src/embed.ts": ["viewer"],
@@ -51,7 +51,7 @@ export const MODULES = [
   { name: "about", files: app("about"), sections: ["about", "tastiera"] },
   { name: "festa", files: [...app("party"), ...src("celebrate")], sections: ["telefono", "annulla", "vuoti"] },
   { name: "conteggio soluzioni", files: [...app("solution-count"), ...src("count-worker", "solver")],
-    sections: ["quadrato", "sfida", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto", "foto-angoli", "costruisci"] },
+    sections: ["quadrato", "sfida", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto", "foto-angoli", "costruisci", "seleziona"] },
   { name: "schermo", files: app("screen-options", "holes", "overlap"), sections: ["profili", "vuoti", "impostazioni", "mouse", "annulla"] },
   { name: "soluzione da giocare", files: app("challenge", "restart"), panels: ["previewPanel"],
     sections: ["quadrato", "sfida", "profili", "telefono", "annulla", "volo", "vuoti", "foto", "foto-angoli"] },
@@ -64,17 +64,17 @@ export const MODULES = [
   // ---- figures, tables, tags
   { name: "menu delle figure", files: app("goal-menu"), panels: ["goalPanel"], sections: ["telefono-gesti", "telefono", "quadrato", "sfida", "profili", "tag", "fonti"] },
   { name: "tabelle delle figure", files: src("goal-sources", "goal-names", "solutions-db", "solution-counts", "search-coverage"),
-    sections: ["quadrato", "sfida", "profili", "fonti", "opzioni-figura", "tag", "costruisci", "viewer", "grafici"] },
-  { name: "figure del giocatore", files: src("figures", "shared-figures"), sections: ["costruisci", "tag", "fonti", "serigrafia", "opzioni-figura", "sfida", "viewer", "grafici"] },
-  { name: "tag", files: src("tags", "build-tags"), sections: ["tag", "costruisci"] },
+    sections: ["quadrato", "sfida", "profili", "fonti", "opzioni-figura", "tag", "costruisci", "seleziona", "viewer", "grafici"] },
+  { name: "figure del giocatore", files: src("figures", "shared-figures"), sections: ["costruisci", "seleziona", "tag", "fonti", "serigrafia", "opzioni-figura", "sfida", "viewer", "grafici"] },
+  { name: "tag", files: src("tags", "build-tags"), sections: ["tag", "costruisci", "seleziona"] },
   { name: "serigrafia", files: [...app("figure-print"), ...src("face-print", "print-decals", "print-box", "print-pads", "print-picture", "viewer-print")],
-    sections: ["serigrafia", "costruisci", "impostazioni", "viewer"] },
+    sections: ["serigrafia", "costruisci", "seleziona", "impostazioni", "viewer"] },
 
   // ---- the other pages
-  { name: "crea una figura", files: ["build.html", ...src("build", "build-goal")], sections: ["costruisci", "tag", "fonti", "serigrafia"] },
+  { name: "crea una figura", files: ["build.html", ...src("build", "build-goal", "save-plan")], sections: ["costruisci", "seleziona", "tag", "fonti", "serigrafia"] },
   { name: "ricerca delle soluzioni", files: src("solutions-search", "cover-search", "figure-search", "search-worker", "search-view", "solution-tally", "jolly-shapes"),
-    sections: ["costruisci", "sfida", "grafici", "viewer"] },
-  { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "costruisci"] },
+    sections: ["costruisci", "seleziona", "sfida", "grafici", "viewer"] },
+  { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "costruisci", "seleziona"] },
   { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors", "old-address")], sections: ["viewer"] },
   { name: "database", files: ["db.html", ...src("db-page", "db-tables", "column-filters")], sections: ["database"] },
   { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles")], sections: ["grafici"] },

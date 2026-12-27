@@ -2,7 +2,8 @@
 // right, where they lie now. The piece itself is left out of the question, even when it lies in the figure.
 import { dbQuery } from "./db.js";
 import { hashColumn, inDatabase, jollyFits, key, placedHashes, solutionFromRow, solutionsWith, type Game, type Goal, type Piece } from "./game.js";
-import { codeOf, newGoals } from "./goal-sources.js";
+import { codeOf } from "./figures.js";
+import { newGoals } from "./goal-sources.js";
 import { JOLLYS_SQL } from "./jolly-shapes.js";
 
 const PLACES = 40, WITH_JOLLY = 400; // rows asked; more when many may have a shape the jolly cannot take
