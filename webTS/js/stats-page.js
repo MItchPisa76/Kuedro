@@ -1,14 +1,14 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave. What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import { createChart } from "./charts.js?v=7cd478fe55";
-import { DB_URL } from "./db.js?v=7cd478fe55";
-import { $ } from "./dom.js?v=7cd478fe55";
-import { drawDoubles, showDoubles } from "./doubles.js?v=7cd478fe55";
-import { GOAL_NAMES } from "./goal-names.js?v=7cd478fe55";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=7cd478fe55";
-import { reallyDifferent } from "./solution-tally.js?v=7cd478fe55";
-import { duration } from "./solutions-search.js?v=7cd478fe55";
+import { createChart } from "./charts.js?v=19e2182b6f";
+import { DB_URL } from "./db.js?v=19e2182b6f";
+import { $ } from "./dom.js?v=19e2182b6f";
+import { drawDoubles, showDoubles } from "./doubles.js?v=19e2182b6f";
+import { GOAL_NAMES } from "./goal-names.js?v=19e2182b6f";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=19e2182b6f";
+import { reallyDifferent } from "./solution-tally.js?v=19e2182b6f";
+import { duration } from "./solutions-search.js?v=19e2182b6f";
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;
 const number = (n) => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });

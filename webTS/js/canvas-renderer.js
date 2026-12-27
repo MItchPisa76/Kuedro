@@ -7,10 +7,10 @@
 // - the shadows on a ShadowMaterial floor (each piece projected on its plane, from the lights that cast);
 // - decals (the logo on the square piece: a map and a negative polygonOffset) with their image, tinted by the light.
 // Not drawn: normal maps, the rounded-edge shading of the wood shader, shadows on the pieces themselves.
-import * as THREE from "../vendor/three-full.module.min.js?v=7cd478fe55";
-import { DepthBuffer } from "./depth.js?v=7cd478fe55";
-import { prepareGeometry } from "./prepare.js?v=7cd478fe55";
-import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js?v=7cd478fe55";
+import * as THREE from "../vendor/three-full.module.min.js?v=19e2182b6f";
+import { DepthBuffer } from "./depth.js?v=19e2182b6f";
+import { prepareGeometry } from "./prepare.js?v=19e2182b6f";
+import { clipNear, linearToSrgb, smoothstep, distanceAttenuation, cssColor, affineFromTriangles } from "./raster.js?v=19e2182b6f";
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 const viewProj = new THREE.Matrix4();
 const INV_PI = 1 / Math.PI;
