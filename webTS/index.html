@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=9f5d08cb0e">
+  <link rel="stylesheet" href="css/style.css?v=7cd478fe55">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -258,10 +258,6 @@
         <div class="setrow" data-set="showOverlap"><span>Cubi rossi dove due pezzi si sovrappongono</span><button id="setShowOverlap" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="freeOnDrop"><span>Lasciato sopra altri pezzi: va nel posto libero più vicino</span><button id="setFreeOnDrop" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="reactions"><span title="Quando lo lasci: un saltello se c'è ancora una soluzione, una scossa se non ce n'è più">Il pezzo lasciato dice se la posizione è buona</span><button id="setReactions" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow" data-set="cat"><span title="Se non fai nessuna mossa per un po' arriva un gatto e sposta i pezzi messi; ↶ li rimette a posto">🐈 Il gatto scombussola i pezzi se non fai mosse</span><button id="setCat" class="btn btn--small btn--toggle">Sì</button></div>
-        <div class="setrow" data-set="catAfter"><span>🐈 Il gatto arriva dopo</span><input id="setCatAfter" type="range" min="30" max="600" step="30" value="120" aria-label="Secondi senza mosse prima del gatto"><output id="setCatAfterOut">120 s</output></div>
-        <div class="setrow" data-set="catMode"><span>🐈 Che cosa fa il gatto</span><span class="seg" id="setCatMode"></span></div>
-        <div class="setrow" data-set="catPermanent"><span title="Sì: scacciare il gatto non rimette a posto i pezzi. No: se tocchi il gatto scappa e la figura torna com'era">🐈 Danni permanenti anche se lo scacci</span><button id="setCatPermanent" class="btn btn--small btn--toggle">No</button></div>
 
         <h3>Sensibilità</h3>
         <div class="setrow" data-set="sens"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
@@ -279,6 +275,8 @@
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="searchDone"><span>In «Soluzione da giocare»: ricerca delle soluzioni completata o no</span><button id="setSearchDone" class="btn btn--small btn--toggle">No</button></div>
+        <h3>Plugin</h3>
+        <div id="plugins"></div>
         <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
       </div>
     </section>
@@ -337,6 +335,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=9f5d08cb0e"></script>
+  <script type="module" src="js/app.js?v=7cd478fe55"></script>
 </body>
 </html>

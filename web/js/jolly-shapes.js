@@ -2,8 +2,8 @@
 // together (cover-search.ts), also in a shape the jolly does not have: those solutions are kept with the name of the
 // shape (column jollyId of solutionsNT), counted on their own and not played. When the jolly gets one of these shapes, it
 // moves from OTHERS to LEVEL.jollyForms with the same name, and its solutions count: nothing has to be searched again.
-import { ROTATIONS } from "./game.js?v=a4dd261430";
-import { LEVEL } from "./level-data.js?v=a4dd261430";
+import { ROTATIONS } from "./game.js?v=7d19cf37e8";
+import { LEVEL } from "./level-data.js?v=7d19cf37e8";
 /** The shapes the jolly does not have: flat as the pieces F, T, X and Y, and the others. With LEVEL.jollyForms they are all there are. */
 export const OTHERS = [
     { name: "MF", cells: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 2], [0, 2, 1]] },

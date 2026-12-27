@@ -29,7 +29,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/celebrate.ts` | La festa a figura finita: fuochi d'artificio e coriandoli su un canvas, frase e sorpresa a caso (`SURPRISES`: arcobaleno, salto, giro; i pezzi la fanno in `app/piece-view.ts`, la festa in corso è in `app/party.ts`) |
 | `src/reactions.ts` | La risposta del pezzo appena lasciato e controllato (`checkPutDown` in `app/put-down.ts`): `good` (saltello, ✓) se c'è ancora una soluzione, `bad` (scossa, ✗) se non ce n'è più; movimenti, durata e colori in `REACTIONS`, la esegue `PieceView.react`/`playReaction`, segno in `.reaction` (`css/style.css`); testata in `tests/reactions.test.mjs` |
 | `src/visitor.ts` | **I visitatori** (oggi il gatto): animali che arrivano se il giocatore non fa mosse. Qui quello che hanno in comune, senza pagina (testata in `tests/visitor.test.mjs`): `Visitor` (come si muove e che cosa sa fare: `arrive`, `climb`, `swipe`, `groom`, `play`, `down`, `leave`), i pezzi spostati e rimessi (`scatter`, `repair`), la forma di un plugin (`VisitorPlugin`) e di una modalità (`VisitorMode`). Nel gioco: `app/visitor.ts` |
-| `src/visitors/` | **Un plugin per animale**, una cartella ciascuno, elencati in `VISITORS` (`index.ts`, dice come aggiungerne). `cat/`: `index.ts` (impostazioni, frasi, elenco delle modalità), `model.ts` (il corpo in 3D), `modes/` (**una modalità per file**). **Per dare al gatto una modalità nuova**: un file in `modes/` e il suo nome in `modes` di `cat/index.ts`; bottone in ⚙, `?catMode=id`, «A caso», profili e test vengono da soli |
+| `src/visitors/` | **Un plugin per animale**, una cartella ciascuno, elencati in `VISITORS` (`index.ts`, dice come aggiungerne; la sezione in ⚙ e i profili vengono da soli). `cat/`: `index.ts` (impostazioni, frasi, elenco delle modalità), `model.ts` (il corpo in 3D), `modes/` (**una modalità per file**). **Per dare al gatto una modalità nuova**: un file in `modes/` e il suo nome in `modes` di `cat/index.ts`; bottone in ⚙, `?catMode=id`, «A caso», profili e test vengono da soli |
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/profiles-db.ts` | I profili per tutti sul server (tabella `watermarksNT`, `/profiles`, `watermarks-nt.js` in SQLServer): `tableProfiles` (con l'ultima risposta in `localStorage`, `kuedro.profiles.db`), `sendProfile` («Pubblica per tutti»), `removeProfile` |
@@ -100,6 +100,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `goal-menu` | Menu figure (`setGoalPanel`), tag e tabelle, numeri di soluzioni (`counts`), `syncLogo` |
 | `restart` | Ricominciare: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi`, `placeLayout` |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `updateSearchDone` |
+| `plugins-panel` | ⚙ «Plugin»: la sezione di ogni plugin (`sectionOf`), `showPlugins` |
 | `settings-panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
 | `profiles-panel` | Pannello ridotto (righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `state.admin`) |
 | `figure-options` | Le opzioni fisse di una figura, 📌 |
@@ -153,8 +154,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo con `?admin=1`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
 | | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo con `?admin=1`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |
-| | il gatto sì/no, dopo quanti secondi senza mosse | `setCat` (`cat`), `setCatAfter` (`catAfter`) |
-| | che cosa fa il gatto, danni permanenti | `setCatMode` (`catMode`), `setCatPermanent` (`catPermanent`) |
+| | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatPermanent` (`catPermanent`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |

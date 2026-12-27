@@ -1,6 +1,6 @@
 // The party when the figure is finished.
-import { celebrate } from "../celebrate.js?v=9f5d08cb0e";
-import { ui } from "./ui.js?v=9f5d08cb0e";
+import { celebrate } from "../celebrate.js?v=7cd478fe55";
+import { ui } from "./ui.js?v=7cd478fe55";
 // celebration: the figure finished (js/celebrate.js draws the fireworks, the pieces do the surprise)
 /** The party going on: { surprise, start, seconds }, or null. */
 export let party = null;

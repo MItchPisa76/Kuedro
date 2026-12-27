@@ -20,6 +20,7 @@ import "./app/goal-menu.js";
 import "./app/restart.js";
 import "./app/challenge.js";
 import "./app/colors.js";
+import "./app/plugins-panel.js";
 import "./app/settings-panel.js";
 import "./app/profiles-panel.js";
 import "./app/figure-options.js";
