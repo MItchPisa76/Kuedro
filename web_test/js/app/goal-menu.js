@@ -1,17 +1,18 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=081faa70b9";
-import { createSolutionsDb } from "../solutions-db.js?v=081faa70b9";
-import { inDatabase } from "../game.js?v=081faa70b9";
-import { $, find } from "../dom.js?v=081faa70b9";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=081faa70b9";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=081faa70b9";
-import { ORIGINS, SOURCES, SOURCE_NAMES, codeOf, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=081faa70b9";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=081faa70b9";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=081faa70b9";
-import { onTap, ui } from "./ui.js?v=081faa70b9";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=081faa70b9";
-import { select } from "./selection.js?v=081faa70b9";
-import { later, provide } from "./links.js?v=081faa70b9";
+import { SolutionCounts } from "../solution-counts.js?v=ec1fc07319";
+import { createSolutionsDb } from "../solutions-db.js?v=ec1fc07319";
+import { inDatabase } from "../game.js?v=ec1fc07319";
+import { $, find } from "../dom.js?v=ec1fc07319";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=ec1fc07319";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=ec1fc07319";
+import { shapeCodeOf } from "../figures.js?v=ec1fc07319";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=ec1fc07319";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=ec1fc07319";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=ec1fc07319";
+import { onTap, ui } from "./ui.js?v=ec1fc07319";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=ec1fc07319";
+import { select } from "./selection.js?v=ec1fc07319";
+import { later, provide } from "./links.js?v=ec1fc07319";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString("it-IT");
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -64,12 +65,12 @@ export async function updateTags() {
     showTagSetting();
 }
 let searches = null; // null: not asked yet
-const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [codeOf(g), g]));
+const unityByCode = new Map(unityGoals.filter(inDatabase).map((g) => [shapeCodeOf(g), g]));
 let origins = []; // the table of each card, once the menu has opened
 /** On each card the tables with solutions of its figure: how many, and a colour that says whether they are all there (style.css, data-coverage). */
 function showTables() {
     origins.forEach((origin, i) => {
-        const gl = goals[i], unity = unityByCode.get(codeOf(gl)), { el } = goalCards[i];
+        const gl = goals[i], unity = unityByCode.get(shapeCodeOf(gl)), { el } = goalCards[i];
         const states = tableStates(gl, origin, unityCount(unity && counts.known(unity)), searches);
         find(el, ".card__tables").replaceChildren(...states.map((state) => {
             const tag = document.createElement("span");
