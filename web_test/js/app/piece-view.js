@@ -1,18 +1,18 @@
 // A piece in 3D: where it is, its flights, its answer when put down (`PieceView`).
-import * as THREE from "../../vendor/three.module.min.js?v=300d82a497";
-import { ROTATIONS } from "../game.js?v=300d82a497";
-import { REACTIONS, reactionPose } from "../reactions.js?v=300d82a497";
-import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=300d82a497";
-import { LOOK } from "./looks.js?v=300d82a497";
-import { settings } from "./settings.js?v=300d82a497";
-import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=300d82a497";
-import { stillMQ } from "./ui.js?v=300d82a497";
-import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=300d82a497";
-import { party, partyTime } from "./party.js?v=300d82a497";
-import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=300d82a497";
-import { facePrint } from "./figure-print.js?v=300d82a497";
-import { state } from "./state.js?v=300d82a497";
-import { later } from "./links.js?v=300d82a497";
+import * as THREE from "../../vendor/three.module.min.js?v=ae9975428d";
+import { ROTATIONS } from "../game.js?v=ae9975428d";
+import { REACTIONS, reactionPose } from "../reactions.js?v=ae9975428d";
+import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=ae9975428d";
+import { LOOK } from "./looks.js?v=ae9975428d";
+import { settings } from "./settings.js?v=ae9975428d";
+import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=ae9975428d";
+import { stillMQ } from "./ui.js?v=ae9975428d";
+import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=ae9975428d";
+import { party, partyTime } from "./party.js?v=ae9975428d";
+import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=ae9975428d";
+import { facePrint } from "./figure-print.js?v=ae9975428d";
+import { state } from "./state.js?v=ae9975428d";
+import { later } from "./links.js?v=ae9975428d";
 export const rotQuat = ROTATIONS.map((m) => {
     const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     return new THREE.Quaternion().setFromRotationMatrix(mat);
