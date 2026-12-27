@@ -5,11 +5,14 @@ import { createChart } from "./charts.js";
 import { DB_URL } from "./db.js";
 import { $ } from "./dom.js";
 import { drawDoubles, showDoubles } from "./doubles.js";
+import { requireLogin } from "./gate.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { compareText, loadOriginals, originalOf, searchOf, type Originals } from "./original-solutions.js";
 import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches, type Measure, type Range, type SearchInfo, type Station, type Stretch } from "./search-stats.js";
 import { reallyDifferent } from "./solution-tally.js";
 import { duration } from "./solutions-search.js";
+
+await requireLogin();
 
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;

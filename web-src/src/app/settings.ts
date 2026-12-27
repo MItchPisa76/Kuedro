@@ -1,4 +1,5 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
+import { requireLogin } from "../gate.js";
 import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey, type SettingValue } from "../profiles.js";
 import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js";
@@ -14,6 +15,7 @@ import { state } from "./state.js";
 // With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
 const yes = (k: string) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k) ?? "");
 export const ADMIN = yes("admin");
+if (ADMIN) await requireLogin();
 const ADVANCED = yes("advanced");
 export const OWN_KEYS = ["kuedro.settings", "kuedro.color.", "kuedro.controls"]; // the player's own choices
 if (ADMIN) await importOldAdminChoices("kuedro.color." + LOOK_NAME, OWN_KEYS);

@@ -1,6 +1,7 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): POST /figures (they are read from goalsNT, goal-sources.ts), and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
+import { jsonHeaders } from "./auth.js";
 import { DB_URL } from "./db.js";
 import type { Found } from "./search-worker.js";
 import type { Tally } from "./solution-tally.js";
@@ -20,7 +21,7 @@ export async function sendFigure({ title, code, solution, fresh, replaces = [] }
     for (const before of [...replaces, undefined]) {
       // keepalive: it goes through even if the page is left at once («Gioca»)
       const r = await fetch(URL_FIGURES, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, code, solution, rename, fresh, replaces: before }),
+        method: "POST", headers: jsonHeaders(), body: JSON.stringify({ title, code, solution, rename, fresh, replaces: before }),
         keepalive: true, signal: AbortSignal.timeout(15000),
       });
       if (before && (r.status === 404 || r.status === 403)) continue; // it never had that one, or it is of the game
@@ -38,7 +39,7 @@ async function post<T>(page: string, body: unknown, method = "POST"): Promise<T 
   if (DB_URL === "off") return null;
   try {
     const r = await fetch(URL_FIGURES + page, {
-      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000), // it answers one at a time
+      method, headers: jsonHeaders(), body: JSON.stringify(body), signal: AbortSignal.timeout(60000), // it answers one at a time
     });
     return r.ok ? ((await r.json()) as T) : r.status;
   } catch { return null; }
@@ -120,5 +121,5 @@ export async function sendUnsent(): Promise<void> {
 /** Gives back the parts of a page that is closing: sent also if the page is gone, nobody waits for the answer. */
 export function freeWork(request: WorkRequest): void {
   if (DB_URL === "off") return;
-  fetch(URL_FIGURES + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), keepalive: true }).catch(() => {});
+  fetch(URL_FIGURES + "/search", { method: "POST", headers: jsonHeaders(), body: JSON.stringify(request), keepalive: true }).catch(() => {});
 }

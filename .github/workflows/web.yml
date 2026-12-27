@@ -37,7 +37,7 @@ defaults:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # all the browser tests, twice, take about 15
     steps:
       # only web-src/: the Unity build and the published copies are not needed here
       - uses: actions/checkout@v4

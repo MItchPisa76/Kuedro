@@ -10,7 +10,8 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   const gone = () => until(() => !window.kuedroTest.cat().here);
   const wait = (s) => page.evaluate((n) => window.kuedroTest.waited(n), s);
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const lay = async () => { await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"])); await settle(page); };
+  // Escape: a click of before may have chosen a piece thrown there, and the cat leaves the chosen one alone
+  const lay = async () => { await page.keyboard.press("Escape"); await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"])); await settle(page); };
   /** A touch on the cat where it is seen, as soon as no piece hides it. */
   const touchCat = () => until(() => {
     const at = window.kuedroTest.catSeen();

@@ -125,6 +125,26 @@ export function fakeProfiles(table = {}, state = {}) {
   };
 }
 
+/**
+ * A stand-in for the server's /auth (SQLServer auth.js). state.on: the login is set up; state.token: the one it takes; state.email: who
+ * comes in with any credential, let in if it is the one of state.admin; state.down: no answer.
+ */
+export function fakeAuth(state = {}) {
+  const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*, Authorization", "Access-Control-Allow-Methods": "GET,POST" };
+  return (route) => {
+    const r = route.request(), via = new URL(r.url()).pathname.split("/")[2];
+    if (state.down) return route.abort();
+    if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const person = { email: state.email, name: "Io", via: via ?? "google" };
+    if (!via) {
+      const inside = !!state.on && r.headers().authorization === "Bearer " + state.token;
+      return route.fulfill({ headers, json: { required: !!state.on, google: state.google ?? null, facebook: state.facebook ?? null, person: inside ? person : null } });
+    }
+    (state.given ??= []).push([via, r.postDataJSON()]);
+    return state.email === state.admin ? route.fulfill({ headers, json: { token: state.token, person } }) : route.fulfill({ status: 403, headers, json: { email: state.email } });
+  };
+}
+
 /** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
 export const rowOf = (name, cells, level, opts = "") => {
   const low = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i]))), at = cells.map((c) => c.map((v, i) => v - low[i]));

@@ -14,18 +14,18 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "tag", "gatto", "gatto-resta", "about"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "tag", "gatto", "gatto-resta", "about", "accesso"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
 export const PAGES = {
   "src/app.ts": GAME,
-  "src/build.ts": ["costruisci", "seleziona", "tag", "fonti", "serigrafia"],
+  "src/build.ts": ["costruisci", "seleziona", "tag", "fonti", "serigrafia", "accesso"],
   "src/viewer.ts": ["viewer"],
   "src/pezzi.ts": ["viewer"],
   "src/embed.ts": ["viewer"],
-  "src/db-page.ts": ["database"],
-  "src/stats-page.ts": ["grafici"],
+  "src/db-page.ts": ["database", "accesso"],
+  "src/stats-page.ts": ["grafici", "accesso"],
 };
 
 const app = (...names) => names.map((n) => `src/app/${n}.ts`);
@@ -58,6 +58,7 @@ export const MODULES = [
   { name: "impostazioni", files: app("settings-panel", "colors"), panels: ["settingsPanel"],
     sections: ["impostazioni", "profili", "opzioni-figura", "quadrato", "vuoti", "serigrafia", "tag", "fonti"] },
   { name: "profili", files: [...app("profiles-panel"), ...src("profiles", "profiles-db"), "data/profiles.json"], sections: ["profili", "opzioni-figura", "impostazioni"] },
+  { name: "accesso", files: [...src("auth", "gate", "login-buttons"), "css/auth.css"], sections: ["accesso", "profili", "costruisci", "database", "grafici", "viewer"] },
   { name: "opzioni di una figura", files: [...app("figure-options"), ...src("level-options")], sections: ["grafici", "opzioni-figura", "profili", "fonti", "viewer"] },
   { name: "foto", files: [...app("photo-import"), ...src("photo")], panels: ["photoPanel"], sections: ["foto", "foto-livelli", "foto-angoli", "foto-strati", "quadrato"] },
 

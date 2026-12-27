@@ -22,6 +22,7 @@ section("gatto-resta", "Il gatto resta nei paraggi, non tocca i pezzi fissi, le 
     check(await until((b) => window.kuedroTest.onBoard() !== b, thrown), "cat: left alone, it pushes a piece");
     const pushed = await board(), was = thrown.split("|"), now = pushed.split("|");
     check(was.filter((p) => !now.includes(p)).length === 1, "cat: one piece at a time");
+    await page.evaluate(() => { Math.random = () => 0.99; }); // whether it takes the piece away is by chance: now it does (VISITOR.take)
     check(await until((n) => window.kuedroTest.onBoard().split("|").length < n, count(thrown)), "cat: then it puts a piece back in the tray");
     await page.evaluate(() => window.kuedroTest.sendAway());
     check((await board()) === before && (await until(() => !window.kuedroTest.cat().here)), "cat: sent away, every piece is back, the ones in the tray too");

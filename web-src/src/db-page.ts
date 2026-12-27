@@ -4,7 +4,10 @@
 import { isHash, type Filters } from "./column-filters.js";
 import { DB_URL } from "./db.js";
 import { $, find } from "./dom.js";
+import { requireLogin } from "./gate.js";
 import { TEXT_MAX, checkServer, countRows, loadRows, loadTables, type Cell, type Place, type Program, type Row, type ServerState, type Table } from "./db-tables.js";
+
+await requireLogin();
 
 const CHECK_EVERY = 30000; // ms between two looks at the server, while the page is in sight
 
