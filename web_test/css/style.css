@@ -375,6 +375,13 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .setrow output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 .setrow input[type=color] { width: 44px; height: 32px; border: 2px solid rgba(255,255,255,.6); border-radius: 8px; padding: 0; background: none; }
 .seg { display: inline-flex; flex-wrap: wrap; }
+/* a plugin: a box of its own, its switch at the top right (app/plugins-panel.ts) */
+.plugin { margin: 4px 0 8px; padding: 4px 6px 6px; border: 1px solid rgba(255,255,255,.28); border-radius: 12px; }
+.plugin__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plugin__head h4 { margin: 0; padding: 0 4px; color: #faf8f0; font-size: 15px; }
+.plugin__head label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.plugin__head label input { width: 20px; height: 20px; margin: 0; accent-color: #3f8f5a; }
+.plugin--off > .setrow { opacity: .55; }
 .btn--toggle { min-width: 52px; }
 .settings {
   margin: 0 6px 6px 6px; padding: 8px 10px; border-radius: 18px;
