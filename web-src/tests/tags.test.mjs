@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 globalThis.location ??= { search: "?db=off" };
-const { NO_TAGS, cleanTag, readOff, tagMenu, tagsOf, toggleOff } = await import("../js/tags.js");
+const { NO_TAGS, cleanTag, readTagList, tagMenu, tagsOf, toggleTag } = await import("../js/tags.js");
 const { encodeFigure } = await import("../js/figures.js");
 
 const bar = (n) => Array.from({ length: n }, (_, x) => [x, 0, 0]);
@@ -15,22 +15,26 @@ test("with no tags given: Origin for the Unity database, Custom for the others",
 });
 
 test("the menu shows the figures with a tag that is on", () => {
-  const menu = (off) => tagMenu(book, goals, { off, inTabs: false, asked: [] });
+  const menu = (tagsOff, tagsOut = "") => tagMenu(book, goals, { filter: { tagsOff, tagsOut }, inTabs: false, asked: [] });
   assert.deepEqual(menu(""), { tabs: [], tab: null, shows: [true, true, true] });
   assert.deepEqual(menu("Custom").shows, [true, false, true]);
   assert.deepEqual(menu("Custom,Facili,Origin").shows, [false, false, false]);
+  // an excluded tag wins over those shown
+  assert.deepEqual(menu("", "Facili").shows, [false, true, false]);
+  assert.deepEqual(menu("Origin", "Custom").shows, [true, false, false]);
+  assert.deepEqual(menu("", "Origin,Custom").shows, [false, false, false]);
 });
 
 test("in tabs: one for each tag with figures, open on the first asked that is there", () => {
-  const menu = (off, ...asked) => tagMenu(book, goals, { off, inTabs: true, asked });
+  const menu = (off, ...asked) => tagMenu(book, goals, { filter: { tagsOff: off, tagsOut: "" }, inTabs: true, asked });
   assert.deepEqual(menu("", null, "Facili"), { tabs: ["Origin", "Custom", "Facili"], tab: "Facili", shows: [true, false, true] });
   assert.deepEqual(menu("Origin", "Origin", "Boh"), { tabs: ["Custom", "Facili"], tab: "Custom", shows: [false, true, true] });
   assert.deepEqual(menu("Origin,Custom,Facili"), { tabs: [], tab: null, shows: [false, false, false] });
 });
 
 test("the setting that keeps the tags left out", () => {
-  assert.equal(toggleOff("", "Molto facili"), "Molto facili");
-  assert.equal(toggleOff("Origin,Custom", "Origin"), "Custom");
-  assert.deepEqual(readOff(" Origin, ,Custom"), ["Origin", "Custom"]);
+  assert.equal(toggleTag("", "Molto facili"), "Molto facili");
+  assert.equal(toggleTag("Origin,Custom", "Origin"), "Custom");
+  assert.deepEqual(readTagList(" Origin, ,Custom"), ["Origin", "Custom"]);
   assert.equal(cleanTag("  a,  b\n" + "x".repeat(30)), "a b " + "x".repeat(16));
 });

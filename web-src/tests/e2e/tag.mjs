@@ -78,6 +78,27 @@ section("tag", "I tag delle figure: build.html li crea, li dà e li toglie; ⚙ 
   await page.click('#goalTabs button:text-is("Facili")');
   names = await shown();
   check((await tabs()) === "Origin,Facili*" && names.length === 2 && names.includes("Mattone"), `tags: a tab shows its figures alone (${names})`);
+  // excluded: gone from the menu whatever other tags it has, in the profile alone; the game starts from a figure that is there
+  await openGame("admin=1&goal=Cube4x4x4&fresh");
+  await page.click("#settingsBtn");
+  await page.click("#setTagTabs");
+  await page.click('#setTagsOut button:text-is("Facili")');
+  await page.click("#settingsClose");
+  await page.click("#goalBtn");
+  names = await shown();
+  check(names.length === 5 && !names.includes("Mattone") && !names.includes("Cubo 4×4×4"), `tags: the figures with an excluded tag are not in the menu (${names})`);
+  check(await page.isEnabled("#chStart"), "tags: the figure the address asks for can still be played");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kuedro.profiles")).semplice.settings);
+  check(saved.tagsOut === "Facili" && saved.tagsOff === "Custom", `tags: the profile keeps what it shows and what it excludes (${JSON.stringify(saved)})`);
+  await openGame("fresh");
+  check((await shown()).length === 5 && !/Cubo/.test(await page.textContent("#goalName")) && (await page.isEnabled("#chStart")), `tags: the simple game follows, and starts from a figure of the menu (${await page.textContent("#goalName")})`);
+  await openGame("fresh&tagsOut=Origin,Custom,Facili");
+  check((await shown()).length === 0 && (await page.isVisible("#goalNone")) && (await page.isDisabled("#chStart")), "tags: with every figure excluded it says so, and no challenge");
+  await openGame("admin=1&goal=Cube4x4x4&fresh");
+  await page.click("#settingsBtn");
+  await page.click('#setTagsOut button:text-is("Facili")');
+  await page.click("#setTagTabs");
+  await page.click("#settingsClose");
   // no server: the last tags it gave
   down.now = true;
   const errors = current.getStore().errors, before = errors.length;
