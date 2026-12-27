@@ -104,9 +104,14 @@ export function fakeProfiles(table = {}, state = {}) {
 }
 
 /** The tables goalsNT and solutionsNT with these rows, in a real SQLite. */
-function ntDatabase({ goals, solutions }) {
+function ntDatabase({ goals, solutions, searches = [] }) {
   const db = new DatabaseSync(":memory:"), hashes = [..."XTUWZVNFYLPOJ"].map((p) => "hash_" + p);
   db.exec(`CREATE TABLE goalsNT (id INTEGER, name TEXT, hashSeeds TEXT, level INTEGER, opts TEXT); CREATE TABLE solutionsNT (id INTEGER, goal TEXT, ${hashes.map((h) => h + " TEXT").join()}, jollyId TEXT)`);
+  db.exec(`CREATE TABLE goalsNT_stats (goal TEXT, version INTEGER, parts INTEGER, finished INTEGER, found INTEGER); CREATE TABLE goalsNT_part (goal TEXT, part INTEGER, share REAL, weight REAL)`);
+  for (const s of searches) {
+    db.prepare("INSERT INTO goalsNT_stats VALUES (?, ?, 1, ?, ?)").run(s.goal, s.version, s.share === 1 ? 1 : 0, s.found);
+    db.prepare("INSERT INTO goalsNT_part VALUES (?, 0, ?, 1)").run(s.goal, s.share);
+  }
   const goal = db.prepare("INSERT INTO goalsNT VALUES (?, ?, ?, ?, ?)"), solution = db.prepare(`INSERT INTO solutionsNT VALUES (${Array(15).fill("?").join()}, '')`);
   goals.forEach((g, i) => goal.run(i + 1, g.name, g.hashSeeds, g.level, g.opts ?? ""));
   solutions.forEach((r, i) => solution.run(i + 1, r.goal, ...hashes.map((h) => r[h] ?? null)));
@@ -116,7 +121,7 @@ function ntDatabase({ goals, solutions }) {
 // A stand-in for the game's database server in the browser tests: answers the few queries the page
 // asks (COUNT(*) and LIMIT i,1 on the solutions table, with hash_X='..' conditions) from the solutions
 // saved in data/goals.json, the rows as JSON in base64 like the real server.
-// nt: the tables goalsNT and solutionsNT ({ goals: rows, solutions: rows }); without it the answer is no list, as from a server that lacks them.
+// nt: the tables goalsNT and solutionsNT ({ goals: rows, solutions: rows, searches: [{ goal, version, share, found }] }); without it the answer is no list, as from a server that lacks them.
 // first: the table figure_solutions (code -> Set of texts).
 export function fakeDb(goals, { log = [], nt, first = {} } = {}) {
   const rowsOf = new Map();

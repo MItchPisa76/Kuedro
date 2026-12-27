@@ -4,7 +4,8 @@ import { createSolutionsDb } from "../solutions-db.js";
 import type { Goal } from "../game.js";
 import { $, find } from "../dom.js";
 import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource, type Source } from "../goal-sources.js";
+import { coverageOf, loadSearches, type Searches } from "../search-coverage.js";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
 import { ADMIN, saveSettings, settings, store } from "./settings.js";
 import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js";
 import { onTap, ui } from "./ui.js";
@@ -54,6 +55,23 @@ export async function updateTags() {
   showGoalTags();
   showTagSetting();
 }
+let searches: Searches | null = null; // null: not asked yet
+/** The colour of the table's name on each card: whether all the solutions are there (style.css, data-coverage). */
+function showCoverage() {
+  goalCards.forEach(({ el }, i) => {
+    const table = find(el, ".card__table"), origin = table.dataset.table as Origin | undefined;
+    if (!origin) return; // the menu has not opened yet
+    const { is, share, why } = coverageOf(goals[i], origin, counts.known(goals[i]), searches);
+    table.dataset.coverage = is;
+    table.style.setProperty("--share", `${Math.round((share ?? 0) * 100)}%`);
+    table.title = ORIGINS[origin] + (why && ` · ${why}`);
+  });
+}
+/** Asked each time the menu opens: the searches go on elsewhere. */
+async function updateCoverage() {
+  searches = await loadSearches(menuSources());
+  showCoverage();
+}
 export function showGoalTags() {
   const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
   const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
@@ -63,8 +81,8 @@ export function showGoalTags() {
     el.classList.toggle("hidden", !shows.has(goals[i]));
     const table = find(el, ".card__table");
     table.textContent = table.dataset.table = origins[i];
-    table.title = ORIGINS[origins[i]];
   });
+  showCoverage();
   // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
   $<HTMLButtonElement>("chStart").disabled = !linkedGoal && !!goal && !shownTags(tagBook, goal, settings).length;
   $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
@@ -127,10 +145,12 @@ async function addSharedGoals() {
   }
   showGoalTags();
   updateTotals();
+  updateCoverage();
 }
 /** The numbers of solutions wherever they show: the cards, the challenge, «Risolto!». */
 export function showTotals() {
   goalCards.forEach(({ el }, i) => showCardCount(el, goals[i]));
+  showCoverage();
   later.challengeUi();
   later.solvedInfoUi();
 }
