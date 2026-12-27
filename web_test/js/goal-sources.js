@@ -1,10 +1,10 @@
 // Where the game reads the figures and their solutions from, chosen in ⚙ (setting «sources»): the tables of the server's
 // database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
-import { dbQuery, textOfHex } from "./db.js?v=ec1fc07319";
-import { codeOf, encodeFigure, toGoal } from "./figures.js?v=ec1fc07319";
-import { goalsFromUnity, inDatabase } from "./game.js?v=ec1fc07319";
-import { readOpts } from "./level-options.js?v=ec1fc07319";
-import { sharedFigures } from "./shared-figures.js?v=ec1fc07319";
+import { dbQuery, textOfHex } from "./db.js?v=06bf0e39c1";
+import { codeOfName, encodeFigure, isCustomName, toGoal } from "./figures.js?v=06bf0e39c1";
+import { goalsFromUnity, inDatabase } from "./game.js?v=06bf0e39c1";
+import { readOpts } from "./level-options.js?v=06bf0e39c1";
+import { sharedFigures } from "./shared-figures.js?v=06bf0e39c1";
 /** Each table of figures, with that of its solutions. */
 export const SOURCES = {
     goals: "Le figure del gioco; le loro soluzioni sono nella tabella solutions",
@@ -29,23 +29,15 @@ export function newGoals() {
         if (!Array.isArray(answer))
             throw new Error("bad answer");
         const rows = answer.map((r) => ({ ...r, name: textOfHex(r.name) }));
-        const of = new Map(answer.map((r, i) => [rows[i].name, { id: Number(r.id), opts: readOpts(textOfHex(r.opts)) }]));
-        const list = goalsFromUnity(rows).map((goal) => {
-            const { id, opts } = of.get(goal.name), clone = Number(opts.clone) || 1, shape = encodeFigure(goal.cells);
-            return { goal, id, opts, clone, shape, code: clone > 1 ? `${shape}.${clone}` : shape };
-        });
-        const first = new Map();
-        for (const { shape, id } of [...list].sort((a, b) => a.clone - b.clone))
-            if (!first.has(shape))
-                first.set(shape, id);
-        return new Map(list.map(({ goal, opts, shape, code }) => [code, { ...goal, opts, row: first.get(shape) }]));
+        const of = new Map(answer.map((r, i) => [rows[i].name, { row: Number(r.id), opts: readOpts(textOfHex(r.opts)) }]));
+        return new Map(goalsFromUnity(rows).map((g) => [encodeFigure(g.cells), { ...g, ...of.get(g.name) }]));
     });
     asked.catch(() => { asked = null; }); // asked again the next time
     return asked;
 }
-/** The table changed: asked again the next time. */
-export const forgetNewGoals = () => { asked = null; };
 // ---------------------------------------------------------------- the figures of a source
+/** The code of a goal's figure: the same shape has the same one in every table. */
+export const codeOf = (goal) => (isCustomName(goal.name) ? codeOfName(goal.name) : encodeFigure(goal.cells));
 /** The figures of a source as goals of the game (not of `goals`: they are there already). null: goalsNT cannot be read. */
 export async function goalsOf(source) {
     const list = [];
@@ -61,7 +53,7 @@ export async function goalsOf(source) {
     }
     return list.flatMap(({ goal, level, opts }) => (goal ? [{ ...goal, shared: true, source, ...(level === undefined ? {} : { level }), ...(opts ? { opts } : {}) }] : []));
 }
-/** Whether each figure is in the menu with these sources: the player's own always, and each one once (the first). */
+/** Whether each figure is in the menu with these sources: the player's own always, and each shape once (the first). */
 export function shownGoals(goals, on) {
     const seen = new Set();
     return goals.map((g) => {

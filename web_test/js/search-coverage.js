@@ -1,11 +1,10 @@
 // The solutions of the figures in every table of the database: how many, and whether they are all there.
 // Only questions to the server and rules, no page (tests/search-coverage.test.mjs); shown on the cards of the menu
 // (app/goal-menu.ts) and in the list of figures of build.html (build.ts).
-import { SEARCH_VERSION } from "./cover-search.js?v=ec1fc07319";
-import { dbQuery, textOfHex } from "./db.js?v=ec1fc07319";
-import { shapeCode, shapeCodeOf } from "./figures.js?v=ec1fc07319";
-import { SOURCE_NAMES, newGoals } from "./goal-sources.js?v=ec1fc07319";
-import { newTotals } from "./solutions-db.js?v=ec1fc07319";
+import { SEARCH_VERSION } from "./cover-search.js?v=06bf0e39c1";
+import { dbQuery, textOfHex } from "./db.js?v=06bf0e39c1";
+import { SOURCE_NAMES, codeOf, newGoals } from "./goal-sources.js?v=06bf0e39c1";
+import { newTotals } from "./solutions-db.js?v=06bf0e39c1";
 /** goalsNT_stats.finished, by its number: redo = the last check found fewer solutions than the search did, or wrong ones. */
 const STATES = ["open", "done", "checking", "redo"];
 const SHARE = "MIN(1.0, COALESCE((SELECT SUM(share * weight) FROM goalsNT_part WHERE goalsNT_part.goal = goalsNT_stats.goal), 0) / MAX(parts, 1))";
@@ -26,7 +25,7 @@ async function newSearches() {
     const counted = rows.some((r) => r.found == null) ? await newTotals() : null;
     return new Map(rows.flatMap((r) => {
         const g = byName.get(textOfHex(r.goal));
-        return g ? [[shapeCode(g.code), readSearch(r, r.found == null ? counted?.get(g.row) ?? 0 : Number(r.found))]] : [];
+        return g ? [[g.code, readSearch(r, r.found == null ? counted?.get(g.row) ?? 0 : Number(r.found))]] : [];
     }));
 }
 /** The first table is not written any more: its solutions are counted once in a visit. */
@@ -73,12 +72,12 @@ export function coverageOf(goal, origin, { total, answered }, searches) {
         return { is: "waiting", brief: "", why: "" };
     if (origin !== "goals") {
         const list = searches[origin];
-        return list ? ofSearch(list.get(shapeCodeOf(goal)), origin === "goalsNT" ? SEARCH_VERSION : 0) : NO_ANSWER;
+        return list ? ofSearch(list.get(codeOf(goal)), origin === "goalsNT" ? SEARCH_VERSION : 0) : NO_ANSWER;
     }
     // `goals`: its table (solutions) says nothing of a search. The one done from build.html on the same shape knows how many there are
     if (!answered && (!total || !searches.goalsNT))
         return NO_ANSWER;
-    const s = searches.goalsNT?.get(shapeCodeOf(goal));
+    const s = searches.goalsNT?.get(codeOf(goal));
     if (s?.state !== "done" || s.version < SEARCH_VERSION || !s.found)
         return { is: "open", brief: "incompleto?", why: "non si sa se le soluzioni sono tutte: la ricerca di «Crea una figura» non è completata" };
     return total >= s.found ? { is: "done", share: 1, brief: "", why: "le soluzioni ci sono tutte" }
@@ -90,7 +89,7 @@ export function tableStates(goal, origin, unity, searches) {
         if (table === "goals")
             return unity.answered || unity.total ? unity.total : null;
         const list = table === "goalsNT" || table === "figures" ? searches?.[table] : null;
-        return list ? list.get(shapeCodeOf(goal))?.found ?? 0 : null;
+        return list ? list.get(codeOf(goal))?.found ?? 0 : null;
     };
     const tables = [origin, ...SOURCE_NAMES.filter((t) => t !== origin && totalIn(t))];
     return tables.map((table) => ({ table, total: totalIn(table), ...coverageOf(goal, table, unity, searches) }));
