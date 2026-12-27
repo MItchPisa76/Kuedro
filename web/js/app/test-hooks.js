@@ -1,33 +1,33 @@
 // What the browser tests use (tests/e2e).
-import * as THREE from "../../vendor/three.module.min.js?v=d0bd0fd240";
-import { outline, overlap, pieceMask } from "../photo.js?v=d0bd0fd240";
-import { find } from "../dom.js?v=d0bd0fd240";
-import { ROTATIONS, challengeFrom } from "../game.js?v=d0bd0fd240";
-import { logoMaterial } from "../material.js?v=d0bd0fd240";
-import { ADMIN, profile, reduced, settings } from "./settings.js?v=d0bd0fd240";
-import { S, game, lockedPieces } from "./current-game.js?v=d0bd0fd240";
-import { ui } from "./ui.js?v=d0bd0fd240";
-import { camera, canvas, cellToWorld, key, renderer, scene, spot, toScreen } from "./scene.js?v=d0bd0fd240";
-import { freeArea, orbit, orbitHome, updateCamera } from "./camera.js?v=d0bd0fd240";
-import { rotQuat } from "./piece-view.js?v=d0bd0fd240";
-import { viewOf, views } from "./views.js?v=d0bd0fd240";
-import { THUMB_LABEL, thumbKey } from "./thumbs.js?v=d0bd0fd240";
-import { trayCards } from "./selection.js?v=d0bd0fd240";
-import { placeLayout, restart, start } from "./restart.js?v=d0bd0fd240";
-import { challenge, laidSet, preview, previewOpen } from "./challenge.js?v=d0bd0fd240";
-import { BASE, BX, BY, BZ, addView, blankLayer, checkPhoto, cubeAt, cubeCorners, cubes, detectPhoto, drawLayers, drawPhoto, lay, layers, loadPhoto, pc, photo, photoChanged, rebuildFromViews, view, viewCamera } from "./photo-import.js?v=d0bd0fd240";
-import { overlapGroup } from "./overlap.js?v=d0bd0fd240";
-import { emptyCubes } from "./screen-options.js?v=d0bd0fd240";
-import { gridAxes } from "./moves.js?v=d0bd0fd240";
-import { hint, hintGroup, hintSeq } from "./hints.js?v=d0bd0fd240";
-import { hitPiece, pieceOfHit } from "./canvas-pointer.js?v=d0bd0fd240";
-import { len2, moveOptions, turnOptions } from "./gesture-options.js?v=d0bd0fd240";
-import { guideG } from "./arrows.js?v=d0bd0fd240";
-import { zones } from "./zones.js?v=d0bd0fd240";
-import { grabZone, outBy, screenOf } from "./drag.js?v=d0bd0fd240";
-import { catNow, waited } from "./cat.js?v=d0bd0fd240";
-import { restFrames } from "./frame.js?v=d0bd0fd240";
-import { state } from "./state.js?v=d0bd0fd240";
+import * as THREE from "../../vendor/three.module.min.js?v=a4dd261430";
+import { outline, overlap, pieceMask } from "../photo.js?v=a4dd261430";
+import { find } from "../dom.js?v=a4dd261430";
+import { ROTATIONS, challengeFrom } from "../game.js?v=a4dd261430";
+import { logoMaterial } from "../material.js?v=a4dd261430";
+import { ADMIN, profile, reduced, settings } from "./settings.js?v=a4dd261430";
+import { S, game, lockedPieces } from "./current-game.js?v=a4dd261430";
+import { ui } from "./ui.js?v=a4dd261430";
+import { camera, canvas, cellToWorld, key, renderer, scene, spot, toScreen } from "./scene.js?v=a4dd261430";
+import { freeArea, orbit, orbitHome, updateCamera } from "./camera.js?v=a4dd261430";
+import { rotQuat } from "./piece-view.js?v=a4dd261430";
+import { viewOf, views } from "./views.js?v=a4dd261430";
+import { THUMB_LABEL, thumbKey } from "./thumbs.js?v=a4dd261430";
+import { trayCards } from "./selection.js?v=a4dd261430";
+import { placeLayout, restart, start } from "./restart.js?v=a4dd261430";
+import { challenge, laidSet, preview, previewOpen } from "./challenge.js?v=a4dd261430";
+import { BASE, BX, BY, BZ, addView, blankLayer, checkPhoto, cubeAt, cubeCorners, cubes, detectPhoto, drawLayers, drawPhoto, lay, layers, loadPhoto, pc, photo, photoChanged, rebuildFromViews, view, viewCamera } from "./photo-import.js?v=a4dd261430";
+import { overlapGroup } from "./overlap.js?v=a4dd261430";
+import { emptyCubes } from "./screen-options.js?v=a4dd261430";
+import { gridAxes } from "./moves.js?v=a4dd261430";
+import { hint, hintGroup, hintSeq } from "./hints.js?v=a4dd261430";
+import { hitPiece, pieceOfHit } from "./canvas-pointer.js?v=a4dd261430";
+import { len2, moveOptions, turnOptions } from "./gesture-options.js?v=a4dd261430";
+import { guideG } from "./arrows.js?v=a4dd261430";
+import { zones } from "./zones.js?v=a4dd261430";
+import { grabZone, outBy, screenOf } from "./drag.js?v=a4dd261430";
+import { sendAway, visitorMiddle, visitorNow, waited } from "./visitor.js?v=a4dd261430";
+import { restFrames } from "./frame.js?v=a4dd261430";
+import { state } from "./state.js?v=a4dd261430";
 // for the browser test: put the shown piece where the hint says
 /** A piece by name (the tests name them). */
 const pieceNamed = (name) => game.pieces.find((q) => q.name === name);
@@ -97,8 +97,9 @@ const kuedroTest = {
     /** Puts a piece at a cell and turn, as a move would (it stays selected if it was). */
     put: (name, pos, rot) => { const p = pieceNamed(name); p.pos = pos.slice(); p.rot = rot; p.onBoard = true; game.emit(); },
     /** The cat: what it is doing, and as if the player had made no move for some seconds. */
-    cat: () => catNow(),
+    cat: () => ({ ...visitorNow(), at: toScreen(visitorMiddle()) }),
     waited: (seconds) => waited(seconds),
+    sendAway: () => sendAway(),
     dead: () => (state.deadPiece ? state.deadPiece.name : null),
     /** The piece's answer going on, and how far it is drawn from its place (cells). */
     reaction: (name) => {

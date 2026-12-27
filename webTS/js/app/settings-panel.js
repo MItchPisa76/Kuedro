@@ -1,20 +1,22 @@
-import { $, find, kids } from "../dom.js?v=c91f85db26";
-import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=c91f85db26";
-import { WHITE, lightColor } from "../light.js?v=c91f85db26";
-import { createPrintBox } from "../print-box.js?v=c91f85db26";
-import { LOOK, rgb } from "./looks.js?v=c91f85db26";
-import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=c91f85db26";
-import { toast } from "./ui.js?v=c91f85db26";
-import { key, renderer, scene, selLight, spot } from "./scene.js?v=c91f85db26";
-import { applyBevel } from "./piece-look.js?v=c91f85db26";
-import { applyFacePrint } from "./figure-print.js?v=c91f85db26";
-import { views } from "./views.js?v=c91f85db26";
-import { setLight } from "./thumbs.js?v=c91f85db26";
-import { setJollyPanel } from "./selection.js?v=c91f85db26";
-import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=c91f85db26";
-import { buildPreview, updateSearchDone } from "./challenge.js?v=c91f85db26";
-import { state } from "./state.js?v=c91f85db26";
-import { later, provide } from "./links.js?v=c91f85db26";
+import { $, find, kids } from "../dom.js?v=9f5d08cb0e";
+import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=9f5d08cb0e";
+import { WHITE, lightColor } from "../light.js?v=9f5d08cb0e";
+import { modeChoices } from "../visitor.js?v=9f5d08cb0e";
+import { cat } from "../visitors/cat/index.js?v=9f5d08cb0e";
+import { createPrintBox } from "../print-box.js?v=9f5d08cb0e";
+import { LOOK, rgb } from "./looks.js?v=9f5d08cb0e";
+import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=9f5d08cb0e";
+import { toast } from "./ui.js?v=9f5d08cb0e";
+import { key, renderer, scene, selLight, spot } from "./scene.js?v=9f5d08cb0e";
+import { applyBevel } from "./piece-look.js?v=9f5d08cb0e";
+import { applyFacePrint } from "./figure-print.js?v=9f5d08cb0e";
+import { views } from "./views.js?v=9f5d08cb0e";
+import { setLight } from "./thumbs.js?v=9f5d08cb0e";
+import { setJollyPanel } from "./selection.js?v=9f5d08cb0e";
+import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=9f5d08cb0e";
+import { buildPreview, updateSearchDone } from "./challenge.js?v=9f5d08cb0e";
+import { state } from "./state.js?v=9f5d08cb0e";
+import { later, provide } from "./links.js?v=9f5d08cb0e";
 export function setSettingsPanel(open) {
     if (open) {
         setGoalPanel(false);
@@ -101,14 +103,17 @@ export function showSettings() {
     applyLogo();
     applyHints();
 }
+// a button for each mode of the cat
+$("setCatMode").append(...modeChoices(cat).map(({ id, label, title }) => Object.assign(document.createElement("button"), { className: "btn btn--small", textContent: label, title })));
+kids($("setCatMode")).forEach((b, i) => { b.dataset.v = modeChoices(cat)[i].id; });
 // the rows of ⚙: element id and the setting it shows
-const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
+const CHOICE_SEGS = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"], ["setCatMode", "catMode"]];
 const BEVEL_SLIDERS = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS = [["setLight", "light"]];
 const SECOND_SLIDERS = [["setCatAfter", "catAfter"]];
 const SPEED_SLIDERS = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setCat", "cat"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setCat", "cat"], ["setCatPermanent", "catPermanent"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
     $(id).addEventListener("click", () => {
         settings[k] = !settings[k];

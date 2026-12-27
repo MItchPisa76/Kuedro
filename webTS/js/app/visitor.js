@@ -1,0 +1,204 @@
+// The visitors (../visitors/: the cat) in the game: when one comes, what it finds, how it is sent away.
+// How they move: ../visitor.ts.
+import * as THREE from "../../vendor/three.module.min.js?v=9f5d08cb0e";
+import { Visitor, modeOf, preyOf, repair, scatter } from "../visitor.js?v=9f5d08cb0e";
+import { VISITORS } from "../visitors/index.js?v=9f5d08cb0e";
+import { applySnapshot } from "../history.js?v=9f5d08cb0e";
+import { byName, settings } from "./settings.js?v=9f5d08cb0e";
+import { S, game, isLocked } from "./current-game.js?v=9f5d08cb0e";
+import { stillMQ, toast } from "./ui.js?v=9f5d08cb0e";
+import { boardSize, camera, canvas, cellToWorld, scene } from "./scene.js?v=9f5d08cb0e";
+import { orbit } from "./camera.js?v=9f5d08cb0e";
+import { viewOf, views } from "./views.js?v=9f5d08cb0e";
+import { parkScore } from "./selection.js?v=9f5d08cb0e";
+import { clearHint } from "./hints.js?v=9f5d08cb0e";
+import { history } from "./undo.js?v=9f5d08cb0e";
+import { menuOpen } from "./keyboard.js?v=9f5d08cb0e";
+import { hitPiece, raycaster } from "./canvas-pointer.js?v=9f5d08cb0e";
+import { state } from "./state.js?v=9f5d08cb0e";
+const bodies = new Map(); // each made at its first visit
+let visit = null;
+let idle = 0, pressed = false;
+let came = false; // since the player's last move: it comes once for each wait
+let own = false; // the change of the game going on is the visitor's, not the player's
+const FLOOR = -boardSize.y / 2;
+const spared = (p) => isLocked(p) || p === state.selected;
+const prey = () => preyOf(game, spared);
+const byVisitor = (change) => { own = true; try {
+    change();
+}
+finally {
+    own = false;
+} };
+/** What a visitor is set to do: whether it comes, after how long, its mode, whether the damage stays. */
+const setting = (p, k) => byName(settings)[p.settings[k]];
+/** The game as the visitor sees it, from the side of the screen as it is now. */
+function look(mode) {
+    const size = S * (0.6 + 0.33 * Math.max(...game.dims)), near = Math.hypot(boardSize.x, boardSize.z) / 2 + size * 0.6;
+    // out of sight: half the width seen at the figure, and its own length
+    const seen = orbit.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    return {
+        size, near, far: Math.max(seen * 1.3, near) + size * 1.5, way: [Math.cos(orbit.theta) * side, -Math.sin(orbit.theta) * side],
+        top() {
+            const tops = prey().flatMap((piece) => piece.worldCells().map((c) => ({ piece, w: cellToWorld(c) })));
+            const best = tops.sort((a, b) => b.w.y - a.w.y || Math.hypot(a.w.x, a.w.z) - Math.hypot(b.w.x, b.w.z))[0];
+            return best ? { piece: best.piece, at: [best.w.x, best.w.y + S / 2 - FLOOR, best.w.z] } : null;
+        },
+        loose() {
+            return mode().damage.map((d) => d.piece).filter((p) => p.onBoard && p.state !== "ok" && !spared(p)).map((piece) => {
+                const cells = piece.worldCells().map((c) => cellToWorld(c)), at = cells.reduce((s, w) => s.add(w), new THREE.Vector3()).divideScalar(cells.length);
+                return { piece, at: [at.x, 0, at.z] };
+            });
+        },
+        clear: () => !game.pieces.some((p) => p.onBoard && p.state === "ok"),
+        hit: (n, stand) => strike(mode(), n, stand),
+        tease: (p) => { if (p.onBoard && p !== state.selected)
+            viewOf(p).react(mode().plugin.reactions.play); },
+    };
+}
+function come(plugin) {
+    let body = bodies.get(plugin.id);
+    if (!body) {
+        body = plugin.body();
+        bodies.set(plugin.id, body);
+        scene.add(body.group);
+    }
+    const mode = modeOf(plugin, String(setting(plugin, "mode"))), world = look(() => visit);
+    body.group.scale.setScalar(world.size);
+    visit = { plugin, who: new Visitor(world, mode), body, mode: mode.id, damage: [], touched: false, touchedSince: false };
+}
+function strike(v, n, stand) {
+    const pieces = prey().sort((a, b) => Number(b === stand) - Number(a === stand));
+    const first = !v.damage.length;
+    let hit = [];
+    const blow = () => byVisitor(() => { hit = scatter(game, pieces, n, parkScore); });
+    // blows with no move of the player between them are one step of «Annulla»
+    if (first || v.touchedSince)
+        blow();
+    else
+        history.join(blow);
+    if (!hit.length)
+        return;
+    v.touchedSince = false;
+    if (first)
+        v.touched = false;
+    const again = new Set(hit.map((d) => d.piece));
+    v.damage = [...v.damage.filter((d) => !again.has(d.piece)), ...hit];
+    clearHint();
+    for (const { piece } of hit)
+        if (piece.onBoard)
+            viewOf(piece).toss(v.plugin.reactions.hit);
+    if (first)
+        toast(setting(v.plugin, "permanent") ? v.plugin.says.hitForGood : v.plugin.says.hit, 5000);
+}
+/** The figure as it was before the visit; what the player has done meanwhile stays. */
+function putBack(v) {
+    if (!v.damage.length)
+        return;
+    if (!v.touched) {
+        // nothing but its blows since then: as if it had never come
+        const step = history.undo();
+        if (step)
+            byVisitor(() => { for (const i of applySnapshot(game, step.board))
+                views[i].rebuild(); game.emit(); });
+    }
+    else
+        byVisitor(() => { repair(game, v.damage, spared); });
+    v.damage = [];
+    clearHint();
+    toast(v.plugin.says.putBack, 3200);
+}
+/** Sent away, before or after it has done something. */
+function shoo(v) {
+    if (v.who.fled)
+        return;
+    v.who.flee();
+    if (!setting(v.plugin, "permanent"))
+        putBack(v);
+}
+function show({ who: { pose }, body }, now) {
+    body.group.visible = true;
+    body.group.position.set(pose.at[0], pose.at[1] + FLOOR, pose.at[2]);
+    // partly turned to the player, when it looks at them
+    const toCamera = Math.atan2(-camera.position.z, camera.position.x) - pose.yaw;
+    body.group.rotation.y = pose.yaw + Math.atan2(Math.sin(toCamera), Math.cos(toCamera)) * 0.6 * pose.turn;
+    body.pose(pose, now / 1000);
+}
+let last = performance.now();
+/** Every frame: counts the wait, and moves the visitor when one is here. */
+export function visitorFrame(now) {
+    const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); // a page left in the background does not count
+    last = now;
+    if (visit) {
+        if (!setting(visit.plugin, "on") || game.solved)
+            visit.who.flee();
+        else if (menuOpen()) {
+            if (visit.damage.length)
+                return;
+            shoo(visit);
+        } // a menu: it waits, or goes if it has just come
+        if (!visit.who.step(dt, pressed)) {
+            visit.body.group.visible = false;
+            visit = null;
+            idle = 0;
+            return;
+        }
+        show(visit, now);
+        return;
+    }
+    const on = VISITORS.filter((p) => setting(p, "on"));
+    if (!on.length || came || game.solved || menuOpen()) {
+        idle = 0;
+        return;
+    }
+    idle += dt;
+    const ready = on.filter((p) => idle >= Number(setting(p, "after")));
+    if (!ready.length || pressed || state.drag || stillMQ.matches || !prey().length)
+        return;
+    came = true;
+    come(ready[Math.floor(Math.random() * ready.length)]);
+}
+game.onChange(() => {
+    if (own)
+        return;
+    idle = 0;
+    came = false;
+    if (!visit)
+        return;
+    if (visit.damage.length)
+        visit.touched = visit.touchedSince = true;
+    else
+        shoo(visit);
+});
+/** Whether a touch on the scene is on the visitor (and not on a piece before it). */
+function onIt(e, { body }) {
+    if (!body.group.visible || e.target !== canvas)
+        return false;
+    const piece = hitPiece(e.clientX, e.clientY); // aims the ray too
+    const it = raycaster.intersectObject(body.group, true)[0];
+    return !!it && (!piece || it.distance < piece.distance);
+}
+window.addEventListener("pointerdown", (e) => {
+    if (visit && !visit.who.fled && !menuOpen()) {
+        // before its first blow any touch sends it away; then only one on the visitor, which is for nothing else
+        if (onIt(e, visit)) {
+            e.stopPropagation();
+            shoo(visit);
+            return;
+        }
+        if (!visit.damage.length)
+            shoo(visit);
+    }
+    pressed = true;
+}, true);
+for (const ev of ["pointerup", "pointercancel"])
+    window.addEventListener(ev, () => { pressed = false; }, true);
+/** For the tests: what the visitor is doing and a wait already gone by. */
+export const visitorNow = () => ({ here: !!visit, who: visit?.plugin.id ?? null, mode: visit?.mode ?? null, struck: !!visit?.damage.length, hit: visit?.damage.length ?? 0, fled: !!visit?.who.fled,
+    visible: !!visit?.body.group.visible, grooming: (visit?.who.pose.groom ?? 0) > 0.5, modes: VISITORS[0].modes.map((m) => m.id) });
+export const waited = (seconds) => { idle = seconds; };
+export const sendAway = () => { if (visit)
+    shoo(visit); };
+/** The middle of its body, in the world. */
+export const visitorMiddle = () => visit?.body.group.localToWorld(new THREE.Vector3(0, 0.5, 0)) ?? new THREE.Vector3();
