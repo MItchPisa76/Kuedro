@@ -7,16 +7,16 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=7d19cf37e8">
+  <link rel="stylesheet" href="css/style.css?v=14d9f0b4b8">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
 
   <div id="ui">
     <header class="topbar">
-      <!-- the Kuedro logo, centred BEHIND the figure button (the button passes over it) -->
+      <!-- the Kuedro and MItch logos (they open About), with the figure button under them -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.2.0 · 2026-12-27</small></div>
+        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__marks" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"><img class="logo__mitch" src="textures/mitch_logo.svg" alt="MItch"></button><small id="version">v0.2.0 · 2026-12-27</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
         <!-- "work in progress" sticker beside the logo (style: .wip) -->
         <div id="wip" class="wip"><b>🚧 Build · Test · Grow</b><span>Se qualcosa crolla, è un test!</span></div>
@@ -165,6 +165,7 @@
       <div class="row">
         <div class="title">Impostazioni</div>
         <div class="grow"></div>
+        <button id="aboutSettings" class="btn btn--small" title="Che cos'è Kuedro e chi l'ha fatto">About</button>
         <button id="settingsClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div class="settings__body">
@@ -258,6 +259,10 @@
         <div class="setrow" data-set="showOverlap"><span>Cubi rossi dove due pezzi si sovrappongono</span><button id="setShowOverlap" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="freeOnDrop"><span>Lasciato sopra altri pezzi: va nel posto libero più vicino</span><button id="setFreeOnDrop" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="reactions"><span title="Quando lo lasci: un saltello se c'è ancora una soluzione, una scossa se non ce n'è più">Il pezzo lasciato dice se la posizione è buona</span><button id="setReactions" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="cat"><span title="Se non fai nessuna mossa per un po' arriva un gatto e sposta i pezzi messi; ↶ li rimette a posto">🐈 Il gatto scombussola i pezzi se non fai mosse</span><button id="setCat" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="catAfter"><span>🐈 Il gatto arriva dopo</span><input id="setCatAfter" type="range" min="30" max="600" step="30" value="120" aria-label="Secondi senza mosse prima del gatto"><output id="setCatAfterOut">120 s</output></div>
+        <div class="setrow" data-set="catMode"><span>🐈 Che cosa fa il gatto</span><span class="seg" id="setCatMode"></span></div>
+        <div class="setrow" data-set="catPermanent"><span title="Sì: scacciare il gatto non rimette a posto i pezzi. No: se tocchi il gatto scappa e la figura torna com'era">🐈 Danni permanenti anche se lo scacci</span><button id="setCatPermanent" class="btn btn--small btn--toggle">No</button></div>
 
         <h3>Sensibilità</h3>
         <div class="setrow" data-set="sens"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
@@ -275,8 +280,6 @@
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="searchDone"><span>In «Soluzione da giocare»: ricerca delle soluzioni completata o no</span><button id="setSearchDone" class="btn btn--small btn--toggle">No</button></div>
-        <h3>Plugin</h3>
-        <div id="plugins"></div>
         <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
       </div>
     </section>
@@ -334,7 +337,19 @@
     </section>
   </div>
 
+  <!-- About: its text is in src/app/about.ts -->
+  <dialog id="about" class="about" aria-labelledby="aboutTitle">
+    <div class="about__body">
+      <div class="row about__head">
+        <img src="textures/kuedro_logo.png" alt=""><img src="textures/mitch_logo.svg" alt="MItch">
+        <div class="grow"><h2 id="aboutTitle">Kuedro</h2><small id="aboutVersion"></small></div>
+        <button id="aboutClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="aboutText"></div>
+    </div>
+  </dialog>
+
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=7d19cf37e8"></script>
+  <script type="module" src="js/app.js?v=14d9f0b4b8"></script>
 </body>
 </html>

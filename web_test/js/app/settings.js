@@ -1,12 +1,12 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=7d19cf37e8";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=7d19cf37e8";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=7d19cf37e8";
-import { ANY_MODE, VISITOR, modeChoices } from "../visitor.js?v=7d19cf37e8";
-import { VISITORS } from "../visitors/index.js?v=7d19cf37e8";
-import { FixedOptions } from "../level-options.js?v=7d19cf37e8";
-import { LOOK, LOOK_NAME } from "./looks.js?v=7d19cf37e8";
-import { state } from "./state.js?v=7d19cf37e8";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=14d9f0b4b8";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=14d9f0b4b8";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=14d9f0b4b8";
+import { ANY_MODE, VISITOR, modeChoices } from "../visitor.js?v=14d9f0b4b8";
+import { cat } from "../visitors/cat/index.js?v=14d9f0b4b8";
+import { FixedOptions } from "../level-options.js?v=14d9f0b4b8";
+import { LOOK, LOOK_NAME } from "./looks.js?v=14d9f0b4b8";
+import { state } from "./state.js?v=14d9f0b4b8";
 // The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
@@ -52,7 +52,7 @@ export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, 
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 export const byName = (s) => s;
 // the choices of the settings made of a few words
-export const CHOICES = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"], ...Object.fromEntries(VISITORS.map((p) => [p.settings.mode, modeChoices(p).map((m) => m.id)])) };
+export const CHOICES = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"], catMode: modeChoices(cat).map((m) => m.id) };
 // the base: the defaults, then the profile's (only known keys of the right type)
 export const BASE_SETTINGS = { ...SETTINGS };
 for (const [k, v] of Object.entries(profile?.settings || {}))
@@ -100,8 +100,7 @@ export function tidySettings() {
         settings[k] = within(settings[k], 0, 20);
     for (const k of ["bevel", "bevelFixed"])
         settings[k] = within(settings[k], 0, 40);
-    for (const { settings: { after } } of VISITORS)
-        byName(settings)[after] = within(Number(byName(settings)[after]), VISITOR.after.min, VISITOR.after.max);
+    settings.catAfter = within(settings.catAfter, VISITOR.after.min, VISITOR.after.max);
     settings.light = lightLevel(settings.light);
     settings.lightColor = lightColor(settings.lightColor);
     settings.logoColor = logoColor(settings.logoColor);
