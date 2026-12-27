@@ -245,18 +245,39 @@ test("the count follows the board: fewer solutions as pieces go in, 1 when one p
 
 import { hintCandidates, mixedHintPiece } from "../js/game.js";
 
+test("a hint for a piece in the figure: as if it were not there, also in the question to the database", async () => {
+  const { placedHashes } = await import("../js/game.js");
+  const g = new Game(LEVEL, GOALS.find((x) => x.name === "Square8x8"));
+  const steps = hintFromSolution(g), p = steps[0].piece;
+  apply(g, steps.slice(0, 5));
+  const others = placedHashes(g).filter(([c]) => c !== "hash_" + p.name);
+  assert.equal(others.length, 4);
+  assert.deepEqual(placedHashes(g, p), others);
+  // laid somewhere else in the figure: the stored solution's place is still the first
+  const wrong = hintCandidates(g, p).find((c) => !c.stored);
+  Object.assign(p, { pos: wrong.pos, rot: wrong.rot });
+  g.evaluate();
+  assert.equal(p.state, "ok");
+  assert.equal(hintFromSolution(g), null, "counted, it breaks the stored solution");
+  const again = hintCandidates(g, p);
+  assert.ok(again[0].stored);
+  assert.equal(again[0].k, g.goal.solution[p.name].map(String).sort().join("|"));
+  assert.ok(again.some((c) => c.k === wrong.k), "where it lies is one of its places");
+  assert.deepEqual(placedHashes(g, p), others);
+});
+
 test("mixed hint: a piece out of its place comes before those in the tray", () => {
   const g = new Game(LEVEL, GOALS.find((x) => x.name === "Square8x8"));
   const steps = hintFromSolution(g);
   assert.equal(mixedHintPiece(g, null), steps[0].piece, "all in the tray: the next of the solution");
   apply(g, steps.slice(0, 4));
   const [placed, a, b] = [steps[0].piece, steps[8].piece, steps[10].piece];
-  assert.equal(mixedHintPiece(g, placed), steps[4].piece, "one well placed in hand: still the next of the tray");
+  assert.equal(mixedHintPiece(g, placed), placed, "the one in hand, even well placed");
   g.placeFromTray(b);
   g.placeFromTray(a);
   assert.equal(mixedHintPiece(g, null), a, "two out of the figure: the first of the solution");
   assert.equal(mixedHintPiece(g, b), b, "the one in hand first");
-  assert.equal(mixedHintPiece(g, placed), a);
+  assert.equal(mixedHintPiece(g, placed), placed, "also with others out of the figure");
   apply(g, steps);
   assert.equal(mixedHintPiece(g, null), null, "figure done");
 });
@@ -722,4 +743,19 @@ test("a piece on top of others: the shared cells, and the nearest free position"
   L.pos = full.freePosition(L);
   full.emit();
   assert.deepEqual(full.sharedCells(), []);
+});
+
+test("hint places of the solutions that come with the figure: only those with the other pieces placed", async () => {
+  const { storedPlaces } = await import("../js/game.js");
+  const goal = GOALS.find((x) => x.name === "Square8x8");
+  const g = new Game(LEVEL, { ...goal, stored: [goal.solution, null] });
+  const steps = hintFromSolution(g), p = steps[0].piece, k = goal.solution[p.name].map(String).sort().join("|");
+  assert.deepEqual(storedPlaces(g, p), [k]);
+  apply(g, steps.slice(0, 5));
+  assert.deepEqual(storedPlaces(g, p), [k], "placed itself, it does not count");
+  // another piece somewhere else: that solution is out
+  const q = steps[1].piece, wrong = hintCandidates(g, q).find((c) => !c.stored);
+  Object.assign(q, { pos: wrong.pos, rot: wrong.rot });
+  g.evaluate();
+  assert.deepEqual(storedPlaces(g, p), []);
 });

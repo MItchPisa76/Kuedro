@@ -55,6 +55,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/solution-counts.ts` | Quante soluzioni ha una figura e da dove viene il numero (`SolutionCounts`, `countText`): vale sempre il **database**, poi la **cache** (ultima risposta, `kuedro.counts` in `localStorage`), poi il **file** `goals.json`; testata in `tests/solution-counts.test.mjs` |
 | `src/goal-sources.ts` | Le **tabelle** da cui il gioco legge figure e soluzioni (⚙, impostazione `sources`): `goals`, `goalsNT`, `figures`; le righe di `goalsNT` (`newGoals`), quali figure mostra il menu (`shownGoals`) e da che tabella viene ognuna (`originsOf`, sulla carta in `.card__table`) |
 | `src/solutions-db.ts` | Le domande al database sulle soluzioni (`/query`): `solutions` per le figure del gioco Unity, `solutionsNT` per le altre, `figure_solutions` se `goalsNT` è spenta o non ha la figura |
+| `src/hint-places.ts` | La domanda di «Aiuto» al database: i posti di un pezzo nelle soluzioni con gli altri pezzi dove sono ora (quel pezzo resta fuori dalla domanda) |
 | `src/solutions-search.ts` | «Trova le soluzioni» di build.html: prende range della ricerca dal server e li tiene finché non li ha finiti, con un worker per processore (`labour`); ogni pochi secondi manda soluzioni, punto raggiunto e statistiche (`talk`) (`POST /figures/solutions` e `/figures/search`, `figure-search.js` in SQLServer); testo dello stato in `solutionsText`, statistiche in `statsLines`; ricerca completa o no: `searchStatus`, `statusText` |
 | `src/cover-search.ts`, `src/figure-search.ts`, `src/search-worker.ts` | La ricerca, **col jolly per ultimo**: prova solo i 12 pezzi fissi, e i 5 cubi che restano devono essere attaccati; scarta subito i buchi che nessun pezzo può riempire (`fits`). È divisa in parti che si fermano, riprendono e si dividono (`plan`, `run`, `split`, testata in `tests/cover-search.test.mjs`); `figure-search.ts` prepara una figura, il worker la esegue. Se cambiano l'ordine della ricerca o le righe di `partialProblem`, alzare `SEARCH_VERSION`: le posizioni salvate sul server non varrebbero più |
 | `src/jolly-shapes.ts` | Le forme di 5 cubi: quelle del jolly (`LEVEL.jollyForms`) e quelle che non ha (`OTHERS`), con il nome scritto in `solutionsNT.jollyId`; le soluzioni con una di queste si contano a parte e il gioco non le legge (`JOLLYS_SQL`). **Per dare al jolly una forma nuova**: spostarla da `OTHERS` a `LEVEL.jollyForms` con lo stesso nome; le sue soluzioni ci sono già |
@@ -157,6 +158,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |
 | | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatStays` (`catStays`), `setCatPermanent` (`catPermanent`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
+| | aiuto: cerca sul dispositivo se mancano meno pezzi di (5) | `setHintLocal` (`hintLocal`) |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
@@ -209,6 +211,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `volo` | pezzi che volano dalla carta del vassoio al posto e ritorno | ~5 s |
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
 | `aiuto-misto` | livello «Mista» dell'Aiuto | ~10 s |
+| `aiuto-ricerca` | quando l'Aiuto cerca sul dispositivo (`hintLocal`) | ~5 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione, saltello o scossa del pezzo lasciato | ~10 s |

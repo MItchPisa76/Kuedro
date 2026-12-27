@@ -1,8 +1,9 @@
-import { check, hint, open, section, url } from "./harness.mjs";
+import { DB, allGoals, check, open, section, url } from "./harness.mjs";
+import { fakeDb } from "../fake-db.mjs";
 
 section("aiuto-misto", "Aiuto «Mista»: prima i pezzi fuori dalla figura, poi quale pezzo e dove va", async () => {
   const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } });
-  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=4");
+  await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=4&hintLocal=14"); // the device always searches: the stand-in database has one solution
   await page.waitForSelector("#tray .card", { state: "attached" });
   const shown = () => page.evaluate(() => window.kuedroTest.hint());
   const tap = async () => {
@@ -30,10 +31,53 @@ section("aiuto-misto", "Aiuto «Mista»: prima i pezzi fuori dalla figura, poi q
   await page.click("#done");
   const loose = await tap();
   check(loose.hint && loose.hint.piece === other.out, `mixed hint: a piece out of the figure gets its place at once (${other.out}, ${loose.toast})`);
-  // a piece in its place held, one still out: the hint is for the one out
+  // a piece in the figure held, with another one still out: the hint is for the one held, left out of the question to the database
+  const asked = [];
+  await ctx.route(DB, fakeDb(allGoals, { log: asked }));
   await page.click("#done");
-  await (await page.$$("#tray .card"))[["X", "T", "U", "W", "Z", "V", "N", "F", "Y", "L", "P", "O", "Jolly"].indexOf(two.hint.piece)].click();
-  const held = await tap();
-  check(held.hint && held.hint.piece === other.out && (await page.textContent("#pieceName")).includes(other.out), `mixed hint: also with a well placed piece in hand (${held.toast})`);
+  const held = two.hint.piece;
+  await (await page.$$("#tray .card"))[["X", "T", "U", "W", "Z", "V", "N", "F", "Y", "L", "P", "O", "Jolly"].indexOf(held)].click();
+  const right = await tap();
+  check(!right.hint && right.toast.includes(held) && right.toast.includes("già in un posto giusto") && (await page.textContent("#pieceName")).includes(held), `mixed hint: a well placed piece in hand is told to be right (${right.toast})`);
+  const sql = asked.filter((q) => q.startsWith("SELECT DISTINCT"));
+  check(sql.length === 1 && sql[0].includes(`DISTINCT hash_${held} `) && !sql[0].includes(`hash_${held}=`), `mixed hint: the database is asked for the places of the piece in hand, which is not among those placed (${sql})`);
+  const elsewhere = await tap();
+  check(elsewhere.hint && elsewhere.hint.piece === held && !elsewhere.hint.there, `mixed hint: then another place for it (${elsewhere.toast})`);
+  await ctx.close();
+});
+
+section("aiuto-ricerca", "Aiuto: sul dispositivo cerca solo se mancano meno pezzi di quelli scelti in ⚙", async () => {
+  const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } });
+  const start = async (query, except) => {
+    await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=2&fresh" + query);
+    await page.waitForSelector("#tray .card", { state: "attached" });
+    if (await page.isVisible("#goalClose")) await page.click("#goalClose");
+    if (except) await page.evaluate((x) => window.kuedroTest.layStored(x), except);
+  };
+  const tap = async () => {
+    await page.click("#hint");
+    await page.waitForFunction(() => !/Cerco una posizione/.test(document.getElementById("toast").textContent), null, { timeout: 15000 });
+    return { hint: await page.evaluate(() => window.kuedroTest.hint()), toast: await page.textContent("#toast") };
+  };
+  // 13 missing: the one place of the solutions known, and no other however many taps
+  await start("");
+  const one = await tap(), two = await tap();
+  check(one.hint && two.hint && one.hint.k === two.hint.k && two.toast.includes("non ci sono altre posizioni"), `hint search: with 13 missing only the places of the database (${two.toast})`);
+  // a piece where no known solution has it, 12 missing: no search, and it says why
+  await start("&hintLocal=14");
+  await tap();
+  const other = await tap();
+  check(other.hint && other.hint.k !== one.hint.k, "hint search: with 14 the device always searches");
+  await page.evaluate(() => window.kuedroTest.placeHint());
+  await page.click("#settingsBtn");
+  check((await page.textContent("#setHintLocalOut")) === "14" && await page.isVisible("#setHintLocal"), "hint search: the number is in ⚙");
+  await page.$eval("#setHintLocal", (el) => { el.value = 5; el.dispatchEvent(new Event("input")); });
+  await page.click("#settingsClose");
+  const none = await tap();
+  check(!none.hint && none.toast.includes("non ci sono soluzioni nel database") && none.toast.includes("Mancano 12 pezzi"), `hint search: no solution in the database, no search on the device (${none.toast})`);
+  // 4 missing: the device searches, also without the database
+  await start("&db=off", ["X", "T", "U", "Jolly"]);
+  const few = await tap();
+  check(!!few.hint, `hint search: with 4 missing a place is found without the database (${few.toast})`);
   await ctx.close();
 });
