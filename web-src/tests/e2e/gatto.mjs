@@ -83,7 +83,10 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await struck();
   const placed = before.split("|").length;
   check((await cat()).hit === placed, `cat: «tutto» throws every piece (${(await cat()).hit} of ${placed})`);
-  check(await until(() => ["U", "W", "Z", "V", "N", "F", "L", "P", "O", "Jolly"].some((n) => window.kuedroTest.reaction(n)?.kind === "play")), "cat: it plays with the pieces round the figure");
+  const reacts = (kind) => until((k) => ["U", "W", "Z", "V", "N", "F", "L", "P", "O", "Jolly"].some((n) => window.kuedroTest.reaction(n)?.kind === k), kind);
+  const loose = (await board()).split("|").length;
+  check(await reacts("scratch"), "cat: it scratches a piece round the figure");
+  check(await until((n) => window.kuedroTest.onBoard().split("|").length < n || ["U", "W", "Z", "V", "N", "F", "L", "P", "O", "Jolly"].some((p) => window.kuedroTest.reaction(p)?.kind === "play"), loose), "cat: then it moves it or takes it away");
   await close("round the figure too");
   const thrown = await board();
   await page.evaluate(() => window.kuedroTest.sendAway());

@@ -12,6 +12,10 @@ export const VISITOR = {
   speed: 3.6, flee: 9,
   /** seconds of a jump, of a blow with the paw, and when in the blow the paw lands */
   jump: 0.6, blow: 1.15, lands: 0.7,
+  /** before the blow: seconds it sniffs the piece, then scratches it */
+  sniff: 1.4, scratch: 1.4,
+  /** how often a piece hit alone is taken away (back to the tray) rather than moved */
+  take: 0.4,
   /** how far before it the raised paw gets, in lengths of its body */
   paw: 0.6,
   /** seconds without the player doing anything before it plays with the pieces for real, and how far it pushes them (cells
@@ -22,7 +26,7 @@ export const VISITOR = {
 /** A place in the world: y is over the floor. */
 export type Spot = [x: number, y: number, z: number];
 /** A visitor at a moment. yaw: where it looks (turning about y from +x); the rest, 0..1 but for `step` (cycles of the legs) and `pitch` (radians). */
-export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: number; paw: number; crouch: number; turn: number; groom: number; rest: number }
+export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: number; paw: number; crouch: number; turn: number; groom: number; rest: number; sniff: number; scratch: number }
 /** A piece of a visit: the pose at u (0..1) of its seconds, and what happens at a moment of it. */
 export interface Act { seconds: number; pose: (u: number) => Partial<VisitorPose>; event?: { at: number; run: () => void } }
 
@@ -45,6 +49,8 @@ export interface VisitorWorld {
   clear(): boolean;
   /** throws up to n placed pieces about: this one, then the nearest; the one it stands on last */
   hit(n: number, piece: Piece, stand: Piece | null): void;
+  /** its paws scrape a piece: it trembles */
+  scratch(piece: Piece): void;
   /** a loose piece hit in play: pushed away if the player leaves it alone, else it only moves on the screen */
   tease(piece: Piece): void;
   /** whether it stays near the figure after its trick, instead of going */
@@ -80,8 +86,8 @@ export interface VisitorPlugin {
   settings: { on: string; after: string; mode: string; stays: string; permanent: string };
   modes: readonly VisitorMode[];
   body(): VisitorBody;
-  /** how a piece hit, and one played with, moves (reactions.ts) */
-  reactions: { hit: ReactionKind; play: ReactionKind };
+  /** how a piece moves when scratched, hit, and played with (reactions.ts) */
+  reactions: { scratch: ReactionKind; hit: ReactionKind; play: ReactionKind };
   /** what is told at its first blow (hitForGood: when the damage stays), and when it is sent away and the figure put back */
   says: { hit: string; hitForGood: string; putBack: string };
 }
@@ -113,7 +119,7 @@ export class Visitor {
   private t = 0;
 
   constructor(readonly world: VisitorWorld, pick: () => VisitorMode, private rng: () => number = Math.random) {
-    this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0 };
+    this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0 };
     this.pose.yaw = toward(this.pose.at, [0, 0, 0]);
     this.acts = this.life(pick);
   }
@@ -137,7 +143,7 @@ export class Visitor {
       if (held) this.t = was;
       else event.run();
     }
-    const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
+    const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
     this.pose = { at: this.pose.at, ...rest, yaw: this.pose.yaw + shortest(this.pose.yaw, yaw) * (1 - Math.exp(-dt * 12)) };
     if (this.t >= act.seconds) this.act = null;
     return true;
@@ -152,12 +158,12 @@ export class Visitor {
   }
 
   // ---- what a mode can make it do
-  /** Goes to a placed piece and hits it with the paw: it flies, and with it the nearest ones, up to n. False when there is none. */
+  /** Goes to a placed piece, sniffs it, scratches it, then hits it with the paw: it flies, and with it the nearest ones, up to n. False when there is none. */
   *swipe(n: number): Generator<Act, boolean> {
     const to = this.world.target();
     if (!to) return false;
     yield* this.go(to);
-    yield this.blow(() => this.world.hit(n, to.piece, this.stand), to.aim);
+    yield* this.work(to, () => this.world.hit(n, to.piece, this.stand));
     return true;
   }
   /** Sits and washes its face. */
@@ -175,8 +181,15 @@ export class Visitor {
     if (!to) return false;
     this.toy = to.piece;
     yield* this.go(to);
-    yield this.blow(() => this.world.tease(to.piece), to.aim);
+    yield* this.work(to, () => this.world.tease(to.piece));
     return true;
+  }
+  /** What it does to a piece once beside it: sniffs it, scratches it, then the blow. */
+  private *work({ piece, aim }: Reach, run: () => void): Generator<Act> {
+    const yaw = toward(this.pose.at, aim);
+    yield { seconds: VISITOR.sniff, pose: (u) => ({ yaw, sniff: hold(u, 0.2) }) };
+    yield { seconds: VISITOR.scratch, event: { at: 0.15, run: () => this.world.scratch(piece) }, pose: (u) => ({ yaw, scratch: hold(u, 0.15) }) };
+    yield this.blow(run, aim);
   }
   /** To the place to hit a piece from, wherever it is: on the floor round the figure, up and down with a jump. */
   private *go({ at, on }: Reach): Generator<Act> {
@@ -275,28 +288,28 @@ export interface Damage extends Placement { piece: Piece; formIndex: number; /**
 const damageOf = (piece: Piece): Damage => ({ piece, pos: piece.pos.slice(), rot: piece.rot, formIndex: piece.formIndex });
 
 /**
- * Throws the first `most` of these pieces round the figure, turned as it comes; one that has no room goes back to the
+ * Throws the first `most` of these pieces round the figure, turned as it comes; one that has no room, or is taken away (take: how often), goes back to the
  * tray. score: which places are better (as in game.parkSpot). One change of the game.
  */
-export function scatter(game: Game, prey: Piece[], most: number, score: (cells: Cell[]) => number, rng: () => number = Math.random): Damage[] {
+export function scatter(game: Game, prey: Piece[], most: number, score: (cells: Cell[]) => number, rng: () => number = Math.random, take = 0): Damage[] {
   const hit = prey.slice(0, most).map(damageOf);
   for (const d of hit) {
     const p = d.piece;
-    const spot = game.parkSpot(p, game.occupancy(p), (cells) => score(cells) + rng() * 250);
+    const spot = rng() > 1 - take ? null : game.parkSpot(p, game.occupancy(p), (cells) => score(cells) + rng() * 250);
     if (spot) { p.pos = spot.pos; p.rot = spot.rot; }
     else { p.onBoard = false; d.inTray = true; }
   }
   if (hit.length) game.emit();
   return hit;
 }
-/** Pushes a loose piece a cell or two away from the figure; too far, or with no room there, it goes back to the tray. One change of the game. */
+/** Pushes a loose piece a cell or two away from the figure; too far, with no room there, or taken away (VISITOR.take), it goes back to the tray. One change of the game. */
 export function push(game: Game, p: Piece, rng: () => number = Math.random): Damage {
   const d = damageOf(p), cells = p.worldCells(), occ = game.occupancy(p);
   // away from the figure, along the side it is on
   const out = [0, 2].map((i) => cells.reduce((s, c) => s + c[i], 0) / cells.length - (game.dims[i] - 1) / 2);
   const dir = Math.abs(out[0]) >= Math.abs(out[1]) ? [Math.sign(out[0]) || 1, 0, 0] : [0, 0, Math.sign(out[1])];
-  const steps = rng() < 0.5 ? 1 : 2, pos = p.pos.map((v, i) => v + dir[i] * steps);
-  if (p.worldCells(pos).every((c) => game.boxDistance(c) <= VISITOR.reach && !occ.has(key(c)))) p.pos = pos;
+  const taken = rng() > 1 - VISITOR.take, steps = rng() < 0.5 ? 1 : 2, pos = p.pos.map((v, i) => v + dir[i] * steps);
+  if (!taken && p.worldCells(pos).every((c) => game.boxDistance(c) <= VISITOR.reach && !occ.has(key(c)))) p.pos = pos;
   else { p.onBoard = false; d.inTray = true; }
   game.emit();
   return d;

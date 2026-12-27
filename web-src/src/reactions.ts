@@ -3,7 +3,7 @@
 // three.js: the movement at a moment. app/piece-view.ts plays it (PieceView.react) and shows the mark.
 // To change an animation, change its entry in REACTIONS.
 
-export type ReactionKind = "good" | "bad" | "cat" | "play";
+export type ReactionKind = "good" | "bad" | "cat" | "scratch" | "play";
 
 /** A moment of a reaction: lift (up) and side (to the right of the screen) in cells, tilt in radians, scale, glow 0..1. */
 export interface ReactionPose { lift: number; side: number; tilt: number; scale: number; glow: number }
@@ -34,6 +34,10 @@ export const REACTIONS: Record<ReactionKind, Reaction> = {
   cat: {
     seconds: 1.1, color: 0xffb347, mark: "🐾",
     move: (u) => ({ lift: hop(u, 0, 0.7, 0.95) + hop(u, 0.7, 1, 0.2), side: 0, tilt: 0.7 * wag(u, 2), scale: 1 }),
+  },
+  scratch: { // while the cat's paws scrape it: it trembles in its place
+    seconds: 1.2, color: 0xffb347, mark: "🐾",
+    move: (u) => ({ lift: 0, side: 0.05 * Math.sin(u * Math.PI * 14) * Math.sin(Math.PI * u), tilt: 0.03 * Math.sin(u * Math.PI * 10) * Math.sin(Math.PI * u), scale: 1 }),
   },
   play: {
     seconds: 0.9, color: 0xffb347, mark: "🧶",
