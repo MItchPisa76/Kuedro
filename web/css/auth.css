@@ -13,6 +13,10 @@
 .gate__note { font-size: 14px; color: #a11; overflow-wrap: anywhere; }
 .gate__note:empty { display: none; }
 .gate a { color: inherit; font-size: 14px; }
-[data-account] { font-size: 13px; overflow-wrap: anywhere; }
+[data-account] { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 5px 3px 10px; border-radius: 999px; background: rgba(58, 50, 38, .1); font-size: 13px; line-height: 1.4; }
 [data-account]:empty { display: none; }
-.account__out { margin-left: 4px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.account__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-account] .account__out { flex: none; padding: 1px 9px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* in the game (?admin=1), under the name of the figure */
+.account--game { position: absolute; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(300px, calc(100vw - 90px)); background: rgba(255, 250, 240, .92); color: #3a3226; pointer-events: auto; }
+@media (max-width: 700px) { .account--game { top: calc(100% + 36px); } } /* under the messages */

@@ -4,7 +4,7 @@
 [hidden] { display: none !important; }
 body { margin: 0 auto; max-width: 1500px; padding: max(12px, env(safe-area-inset-top)) 12px 24px; background: var(--paper); color: var(--ink);
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 4px 10px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 4px 10px; }
 h1 { font-size: 15px; letter-spacing: 0.1em; margin: 0; }
 h2 { font-size: 17px; margin: 0 0 8px; overflow-wrap: anywhere; }
 a { color: inherit; font-size: 14px; }

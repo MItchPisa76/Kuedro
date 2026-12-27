@@ -1,15 +1,25 @@
 // The door of the pages that change or show what is on the server: /build, /db, /stats and ?admin=1. `await requireLogin()` before the
 // rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
 // server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
-// Where the page has an element with data-account, it says there who is in, with «Esci».
-import { checkAccess, enter, leave } from "./auth.js?v=1931adc896";
-import { facebookButton, googleButton } from "./login-buttons.js?v=1931adc896";
+// The elements with data-account say who is in, with «Esci».
+import { checkAccess, enter, leave } from "./auth.js?v=2cc658e371";
+import { facebookButton, googleButton } from "./login-buttons.js?v=2cc658e371";
 function el(tag, className = "", ...content) {
     const e = document.createElement(tag);
     if (className)
         e.className = className;
     e.append(...content);
     return e;
+}
+const WRONG = {
+    empty: "è vuoto", encoding: "è salvato in UTF-16: salvalo in UTF-8", quotes: 'ha delle virgolette curve: usa quelle dritte (")', extraComma: "ha una virgola di troppo",
+    missingComma: "manca una virgola", notJson: "non è un JSON valido",
+};
+/** What to put right in the server's file, for who set it up. */
+function problemText({ why, line, field, code }) {
+    const what = why === "missing" ? (field === "admins" ? "manca l'elenco «admins» con gli indirizzi che possono entrare" : `manca «${field}»`)
+        : why === "unreadable" ? `il server non riesce a leggerlo (${code})` : WRONG[why] ?? "c'è un errore";
+    return `Da correggere in data/auth.json, sul server: ${what}${line ? `, riga ${line}` : ""}. Poi ricarica la pagina.`;
 }
 export async function requireLogin() {
     let access = await checkAccess();
@@ -48,11 +58,13 @@ function ask(first) {
             again.onclick = async () => { again.disabled = true; note.textContent = "Chiedo al server…"; show(await checkAccess()); };
             return [el("p", "", "Il server non risponde: non posso controllare chi può entrare in questa pagina."), again];
         };
-        const buttons = ({ google, facebook }) => {
+        const buttons = ({ google, facebook, problem }) => {
             if (!google && !facebook)
-                return [el("p", "", "L'accesso non è impostato bene sul server: controlla data/auth.json.")];
+                return [el("p", "", problem ? problemText(problem) : "L'accesso non è impostato bene sul server: controlla data/auth.json.")];
             const failed = (who) => () => { note.textContent = `Il bottone di ${who} non si carica: controlla la rete o un blocco della pubblicità, poi ricarica la pagina.`; };
             const out = [el("p", "", "Questa pagina è riservata. Entra per continuare.")];
+            if (problem)
+                out.push(el("p", "gate__note", problemText(problem)));
             if (google) {
                 const at = el("div", "gate__google");
                 googleButton(at, google, (credential) => void send("google", credential)).catch(failed("Google"));
@@ -85,14 +97,15 @@ function ask(first) {
 /** The game with no parameters: the link the page has, or this page itself (?admin=1). */
 const gameUrl = () => document.querySelector('header a[href$="/web/"], a#toGame, header a[href="index.html"]')?.href ?? location.pathname;
 function showAccount(access) {
-    const at = document.querySelector("[data-account]");
-    if (!at)
-        return;
-    if (access.state === "in") {
-        const out = el("button", "account__out", "Esci");
-        out.onclick = () => { leave(); location.reload(); };
-        at.replaceChildren(access.person?.email ?? "Server spento", " ", out);
+    for (const at of document.querySelectorAll("[data-account]")) {
+        if (access.state === "in") {
+            const { person } = access, who = el("span", "account__who", person ? `👤 ${person.email}` : "👤 Server spento"), out = el("button", "account__out", "Esci");
+            if (person)
+                who.title = `Accesso fatto con ${person.via === "google" ? "Google" : "Facebook"}: ${person.name || person.email}`;
+            out.onclick = () => { leave(); location.reload(); };
+            at.replaceChildren(who, out);
+        }
+        else if (access.state === "open" && !access.configured)
+            at.textContent = "🔓 Aperta a tutti: login non attivo";
     }
-    else if (access.state === "open" && !access.configured)
-        at.textContent = "🔓 Aperta a tutti: login non attivo";
 }
