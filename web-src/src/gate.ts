@@ -1,7 +1,7 @@
 // The door of the pages that change or show what is on the server: /build, /db, /stats and ?admin=1. `await requireLogin()` before the
 // rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
 // server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
-// Where the page has an element with data-account, it says there who is in, with «Esci».
+// The elements with data-account say who is in, with «Esci».
 import { checkAccess, enter, leave, type Access, type Problem, type Provider } from "./auth.js";
 import { facebookButton, googleButton } from "./login-buttons.js";
 
@@ -92,11 +92,12 @@ function ask(first: Access): Promise<Access> {
 const gameUrl = (): string => document.querySelector<HTMLAnchorElement>('header a[href$="/web/"], a#toGame, header a[href="index.html"]')?.href ?? location.pathname;
 
 function showAccount(access: Access): void {
-  const at = document.querySelector<HTMLElement>("[data-account]");
-  if (!at) return;
-  if (access.state === "in") {
-    const out = el("button", "account__out", "Esci");
-    out.onclick = () => { leave(); location.reload(); };
-    at.replaceChildren(access.person?.email ?? "Server spento", " ", out);
-  } else if (access.state === "open" && !access.configured) at.textContent = "🔓 Aperta a tutti: login non attivo";
+  for (const at of document.querySelectorAll<HTMLElement>("[data-account]")) {
+    if (access.state === "in") {
+      const { person } = access, who = el("span", "account__who", person ? `👤 ${person.email}` : "👤 Server spento"), out = el("button", "account__out", "Esci");
+      if (person) who.title = `Accesso fatto con ${person.via === "google" ? "Google" : "Facebook"}: ${person.name || person.email}`;
+      out.onclick = () => { leave(); location.reload(); };
+      at.replaceChildren(who, out);
+    } else if (access.state === "open" && !access.configured) at.textContent = "🔓 Aperta a tutti: login non attivo";
+  }
 }

@@ -40,7 +40,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   check(await page.$eval("#gate a", (a) => !new URL(a.href).search), "login: the way back to the game");
   await page.goto(site + "index.html");
   await page.waitForSelector("#tray .card", { state: "attached" });
-  check(!(await page.$("#gate")), "login: the game is open to all");
+  check(!(await page.$("#gate")) && !(await page.isVisible(".account--game")), "login: the game is open to all, with no account shown");
 
   await page.goto(site + "db/");
   asked.length = 0;
@@ -57,6 +57,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   await page.goto(site + "index.html?admin=1");
   await page.waitForSelector("#tray .card", { state: "attached" });
   check(!(await page.$("#gate")), "login: once is enough for all the pages");
+  check((await page.isVisible(".account--game")) && /io@example.com/.test(await page.textContent(".account--game")), "login: ?admin=1 shows who is in on the game too");
   await page.waitForFunction(() => document.querySelector("#adProfiles").options.length > 0);
   await page.evaluate(() => document.getElementById("adPublish").click());
   await page.waitForFunction(() => /nel database: vale per tutti/.test(document.getElementById("adStatus").textContent));
