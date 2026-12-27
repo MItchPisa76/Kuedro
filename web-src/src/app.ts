@@ -33,6 +33,7 @@ import "./app/moves.js";
 import "./app/hints.js";
 import "./app/put-down.js";
 import "./app/undo.js";
+import "./app/about.js";
 import "./app/keyboard.js";
 import "./app/canvas-pointer.js";
 import "./app/gesture-options.js";

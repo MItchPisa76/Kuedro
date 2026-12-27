@@ -8,11 +8,12 @@ import { setSettingsPanel } from "./settings-panel.js";
 import { setPhotoPanel } from "./photo-import.js";
 import { doMove, doRotate, type MoveKind, type RotKind } from "./moves.js";
 import { undo } from "./undo.js";
+import { aboutOpen } from "./about.js";
 import { state } from "./state.js";
 import { provide } from "./links.js";
 
-// a menu open (figures or settings): the input is for the menu, not the game
-export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden"));
+// a menu open (figures, settings, About): the input is for the menu, not the game
+export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen()) setPreview(false); }
 
 // keyboard (desktop)
