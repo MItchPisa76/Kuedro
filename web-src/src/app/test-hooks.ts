@@ -25,7 +25,7 @@ import { len2, moveOptions, turnOptions, type GestureOption } from "./gesture-op
 import { guideG } from "./arrows.js";
 import { zones } from "./zones.js";
 import { grabZone, outBy, screenOf } from "./drag.js";
-import { catNow, waited } from "./cat.js";
+import { sendAway, visitorMiddle, visitorNow, waited } from "./visitor.js";
 import { restFrames } from "./frame.js";
 import { state } from "./state.js";
 
@@ -94,8 +94,9 @@ const kuedroTest = {
   /** Puts a piece at a cell and turn, as a move would (it stays selected if it was). */
   put: (name: string, pos: Cell, rot: number) => { const p = pieceNamed(name); p.pos = pos.slice(); p.rot = rot; p.onBoard = true; game.emit(); },
   /** The cat: what it is doing, and as if the player had made no move for some seconds. */
-  cat: () => catNow(),
+  cat: () => ({ ...visitorNow(), at: toScreen(visitorMiddle()) }),
   waited: (seconds: number) => waited(seconds),
+  sendAway: () => sendAway(),
   dead: () => (state.deadPiece ? state.deadPiece.name : null),
   /** The piece's answer going on, and how far it is drawn from its place (cells). */
   reaction: (name: string) => {

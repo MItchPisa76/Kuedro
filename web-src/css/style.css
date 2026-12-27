@@ -112,7 +112,7 @@ html, body {
 }
 .reaction--good { background: #23a63c; }
 .reaction--bad { background: #d92d20; }
-.reaction--cat { background: #fff3dc; }
+.reaction--cat, .reaction--play { background: #fff3dc; }
 @keyframes reaction {
   0% { transform: scale(0); opacity: 0; }
   25% { transform: translateY(-26px) scale(1.25); opacity: 1; }

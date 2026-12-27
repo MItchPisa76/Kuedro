@@ -1,0 +1,20 @@
+// The cat. To add a mode: a file in modes/ with a VisitorMode, and its name in `modes` below. Its button in ⚙, the address
+// (?catMode=id), «A caso», the profiles and the test that plays every mode to its end come by themselves.
+import type { VisitorPlugin } from "../../visitor.js";
+import { createCat } from "./model.js";
+import { oneSwipe } from "./modes/one-swipe.js";
+import { oneByOne } from "./modes/one-by-one.js";
+import { allOut } from "./modes/all-out.js";
+
+export const cat = {
+  id: "gatto",
+  settings: { on: "cat", after: "catAfter", mode: "catMode", permanent: "catPermanent" },
+  modes: [oneSwipe, oneByOne, allOut],
+  body: createCat,
+  reactions: { hit: "cat", play: "play" },
+  says: {
+    hit: "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.",
+    hitForGood: "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.",
+    putBack: "Via! Il gatto è scappato e la figura torna com'era.",
+  },
+} as const satisfies VisitorPlugin;
