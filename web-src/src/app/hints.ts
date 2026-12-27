@@ -1,7 +1,7 @@
 // «Aiuto»: where a piece can go.
 import * as THREE from "../../vendor/three.module.min.js";
-import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece, type Candidate, type Cell, type Piece } from "../game.js";
-import { placesInDatabase } from "../hint-places.js";
+import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece, storedPlaces, type Candidate, type Cell, type Piece } from "../game.js";
+import { placesInDatabase, type DbPlaces } from "../hint-places.js";
 import { pieceEdges } from "../material.js";
 import { $ } from "../dom.js";
 import { rgb } from "./looks.js";
@@ -18,7 +18,8 @@ import { later, provide } from "./links.js";
 
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution: first the stored solution's, then those of the
-// solutions in the database, then those found on the device.
+// solutions in the database, then those found on the device, searched only when few pieces are missing (setting
+// hintLocal): with many the search is long and often says nothing.
 // The hint is always for the piece selected, which is never counted among those placed, even when it is in the
 // figure: if it is right where it is, that is what the hint says first.
 // Level «Mista», with none selected: a piece laid out of the figure gets its place at once; with none, the first tap names a
@@ -36,8 +37,8 @@ hintEdges.renderOrder = 3;
 hintGroup.add(hintDepth, hintMesh, hintEdges);
 hintGroup.visible = false;
 scene.add(hintGroup);
-/** The hint going on: its piece, the board it was made for, the places found, the one shown; named: only the piece told so far (level «Mista»); asked, known: the database's places, before and after they come; already: the place told is where the piece lies. */
-export let hint: { piece: Piece; key: string; cands: Candidate[]; at: number; shown: number; busy: boolean; named?: boolean; asked?: Promise<Set<string>>; known?: Set<string>; already?: boolean; doneKey?: string } | null = null;
+/** The hint going on: its piece, the board it was made for, the places found, the one shown; named: only the piece told so far (level «Mista»); missing: the pieces still to place, this one too; local: whether to search on the device; asked, known: the database's places, before and after they come; answered: false if it did not say; already: the place told is where the piece lies. */
+export let hint: { piece: Piece; key: string; cands: Candidate[]; at: number; shown: number; busy: boolean; missing: number; local: boolean; named?: boolean; asked?: Promise<DbPlaces>; answered?: boolean; known?: Set<string>; already?: boolean; doneKey?: string } | null = null;
 export let hintSeq = 0; // counts the hints shown (the browser test waits on it)
 
 export function clearHint() {
@@ -113,27 +114,36 @@ function namePiece(p: Piece, c: Candidate, more = "") {
 
 const liesOn = (p: Piece, c: Candidate) => p.onBoard && p.worldCells().map((x) => x.join()).sort().join("|") === c.k;
 
+/** The pieces still to place, p among them wherever it is. */
+const missingWith = (p: Piece) => game.pieces.filter((q) => q === p || !(q.onBoard && q.state === "ok")).length;
+
 /** A hint for this piece on this board: its places, where it lies now first if it is in the figure; the database is asked meanwhile. */
 function startHint(p: Piece, key: string): NonNullable<typeof hint> {
   const cands = hintCandidates(game, p), here = cands.findIndex((c) => liesOn(p, c));
   if (here > 0) cands.unshift(...cands.splice(here, 1));
-  return { piece: p, key, cands, at: -1, shown: 0, busy: false, asked: placesInDatabase(game, p, sourcesOn().includes("goalsNT")) };
+  const missing = missingWith(p), local = missing < settings.hintLocal;
+  // with no search on the device to fall back on, the server is given its time
+  const asked = placesInDatabase(game, p, sourcesOn().includes("goalsNT"), local ? 6000 : 30000);
+  return { piece: p, key, cands, at: -1, shown: 0, busy: false, missing, local, asked };
 }
-/** Waits for the database's places and tries them before the others not shown yet (from index i on). */
+/** Waits for the database's places and tries them before the others not shown yet (from index i on), which are dropped if the device is not to search. */
 async function databaseFirst(h: NonNullable<typeof hint>, i: number) {
-  const known = h.known = await h.asked!;
+  const { places, answered } = await h.asked!, known = h.known = new Set([...places, ...storedPlaces(game, h.piece)]);
+  h.answered = answered;
   h.asked = undefined;
   const rank = (c: Candidate) => (liesOn(h.piece, c) ? 0 : c.stored ? 1 : known.has(c.k) ? 2 : 3);
-  h.cands.push(...h.cands.splice(i).sort((a, b) => rank(a) - rank(b)));
+  h.cands.push(...h.cands.splice(i).filter((c) => h.local || c.stored || known.has(c.k)).sort((a, b) => rank(a) - rank(b)));
 }
 
 async function nextHint() {
-  if (settings.hints === HINT.none || game.solved || (hint && hint.busy)) return;
+  if (settings.hints === HINT.none || game.solved) return;
   const p = hintPiece();
   if (!p) return;
   const key = boardKey(p);
-  if (!hint || hint.piece !== p || hint.key !== key) hint = startHint(p, key);
-  const h = hint;
+  const same = hint?.piece === p && hint.key === key ? hint : null;
+  if (same?.busy) return; // for a board changed meanwhile, a new one
+  const h = same && same.local === missingWith(p) < settings.hintLocal ? same : startHint(p, key);
+  hint = h;
   if (!h.cands.length) { toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`); return; }
   // named by the tap before: now the place found then
   if (settings.hints === HINT.mixed && h.named) { h.named = false; h.shown++; showPlace(h, false); return; }
@@ -143,14 +153,26 @@ async function nextHint() {
   // the next place after the one shown that leads to a solution (once round the list)
   let found: number | null = null;
   for (let n = 1; n <= h.cands.length && found === null; n++) {
-    const i = (h.at + n) % h.cands.length;
-    if (h.asked && !h.cands[i].stored) await databaseFirst(h, i);
-    const ok = await placeWorks(p, h.cands[i].cells);
-    if (hint !== h || boardKey(p) !== h.key) { if (hint === h) clearHint(); return; } // the board changed meanwhile
+    const changed = () => hint !== h || boardKey(p) !== h.key; // the board, meanwhile
+    let i = (h.at + n) % h.cands.length;
+    if (h.asked && !h.cands[i].stored) {
+      await databaseFirst(h, i);
+      if (changed()) { if (hint === h) clearHint(); return; }
+      if (!h.cands.length) break;
+      i = (h.at + n) % h.cands.length;
+    }
+    // without the search on the device only places of whole solutions are left
+    const ok = !h.local || await placeWorks(p, h.cands[i].cells);
+    if (changed()) { if (hint === h) clearHint(); return; }
     if (ok || (ok === null && h.known?.has(h.cands[i].k))) found = i; // a search too long: the database knows
   }
   h.busy = false;
-  if (found === null) { clearHint(); toast(`${pieceLabel(p)}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.`); return; }
+  if (found === null) {
+    clearHint();
+    toast(h.local ? `${pieceLabel(p)}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.`
+      : `${pieceLabel(p)}: ${h.answered ? "con i pezzi messi così non ci sono soluzioni nel database, prova a toglierne uno" : "il database non risponde, riprova tra poco"}. (Mancano ${h.missing} pezzi: sul dispositivo cerco solo sotto i ${settings.hintLocal}.)`, h.local ? undefined : 6000);
+    return;
+  }
   const lap = found <= h.at;
   h.at = found;
   const c = h.cands[found];
@@ -159,7 +181,7 @@ async function nextHint() {
     h.shown++;
     hintGroup.visible = false; // the shape of the place told before
     hintSeq++;
-    toast(`${pieceLabel(p)}: è già in un posto giusto. ${h.cands.length > 1 ? "Tocca ancora «Aiuto» per vederne un altro." : "Non ci sono altri posti."}`, 4000);
+    toast(`${pieceLabel(p)}: è già in un posto giusto. ${h.cands.length > 1 && !lap ? "Tocca ancora «Aiuto» per vederne un altro." : "Non ci sono altri posti."}`, 4000);
     return;
   }
   if (settings.hints === HINT.piece) { namePiece(p, c); return; }

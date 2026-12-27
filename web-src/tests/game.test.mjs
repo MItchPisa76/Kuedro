@@ -744,3 +744,18 @@ test("a piece on top of others: the shared cells, and the nearest free position"
   full.emit();
   assert.deepEqual(full.sharedCells(), []);
 });
+
+test("hint places of the solutions that come with the figure: only those with the other pieces placed", async () => {
+  const { storedPlaces } = await import("../js/game.js");
+  const goal = GOALS.find((x) => x.name === "Square8x8");
+  const g = new Game(LEVEL, { ...goal, stored: [goal.solution, null] });
+  const steps = hintFromSolution(g), p = steps[0].piece, k = goal.solution[p.name].map(String).sort().join("|");
+  assert.deepEqual(storedPlaces(g, p), [k]);
+  apply(g, steps.slice(0, 5));
+  assert.deepEqual(storedPlaces(g, p), [k], "placed itself, it does not count");
+  // another piece somewhere else: that solution is out
+  const q = steps[1].piece, wrong = hintCandidates(g, q).find((c) => !c.stored);
+  Object.assign(q, { pos: wrong.pos, rot: wrong.rot });
+  g.evaluate();
+  assert.deepEqual(storedPlaces(g, p), []);
+});

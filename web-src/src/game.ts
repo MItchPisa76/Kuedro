@@ -663,6 +663,25 @@ export function hintFromSolution(game: Game, asked: Piece | null = null): Step[]
 }
 
 /**
+ * The places of a piece (keys of Candidate, k) in the solutions that came with the figure (Goal.stored) and hold
+ * every other piece placed right where it lies now; the jolly in a shape it may take.
+ */
+export function storedPlaces(game: Game, piece: Piece): string[] {
+  const keyOf = (cells: Cell[]) => cells.map(key).sort().join("|"), column = (p: Piece) => (p.isJolly ? "J" : p.name);
+  const placed = game.pieces.filter((p) => p !== piece && p.onBoard && p.state === "ok").map((p) => [column(p), keyOf(p.worldCells())]);
+  return (game.goal?.stored ?? []).flatMap((sol) => {
+    const cells = sol?.[column(piece)];
+    return sol && cells && jollyFits(game, sol.J, piece) && placed.every(([c, k]) => sol[c] && keyOf(sol[c]) === k) ? [keyOf(cells)] : [];
+  });
+}
+/** Whether the jolly, if it is still to place, may take the shape it has in a solution (a challenge may hold it to one). */
+export function jollyFits(game: Game, cells: Cell[] | undefined, asked: Piece | null = null): boolean {
+  const j = game.jolly;
+  if (!j || !cells || (j !== asked && j.onBoard && j.state === "ok")) return true;
+  return j.formIndices().includes(game.jollyFormFor(cells));
+}
+
+/**
  * The piece the mixed hint is for: the one in hand, wherever it is; else one laid out of its place (off the
  * tray, not well placed); with none of those, the next of the tray. The stored solution's order wins when it holds.
  * null: every piece is well placed.

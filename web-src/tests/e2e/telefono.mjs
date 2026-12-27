@@ -11,7 +11,7 @@ section("telefono-gesti", "Telefono: senza figura si apre la scelta figura; i co
 section("telefono", "Telefono con «Bottoni»: pezzo fuori dalla scatola, Aiuto, risolvi, Gioca ancora", async () => {
   let ctx, page;
   // Phone with the buttons («Bottoni»): move a piece out of the box with the pads.
-  ({ ctx, page } = await open({ ...devices["Pixel 7"] }, "?controls=bottoni"));
+  ({ ctx, page } = await open({ ...devices["Pixel 7"] }, "?controls=bottoni&hintLocal=14"));
   check(await page.isVisible("#goalPanel"), "phone: with no figure in the address the figure picker opens");
   check(!(await page.isVisible("#tray")), "phone: no tray of pieces under the figure picker");
   check((await page.$$("#goalGrid .card")).length === 7, "phone: the picker lists the 7 target figures");

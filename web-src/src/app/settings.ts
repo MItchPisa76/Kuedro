@@ -37,7 +37,8 @@ export const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: ANY_MODE.id, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const HINT_LOCAL_MAX = 14;
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: ANY_MODE.id, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;
@@ -66,6 +67,11 @@ for (const [k, d] of Object.entries(SETTINGS)) {
     const q = new URLSearchParams(location.search).get(k);
     let v = q !== null ? Number(q) : old === false && settings[k] === SETTINGS[k] ? 0 : Number(settings[k]);
     settings[k] = Number.isFinite(v) ? Math.min(20, Math.max(0, Math.round(v))) : SETTINGS[k];
+  }
+  // «Aiuto» searches on the device with fewer pieces missing than this (0 never, more than the pieces always)
+  {
+    const q = new URLSearchParams(location.search).get("hintLocal"), v = Number(q !== null ? q : settings.hintLocal);
+    settings.hintLocal = Number.isFinite(v) ? Math.min(HINT_LOCAL_MAX, Math.max(0, Math.round(v))) : SETTINGS.hintLocal;
   }
   // the rounded edges, in % of half a cell (0 = sharp, ?bevel=0 allowed)
   for (const k of ["bevel", "bevelFixed"] as const) {
