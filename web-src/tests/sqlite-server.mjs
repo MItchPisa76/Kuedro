@@ -24,6 +24,12 @@ export function searchDatabase() {
     CREATE TABLE goalsNT_part (goal TEXT, part INTEGER, prefix TEXT, share REAL, done INTEGER, worker TEXT, weight REAL, nodes INTEGER, found INTEGER, ms INTEGER);
     INSERT INTO goalsNT_stats VALUES ('Città', 100, 5000, 1, 4000, 2000, 3000, 1500, 9000000, 1766000000, 1766003600), ('Onda', 2, 20, 0, 5, 4, 1, 1, 900, 1, 2);
     INSERT INTO goalsNT_part VALUES ('Onda', 0, '1', 1, 1, 'aaaa1', 1, 20, 2, 900), ('Onda', 1, '2', 0, 0, '', 1, 0, 0, 0);`);
+  // the same shape with two names, and an original figure nobody searched
+  db.exec(`CREATE TABLE goals (name TEXT, hashSeeds TEXT, level INTEGER); CREATE TABLE goalsNT (name TEXT, hashSeeds TEXT, level INTEGER); CREATE TABLE solutions (goal TEXT);
+    INSERT INTO goals VALUES ('Square8x8', '[[[1,2],[3,4]]]', 0), ('Triangle', '[[[1,2],[3,0]]]', 1);
+    INSERT INTO goalsNT VALUES ('Città', '[[[9,8],[7,6]]]', 9), ('Onda', '[[[1,2,3]]]', 10);
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO solutions SELECT 'Square8x8' FROM n;
+    INSERT INTO solutions VALUES ('Triangle');`);
   const add = db.prepare("INSERT INTO goalsNT_part VALUES ('Città', ?, ?, 1, 1, ?, 1, 50, ?, 90000)");
   for (let i = 0; i < 100; i++) add.run(i, String(i), ["aaaa1", "bbbb2", "cccc3"][i % 3], i < 40 ? 100 : 0);
   return db;

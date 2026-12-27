@@ -33,8 +33,9 @@ async function rowSolution(goal: Pick<Goal, "name" | "ids" | "cells">, index: nu
   const row = Array.isArray(rows) ? rows[0] : null;
   return row ? solutionFromRow(goal, row) : null;
 }
-async function groupTotals(): Promise<Map<string, number>> {
-  const rows = await dbQuery(`SELECT goal, COUNT(*) AS n FROM solutions GROUP BY goal`);
+/** How many solutions each figure of the Unity game has in its table, by name. */
+export async function unityTotals(timeout?: number): Promise<Map<string, number>> {
+  const rows = await dbQuery(`SELECT goal, COUNT(*) AS n FROM solutions GROUP BY goal`, { timeout });
   if (!Array.isArray(rows)) throw new Error("bad answer");
   return new Map(rows.map((r) => [String(r.goal), Number(r.n)]));
 }
@@ -78,7 +79,7 @@ export function createSolutionsDb(useNew: () => boolean): Database {
       : fromNew(goal, newTotal, () => foundTotal(goal))),
     async totals(goals) {
       const out = new Map<string, number>();
-      if (goals.some(inDatabase)) for (const [name, n] of await groupTotals()) out.set(name, n);
+      if (goals.some(inDatabase)) for (const [name, n] of await unityTotals()) out.set(name, n);
       const others = goals.filter((g) => !inDatabase(g)), found = others.length && useNew() ? newTotals() : null;
       found?.catch(() => {}); // told by fromNew
       for (const g of others) out.set(g.name, await fromNew(g, async (row) => (await found!).get(row.row) ?? 0, () => foundTotal(g)));

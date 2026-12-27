@@ -58,7 +58,7 @@ export const MODULES = [
   { name: "impostazioni", files: app("settings-panel", "colors"), panels: ["settingsPanel"],
     sections: ["impostazioni", "profili", "opzioni-figura", "quadrato", "vuoti", "serigrafia", "tag", "fonti"] },
   { name: "profili", files: [...app("profiles-panel"), ...src("profiles", "profiles-db"), "data/profiles.json"], sections: ["profili", "opzioni-figura", "impostazioni"] },
-  { name: "opzioni di una figura", files: [...app("figure-options"), ...src("level-options")], sections: ["opzioni-figura", "profili", "fonti", "viewer"] },
+  { name: "opzioni di una figura", files: [...app("figure-options"), ...src("level-options")], sections: ["grafici", "opzioni-figura", "profili", "fonti", "viewer"] },
   { name: "foto", files: [...app("photo-import"), ...src("photo")], panels: ["photoPanel"], sections: ["foto", "foto-livelli", "foto-angoli", "foto-strati", "quadrato"] },
 
   // ---- figures, tables, tags
@@ -77,7 +77,7 @@ export const MODULES = [
   { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "costruisci", "seleziona"] },
   { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors", "old-address")], sections: ["viewer"] },
   { name: "database", files: ["db.html", ...src("db-page", "db-tables", "column-filters")], sections: ["database"] },
-  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles")], sections: ["grafici"] },
+  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions")], sections: ["grafici"] },
   { name: "stile di database e grafici", files: ["css/db.css", "tests/sqlite-server.mjs"], sections: ["database", "grafici"] },
 
   // ---- looks, tools

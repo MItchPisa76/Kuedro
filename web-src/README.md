@@ -187,11 +187,12 @@ La pagina è `db.html` nel sorgente e si apre a https://mitchpisa76.github.io/Ku
 
 ## I grafici della ricerca (`/stats`)
 
-La pagina è `stats.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/stats/ (solo da `main`). Legge `goalsNT_stats` e `goalsNT_part`, anche mentre una ricerca è in corso, e non scrive niente.
+La pagina è `stats.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/stats/ (solo da `main`). Legge `goalsNT_stats` e `goalsNT_part` (e, per il confronto, `goals`, `solutions` e `goalsNT`), anche mentre una ricerca è in corso, e non scrive niente.
 
 - **Percorso**: i range nell'ordine in cui la ricerca li incontra, dalla prima all'ultima combinazione, in 50 tratti uguali. Si misura in combinazioni (quanto è grande ogni range, una stima che si conosce dall'inizio) o in prove fatte. Le soluzioni di un range più lungo di un tratto si dividono in parti uguali tra i tratti che occupa.
 - **Postazioni**: il nome in `worker` è scelto a caso ogni volta che si preme «Trova le soluzioni», quindi lo stesso computer può comparire più volte, e di un range passato di mano resta chi l'ha finito.
 - **Soluzioni doppie**: due soluzioni che si ottengono scambiando il jolly con il pezzo di cui ha la forma. Le girate di una figura simmetrica sono contate a parte. La pagina lo spiega con un esempio (`src/doubles.ts`).
+- **Database originale**: quante soluzioni hanno le figure di `goals` nella tabella `solutions`, accanto a quelle trovate dalla ricerca sulla stessa forma (i nomi nelle due tabelle sono diversi). Si dice quante ne mancano solo se la ricerca è finita. Il conto è lento sul server: i grafici non lo aspettano.
 - «Azzera soluzioni», e una versione nuova della ricerca, ricominciano anche le statistiche.
 - Parametri: `?goal=NOME` (in `goalsNT`), `&by=tries`, più `db=` e `dbkey=` come nel gioco.
 
