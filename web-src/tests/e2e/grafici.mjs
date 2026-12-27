@@ -17,6 +17,11 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   check(/primo 20%/.test(await page.textContent("#growNote")), "charts: where half of them are");
   const counted = () => page.$$eval("#doublesCount dd", (l) => l.map((x) => x.textContent).join(" "));
   check((await counted()) === "4.000 − 1.000 3.000 − 1.500 1.500" && (await page.$$("#doubles .square")).length === 3, "charts: the doubles and the turned ones taken from the solutions found, with an example: " + (await counted()));
+  await page.waitForSelector("#originalsTable tbody tr");
+  const original = () => page.$$eval("#tiles div", (l) => l.find((x) => /database originale/.test(x.textContent)).textContent);
+  check(/1\.000ne mancano 3\.000: ha il 25% /.test(await original()), "charts: the solutions of the original database, matched by shape: " + (await original()));
+  const rows = await page.$$eval("#originalsTable tbody tr", (l) => l.map((r) => [...r.children].map((c) => c.textContent).join("|")));
+  check(rows.length === 2 && /^Quadrato 8×8\|1\.000\|4\.000\|/.test(rows[0]) && rows[1] === "Triangolo|1|–|ricerca mai fatta", "charts: every figure of the original database: " + rows.join(" / "));
   await page.focus("#path svg");
   await page.keyboard.press("ArrowRight");
   check(/^200 soluzioni/.test(await page.textContent(".tip")), "charts: the values of a column with the arrow keys: " + (await page.textContent(".tip")));
@@ -25,6 +30,7 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   await page.selectOption("#goal", "Onda");
   await page.waitForFunction(() => /1 postazione$/.test(document.getElementById("stationsTitle").textContent));
   check(/non finita/.test(await page.textContent("#tiles")) && new URL(page.url()).searchParams.get("goal") === "Onda", "charts: another figure, not finished");
+  check(/non ha questa figura/.test(await original()), "charts: a figure the original database has not");
   check((await counted()) === "5 circa − 2 circa 3" && /stima/.test(await page.textContent("#doublesNote")), "charts: before the end the doubles are a guess, and the page says so");
   check((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && asked.every((q) => /^SELECT /.test(q)), "charts: they fit a phone, and the page only reads");
   await ctx.close();

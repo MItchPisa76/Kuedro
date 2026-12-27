@@ -77,7 +77,7 @@ export const MODULES = [
   { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "costruisci"] },
   { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors", "old-address")], sections: ["viewer"] },
   { name: "database", files: ["db.html", ...src("db-page", "db-tables", "column-filters")], sections: ["database"] },
-  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles")], sections: ["grafici"] },
+  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions")], sections: ["grafici"] },
   { name: "stile di database e grafici", files: ["css/db.css", "tests/sqlite-server.mjs"], sections: ["database", "grafici"] },
 
   // ---- looks, tools

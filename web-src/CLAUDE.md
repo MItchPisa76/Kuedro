@@ -48,6 +48,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/stats-page.ts` + `stats.html` + `css/stats.css` | **I grafici della ricerca** (pubblicata in `/stats`, usa gli script di `/web`): soluzioni lungo il percorso (`showPath`), postazioni (`showStations`), soluzioni per range (`showYield`), indirizzo `?goal=&by=tries` |
 | `src/search-stats.ts` | Da `goalsNT_stats` e `goalsNT_part` ai numeri dei grafici, senza pagina: i range nell'ordine della ricerca (`inOrder`, anche quelli divisi), i tratti (`stretches`), le postazioni; testata in `tests/search-stats.test.mjs` |
 | `src/doubles.ts` | «Quali soluzioni sono doppie, e perché» in `/stats`: il conto (`showDoubles`) e l'esempio disegnato (`EXAMPLE`); le regole sono in `solution-tally.ts` |
+| `src/original-solutions.ts` | Le **soluzioni del database originale** (`goals`, `solutions`) in `/stats`: quante, abbinate per forma alle ricerche di `goalsNT`, e il confronto (`compareText`); riquadro `originalTile` e tabella `showOriginals` in `stats-page.ts`. Testata in `tests/original-solutions.test.mjs` |
 | `src/charts.ts` | I grafici SVG di `/stats`: `createChart(box).show(...)`, colonne o linea, valori al passaggio e con le frecce |
 | `src/column-filters.ts` | I filtri sotto le colonne di `/db`: da quello che si scrive alla condizione SQL (`conditions`; nelle colonne `hash_` i numeri sono caselle) |
 | `src/db-tables.ts` | Le domande di `/db` al server, senza pagina: solo `SELECT` con `/query` (`rowsSql`, `readRows`), più `GET /version` (`server-info.js` in SQLServer) in `checkServer`; testata su un SQLite vero in `tests/db-tables.test.mjs` (`tests/sqlite-server.mjs`) |
@@ -224,7 +225,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `opzioni-figura` | le opzioni fisse di una figura (`goalsNT.opts`) e 📌 in admin | ~8 s |
 | `fonti` | ⚙ «Leggi figure e soluzioni da»: `goals`, `goalsNT`, `figures` | ~5 s |
 | `tag` | tag delle figure: build.html, ⚙ e menu, tab | ~10 s |
-| `grafici` | stats.html: postazioni, percorso, altra figura | ~2 s |
+| `grafici` | stats.html: postazioni, percorso, altra figura, database originale | ~2 s |
 | `database` | db.html: stato del server, tabelle, righe a pagine | ~2 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 
