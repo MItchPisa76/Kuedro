@@ -1,0 +1,116 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Game } from "../js/game.js";
+import { LEVEL } from "../js/level-data.js";
+import { ANY_MODE, Visitor, modeChoices, modeOf, preyOf, repair, scatter } from "../js/visitor.js";
+import { VISITORS } from "../js/visitors/index.js";
+import { cat as plugin } from "../js/visitors/cat/index.js";
+
+const catMode = (id) => modeOf(plugin, id);
+const none = () => false, flat = () => 0;
+function setup(n = 8) {
+  const game = new Game(LEVEL);
+  for (const p of game.pieces.slice(0, n)) game.placeInFigure(p);
+  return { game, prey: () => preyOf(game, none) };
+}
+/** A visit with no page: the game is a real one, the loose pieces go back after `patience` teases. */
+function visit(mode, { patience = 6 } = {}) {
+  const { game, prey } = setup(), log = { hits: [], teased: 0, groomed: 0 };
+  let damage = [];
+  const place = (p) => { const c = p.worldCells(); return [0, 2].map((i) => c.reduce((s, x) => s + x[i], 0) / c.length - 1.5); };
+  const world = {
+    size: 2, far: 20, near: 5, way: [0.6, 0.8],
+    top: () => { const [piece] = prey(); return piece ? { piece, at: [0.5, 3, 0.5] } : null; },
+    loose: () => damage.map((d) => d.piece).filter((p) => p.onBoard && p.state !== "ok").map((piece) => ({ piece, at: [place(piece)[0], 0, place(piece)[1]] })),
+    clear: () => !prey().length,
+    hit: (n, stand) => { const hit = scatter(game, prey().sort((a, b) => (b === stand) - (a === stand)), n, flat); damage.push(...hit); log.hits.push(hit.length); },
+    tease: () => { if (++log.teased === patience) repair(game, damage, none); },
+  };
+  return { cat: new Visitor(world, mode), log, world, game };
+}
+/** Plays the visit to its end; every frame the cat is near where it was and not under the floor. */
+function play(cat, seconds = 300) {
+  let t = 0, was = cat.pose.at, groomed = 0;
+  const dt = 1 / 60;
+  for (; cat.step(dt); t += dt) {
+    const at = cat.pose.at;
+    assert.ok(at.every(Number.isFinite) && Number.isFinite(cat.pose.yaw), `a place at ${t}`);
+    assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < 0.8 && at[1] > -1e-9, `no leap at ${t}: ${was} -> ${at}`);
+    if (cat.pose.groom > 0.9) groomed += dt;
+    was = at;
+    assert.ok(t < seconds, "it never ends");
+  }
+  return { t, groomed, at: was };
+}
+
+for (const { id, modes } of VISITORS) for (const mode of modes)
+  test(`${id}, ${mode.id}: comes, throws the pieces about and goes out of the screen, with no leaps`, () => {
+    const { cat, log } = visit(mode);
+    const { at } = play(cat);
+    assert.ok(log.hits.length && log.hits.every((n) => n > 0));
+    assert.ok(Math.hypot(at[0], at[2]) > 19.9 && at[1] === 0);
+  });
+
+test("the modes have their own names, and «a caso» takes one of them", () => {
+  assert.equal(new Set(modeChoices(plugin).map((m) => m.id)).size, plugin.modes.length + 1);
+  assert.equal(catMode("uno").id, "uno");
+  assert.deepEqual([0, 0.99].map((r) => modeOf(plugin, ANY_MODE.id, () => r)), [plugin.modes[0], plugin.modes.at(-1)]);
+});
+
+test("uno: one piece at a time, a wash after each, until none is left", () => {
+  const { cat, log } = visit(catMode("uno")), placed = setup().prey().length;
+  const { groomed } = play(cat);
+  assert.deepEqual(log.hits, Array(placed).fill(1));
+  assert.ok(groomed > placed * 2);
+});
+
+test("tutto: every piece at once, then it plays until they are back", () => {
+  const { cat, log, game } = visit(catMode("tutto"), { patience: 9 });
+  play(cat);
+  assert.deepEqual([log.hits, log.teased], [[setup().prey().length], 9]);
+  assert.ok(game.pieces.slice(0, 5).every((p) => p.state === "ok"));
+});
+
+test("sent away: off the screen in a moment, wherever it is; the blow waits while the player holds a piece", () => {
+  for (const after of [0.5, 2, 4, 9]) {
+    const { cat } = visit(catMode("tutto"), { patience: Infinity });
+    for (let t = 0; t < after; t += 1 / 60) cat.step(1 / 60);
+    cat.flee();
+    assert.ok(play(cat).t < 3);
+  }
+  const { cat, log } = visit(catMode("zampata"));
+  for (let t = 0; t < 20; t += 1 / 60) cat.step(1 / 60, true);
+  assert.deepEqual(log.hits, []);
+  play(cat);
+  assert.equal(log.hits.length, 1);
+});
+
+test("scatter: out of the figure, none on another, in one change; the first of the list goes last", () => {
+  const { game, prey } = setup(), all = prey(), [first] = all;
+  let changes = 0;
+  game.onChange(() => changes++);
+  const at = first.pos.slice(), hit = scatter(game, all, all.length - 1, flat);
+  assert.equal(changes, 1);
+  assert.equal(hit.length, all.length - 1);
+  assert.deepEqual([first.pos, first.state], [at, "ok"]);
+  for (const { piece } of hit) assert.notEqual(piece.state, "ok");
+  assert.equal(game.sharedCells().length, 0);
+  assert.deepEqual(scatter(game, [], 5, flat), []);
+  assert.equal(changes, 1);
+});
+
+test("repair: every piece where it was, but not on a place taken meanwhile", () => {
+  const { game, prey } = setup(), before = game.pieces.map((p) => [p.pos.slice(), p.rot, p.onBoard]);
+  const damage = scatter(game, prey(), 4, flat);
+  assert.equal(repair(game, damage, none), damage.length);
+  assert.deepEqual(game.pieces.map((p) => [p.pos, p.rot, p.onBoard]), before);
+  const [a, b] = scatter(game, prey(), 2, flat);
+  // the player puts b in the figure otherwise, over a's place
+  b.piece.rot = b.rot; b.piece.pos = a.pos.slice();
+  game.emit();
+  const kept = b.piece.pos.slice(), shared = game.sharedCells().length;
+  repair(game, [a], none);
+  assert.deepEqual(b.piece.pos, kept);
+  assert.equal(game.sharedCells().length, shared);
+  assert.notEqual(a.piece.state, "ok");
+});

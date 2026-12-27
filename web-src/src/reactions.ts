@@ -1,9 +1,9 @@
 // How a piece answers when it has been checked after being put down: a solution is still there (two
-// little hops, wagging, a green ✓) or none is left (it shakes its head, a red ✗). And how it flies when the cat (cat.ts) hits it. Only numbers here, no
+// little hops, wagging, a green ✓) or none is left (it shakes its head, a red ✗). And how it flies when the cat (visitors/cat/) hits it or plays with it. Only numbers here, no
 // three.js: the movement at a moment. app/piece-view.ts plays it (PieceView.react) and shows the mark.
 // To change an animation, change its entry in REACTIONS.
 
-export type ReactionKind = "good" | "bad" | "cat";
+export type ReactionKind = "good" | "bad" | "cat" | "play";
 
 /** A moment of a reaction: lift (up) and side (to the right of the screen) in cells, tilt in radians, scale, glow 0..1. */
 export interface ReactionPose { lift: number; side: number; tilt: number; scale: number; glow: number }
@@ -34,6 +34,10 @@ export const REACTIONS: Record<ReactionKind, Reaction> = {
   cat: {
     seconds: 1.1, color: 0xffb347, mark: "🐾",
     move: (u) => ({ lift: hop(u, 0, 0.7, 0.95) + hop(u, 0.7, 1, 0.2), side: 0, tilt: 0.7 * wag(u, 2), scale: 1 }),
+  },
+  play: {
+    seconds: 0.9, color: 0xffb347, mark: "🧶",
+    move: (u) => ({ lift: hop(u, 0, 0.6, 0.6) + hop(u, 0.6, 1, 0.2), side: 0.3 * wag(u, 1), tilt: 0.45 * wag(u, 2), scale: 1 }),
   },
 };
 
