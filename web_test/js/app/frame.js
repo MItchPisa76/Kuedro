@@ -1,26 +1,27 @@
-import { LIGHT } from "../light.js?v=cde736a140";
-import { $ } from "../dom.js?v=cde736a140";
-import { LOOK } from "./looks.js?v=cde736a140";
-import { settings } from "./settings.js?v=cde736a140";
-import { S, game, goal } from "./current-game.js?v=cde736a140";
-import { ui } from "./ui.js?v=cde736a140";
-import { camera, renderer, scene, selLight } from "./scene.js?v=cde736a140";
-import { band, fitDistance, freeArea, orbit, updateCamera } from "./camera.js?v=cde736a140";
-import { party, partyTime } from "./party.js?v=cde736a140";
-import { viewOf, views } from "./views.js?v=cde736a140";
-import { THUMB_LABEL, formThumbs, goalThumbs, thumbCam, thumbDistance, thumbHolder, thumbScene, thumbTurn } from "./thumbs.js?v=cde736a140";
-import { formCards, trayCards } from "./selection.js?v=cde736a140";
-import { goalCards, syncMenu } from "./goal-menu.js?v=cde736a140";
-import { preview, previewOpen } from "./challenge.js?v=cde736a140";
-import { showSettings } from "./settings-panel.js?v=cde736a140";
-import { refresh } from "./progress.js?v=cde736a140";
-import { holeMat, holeMesh } from "./holes.js?v=cde736a140";
-import { overlapGroup, overlapMat } from "./overlap.js?v=cde736a140";
-import { tmpV } from "./moves.js?v=cde736a140";
-import { hintGroup, hintMat } from "./hints.js?v=cde736a140";
-import { forgetMoves } from "./undo.js?v=cde736a140";
-import { drawZones } from "./zones.js?v=cde736a140";
-import { state } from "./state.js?v=cde736a140";
+import { LIGHT } from "../light.js?v=d0bd0fd240";
+import { $ } from "../dom.js?v=d0bd0fd240";
+import { LOOK } from "./looks.js?v=d0bd0fd240";
+import { settings } from "./settings.js?v=d0bd0fd240";
+import { S, game, goal } from "./current-game.js?v=d0bd0fd240";
+import { ui } from "./ui.js?v=d0bd0fd240";
+import { camera, renderer, scene, selLight } from "./scene.js?v=d0bd0fd240";
+import { band, fitDistance, freeArea, orbit, updateCamera } from "./camera.js?v=d0bd0fd240";
+import { party, partyTime } from "./party.js?v=d0bd0fd240";
+import { viewOf, views } from "./views.js?v=d0bd0fd240";
+import { THUMB_LABEL, formThumbs, goalThumbs, thumbCam, thumbDistance, thumbHolder, thumbScene, thumbTurn } from "./thumbs.js?v=d0bd0fd240";
+import { formCards, trayCards } from "./selection.js?v=d0bd0fd240";
+import { goalCards, syncMenu } from "./goal-menu.js?v=d0bd0fd240";
+import { preview, previewOpen } from "./challenge.js?v=d0bd0fd240";
+import { showSettings } from "./settings-panel.js?v=d0bd0fd240";
+import { refresh } from "./progress.js?v=d0bd0fd240";
+import { holeMat, holeMesh } from "./holes.js?v=d0bd0fd240";
+import { overlapGroup, overlapMat } from "./overlap.js?v=d0bd0fd240";
+import { tmpV } from "./moves.js?v=d0bd0fd240";
+import { hintGroup, hintMat } from "./hints.js?v=d0bd0fd240";
+import { forgetMoves } from "./undo.js?v=d0bd0fd240";
+import { drawZones } from "./zones.js?v=d0bd0fd240";
+import { catFrame } from "./cat.js?v=d0bd0fd240";
+import { state } from "./state.js?v=d0bd0fd240";
 function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
@@ -80,6 +81,7 @@ export function frame(now) {
     if (partyTime() !== null && party.surprise === "spin")
         orbit.theta += dt * ((Math.PI * 2) / party.seconds); // one turn round the figure
     updateCamera(dt);
+    catFrame(now);
     for (const v of views)
         v.update(dt, v.piece === state.selected, game.solved);
     if (overlapGroup.visible)

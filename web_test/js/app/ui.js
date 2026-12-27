@@ -1,5 +1,5 @@
 // The parts of the page used everywhere, the messages (`toast`), a tap on a card (`onTap`).
-import { $ } from "../dom.js?v=cde736a140";
+import { $ } from "../dom.js?v=d0bd0fd240";
 export const stillMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 export const ui = {
     tray: $("tray"), controls: $("controls"), pieceName: $("pieceName"), pieceStatus: $("pieceStatus"),
