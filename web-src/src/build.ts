@@ -12,7 +12,7 @@ import {
   CUBES, MAX_SIDE, cleanTitle, codeOf, codeOfName, decodeFigure, deleteFigure, encodeFigure, goalName, isCustomName,
   loadFigures, normalise, partsFit, printFor, saveFigure, shapeCode, shapeCodeOf, sides, solutionOf, type CustomFigure,
 } from "./figures.js";
-import { forgetNewGoals, goalsOf } from "./goal-sources.js";
+import { createdGoals, forgetNewGoals } from "./goal-sources.js";
 import { planSave, planText, type KnownFigure, type SavePlan } from "./save-plan.js";
 import { loadSearches, stateText, tableStates, unityCount, type Coverage } from "./search-coverage.js";
 import { SolutionCounts } from "./solution-counts.js";
@@ -724,11 +724,10 @@ async function labelOptions() {
 let created: HTMLOptGroupElement | null = null;
 async function loadCreated() {
   forgetNewGoals();
-  const newer = await goalsOf("goalsNT"), made = newer ?? (await goalsOf("figures")) ?? []; // a server not updated has only the older table
-  if (!made.length) return; // no answer: those of before
+  const made = await createdGoals();
+  if (!made?.length) return; // no answer: those of before
   goals = [...goals.filter((g) => !g.custom), ...made];
-  created ??= group("");
-  created.label = `Figure create (${newer ? "goalsNT" : "figures"})`;
+  created ??= group("Figure create (goalsNT)");
   created.replaceChildren();
   for (const g of made) option(g.name, g.title!, created);
   void labelOptions();

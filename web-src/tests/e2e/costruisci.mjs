@@ -5,7 +5,7 @@ import { encodeFigure } from "../../js/figures.js";
 section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, giocata e aperta da un link", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   const onServer = [], down = {}, solutions = {}, searches = {};
-  await ctx.route(DB, fakeDb(allGoals, { first: solutions }));
+  await ctx.route(DB, fakeDb(allGoals, { made: { list: onServer, solutions } }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   await ctx.route(FIGURES, fakeFigures(onServer, down, solutions, searches));
   const page = await ctx.newPage();
@@ -130,7 +130,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
 
   // the link alone, in a browser that has never seen the figure
   const other = await browser.newContext({ viewport: { width: 1000, height: 720 } });
-  await other.route(DB, fakeDb(allGoals, { first: solutions }));
+  await other.route(DB, fakeDb(allGoals, { made: { list: onServer, solutions } }));
   await other.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
   const guest = await other.newPage();
   trackErrors(guest);
@@ -278,7 +278,7 @@ section("costruisci", "build.html: una figura nuova cubo per cubo, salvata, gioc
   check((await solved("esplorato")) && /Range di combinazioni: \d+ finiti, \d+ in corso, \d+ da fare/.test(await page.textContent("#solutions")), `build: how much was explored, and the ranges (${await page.textContent("#solutions")})`);
   check(/^Ricerca non completata \(esplorato /.test(await page.textContent("#searchDone")), `build: it says the search is not complete (${await page.textContent("#searchDone")})`);
   const second = await browser.newContext({ viewport: { width: 1000, height: 720 } });
-  await second.route(DB, fakeDb(allGoals, { first: solutions }));
+  await second.route(DB, fakeDb(allGoals, { made: { list: onServer, solutions } }));
   await second.route(FIGURES, fakeFigures(onServer, {}, solutions, searches));
   const mate = await second.newPage();
   trackErrors(mate);
@@ -326,7 +326,7 @@ section("seleziona", "build.html: la figura scelta si cambia, con un altro nome 
   const slab = shape(8, 2, 4), tower = shape(4, 4, 4).map(([x, y, z]) => [y < 2 ? x : x + 1, y, z]), slabCode = encodeFigure(slab), towerCode = encodeFigure(tower);
   const onServer = [{ title: "Mattone", code: slabCode, solution: null, goal: { id: 3, level: 9, author: "Anna", created: 0, opts: {} } }];
   const solutions = { [slabCode]: new Set(["X".repeat(64)]) }, searches = {}, down = {};
-  await ctx.route(DB, fakeDb(allGoals, { first: solutions }));
+  await ctx.route(DB, fakeDb(allGoals, { made: { list: onServer, solutions } }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   await ctx.route(FIGURES, fakeFigures(onServer, down, solutions, searches));
   const page = await ctx.newPage();

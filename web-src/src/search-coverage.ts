@@ -22,14 +22,10 @@ const STATES = ["open", "done", "checking", "redo"] as const;
 /** The search of a figure («Trova le soluzioni» in build.html). found: its solutions, those with a shape the jolly has. */
 export interface Search { version: number; state: (typeof STATES)[number]; found: number; share: number }
 /** The searches by the code of the shape: the figures with the same one have them in common; null: that table could not be read. */
-export interface Searches { goalsNT: Map<string, Search> | null; figures: Map<string, Search> | null }
+export interface Searches { goalsNT: Map<string, Search> | null }
 
 const SHARE = "MIN(1.0, COALESCE((SELECT SUM(share * weight) FROM goalsNT_part WHERE goalsNT_part.goal = goalsNT_stats.goal), 0) / MAX(parts, 1))";
 const NEW_SQL = `SELECT hex(goal) AS goal, version, finished, found, CASE WHEN finished THEN 1 ELSE ${SHARE} END AS share FROM goalsNT_stats`;
-const FIRST_SQL = "SELECT code, version, finished, CASE WHEN finished THEN 1 ELSE COALESCE((SELECT SUM(share) FROM figure_parts WHERE figure_parts.code = figure_searches.code), 0) / MAX(parts, 1) END AS share FROM figure_searches";
-
-const FIRST_COUNT_SQL = "SELECT code, COUNT(*) AS n FROM figure_solutions GROUP BY code";
-
 const readSearch = (r: DbRow, found: number): Search => ({ version: Number(r.version), state: STATES[Number(r.finished)] ?? "open", found, share: Number(r.share) || 0 });
 async function rowsOf(sql: string): Promise<DbRow[]> {
   const rows = await dbQuery(sql);
@@ -46,23 +42,9 @@ async function newSearches(): Promise<Map<string, Search>> {
     return g ? [[shapeCode(g.code), readSearch(r, r.found == null ? counted?.get(g.row) ?? 0 : Number(r.found))] as const] : [];
   }));
 }
-/** The first table is not written any more: its solutions are counted once in a visit. */
-let firstCounts: Promise<Map<string, number>> | null = null;
-function countFirst(): Promise<Map<string, number>> {
-  firstCounts ??= rowsOf(FIRST_COUNT_SQL).then((rows) => new Map(rows.map((r) => [String(r.code), Number(r.n)])));
-  firstCounts.catch(() => { firstCounts = null; }); // asked again the next time
-  return firstCounts;
-}
-async function firstSearches(): Promise<Map<string, Search>> {
-  const [rows, counts] = await Promise.all([rowsOf(FIRST_SQL), countFirst()]);
-  const never = [...counts].map(([code, found]) => [code, { version: 0, state: "open", found, share: 0 }] as [string, Search]);
-  return new Map([...never, ...rows.map((r) => [String(r.code), readSearch(r, counts.get(String(r.code)) ?? 0)] as [string, Search])]);
-}
-
 /** Every table, also one the menu does not read the figures from: it may have solutions of theirs. Never throws. */
 export async function loadSearches(): Promise<Searches> {
-  const [goalsNT, figures] = await Promise.all([newSearches().catch(() => null), firstSearches().catch(() => null)]);
-  return { goalsNT, figures };
+  return { goalsNT: await newSearches().catch(() => null) };
 }
 
 const NO_ANSWER: Coverage = { is: "error", brief: "errore", why: "errore: il database non risponde o la tabella non si legge" };
@@ -109,7 +91,7 @@ export interface TableState extends Coverage { table: Origin; total: number | nu
 export function tableStates(goal: Goal, origin: Origin, unity: UnityCount, searches: Searches | null): TableState[] {
   const totalIn = (table: Origin): number | null => {
     if (table === "goals") return unity.answered || unity.total ? unity.total : null;
-    const list = table === "goalsNT" || table === "figures" ? searches?.[table] : null;
+    const list = table === "goalsNT" ? searches?.goalsNT : null;
     return list ? list.get(shapeCodeOf(goal))?.found ?? 0 : null;
   };
   const tables: Origin[] = [origin, ...SOURCE_NAMES.filter((t) => t !== origin && totalIn(t))];

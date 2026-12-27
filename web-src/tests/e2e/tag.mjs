@@ -9,7 +9,7 @@ section("tag", "I tag delle figure: build.html li crea, li dà e li toglie; ⚙ 
   for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 4; z++) slab.push([x, y, z]);
   const slabCode = encodeFigure(slab), cubeCode = encodeFigure(cube.cells);
   const onServer = [], down = {}, book = { tags: ["Origin", "Custom"], figures: {} };
-  await ctx.route(DB, fakeDb(allGoals));
+  await ctx.route(DB, fakeDb(allGoals, { made: { list: onServer } }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
   await ctx.route(FIGURES, fakeFigures(onServer, down, {}, {}, book));
   const page = await ctx.newPage();

@@ -3,7 +3,7 @@ import { fakeDb, fakeFigures } from "../fake-db.mjs";
 import { encodeFigure } from "../../js/figures.js";
 import { SEARCH_VERSION } from "../../js/cover-search.js";
 
-section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT e figures", async () => {
+section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals e goalsNT", async () => {
   const cube = goalsJson.find((g) => g.name === "Cube4x4x4"), horns = goalsJson.find((g) => g.name === "RockHorns");
   const slab = [];
   for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 4; z++) slab.push([x, y, z]);
@@ -13,10 +13,9 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   const nt = { goals: [brick.row, same.row, rock.row], solutions: [solutionRow("Il mio cubo", same, cube.solution), solutionRow("Città 🤘", rock, horns.solution), solutionRow("Città 🤘", rock, horns.solution)],
     searches: [{ goal: "Il mio cubo", version: SEARCH_VERSION, share: 1, found: 4 }, { goal: "Città 🤘", version: SEARCH_VERSION, share: 1, found: 2 }, { goal: "Mattone d'oro", version: SEARCH_VERSION, share: 0.5, found: 3 }] };
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 760 } }), asked = [];
-  await ctx.route(DB, fakeDb(goalsJson, { nt, log: asked, first: { [encodeFigure(slab)]: new Set(["A"]) } }));
+  await ctx.route(DB, fakeDb(goalsJson, { nt, log: asked }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
-  const other = slab.map(([x, y, z]) => [z, x, y]);
-  await ctx.route(FIGURES, fakeFigures([{ code: encodeFigure(slab), title: "Vecchio nome" }, { code: encodeFigure(other), title: "Solo vecchia" }]));
+  await ctx.route(FIGURES, fakeFigures([{ code: encodeFigure(slab), title: "Mattone d'oro" }]));
   const page = await ctx.newPage();
   trackErrors(page, /status of 500 .*\/query/); // the busy server
   const shown = () => page.$$eval("#goalGrid .card", (l) => l.filter((e) => e.offsetParent).map((e) => e.querySelector(".card__label").textContent).join());
@@ -53,14 +52,11 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
     check(brickCard.is === "open" && /esplorato 50%/.test(brickCard.title) && ![rockCard.color, c.Piramide.color].includes(brickCard.color), `sources: half searched, between green and orange (${JSON.stringify(brickCard)})`);
     check(cubeCard.is === "open" && /1 soluzioni su 4, il 25%/.test(cubeCard.title), `sources: a figure of goals against the search of its shape (${cubeCard.title})`);
     const texts = await page.$$eval("#goalGrid .card", (l) => Object.fromEntries(l.map((e) => [e.querySelector(".card__label").textContent, [...e.querySelectorAll(".card__table")].map((t) => t.textContent).join(" + ")])));
-    check(texts["Cubo 4×4×4"] === "goals 1 · 25% + goalsNT 4" && texts["Rock n' Roll"] === "goalsNT 2" && texts["Mattone d'oro"] === "goalsNT 3 · 50% + figures 1 · incompleto?",
+    check(texts["Cubo 4×4×4"] === "goals 1 · 25% + goalsNT 4" && texts["Rock n' Roll"] === "goalsNT 2" && texts["Mattone d'oro"] === "goalsNT 3 · 50%",
       `sources: on each card the solutions in every table that has some, with the state of those not complete (${JSON.stringify(texts)})`);
     check(c.Piramide.is === "open" && /non si sa/.test(c.Piramide.title), `sources: never searched, orange (${JSON.stringify(c.Piramide)})`);
   }
-  await tap("figures");
-  await becomes(game + ",Mattone d'oro,Solo vecchia", "with figures, those only there");
-  check((await tables()).endsWith("goalsNT,goalsNT,figures"), `sources: also that of figures (${await tables()})`);
-  await tap("figures");
+  check((await page.$$eval("#setSources button", (l) => l.map((b) => b.textContent).join())) === "goals,goalsNT", "sources: ⚙ has these two tables only");
   await tap("goals");
   await becomes("Il mio cubo,Città 🤘,Mattone d'oro", "goalsNT alone, in the order of the levels");
   await tap("goalsNT");
@@ -133,7 +129,7 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals, goalsNT
   await page.waitForFunction(() => /^🟢/.test(document.querySelector("#startFrom optgroup:last-child option")?.textContent), null, { timeout: 15000 }).catch(() => {});
   const groups = await page.$$eval("#startFrom optgroup", (l) => l.map((g) => g.label + ": " + [...g.children].map((o) => o.textContent).join(" | ")));
   check(groups.length === 2 && /^Figure del gioco \(goals\): 🟠 Quadrato.* \| 🟠 Cubo 4×4×4 \(goals 1 · 25%, goalsNT 4\)/.test(groups[0])
-    && groups[1] === "Figure create (goalsNT): 🟢 Il mio cubo (goalsNT 4, goals 1 · 25%) | 🟢 Città 🤘 (goalsNT 2) | 🟠 Mattone d'oro (goalsNT 3 · 50%, figures 1 · incompleto?)",
+    && groups[1] === "Figure create (goalsNT): 🟢 Il mio cubo (goalsNT 4, goals 1 · 25%) | 🟢 Città 🤘 (goalsNT 2) | 🟠 Mattone d'oro (goalsNT 3 · 50%)",
     `sources: the list of figures in build.html has goals and goalsNT, with the state of their solutions (${groups.join(" / ")})`);
   await ctx.close();
 });

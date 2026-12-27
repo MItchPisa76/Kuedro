@@ -32,7 +32,7 @@ export interface Goal {
   custom?: boolean;
   /** made by another player: from the server (goal-sources.ts), and from which table */
   shared?: boolean;
-  source?: "goalsNT" | "figures";
+  source?: "goalsNT";
   level: number;
   /** how many solutions the figure has (from the database) */
   solutions: number;
