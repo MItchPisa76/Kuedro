@@ -7,16 +7,16 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=7cd478fe55">
+  <link rel="stylesheet" href="css/style.css?v=19e2182b6f">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
 
   <div id="ui">
     <header class="topbar">
-      <!-- the Kuedro logo, centred BEHIND the figure button (the button passes over it) -->
+      <!-- the Kuedro and MItch logos (they open About), with the figure button under them -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.2.0 · 2026-12-27 · senza WebGL</small></div>
+        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__marks" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"><img class="logo__mitch" src="textures/mitch_logo.svg" alt="MItch"></button><small id="version">v0.2.0 · 2026-12-27 · senza WebGL</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
         <!-- "work in progress" sticker beside the logo (style: .wip) -->
         <div id="wip" class="wip wip--short"><b>🚧 Build · Test · Grow</b><span>Se qualcosa crolla, è un test!</span></div>
@@ -165,6 +165,7 @@
       <div class="row">
         <div class="title">Impostazioni</div>
         <div class="grow"></div>
+        <button id="aboutSettings" class="btn btn--small" title="Che cos'è Kuedro e chi l'ha fatto">About</button>
         <button id="settingsClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div class="settings__body">
@@ -334,7 +335,19 @@
     </section>
   </div>
 
+  <!-- About: its text is in src/app/about.ts -->
+  <dialog id="about" class="about" aria-labelledby="aboutTitle">
+    <div class="about__body">
+      <div class="row about__head">
+        <img src="textures/kuedro_logo.png" alt=""><img src="textures/mitch_logo.svg" alt="MItch">
+        <div class="grow"><h2 id="aboutTitle">Kuedro</h2><small id="aboutVersion"></small></div>
+        <button id="aboutClose" class="btn btn--round" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="aboutText"></div>
+    </div>
+  </dialog>
+
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=7cd478fe55"></script>
+  <script type="module" src="js/app.js?v=19e2182b6f"></script>
 </body>
 </html>

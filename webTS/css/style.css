@@ -496,6 +496,9 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .brandwrap { display: flex; flex-direction: column; align-items: center; }
 .logo { position: static; transform: none; width: auto; height: auto; display: flex; flex-direction: column; align-items: center; }
 .logo img { width: var(--logo, 58px); height: var(--logo, 58px); }
+/* the two logos, side by side: one button, it opens About (app/about.ts) */
+.logo__marks { display: flex; align-items: flex-end; gap: 5px; padding: 0; border: 0; background: none; cursor: pointer; }
+.logo .logo__mitch { width: calc(var(--logo, 58px) * .7); height: calc(var(--logo, 58px) * .7); border-radius: 22%; }
 .logo small { position: static; transform: none; margin-top: 2px; }
 .brandwrap .brand { margin-top: 3px; }
 .solcount { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 104px); }
@@ -541,3 +544,21 @@ body.gestures.dragging canvas { cursor: grabbing; }
   .wip--short b { font-size: 11px; }
   .wip--short span { display: none; }
 }
+
+/* ---------- About (#about, app/about.ts): a window over everything ---------- */
+.about {
+  width: min(460px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; overflow-y: auto; overscroll-behavior: contain;
+  border: 2px solid rgba(255, 255, 255, .6); border-radius: 18px; background: #221d14; color: #faf8f0;
+  font-size: 15px; line-height: 1.45; box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+.about::backdrop { background: rgba(20, 16, 10, .5); }
+.about__body { padding: 14px 16px 16px; }
+.about__head { gap: 10px; }
+.about__head img { width: 60px; height: 60px; border-radius: 6px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); } /* black logos on a dark window: a thin light edge */
+.about__head img + img { border-radius: 13px; }
+.about__head .btn { align-self: flex-start; margin: 0; }
+.about h2 { margin: 0; font-size: 24px; line-height: 1.1; }
+.about small { font-size: 12px; opacity: .75; }
+.about h3 { margin: 16px 0 4px; font-size: 16px; }
+.about p { margin: 8px 0 0; }
+.about a { color: #ffd24a; }
