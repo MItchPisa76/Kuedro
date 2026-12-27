@@ -3,6 +3,8 @@
 // server that protects the data: the closed pages (gate.ts) are only the door. No page here; nothing ever throws. Tested in tests/auth.test.mjs.
 import { DB_URL } from "./db.js";
 
+/** What is wrong in the server's data/auth.json (SQLServer auth.js whyNotJson, whatIsMissing). */
+export interface Problem { why: string; line?: number; field?: string; code?: string }
 export type Provider = "google" | "facebook";
 export interface Person { email: string; name: string; via: Provider }
 /**
@@ -12,7 +14,7 @@ export interface Person { email: string; name: string; via: Provider }
 export type Access =
   | { state: "open"; configured: boolean }
   | { state: "in"; person: Person | null }
-  | { state: "out"; google: string | null; facebook: string | null }
+  | { state: "out"; google: string | null; facebook: string | null; problem?: Problem }
   | { state: "silent" };
 
 // kept for each server: a page opened with ?db=another never sends it the token of this one
@@ -33,10 +35,10 @@ export async function checkAccess(): Promise<Access> {
   try {
     const r = await fetch(DB_URL + "/auth", { headers: authHeaders(), cache: "no-store", signal: AbortSignal.timeout(6000) });
     if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
-    const a = r.ok ? ((await r.json()) as { required: boolean; google: string | null; facebook: string | null; person: Person | null; token?: string }) : null;
+    const a = r.ok ? ((await r.json()) as { required: boolean; google: string | null; facebook: string | null; person: Person | null; token?: string; problem?: Problem }) : null;
     write(WAS_OPEN, a?.required ? null : "1");
     if (!a?.required) return { state: "open", configured: false };
-    if (!a.person) { setToken(null); return { state: "out", google: a.google, facebook: a.facebook }; }
+    if (!a.person) { setToken(null); return { state: "out", google: a.google, facebook: a.facebook, ...(a.problem ? { problem: a.problem } : {}) }; }
     if (a.token) setToken(a.token); // a newer one: who comes back often never has to log in again
     return { state: "in", person: a.person };
   } catch {
