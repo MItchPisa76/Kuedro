@@ -45,7 +45,7 @@ export const MODULES = [
   { name: "comandi e gesti", files: app("controls", "moves", "keyboard", "canvas-pointer", "gesture-options", "arrows", "zones", "drag"),
     sections: ["telefono-gesti", "telefono", "tastiera", "mouse", "annulla", "profili"] },
   { name: "annulla", files: [...app("undo"), ...src("history")], sections: ["annulla"] },
-  { name: "aiuto", files: app("hints"), sections: ["telefono", "quadrato", "aiuto-misto", "vuoti", "impostazioni"] },
+  { name: "aiuto", files: [...app("hints"), ...src("hint-places")], sections: ["telefono", "quadrato", "aiuto-misto", "vuoti", "impostazioni"] },
   { name: "pezzo lasciato", files: [...app("put-down"), ...src("reactions")], sections: ["vuoti", "aiuto-misto", "serigrafia", "impostazioni", "gatto"] },
   { name: "gatto", files: [...app("visitor", "plugins-panel"), ...src("visitor"), "src/visitors/"], sections: ["gatto"] },
   { name: "about", files: app("about"), sections: ["about", "tastiera"] },

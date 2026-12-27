@@ -1,4 +1,4 @@
-import { check, hint, open, reactionOf, section, settle, url } from "./harness.mjs";
+import { check, open, reactionOf, section, settle, url } from "./harness.mjs";
 
 section("vuoti", "Posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione tra i pezzi", async () => {
   let ctx, page;
@@ -21,8 +21,11 @@ section("vuoti", "Posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto d
       await page.click("#done");
       await card("U");
       check((await page.textContent("#pieceName")).includes("U"), "select: after «Fatto» the other piece is taken");
-      const h = await hint(page);
-      check(h && h.piece === "U", `hint: for the piece selected (${h && h.piece})`);
+      const n = await page.evaluate(() => window.kuedroTest.hintCount());
+      await page.tap("#hint");
+      await page.waitForFunction((k) => window.kuedroTest.hintCount() > k, n, { timeout: 15000 });
+      const told = await page.textContent("#toast"); // U lies in the only place left for it
+      check(told.includes("Pezzo U: è già in un posto giusto. Non ci sono altri posti"), `hint: for the piece selected, already right (${told})`);
       await page.click("#done");
     }
     await page.evaluate(() => window.kuedroTest.layStored([]));
