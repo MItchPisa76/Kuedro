@@ -1,18 +1,18 @@
 // A piece in 3D: where it is, its flights, its answer when put down (`PieceView`).
-import * as THREE from "../../vendor/three.module.min.js?v=d0bd0fd240";
-import { ROTATIONS } from "../game.js?v=d0bd0fd240";
-import { REACTIONS, reactionPose } from "../reactions.js?v=d0bd0fd240";
-import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=d0bd0fd240";
-import { LOOK } from "./looks.js?v=d0bd0fd240";
-import { settings } from "./settings.js?v=d0bd0fd240";
-import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=d0bd0fd240";
-import { stillMQ } from "./ui.js?v=d0bd0fd240";
-import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=d0bd0fd240";
-import { party, partyTime } from "./party.js?v=d0bd0fd240";
-import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=d0bd0fd240";
-import { facePrint } from "./figure-print.js?v=d0bd0fd240";
-import { state } from "./state.js?v=d0bd0fd240";
-import { later } from "./links.js?v=d0bd0fd240";
+import * as THREE from "../../vendor/three.module.min.js?v=a4dd261430";
+import { ROTATIONS } from "../game.js?v=a4dd261430";
+import { REACTIONS, reactionPose } from "../reactions.js?v=a4dd261430";
+import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=a4dd261430";
+import { LOOK } from "./looks.js?v=a4dd261430";
+import { settings } from "./settings.js?v=a4dd261430";
+import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=a4dd261430";
+import { stillMQ } from "./ui.js?v=a4dd261430";
+import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=a4dd261430";
+import { party, partyTime } from "./party.js?v=a4dd261430";
+import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=a4dd261430";
+import { facePrint } from "./figure-print.js?v=a4dd261430";
+import { state } from "./state.js?v=a4dd261430";
+import { later } from "./links.js?v=a4dd261430";
 export const rotQuat = ROTATIONS.map((m) => {
     const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     return new THREE.Quaternion().setFromRotationMatrix(mat);
@@ -94,8 +94,8 @@ export class PieceView {
     }
     /** At the next frames: in the tray for «delay» seconds, then a slower flight from its card to its place. */
     flyIn(delay) { this.inTray = true; this.wait = delay; this.rate = FLY.lay; }
-    /** Thrown to its place by the cat: a hop, a paw print over it, and a slow flight. */
-    toss() { this.rate = FLY.lay; this.react("cat"); }
+    /** Thrown to its place by a visitor: a hop, its sign over it, and a slow flight. */
+    toss(kind) { this.rate = FLY.lay; this.react(kind); }
     /** On its way: to its place on the board, or back to the tray. */
     get flying() { return this.piece.onBoard ? this.wait > 0 || this.rate !== FLY.move : !this.inTray; }
     /** Puts the piece on its card in the tray, as big as its picture there (from under the board when the tray is hidden). */

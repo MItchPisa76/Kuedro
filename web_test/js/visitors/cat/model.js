@@ -1,6 +1,6 @@
 // The cat's body in 3D (three.js), made of a few round shapes so that it is light on /webTS too. It looks toward +x,
-// its paws on y = 0, about 1 tall: app/cat.ts sizes and places it.
-import * as THREE from "../vendor/three.module.min.js?v=d0bd0fd240";
+// its paws on y = 0, about 1 tall: app/visitor.ts sizes and places it.
+import * as THREE from "../../../vendor/three.module.min.js?v=a4dd261430";
 const COLORS = { fur: 0x4a4d57, white: 0xf4efe6, eyes: 0x9be15d, dark: 0x15161a, pink: 0xf29ca3 };
 export function createCat() {
     const mats = Object.fromEntries(Object.entries(COLORS).map(([k, color]) => [k, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 })]));
@@ -47,10 +47,16 @@ export function createCat() {
             // the legs cross while it walks and stretch in a jump; the right front paw is the one that strikes
             legs.forEach((leg, i) => { leg.rotation.z = (i === 0 || i === 3 ? swing : -swing) + (i < 2 ? air : -air); });
             legs[1].rotation.z += p.paw * 1.9;
-            body.position.y = Math.abs(Math.sin(p.step * Math.PI * 2)) * 0.05;
-            body.rotation.z = p.pitch;
+            // sitting to wash: the back down, the front up, a paw at the mouth
+            const g = p.groom, lick = Math.sin(time * 9) * g;
+            legs[0].rotation.z -= 0.5 * g;
+            legs[1].rotation.z += (1.75 + 0.2 * lick) * g;
+            for (const i of [2, 3])
+                legs[i].rotation.z += 0.75 * g;
+            body.position.y = Math.abs(Math.sin(p.step * Math.PI * 2)) * 0.05 - 0.05 * g;
+            body.rotation.z = p.pitch + 0.5 * g;
             body.scale.set(1 + 0.08 * p.crouch, 1 - 0.22 * p.crouch, 1);
-            head.rotation.set(0, -0.5 * p.turn, -p.pitch * 0.5 + 0.12 * p.paw);
+            head.rotation.set(0, -0.5 * p.turn, -p.pitch * 0.5 + 0.12 * p.paw - (0.75 + 0.14 * Math.sin(time * 9)) * g);
             tail.forEach((g, i) => g.rotation.set(0, Math.sin(time * 5 - i * 0.7) * 0.22, i ? -0.28 : -0.55));
         },
     };
