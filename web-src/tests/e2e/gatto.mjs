@@ -11,10 +11,13 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   const wait = (s) => page.evaluate((n) => window.kuedroTest.waited(n), s);
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const lay = async () => { await page.evaluate(() => window.kuedroTest.layStored(["T", "X", "Y"])); await settle(page); };
-  /** A touch on the cat, where it is at that moment. */
-  const touchCat = () => page.evaluate(() => {
-    const { x, y } = window.kuedroTest.cat().at, o = { clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true };
+  /** A touch on the cat where it is seen, as soon as no piece hides it. */
+  const touchCat = () => until(() => {
+    const at = window.kuedroTest.catSeen();
+    if (!at) return false;
+    const { x, y } = at, o = { clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true };
     for (const type of ["pointerdown", "pointerup"]) document.getElementById("view").dispatchEvent(new PointerEvent(type, o));
+    return true;
   });
   const set = async (click) => { await page.click("#settingsBtn"); await page.click(click); await page.click("#settingsClose"); };
 
@@ -28,6 +31,8 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   check(!(await cat()).here, "cat: not before its time");
   await wait(1000);
   check(await visible(), "cat: after a while with no move it comes");
+  /** The piece it hits is under its paw: the cat goes where the piece is. */
+  const close = async (what) => { const { gaps } = await cat(); check(gaps.length > 0 && gaps.every((g) => g < 0.8), `cat: it goes to the piece it hits, ${what} (${gaps.map((g) => g.toFixed(2))} of its length)`); };
   check((await struck()) && (await board()) !== before && (await page.textContent("#toast")).includes("gatto"), "cat: it throws the pieces about, and it is told");
   check((await gone()) && !(await cat()).visible, "cat: then it goes away");
   const after = await board();
@@ -64,6 +69,7 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await page.mouse.click(30, 400);
   check(!(await cat()).fled, "cat: once it has struck, a touch elsewhere does not send it away");
   check((await struck(2)) && (await cat()).hit === 2, "cat: then another piece");
+  await close("one after the other");
   await until(() => window.kuedroTest.cat().resting);
   await touchCat();
   check((await cat()).fled && (await board()) === before && (await page.textContent("#toast")).includes("com'era"), "cat: a touch on it sends it away, the figure as before");
@@ -78,6 +84,7 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   const placed = before.split("|").length;
   check((await cat()).hit === placed, `cat: «tutto» throws every piece (${(await cat()).hit} of ${placed})`);
   check(await until(() => ["U", "W", "Z", "V", "N", "F", "L", "P", "O", "Jolly"].some((n) => window.kuedroTest.reaction(n)?.kind === "play")), "cat: it plays with the pieces round the figure");
+  await close("round the figure too");
   const thrown = await board();
   await page.evaluate(() => window.kuedroTest.sendAway());
   check((await cat()).fled && (await board()) === thrown, "cat: sent away with lasting damage, the pieces stay out");

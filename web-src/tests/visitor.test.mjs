@@ -17,17 +17,34 @@ function setup(n = 8) {
 function visit(mode, { patience = 6, stays = () => false, quiet = false, again = () => false } = {}) {
   const { game, prey } = setup(), log = { hits: [], teased: 0, groomed: 0 };
   let damage = [];
-  const place = (p) => { const c = p.worldCells(); return [0, 2].map((i) => c.reduce((s, x) => s + x[i], 0) / c.length - 1.5); };
+  // beside the first cube of a piece, on the floor or a cube up
+  const reach = (piece) => { const [x, y, z] = piece.worldCells()[0], aim = [x - 1.5, y + 0.5, z - 1.5]; return { piece, aim, at: [aim[0] + 1.2, y, aim[2]], on: null }; };
   const world = {
     size: 2, far: 20, near: 5, way: [0.6, 0.8],
-    top: () => { const [piece] = prey(); return piece ? { piece, at: [0.5, 3, 0.5] } : null; },
-    loose: () => damage.map((d) => d.piece).filter((p) => p.onBoard && p.state !== "ok").map((piece) => ({ piece, at: [place(piece)[0], 0, place(piece)[1]] })),
+    target: () => { const [piece] = prey(); return piece ? reach(piece) : null; },
+    toy: (but) => {
+      const all = damage.map((d) => d.piece).filter((p) => p.onBoard && p.state !== "ok"), piece = all.find((p) => p !== but) ?? all[0];
+      return piece ? reach(piece) : null;
+    },
     clear: () => !prey().length,
-    hit: (n, stand) => { const hit = scatter(game, prey().sort((a, b) => (b === stand) - (a === stand)), n, flat); damage.push(...hit); log.hits.push(hit.length); },
+    hit: (n, piece) => {
+      near(piece);
+      const hit = scatter(game, prey().sort((a, b) => (b === piece) - (a === piece)), n, flat);
+      assert.equal(hit[0].piece, piece);
+      damage.push(...hit); log.hits.push(hit.length);
+    },
     stays, quiet: () => quiet, again, nook: () => [4, 0, 4],
-    tease: () => { if (++log.teased === patience) repair(game, damage, none); },
+    tease: (piece) => { near(piece); if (++log.teased === patience) repair(game, damage, none); },
   };
-  return { cat: new Visitor(world, () => mode), log, world, game };
+  /** The piece it hits is right before it, wherever that is. */
+  const near = (piece) => {
+    const { at, aim } = reach(piece);
+    assert.ok(Math.hypot(...cat.pose.at.map((v, i) => v - at[i])) < 0.01, `beside it: ${cat.pose.at} for ${at}`);
+    const yaw = Math.atan2(at[2] - aim[2], aim[0] - at[0]);
+    assert.ok(Math.cos(cat.pose.yaw - yaw) > 0.95, `looking at it: ${cat.pose.yaw} for ${yaw}`);
+  };
+  const cat = new Visitor(world, () => mode);
+  return { cat, log, world, game };
 }
 /** Plays the visit to its end; every frame the cat is near where it was and not under the floor. */
 function play(cat, seconds = 300) {
@@ -112,14 +129,14 @@ test("sent away: off the screen in a moment, wherever it is; the blow waits whil
   assert.equal(log.hits.length, 1);
 });
 
-test("scatter: out of the figure, none on another, in one change; the first of the list goes last", () => {
-  const { game, prey } = setup(), all = prey(), [first] = all;
+test("scatter: out of the figure, none on another, in one change; the first ones of the list", () => {
+  const { game, prey } = setup(), all = prey(), last = all.at(-1);
   let changes = 0;
   game.onChange(() => changes++);
-  const at = first.pos.slice(), hit = scatter(game, all, all.length - 1, flat);
+  const at = last.pos.slice(), hit = scatter(game, all, all.length - 1, flat);
   assert.equal(changes, 1);
   assert.equal(hit.length, all.length - 1);
-  assert.deepEqual([first.pos, first.state], [at, "ok"]);
+  assert.deepEqual([last.pos, last.state], [at, "ok"]);
   for (const { piece } of hit) assert.notEqual(piece.state, "ok");
   assert.equal(game.sharedCells().length, 0);
   assert.deepEqual(scatter(game, [], 5, flat), []);

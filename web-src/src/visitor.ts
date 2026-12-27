@@ -12,6 +12,8 @@ export const VISITOR = {
   speed: 3.6, flee: 9,
   /** seconds of a jump, of a blow with the paw, and when in the blow the paw lands */
   jump: 0.6, blow: 1.15, lands: 0.7,
+  /** how far before it the raised paw gets, in lengths of its body */
+  paw: 0.6,
   /** seconds without the player doing anything before it plays with the pieces for real, and how far it pushes them (cells
    *  from the figure): beyond, they go back to the tray */
   quiet: 12, reach: 4,
@@ -24,22 +26,25 @@ export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: numbe
 /** A piece of a visit: the pose at u (0..1) of its seconds, and what happens at a moment of it. */
 export interface Act { seconds: number; pose: (u: number) => Partial<VisitorPose>; event?: { at: number; run: () => void } }
 
+/** A piece to hit, and from where: the place to stand in, the piece under it (null: the floor), the cube the paw goes to. */
+export interface Reach { piece: Piece; at: Spot; on: Piece | null; aim: Spot }
+
 /** What a visitor needs of the game (app/visitor.ts). */
 export interface VisitorWorld {
   /** how long it is */
   size: number;
-  /** from the middle of the figure: where it is out of the screen, and where it jumps from */
+  /** from the middle of the figure: where it is out of the screen, and where it can walk all round it */
   far: number; near: number;
   /** the way it crosses the screen, on the floor (length 1) */
   way: [x: number, z: number];
-  /** the highest placed piece it can hit, and the top of it; null when none is left */
-  top(): { piece: Piece; at: Spot } | null;
-  /** the pieces round the figure it can play with, and where they are */
-  loose(): { piece: Piece; at: Spot }[];
+  /** a placed piece to hit, and from where; null when none is left */
+  target(): Reach | null;
+  /** a piece round the figure to play with, and from where; not `but`, if there are others */
+  toy(but: Piece | null): Reach | null;
   /** no piece is left in the figure: there is room to walk in it */
   clear(): boolean;
-  /** throws up to n placed pieces about; the one it stands on last */
-  hit(n: number, stand: Piece | null): void;
+  /** throws up to n placed pieces about: this one, then the nearest; the one it stands on last */
+  hit(n: number, piece: Piece, stand: Piece | null): void;
   /** a loose piece hit in play: pushed away if the player leaves it alone, else it only moves on the screen */
   tease(piece: Piece): void;
   /** whether it stays near the figure after its trick, instead of going */
@@ -97,7 +102,7 @@ const shortest = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(
 /** Looking from a place to another. */
 const toward = (a: Spot, b: Spot) => Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
 
-/** An animal on its visit. The modes use arrive, climb, swipe, groom, rest, pause, play, down; `step` moves it. */
+/** An animal on its visit. The modes use swipe, groom, rest, pause, play, down; `step` moves it. */
 export class Visitor {
   pose: VisitorPose;
   /** the piece it is standing on */
@@ -147,20 +152,14 @@ export class Visitor {
   }
 
   // ---- what a mode can make it do
-  /** From out of the screen onto the figure. */
-  *arrive(): Generator<Act> {
-    yield this.run(this.foot(-1));
-    yield* this.climb();
+  /** Goes to a placed piece and hits it with the paw: it flies, and with it the nearest ones, up to n. False when there is none. */
+  *swipe(n: number): Generator<Act, boolean> {
+    const to = this.world.target();
+    if (!to) return false;
+    yield* this.go(to);
+    yield this.blow(() => this.world.hit(n, to.piece, this.stand), to.aim);
+    return true;
   }
-  /** Onto the highest piece, if it is not there yet. */
-  *climb(): Generator<Act> {
-    const top = this.world.top();
-    if (!top || top.piece === this.stand) return;
-    this.stand = top.piece;
-    yield this.jump(top.at);
-  }
-  /** A blow with the paw: up to n placed pieces fly. */
-  *swipe(n: number): Generator<Act> { yield this.blow(() => this.world.hit(n, this.stand), 1); }
   /** Sits and washes its face. */
   *groom(seconds: number): Generator<Act> { yield { seconds, pose: (u) => ({ groom: hold(u, 0.15), turn: hold(u, 0.15) }) }; }
   /** Lies down for a nap. */
@@ -168,25 +167,26 @@ export class Visitor {
   /** Between a piece and the next: a wash or a nap. */
   *pause(): Generator<Act> { yield* this.rng() < 0.5 ? this.groom(4) : this.rest(5); }
   /** Plays with the pieces round the figure, one after the other with a pause between, until all are back in it (or in the tray). */
-  *play(): Generator<Act> {
-    while (this.world.loose().length) {
-      yield* this.tease();
-      if (this.world.loose().length) yield* this.pause();
-    }
-  }
+  *play(): Generator<Act> { while (yield* this.tease()) if (this.world.toy(null)) yield* this.pause(); }
   private toy: Piece | null = null;
-  /** Goes to a loose piece, not the one of before if there are others, and hits it. */
-  private *tease(): Generator<Act> {
-    const all = this.world.loose(), others = all.filter((l) => l.piece !== this.toy), from = others.length ? others : all;
-    if (!from.length) return;
-    const { piece, at } = from[Math.floor(this.rng() * from.length)];
-    this.toy = piece;
-    yield* this.down();
-    // inside the empty figure, where it is seen best; else behind the piece
-    const r = Math.hypot(at[0], at[2]) || 1, k = Math.max(0, r + this.world.size * (this.world.clear() ? -0.9 : 0.8)) / r;
-    yield this.run([at[0] * k, 0, at[2] * k]);
-    const yaw = toward(this.pose.at, at);
-    yield this.blow(() => this.world.tease(piece), 0, yaw);
+  /** Goes to a loose piece, not the one of before if there are others, and hits it. False when there is none. */
+  private *tease(): Generator<Act, boolean> {
+    const to = this.world.toy(this.toy);
+    if (!to) return false;
+    this.toy = to.piece;
+    yield* this.go(to);
+    yield this.blow(() => this.world.tease(to.piece), to.aim);
+    return true;
+  }
+  /** To the place to hit a piece from, wherever it is: on the floor round the figure, up and down with a jump. */
+  private *go({ at, on }: Reach): Generator<Act> {
+    const { near, size } = this.world, here = () => Math.hypot(at[0] - this.pose.at[0], at[2] - this.pose.at[2]);
+    if (at[1] > 0.01) {
+      if (this.pose.at[1] < 0.01 && here() > size) yield this.run(this.round(at, near)); // under it, then up
+    } else yield* this.down(at);
+    this.stand = on;
+    if (Math.abs(at[1] - this.pose.at[1]) > 0.01) yield this.jump(at);
+    else if (here() > 0.01) yield at[1] > 0.01 ? this.jump(at) : this.run(at);
   }
   /**
    * Near the figure, washing or resting; when the player leaves it alone it plays with a loose piece, then rests again. True when it is time
@@ -204,10 +204,10 @@ export class Visitor {
       if (this.world.quiet()) yield* this.tease();
     }
   }
-  /** Off the figure, to the floor on the other side (right below, if the figure is empty). */
-  *down(): Generator<Act> {
+  /** Off the figure, to the floor on the side of `to` (right below, if the figure is empty). */
+  *down(to: Spot = this.pose.at): Generator<Act> {
     this.stand = null;
-    if (this.pose.at[1] > 0.01) yield this.jump(this.world.clear() ? [this.pose.at[0], 0, this.pose.at[2]] : this.foot(1));
+    if (this.pose.at[1] > 0.01) yield this.jump(this.world.clear() ? [this.pose.at[0], 0, this.pose.at[2]] : this.round(to, this.world.near));
   }
   /** Down, and out of the screen. */
   *leave(): Generator<Act> {
@@ -219,21 +219,25 @@ export class Visitor {
   /** Which side of the screen is nearer: 1 the one it goes toward, -1 the one it came from. */
   private side() { const { way } = this.world, [x, , z] = this.pose.at; return x * way[0] + z * way[1] >= 0 ? 1 : -1; }
   private door(side: number): Spot { const { way, far } = this.world; return [way[0] * far * side, 0, way[1] * far * side]; }
-  private foot(side: number): Spot { const { way, near } = this.world; return [way[0] * near * side, 0, way[1] * near * side]; }
+  /** On the floor, that far from the middle of the figure, on the side of a place. */
+  private round([x, , z]: Spot, far: number): Spot { const r = Math.hypot(x, z), { way } = this.world; return r > 0.01 ? [x / r * far, 0, z / r * far] : [way[0] * far, 0, way[1] * far]; }
 
   /** Over the floor, going round the figure (down to the floor first, if it was up). */
   private run(to: Spot, speed = VISITOR.speed): Act {
-    const from = this.pose.at, { size } = this.world;
+    const from = this.pose.at, { size, near } = this.world;
     const r0 = Math.hypot(from[0], from[2]), r1 = Math.hypot(to[0], to[2]), a1 = Math.atan2(to[2], to[0]);
     const a0 = r0 < size / 2 ? a1 : Math.atan2(from[2], from[0]), turn = shortest(a0, a1);
-    // from the middle of the figure there is no angle to follow: straight
+    // on the way round it keeps off the corners of the figure
+    const wide = Math.max(0, near - Math.min(r0, r1)) * Math.min(1, Math.abs(turn));
+    // from the middle of the figure there is no angle to follow, and an empty one is not in the way: straight
+    const straight = r0 < size / 2 || this.world.clear();
     const place = (u: number): Spot => {
       const y = from[1] * Math.max(0, 1 - (3 * u) ** 2);
-      if (r0 < size / 2) return [mix(from[0], to[0], u), y, mix(from[2], to[2], u)];
-      const r = mix(r0, r1, u), a = a0 + turn * u;
+      if (straight) return [mix(from[0], to[0], u), y, mix(from[2], to[2], u)];
+      const r = mix(r0, r1, u) + wide * Math.sin(Math.PI * u), a = a0 + turn * u;
       return [r * Math.cos(a), y, r * Math.sin(a)];
     };
-    const long = Math.abs(r1 - r0) + Math.abs(turn) * (r0 + r1) / 2;
+    const long = straight ? Math.hypot(to[0] - from[0], to[2] - from[2]) : Math.abs(r1 - r0) + Math.abs(turn) * (r0 + r1) / 2 + wide;
     return {
       seconds: Math.max(0.25, long / (size * speed)),
       pose: (u) => {
@@ -253,11 +257,11 @@ export class Visitor {
       },
     };
   }
-  /** turn: how much it looks at the player meanwhile. */
-  private blow(run: () => void, turn: number, yaw = this.pose.yaw): Act {
+  private blow(run: () => void, aim: Spot): Act {
+    const yaw = toward(this.pose.at, aim);
     return {
       seconds: VISITOR.blow, event: { at: VISITOR.lands, run },
-      pose: (u) => { const t = u * VISITOR.blow; return { yaw, turn: turn * bump(u, 0, 1), crouch: bump(t, 0, 0.3), paw: bump(t, 0.25, VISITOR.lands + 0.2) }; },
+      pose: (u) => { const t = u * VISITOR.blow; return { yaw, crouch: bump(t, 0, 0.3), paw: bump(t, 0.25, VISITOR.lands + 0.2) }; },
     };
   }
 }
@@ -271,15 +275,11 @@ export interface Damage extends Placement { piece: Piece; formIndex: number; /**
 const damageOf = (piece: Piece): Damage => ({ piece, pos: piece.pos.slice(), rot: piece.rot, formIndex: piece.formIndex });
 
 /**
- * Throws up to `most` of these pieces round the figure, turned as it comes; one that has no room goes back to the
- * tray. The first of `prey` is the last to go. score: which places are better (as in game.parkSpot). One change of the game.
+ * Throws the first `most` of these pieces round the figure, turned as it comes; one that has no room goes back to the
+ * tray. score: which places are better (as in game.parkSpot). One change of the game.
  */
 export function scatter(game: Game, prey: Piece[], most: number, score: (cells: Cell[]) => number, rng: () => number = Math.random): Damage[] {
-  const left = prey.slice(), hit: Damage[] = [];
-  while (left.length && hit.length < most) {
-    const [piece] = left.splice(left.length > 1 ? 1 + Math.floor(rng() * (left.length - 1)) : 0, 1);
-    hit.push(damageOf(piece));
-  }
+  const hit = prey.slice(0, most).map(damageOf);
   for (const d of hit) {
     const p = d.piece;
     const spot = game.parkSpot(p, game.occupancy(p), (cells) => score(cells) + rng() * 250);
