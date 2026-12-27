@@ -1,6 +1,6 @@
 // The figures made by the player (build.html): how they are written in an address, checked and kept in
 // this browser. No page and no 3D here, so it can be tested with Node (tests/figures.test.mjs).
-import { boxCells, key } from "./game.js?v=43db0291d3";
+import { boxCells, key } from "./game.js?v=d586244210";
 /** The cubes of every figure: 12 pieces of 5 and the square one of 4. */
 export const CUBES = 64;
 /** The largest side of a figure, in cubes. */
@@ -15,7 +15,10 @@ export function normalise(cells) {
 export const sides = (cells) => [0, 1, 2].map((i) => Math.max(...cells.map((c) => c[i])) + 1);
 // ---------------------------------------------------------------- the code of a figure
 // "4x4x4-__________8": the sides of its box, then one bit per cell (boxCells order) in base64url. The same
-// shape in the same position always has the same code, so the code also names the figure in the game.
+// shape in the same position always has the same code, so the code also names the figure in the game. Another figure with the
+// same shape (a clone) has a number after it: "4x4x4-__________8.2".
+/** The code of the shape alone, without the number of a clone. */
+export const shapeCode = (code) => code.replace(/\.\d+$/, "");
 export function encodeFigure(cells) {
     if (!cells.length)
         return "";
@@ -27,7 +30,7 @@ export function encodeFigure(cells) {
 }
 /** The cells of a code, or null when it is not one. */
 export function decodeFigure(code) {
-    const m = /^(\d+)x(\d+)x(\d+)-([\w-]+)$/.exec(code);
+    const m = /^(\d+)x(\d+)x(\d+)-([\w-]+)(?:\.\d+)?$/.exec(code);
     if (!m)
         return null;
     const dims = m.slice(1, 4).map(Number);
@@ -82,6 +85,10 @@ const PREFIX = "mia-";
 export const goalName = (code) => PREFIX + code;
 export const isCustomName = (name) => !!name?.startsWith(PREFIX);
 export const codeOfName = (name) => name.slice(PREFIX.length);
+/** The code of a goal's figure: the same figure has the same one in every table. */
+export const codeOf = (goal) => (isCustomName(goal.name) ? codeOfName(goal.name) : encodeFigure(goal.cells));
+/** That of its shape, which its solutions go by. */
+export const shapeCodeOf = (goal) => shapeCode(codeOf(goal));
 export const cleanTitle = (title) => (title ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
 /** The figure as a goal of the game, or null if it is not a whole one. */
 export function toGoal({ title, code, solution }) {
@@ -125,15 +132,22 @@ function store(list) {
         return false;
     }
 }
-/** Keeps a figure, in the place of the one with the same shape. */
-export function saveFigure(fig) {
-    const list = loadFigures();
-    const at = list.findIndex((f) => f.code === fig.code);
+/** Keeps a figure, in the place of the one with this code (its own, or the one it had before). */
+export function saveFigure(fig, place = fig.code) {
+    const list = loadFigures().filter((f) => f.code !== fig.code || f.code === place);
+    const at = list.findIndex((f) => f.code === place);
     list.splice(at < 0 ? list.length : at, 1, fig);
     return store(list);
 }
-/** The server has this figure, by this name: not to be sent again. */
-export const markSent = (code, title) => store(loadFigures().map((f) => (f.code === code ? { ...f, title, sent: true } : f)));
+/** The server has this figure, by this name and code (`given`): not to be sent again. */
+export function markSent(code, title, given = code) {
+    return store(loadFigures().filter((f) => f.code !== given || given === code).map((f) => {
+        if (f.code !== code)
+            return f;
+        const { fresh, replaces, ...kept } = f;
+        return { ...kept, title, code: given, sent: true };
+    }));
+}
 /** The server has this print of the figure. */
 export const markPrintSent = (code, print) => store(loadFigures().map((f) => (f.code === code ? { ...f, printSent: print } : f)));
 export const deleteFigure = (code) => store(loadFigures().filter((f) => f.code !== code));

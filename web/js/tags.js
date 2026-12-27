@@ -1,9 +1,9 @@
 // The tags of the figures: which exist and which each figure has, on the game's server (SQLServer figure-tags.js,
 // /figures/tags), made and given in build.html, used by the figure menu of the game. No page here (tests/tags.test.mjs).
 // A figure the server knows no tags of has its first one: ORIGIN for those of the Unity database, CUSTOM for all the others.
-import { DB_URL } from "./db.js?v=081faa70b9";
-import { encodeFigure } from "./figures.js?v=081faa70b9";
-import { inDatabase } from "./game.js?v=081faa70b9";
+import { DB_URL } from "./db.js?v=ec1fc07319";
+import { codeOf } from "./figures.js?v=ec1fc07319";
+import { inDatabase } from "./game.js?v=ec1fc07319";
 export const ORIGIN = "Origin";
 export const CUSTOM = "Custom";
 /** These two always exist. */
@@ -13,7 +13,7 @@ export const NO_TAGS = { tags: [ORIGIN, CUSTOM], figures: {} };
 export const firstTag = (goal) => (inDatabase(goal) ? ORIGIN : CUSTOM);
 /** The tags of the figure with this code; goal: the game's figure, if it is one. */
 export const tagsOfCode = (book, code, goal) => book.figures[code]?.length ? book.figures[code] : [firstTag(goal)];
-export const tagsOf = (book, goal) => tagsOfCode(book, encodeFigure(goal.cells), goal);
+export const tagsOf = (book, goal) => tagsOfCode(book, codeOf(goal), goal);
 export const readTagList = (setting) => setting.split(",").map((t) => t.trim()).filter(Boolean);
 /** The list with the tag added, or without it if it was there. */
 export const toggleTag = (setting, tag) => {

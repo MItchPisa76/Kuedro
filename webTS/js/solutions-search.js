@@ -5,11 +5,11 @@
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
 // While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=43db0291d3";
-import { isJollys } from "./jolly-shapes.js?v=43db0291d3";
-import { solutionsWord } from "./solution-counts.js?v=43db0291d3";
-import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=43db0291d3";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=43db0291d3";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=d586244210";
+import { isJollys } from "./jolly-shapes.js?v=d586244210";
+import { solutionsWord } from "./solution-counts.js?v=d586244210";
+import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=d586244210";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=d586244210";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -54,7 +54,7 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=43db0291d3", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=d586244210", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -366,7 +366,7 @@ export function searchSolutions(code, ready, { onChange, onFirst, onLook, collec
     };
 }
 export function statusOf(server) {
-    return { is: server.finished ? "done" : stuck(server) ? "full" : "open", server };
+    return { is: server.check === "failed" ? "failed" : server.check === "running" ? "checking" : server.finished ? "done" : stuck(server) ? "full" : "open", server };
 }
 /** Asks the server how far the search of a figure is, without taking part in it. */
 export async function searchStatus(code) {
@@ -425,6 +425,8 @@ export function solutionsText(state) {
     const one = state.one ? "Trovata una soluzione nuova, salvata sul server. " : "";
     if (server.finished)
         return solutions ? `${one}Trovate tutte: ${found}.` : "Cercato tutto: nessuna soluzione.";
+    if (server.check === "failed")
+        return `Il controllo finale non torna: sul server mancano delle soluzioni, o qualcuna è sbagliata. Con «Rifai la ricerca» si ritrovano; quelle che ci sono restano (${found}).`;
     if (phase === "full")
         return `${found}: per andare oltre il server va aggiornato.`;
     const todo = server.parts - server.done - (server.busy ?? 0);
@@ -441,7 +443,9 @@ export function solutionsText(state) {
 /** Whether the search is complete, in a few words («Soluzione da giocare» and build.html). */
 export function statusText(status) {
     switch (status.is) {
-        case "done": return "✓ Ricerca completata";
+        case "done": return status.server?.check ? "✓ Pronto: ricerca completata, soluzioni controllate" : "✓ Ricerca completata";
+        case "checking": return `◔ In riflessione: il server ricontrolla le soluzioni (${percent(status.server.checked ?? 0)})`;
+        case "failed": return "Ricerca da rifare: al controllo finale mancano delle soluzioni";
         case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
         case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
         case "again": return "Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano";

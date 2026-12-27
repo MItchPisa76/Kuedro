@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/viewer.css?v=081faa70b9">
+  <link rel="stylesheet" href="../web/css/viewer.css?v=ec1fc07319">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -14,7 +14,7 @@
   <div id="controls" class="panel">
     <h1>KUEDRO</h1>
     <b id="count">0 / 64</b>
-    <select id="startFrom" aria-label="Parti da una figura" title="Comincia dal piano vuoto o da una figura che c'è già"></select>
+    <select id="startFrom" aria-label="Seleziona una figura" title="La figura da cambiare: «Salva» la tiene con lo stesso nome, con un altro nome ne crea una nuova. Quelle del gioco non cambiano: se ne fa una copia"></select>
     <a class="nav" id="toGame" href="../web/">← Al gioco</a>
     <div id="status" role="status"></div>
   </div>
@@ -32,6 +32,7 @@
       <button id="play" class="primary" title="Salva la figura e giocala">▶ Gioca</button>
       <button id="link" title="Un link che apre il gioco con questa figura">Copia link</button>
       <button id="delete" title="Toglie la figura da quelle salvate; i cubi restano qui" hidden>Elimina</button>
+      <div id="saveNote" role="note"></div>
     </div>
     <div class="row">
       <label>Livello <input id="level" type="number" min="0" max="9999" step="1" inputmode="numeric" title="Il posto della figura tra i livelli, uguale per tutti" disabled></label>
@@ -83,6 +84,6 @@
     <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
   </div>
 
-  <script type="module" src="../web/js/build.js?v=081faa70b9"></script>
+  <script type="module" src="../web/js/build.js?v=ec1fc07319"></script>
 </body>
 </html>
