@@ -8,6 +8,8 @@ import { allOut } from "./modes/all-out.js";
 
 export const cat = {
   id: "gatto",
+  name: "Gatto", icon: "🐈",
+  about: "Se non fai nessuna mossa per un po' arriva un gatto e sposta i pezzi messi, mai quelli fissi; ↶ li rimette a posto",
   settings: { on: "cat", after: "catAfter", mode: "catMode", permanent: "catPermanent" },
   modes: [oneSwipe, oneByOne, allOut],
   body: createCat,
