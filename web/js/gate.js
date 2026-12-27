@@ -1,0 +1,98 @@
+// The door of the pages that change or show what is on the server: /build, /db, /stats and ?admin=1. `await requireLogin()` before the
+// rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
+// server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
+// Where the page has an element with data-account, it says there who is in, with «Esci».
+import { checkAccess, enter, leave } from "./auth.js?v=bbea14d040";
+import { facebookButton, googleButton } from "./login-buttons.js?v=bbea14d040";
+function el(tag, className = "", ...content) {
+    const e = document.createElement(tag);
+    if (className)
+        e.className = className;
+    e.append(...content);
+    return e;
+}
+export async function requireLogin() {
+    let access = await checkAccess();
+    if (access.state === "silent" || access.state === "out")
+        access = await ask(access);
+    showAccount(access);
+}
+/** The door, shut until one is in (or the server says there is no login). */
+function ask(first) {
+    return new Promise((open) => {
+        const box = el("div", "gate__box"), back = el("a", "", "← Al gioco"), note = el("p", "gate__note"), door = el("div", "gate", box);
+        door.id = "gate";
+        door.setAttribute("role", "dialog");
+        door.setAttribute("aria-modal", "true");
+        door.setAttribute("aria-label", "Accesso");
+        note.setAttribute("role", "status");
+        back.href = gameUrl();
+        // what is under the door is not for the keyboard either
+        const under = [...document.body.children].filter((e) => e instanceof HTMLElement && !e.inert);
+        for (const e of under)
+            e.inert = true;
+        document.body.append(door);
+        const show = (access) => {
+            if (access.state === "open" || access.state === "in") {
+                for (const e of under)
+                    e.inert = false;
+                door.remove();
+                open(access);
+                return;
+            }
+            note.textContent = "";
+            box.replaceChildren(el("h1", "", "KUEDRO"), ...(access.state === "silent" ? silent() : buttons(access)), note, back);
+        };
+        const silent = () => {
+            const again = el("button", "gate__button", "Riprova");
+            again.onclick = async () => { again.disabled = true; note.textContent = "Chiedo al server…"; show(await checkAccess()); };
+            return [el("p", "", "Il server non risponde: non posso controllare chi può entrare in questa pagina."), again];
+        };
+        const buttons = ({ google, facebook }) => {
+            if (!google && !facebook)
+                return [el("p", "", "L'accesso non è impostato bene sul server: controlla data/auth.json.")];
+            const failed = (who) => () => { note.textContent = `Il bottone di ${who} non si carica: controlla la rete o un blocco della pubblicità, poi ricarica la pagina.`; };
+            const out = [el("p", "", "Questa pagina è riservata. Entra per continuare.")];
+            if (google) {
+                const at = el("div", "gate__google");
+                googleButton(at, google, (credential) => void send("google", credential)).catch(failed("Google"));
+                out.push(at);
+            }
+            if (facebook) {
+                const button = el("button", "gate__button gate__button--facebook", "Accedi con Facebook");
+                button.disabled = true;
+                facebookButton(button, facebook, (given) => { if (given)
+                    void send("facebook", given);
+                else
+                    note.textContent = "Accesso annullato."; }).catch(failed("Facebook"));
+                out.push(button);
+            }
+            return out;
+        };
+        const send = async (via, given) => {
+            note.textContent = "Controllo…";
+            const answer = await enter(via, given);
+            if (answer.ok)
+                show({ state: "in", person: answer.person });
+            else if (answer.why === "notAllowed")
+                note.textContent = answer.email ? `${answer.email} non è tra gli indirizzi che possono entrare.` : "Questo account non dice il suo indirizzo email: serve per sapere se può entrare.";
+            else
+                note.textContent = answer.why === "invalid" ? "L'accesso non è riuscito: riprova." : "Il server non è riuscito a controllare: riprova tra poco.";
+        };
+        show(first);
+    });
+}
+/** The game with no parameters: the link the page has, or this page itself (?admin=1). */
+const gameUrl = () => document.querySelector('header a[href$="/web/"], a#toGame, header a[href="index.html"]')?.href ?? location.pathname;
+function showAccount(access) {
+    const at = document.querySelector("[data-account]");
+    if (!at)
+        return;
+    if (access.state === "in") {
+        const out = el("button", "account__out", "Esci");
+        out.onclick = () => { leave(); location.reload(); };
+        at.replaceChildren(access.person?.email ?? "Server spento", " ", out);
+    }
+    else if (access.state === "open" && !access.configured)
+        at.textContent = "🔓 Aperta a tutti: login non attivo";
+}

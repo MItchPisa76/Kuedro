@@ -1,16 +1,16 @@
 // The profiles: the panel with fewer rows, the admin version.
-import { $, find } from "../dom.js?v=b273e3117f";
-import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=b273e3117f";
-import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=b273e3117f";
-import { parseColor } from "../material.js?v=b273e3117f";
-import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=b273e3117f";
-import { views } from "./views.js?v=b273e3117f";
-import { applyControls } from "./controls.js?v=b273e3117f";
-import { buildPreview } from "./challenge.js?v=b273e3117f";
-import { applyColors } from "./colors.js?v=b273e3117f";
-import { applyShadows, showSettings } from "./settings-panel.js?v=b273e3117f";
-import { state } from "./state.js?v=b273e3117f";
-import { later } from "./links.js?v=b273e3117f";
+import { $, find } from "../dom.js?v=1931adc896";
+import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=1931adc896";
+import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=1931adc896";
+import { parseColor } from "../material.js?v=1931adc896";
+import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=1931adc896";
+import { views } from "./views.js?v=1931adc896";
+import { applyControls } from "./controls.js?v=1931adc896";
+import { buildPreview } from "./challenge.js?v=1931adc896";
+import { applyColors } from "./colors.js?v=1931adc896";
+import { applyShadows, showSettings } from "./settings-panel.js?v=1931adc896";
+import { state } from "./state.js?v=1931adc896";
+import { later } from "./links.js?v=1931adc896";
 // profiles: the reduced panel (?profile=) and the admin version (?admin=1), see js/profiles.js
 export const setRows = [...document.querySelectorAll("#settingsPanel .setrow[data-set]")];
 /** Hides the section titles with no row left under them («Ripristina» alone does not keep one). */
@@ -173,7 +173,7 @@ if (ADMIN) {
     });
     /** Why the server did not take a change, for the admin. */
     const WHY = {
-        old: "il server va aggiornato e riavviato (non ha ancora la tabella watermarksNT)", refused: "non hai il permesso",
+        old: "il server va aggiornato e riavviato (non ha ancora la tabella watermarksNT)", refused: "non hai il permesso (ricarica la pagina per entrare di nuovo)",
         invalid: "il server non accetta questo nome o un valore", silent: "il server non risponde",
     };
     let toDelete = ""; // a profile of everyone goes away at the second press
