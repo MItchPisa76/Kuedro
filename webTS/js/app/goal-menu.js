@@ -1,15 +1,15 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=d4851a73a4";
-import { createSolutionsDb } from "../solutions-db.js?v=d4851a73a4";
-import { $, find } from "../dom.js?v=d4851a73a4";
-import { keptTags, loadTags, readOff, tagMenu, tagsOf, toggleOff } from "../tags.js?v=d4851a73a4";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=d4851a73a4";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=d4851a73a4";
-import { goal, goalLabel, goals, sourcesOn, unityGoals } from "./current-game.js?v=d4851a73a4";
-import { onTap, ui } from "./ui.js?v=d4851a73a4";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=d4851a73a4";
-import { select } from "./selection.js?v=d4851a73a4";
-import { later, provide } from "./links.js?v=d4851a73a4";
+import { SolutionCounts } from "../solution-counts.js?v=978f8b8ad3";
+import { createSolutionsDb } from "../solutions-db.js?v=978f8b8ad3";
+import { $, find } from "../dom.js?v=978f8b8ad3";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=978f8b8ad3";
+import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=978f8b8ad3";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=978f8b8ad3";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=978f8b8ad3";
+import { onTap, ui } from "./ui.js?v=978f8b8ad3";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=978f8b8ad3";
+import { select } from "./selection.js?v=978f8b8ad3";
+import { later, provide } from "./links.js?v=978f8b8ad3";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString("it-IT");
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -54,7 +54,7 @@ let tagBook = keptTags();
 let tagsAsked = false;
 /** Asked to the server only when they matter: with the settings of the start every figure shows, in one grid. */
 export async function updateTags() {
-    if (tagsAsked || !(ADMIN || settings.tagsOff || settings.tagTabs))
+    if (tagsAsked || !(ADMIN || settings.tagsOff || settings.tagsOut || settings.tagTabs))
         return;
     tagsAsked = true;
     tagBook = (await loadTags()) ?? tagBook;
@@ -63,7 +63,7 @@ export async function updateTags() {
 }
 export function showGoalTags() {
     const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
-    const menu = tagMenu(tagBook, listed, { off: settings.tagsOff, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
+    const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
     const shows = new Set(listed.filter((_, i) => menu.shows[i]));
     const origins = originsOf(goals, menuSources());
     goalCards.forEach(({ el }, i) => {
@@ -72,6 +72,8 @@ export function showGoalTags() {
         table.textContent = table.dataset.table = origins[i];
         table.title = ORIGINS[origins[i]];
     });
+    // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
+    $("chStart").disabled = !linkedGoal && !!goal && !shownTags(tagBook, goal, settings).length;
     $("goalNone").classList.toggle("hidden", menu.shows.includes(true));
     $("goalTabs").classList.toggle("hidden", !menu.tabs.length);
     $("goalTabs").replaceChildren(...menu.tabs.map((tag) => {
@@ -84,17 +86,21 @@ export function showGoalTags() {
         return b;
     }));
 }
-/** ⚙ «Tag disponibili»: a button for each tag. */
+/** ⚙ «Mostra le figure con il tag» and «Escludi le figure con il tag»: in each a button for every tag. */
 export function showTagSetting() {
-    const off = readOff(settings.tagsOff);
-    $("setTags").replaceChildren(...tagBook.tags.map((tag) => {
-        const b = document.createElement("button"), on = !off.includes(tag);
-        b.className = "btn btn--small" + (on ? " btn--on" : "");
-        b.textContent = tag;
-        b.setAttribute("aria-pressed", String(on));
-        b.addEventListener("click", () => { settings.tagsOff = toggleOff(settings.tagsOff, tag); saveSettings(); later.showSettings(); });
-        return b;
-    }));
+    const row = (id, key, isOn, onClass) => {
+        const list = readTagList(settings[key]);
+        $(id).replaceChildren(...tagBook.tags.map((tag) => {
+            const b = document.createElement("button"), on = isOn(list.includes(tag));
+            b.className = "btn btn--small" + (on ? " " + onClass : "");
+            b.textContent = tag;
+            b.setAttribute("aria-pressed", String(on));
+            b.addEventListener("click", () => { settings[key] = toggleTag(settings[key], tag); saveSettings(); later.showSettings(); });
+            return b;
+        }));
+    };
+    row("setTags", "tagsOff", (listed) => !listed, "btn--on");
+    row("setTagsOut", "tagsOut", (listed) => listed, "btn--out");
 }
 /** ⚙ «Leggi figure e soluzioni da»: a button for each table. */
 export function showSourceSetting() {

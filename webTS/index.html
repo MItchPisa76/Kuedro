@@ -7,7 +7,7 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=d4851a73a4">
+  <link rel="stylesheet" href="css/style.css?v=978f8b8ad3">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -16,7 +16,7 @@
     <header class="topbar">
       <!-- the Kuedro logo, centred BEHIND the figure button (the button passes over it) -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.2.0 · 2026-12-26 · senza WebGL</small></div>
+        <div id="brandLogo" class="logo"><img src="textures/kuedro_logo.png" alt="Kuedro"><small id="version">v0.2.0 · 2026-12-27 · senza WebGL</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
         <!-- "work in progress" sticker beside the logo (style: .wip) -->
         <div id="wip" class="wip wip--short"><b>🚧 Build · Test · Grow</b><span>Se qualcosa crolla, è un test!</span></div>
@@ -239,7 +239,8 @@
 
         <h3>Scelta della figura</h3>
         <div class="setrow" data-set="sources"><span title="Le tabelle del database da cui il menu legge le figure e le loro soluzioni. Una figura che è in più tabelle c'è una volta sola">Leggi figure e soluzioni da</span><span class="seg" id="setSources"></span></div>
-        <div class="setrow" data-set="tagsOff"><span title="Nel menu ci sono le figure con almeno uno dei tag accesi. I tag si creano e si danno alle figure in «Crea una figura»">Tag disponibili</span><span class="seg" id="setTags"></span></div>
+        <div class="setrow" data-set="tagsOff"><span title="Nel menu ci sono le figure con almeno uno dei tag accesi. I tag si creano e si danno alle figure in «Crea una figura»">Mostra le figure con il tag</span><span class="seg" id="setTags"></span></div>
+        <div class="setrow" data-set="tagsOut"><span title="Una figura con uno di questi tag non è mai nel menu, anche se ne ha altri accesi qui sopra">Escludi le figure con il tag</span><span class="seg" id="setTagsOut"></span></div>
         <div class="setrow" data-set="tagTabs"><span>Visualizza in tab, una per tag</span><button id="setTagTabs" class="btn btn--small btn--toggle">No</button></div>
 
         <h3>Comandi</h3>
@@ -332,6 +333,6 @@
   </div>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=d4851a73a4"></script>
+  <script type="module" src="js/app.js?v=978f8b8ad3"></script>
 </body>
 </html>

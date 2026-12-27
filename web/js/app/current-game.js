@@ -1,13 +1,14 @@
 // The level, the figure asked for and the game being played on it.
-import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=ee143d3d21";
-import { LEVEL } from "../level-data.js?v=ee143d3d21";
-import { GOAL_NAMES } from "../goal-names.js?v=ee143d3d21";
-import { readSources } from "../goal-sources.js?v=ee143d3d21";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=ee143d3d21";
-import { parseColor } from "../material.js?v=ee143d3d21";
-import { LOOK, LOOK_NAME } from "./looks.js?v=ee143d3d21";
-import { profile, settings, store } from "./settings.js?v=ee143d3d21";
-import { state } from "./state.js?v=ee143d3d21";
+import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=cde736a140";
+import { LEVEL } from "../level-data.js?v=cde736a140";
+import { GOAL_NAMES } from "../goal-names.js?v=cde736a140";
+import { readSources } from "../goal-sources.js?v=cde736a140";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=cde736a140";
+import { parseColor } from "../material.js?v=cde736a140";
+import { LOOK, LOOK_NAME } from "./looks.js?v=cde736a140";
+import { keptTags, shownTags } from "../tags.js?v=cde736a140";
+import { profile, settings, store } from "./settings.js?v=cde736a140";
+import { state } from "./state.js?v=cde736a140";
 async function loadLevel() {
     const q = new URLSearchParams(location.search).get("level");
     if (!q)
@@ -33,7 +34,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=ee143d3d21");
+        const data = await get(q.get("goals") || "data/goals.json?v=cde736a140");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -56,9 +57,13 @@ export const sourcesOn = () => readSources(settings.sources);
 /** The game's own figure with the shape of a player's one (goal=mia-CODE), if any: the menu shows it once. */
 const builtInOf = (name) => (!sourcesOn().includes("goals") ? undefined : unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name)));
 export const goals = [...unityGoals, ...customGoals(location.search).filter((g) => !builtInOf(g.name))]; // the player's own figures (build.html) last
-const asked = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+/** The figure the address asks for: it can be played even if the menu leaves it out. */
+export const linkedGoal = new URLSearchParams(location.search).get("goal");
+const asked = linkedGoal || store.get("kuedro.goal") || DEFAULT_GOAL;
 const wanted = (isCustomName(asked) && builtInOf(asked)?.name) || asked;
-export const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+const inOrder = [goals.find((g) => g.name === wanted), goals.find((g) => g.name === DEFAULT_GOAL), ...goals].filter((g) => !!g);
+const kept = keptTags();
+export const goal = (linkedGoal ? null : inOrder.find((g) => shownTags(kept, g, settings).length)) || inOrder[0] || null;
 export const ownGoal = !!goal && !inDatabase(goal); // not one of the Unity database: its solutions come with it
 if (goal)
     store.set("kuedro.goal", goal.name);

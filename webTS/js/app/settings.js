@@ -1,10 +1,10 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=d4851a73a4";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=d4851a73a4";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=d4851a73a4";
-import { FixedOptions } from "../level-options.js?v=d4851a73a4";
-import { LOOK, LOOK_NAME } from "./looks.js?v=d4851a73a4";
-import { state } from "./state.js?v=d4851a73a4";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=978f8b8ad3";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=978f8b8ad3";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=978f8b8ad3";
+import { FixedOptions } from "../level-options.js?v=978f8b8ad3";
+import { LOOK, LOOK_NAME } from "./looks.js?v=978f8b8ad3";
+import { state } from "./state.js?v=978f8b8ad3";
 // The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
@@ -45,7 +45,7 @@ export const store = {
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
     zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 export const byName = (s) => s;

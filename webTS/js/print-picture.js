@@ -1,7 +1,7 @@
 // The picture printed on a side of a figure (face-print.ts): the Kuedro logo or a text, moved and resized as asked.
 // print-decals.ts puts it on the pieces, print-pads.ts shows it flat.
-import { HOME } from "./face-print.js?v=d4851a73a4";
-import { LOGO_IMAGE } from "./material.js?v=d4851a73a4";
+import { HOME } from "./face-print.js?v=978f8b8ad3";
+import { LOGO_IMAGE } from "./material.js?v=978f8b8ad3";
 const PIXELS = 1024; // the longer side of a picture
 const MARGIN = 0.06; // left blank round the picture, as a share of the shorter side
 let logoImage = null;

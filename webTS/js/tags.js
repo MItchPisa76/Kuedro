@@ -1,9 +1,9 @@
 // The tags of the figures: which exist and which each figure has, on the game's server (SQLServer figure-tags.js,
 // /figures/tags), made and given in build.html, used by the figure menu of the game. No page here (tests/tags.test.mjs).
 // A figure the server knows no tags of has its first one: ORIGIN for those of the Unity database, CUSTOM for all the others.
-import { DB_URL } from "./db.js?v=d4851a73a4";
-import { encodeFigure } from "./figures.js?v=d4851a73a4";
-import { inDatabase } from "./game.js?v=d4851a73a4";
+import { DB_URL } from "./db.js?v=978f8b8ad3";
+import { encodeFigure } from "./figures.js?v=978f8b8ad3";
+import { inDatabase } from "./game.js?v=978f8b8ad3";
 export const ORIGIN = "Origin";
 export const CUSTOM = "Custom";
 /** These two always exist. */
@@ -14,18 +14,20 @@ export const firstTag = (goal) => (inDatabase(goal) ? ORIGIN : CUSTOM);
 /** The tags of the figure with this code; goal: the game's figure, if it is one. */
 export const tagsOfCode = (book, code, goal) => book.figures[code]?.length ? book.figures[code] : [firstTag(goal)];
 export const tagsOf = (book, goal) => tagsOfCode(book, encodeFigure(goal.cells), goal);
-// ---------------------------------------------------------------- the figure menu
-// The tags left out are kept, not those shown: a tag made later is in the menu at once.
-/** The setting «tagsOff» ("A,B"; no tag has a comma) as a list, and back. */
-export const readOff = (setting) => setting.split(",").map((t) => t.trim()).filter(Boolean);
-export const toggleOff = (setting, tag) => {
-    const off = readOff(setting);
-    return (off.includes(tag) ? off.filter((t) => t !== tag) : [...off, tag]).join(",");
+export const readTagList = (setting) => setting.split(",").map((t) => t.trim()).filter(Boolean);
+/** The list with the tag added, or without it if it was there. */
+export const toggleTag = (setting, tag) => {
+    const list = readTagList(setting);
+    return (list.includes(tag) ? list.filter((t) => t !== tag) : [...list, tag]).join(",");
 };
+/** The tags a figure is in the menu for; none: it is not there. */
+export function shownTags(book, goal, { tagsOff, tagsOut }) {
+    const tags = tagsOf(book, goal), off = readTagList(tagsOff), out = readTagList(tagsOut);
+    return tags.some((t) => out.includes(t)) ? [] : tags.filter((t) => !off.includes(t));
+}
 /** asked: the tabs that would do, best first (the one last opened, those of the figure being played). */
-export function tagMenu(book, goals, { off, inTabs, asked }) {
-    const hidden = readOff(off);
-    const each = goals.map((g) => tagsOf(book, g).filter((t) => !hidden.includes(t)));
+export function tagMenu(book, goals, { filter, inTabs, asked }) {
+    const each = goals.map((g) => shownTags(book, g, filter));
     if (!inTabs)
         return { tabs: [], tab: null, shows: each.map((tags) => tags.length > 0) };
     const tabs = book.tags.filter((t) => each.some((tags) => tags.includes(t)));

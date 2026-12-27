@@ -317,6 +317,8 @@ html, body {
 .colorrow input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
 .btn.btn--on, .btn.btn--on:hover { background: #3f8f5a; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85) inset; }
 .btn.btn--on::before { content: "✓ "; }
+.btn.btn--out, .btn.btn--out:hover { background: #a63d35; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85) inset; }
+.btn.btn--out::before { content: "✕ "; }
 @media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }
 
 /* the piece the hint is about, still in the tray */
@@ -402,7 +404,7 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .photo__status { font-size: 13px; padding: 4px; min-height: 2.7em; }
 .photo__status[data-verdict="yes"] { color: #8fe3a8; font-weight: 700; }
 .photo__status[data-verdict="no"], .photo__status[data-verdict="cells"] { color: #ffaa9a; font-weight: 700; }
-.photo .btn:disabled, #goalPlay:disabled { opacity: .5; }
+.photo .btn:disabled, #goalPlay:disabled, #chStart:disabled { opacity: .5; }
 
 /* ---------- the solution to play, before the game (after a figure is chosen) ---------- */
 .preview__view {
