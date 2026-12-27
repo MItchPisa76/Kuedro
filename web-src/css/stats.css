@@ -67,7 +67,7 @@ header a { white-space: nowrap; }
 #originalsTable th:last-child, #originalsTable td:last-child { text-align: left; }
 @media (max-width: 760px) { /* under the numbers */
   #originalsTable { width: 100%; }
-  #originalsTable tr { display: grid; grid-template-columns: minmax(0, 1fr) 6em 6em; align-items: end; border-bottom: 1px solid var(--line); }
+  #originalsTable tr { display: grid; grid-template-columns: minmax(0, 1fr) 6em 7em; align-items: end; border-bottom: 1px solid var(--line); }
   #originalsTable th, #originalsTable td { border: 0; }
   #originalsTable td:last-child { grid-column: 1 / -1; padding-top: 0; color: var(--soft); }
   #originalsTable th:last-child { display: none; }

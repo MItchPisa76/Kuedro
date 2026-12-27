@@ -58,7 +58,7 @@ export const MODULES = [
   { name: "impostazioni", files: app("settings-panel", "colors"), panels: ["settingsPanel"],
     sections: ["impostazioni", "profili", "opzioni-figura", "quadrato", "vuoti", "serigrafia", "tag", "fonti"] },
   { name: "profili", files: [...app("profiles-panel"), ...src("profiles", "profiles-db"), "data/profiles.json"], sections: ["profili", "opzioni-figura", "impostazioni"] },
-  { name: "opzioni di una figura", files: [...app("figure-options"), ...src("level-options")], sections: ["opzioni-figura", "profili", "fonti", "viewer"] },
+  { name: "opzioni di una figura", files: [...app("figure-options"), ...src("level-options")], sections: ["grafici", "opzioni-figura", "profili", "fonti", "viewer"] },
   { name: "foto", files: [...app("photo-import"), ...src("photo")], panels: ["photoPanel"], sections: ["foto", "foto-livelli", "foto-angoli", "foto-strati", "quadrato"] },
 
   // ---- figures, tables, tags
