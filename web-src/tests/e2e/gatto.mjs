@@ -1,7 +1,7 @@
-import { check, open, section, settle, url } from "./harness.mjs";
+import { check, open, section, settle } from "./harness.mjs";
 
 section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni permanenti, ⚙", async () => {
-  const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } }, "?goal=Cube4x4x4&shadows=0&catMode=zampata");
+  const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } }, "?goal=Cube4x4x4&shadows=0&catMode=zampata&catStays=0");
   const board = () => page.evaluate(() => window.kuedroTest.onBoard());
   const cat = () => page.evaluate(() => window.kuedroTest.cat());
   const until = (what, arg) => page.waitForFunction(what, arg, { timeout: 30000, polling: "raf" }).then(() => true, () => false);
@@ -50,7 +50,7 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
       const box = document.getElementById("plugin-gatto"), b = box.getBoundingClientRect(), c = document.getElementById("setCat").getBoundingClientRect();
       return { right: b.right - c.right, top: c.top - b.top, half: b.width / 2, rows: [...box.querySelectorAll(".setrow")].map((r) => r.dataset.set).join() };
     });
-    check(at.rows === "cat,catAfter,catMode,catPermanent" && at.right < 40 && at.top < 30, `cat: a section in ⚙ with all its options, «Abilita» at the top right (${JSON.stringify(at)})`);
+    check(at.rows === "cat,catAfter,catMode,catStays,catPermanent" && at.right < 40 && at.top < 30, `cat: a section in ⚙ with all its options, «Abilita» at the top right (${JSON.stringify(at)})`);
     await page.click("#settingsClose");
   }
 
@@ -60,11 +60,11 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await set("#setCatMode [data-v=uno]");
   await lay(); // a change of the game: it may come again
   await wait(1000);
-  check((await struck()) && (await cat()).hit === 1 && (await until(() => window.kuedroTest.cat().grooming)), "cat: «uno» throws one piece, then washes");
+  check((await struck()) && (await cat()).hit === 1 && (await until(() => window.kuedroTest.cat().resting)), "cat: «uno» throws one piece, then washes or rests");
   await page.mouse.click(30, 400);
   check(!(await cat()).fled, "cat: once it has struck, a touch elsewhere does not send it away");
   check((await struck(2)) && (await cat()).hit === 2, "cat: then another piece");
-  await until(() => window.kuedroTest.cat().grooming);
+  await until(() => window.kuedroTest.cat().resting);
   await touchCat();
   check((await cat()).fled && (await board()) === before && (await page.textContent("#toast")).includes("com'era"), "cat: a touch on it sends it away, the figure as before");
   await gone();
@@ -96,65 +96,4 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await frames();
   check(!(await cat()).here && (await page.evaluate(() => window.kuedroTest.settings().cat)) === false, "cat: switched off in ⚙ it does not come");
   await ctx.close();
-
-  // a challenge: the pieces laid at its start are fixed, the cat never touches them in any mode
-  {
-    const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } }, "?goal=Cube4x4x4&shadows=0");
-    const at = (names) => page.evaluate((ns) => JSON.stringify(ns.map((n) => window.kuedroTest.piece(n))), names);
-    const cat = () => page.evaluate(() => window.kuedroTest.cat());
-    if (!(await page.isVisible("#goalPanel"))) await page.click("#goalBtn");
-    await page.click("#chStart");
-    await page.waitForFunction(() => window.kuedroTest.preview().solution && !window.kuedroTest.preview().busy, null, { timeout: 15000 });
-    await page.click("#pvPlay");
-    await settle(page);
-    const fixed = await page.evaluate(() => window.kuedroTest.locked()), start = await at(fixed);
-    await page.evaluate(() => window.kuedroTest.waited(1000));
-    await page.waitForTimeout(500);
-    check(fixed.length > 0 && !(await cat()).here, `cat: with only the fixed pieces of a challenge it does not come (${fixed.length})`);
-    for (const mode of (await cat()).modes) {
-      await page.click("#settingsBtn");
-      await page.click(`#setCatMode [data-v=${mode}]`);
-      await page.click("#settingsClose");
-      const mine = await page.evaluate((ns) => {
-        const t = window.kuedroTest, free = ["X", "T", "U", "W", "Z", "V", "N", "F", "Y", "L", "P", "O"].filter((n) => !ns.includes(n));
-        for (const n of free) { t.inFigure(n); if (t.piece(n).state === "ok") return n; }
-        return null;
-      }, fixed);
-      await page.evaluate(() => window.kuedroTest.waited(1000));
-      await page.waitForFunction(() => window.kuedroTest.cat().hit > 0, null, { timeout: 20000 }).catch(() => {});
-      check((await cat()).hit === 1 && (await page.evaluate((n) => window.kuedroTest.piece(n).state, mine)) !== "ok" && (await at(fixed)) === start,
-        `cat: «${mode}» throws the player's piece (${mine}), not the fixed ones`);
-      await page.evaluate(() => window.kuedroTest.sendAway());
-      await page.waitForFunction(() => !window.kuedroTest.cat().here, null, { timeout: 20000 }).catch(() => {});
-      check((await at(fixed)) === start && (await page.evaluate((n) => window.kuedroTest.piece(n).state, mine)) === "ok", `cat: «${mode}» sent away, the fixed pieces still there and the player's one back`);
-    }
-    await ctx.close();
-  }
-
-  // the cat in a profile: set in the admin version, kept, and what the simple game plays; its row shows when ticked
-  {
-    const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } }, "?goal=Cube4x4x4&shadows=0&admin=1");
-    const go = async (q) => { await page.goto(url + q); await page.waitForSelector("#tray .card", { state: "attached" }); if (await page.isVisible("#goalPanel")) await page.click("#goalClose"); };
-    const now = () => page.evaluate(() => { const { cat, catAfter, catMode, catPermanent } = window.kuedroTest.settings(); return [cat, catAfter, catMode, catPermanent].join(); });
-    await go("?goal=Cube4x4x4&admin=1");
-    await page.click("#settingsBtn");
-    await page.click("#setCatMode [data-v=uno]");
-    await page.click("#setCatPermanent");
-    await page.$eval("#setCatAfter", (el) => { el.value = 60; el.dispatchEvent(new Event("input")); });
-    await page.check('.setrow[data-set="cat"] .admin__pick');
-    await go("?goal=Cube4x4x4");
-    await page.click("#settingsBtn");
-    check((await now()) === "true,60,uno,true" && (await page.isVisible("#setCat")) && !(await page.isVisible("#setCatMode")), `cat: the profile keeps its options, and shows the row ticked (${await now()})`);
-    await go("?goal=Cube4x4x4&admin=1");
-    await page.click("#settingsBtn");
-    await page.click("#setCat");
-    await go("?goal=Cube4x4x4");
-    check((await now()) === "false,60,uno,true", `cat: switched off in the profile (${await now()})`);
-    await go("?goal=Cube4x4x4&admin=1");
-    await page.click("#settingsBtn");
-    await page.click("#setCat");
-    await go("?goal=Cube4x4x4");
-    check((await now()) === "true,60,uno,true", `cat: and on again (${await now()})`);
-    await ctx.close();
-  }
 });

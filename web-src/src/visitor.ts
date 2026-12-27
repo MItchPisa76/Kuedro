@@ -2,7 +2,7 @@
 // all of them share: how they move, what they can do, what happens to the pieces. Which ones there are, with their bodies
 // and their modes: visitors/ (one plugin each). No page here (tests/visitor.test.mjs): app/visitor.ts puts them in the scene.
 import type { Object3D } from "../vendor/three.module.min.js";
-import type { Cell, Game, Piece, Placement } from "./game.js";
+import { key, type Cell, type Game, type Piece, type Placement } from "./game.js";
 import type { ReactionKind } from "./reactions.js";
 
 export const VISITOR = {
@@ -12,12 +12,15 @@ export const VISITOR = {
   speed: 3.6, flee: 9,
   /** seconds of a jump, of a blow with the paw, and when in the blow the paw lands */
   jump: 0.6, blow: 1.15, lands: 0.7,
+  /** seconds without the player doing anything before it plays with the pieces for real, and how far it pushes them (cells
+   *  from the figure): beyond, they go back to the tray */
+  quiet: 12, reach: 4,
 };
 
 /** A place in the world: y is over the floor. */
 export type Spot = [x: number, y: number, z: number];
 /** A visitor at a moment. yaw: where it looks (turning about y from +x); the rest, 0..1 but for `step` (cycles of the legs) and `pitch` (radians). */
-export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: number; paw: number; crouch: number; turn: number; groom: number }
+export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: number; paw: number; crouch: number; turn: number; groom: number; rest: number }
 /** A piece of a visit: the pose at u (0..1) of its seconds, and what happens at a moment of it. */
 export interface Act { seconds: number; pose: (u: number) => Partial<VisitorPose>; event?: { at: number; run: () => void } }
 
@@ -37,11 +40,19 @@ export interface VisitorWorld {
   clear(): boolean;
   /** throws up to n placed pieces about; the one it stands on last */
   hit(n: number, stand: Piece | null): void;
-  /** a loose piece hit in play: it only moves on the screen */
+  /** a loose piece hit in play: pushed away if the player leaves it alone, else it only moves on the screen */
   tease(piece: Piece): void;
+  /** whether it stays near the figure after its trick, instead of going */
+  stays(): boolean;
+  /** a place to stay, near the figure and in sight */
+  nook(): Spot;
+  /** the player has been doing nothing for a while */
+  quiet(): boolean;
+  /** the player has played on and then waited again: time for another trick */
+  again(): boolean;
 }
 
-/** A mode of a visitor: what it does in a visit, one act after the other. */
+/** A mode of a visitor: its trick, one act after the other. Then it stays near the figure, or goes (Visitor.life). */
 export interface VisitorMode {
   /** in the setting of the mode (`catMode` for the cat) and in the address */
   id: string;
@@ -59,8 +70,9 @@ export interface VisitorPlugin {
   id: string;
   /** its section in ⚙: name, sign, and what it does */
   name: string; icon: string; about: string;
-  /** its settings, by name (app/settings.ts): whether it comes, after how many seconds, its mode, whether the damage stays when it is sent away */
-  settings: { on: string; after: string; mode: string; permanent: string };
+  /** its settings, by name (app/settings.ts): whether it comes, after how many seconds, its mode, whether it
+   *  stays near the figure afterwards, whether the damage stays when it is sent away */
+  settings: { on: string; after: string; mode: string; stays: string; permanent: string };
   modes: readonly VisitorMode[];
   body(): VisitorBody;
   /** how a piece hit, and one played with, moves (reactions.ts) */
@@ -85,7 +97,7 @@ const shortest = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(
 /** Looking from a place to another. */
 const toward = (a: Spot, b: Spot) => Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
 
-/** An animal on its visit. The modes use arrive, climb, swipe, groom, play, leave; `step` moves it. */
+/** An animal on its visit. The modes use arrive, climb, swipe, groom, rest, pause, play, down; `step` moves it. */
 export class Visitor {
   pose: VisitorPose;
   /** the piece it is standing on */
@@ -95,10 +107,15 @@ export class Visitor {
   private act: Act | null = null;
   private t = 0;
 
-  constructor(readonly world: VisitorWorld, mode: VisitorMode, private rng: () => number = Math.random) {
-    this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0 };
+  constructor(readonly world: VisitorWorld, pick: () => VisitorMode, private rng: () => number = Math.random) {
+    this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0 };
     this.pose.yaw = toward(this.pose.at, [0, 0, 0]);
-    this.acts = mode.visit(this);
+    this.acts = this.life(pick);
+  }
+  /** Its trick, then near the figure until it is time for another one; it goes when it is not to stay. */
+  private *life(pick: () => VisitorMode): Generator<Act> {
+    do yield* pick().visit(this); while (yield* this.stay());
+    yield* this.leave();
   }
 
   /** dt seconds later; false when it has gone. held: the blow waits (the player is moving a piece). */
@@ -115,7 +132,7 @@ export class Visitor {
       if (held) this.t = was;
       else event.run();
     }
-    const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
+    const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
     this.pose = { at: this.pose.at, ...rest, yaw: this.pose.yaw + shortest(this.pose.yaw, yaw) * (1 - Math.exp(-dt * 12)) };
     if (this.t >= act.seconds) this.act = null;
     return true;
@@ -146,20 +163,45 @@ export class Visitor {
   *swipe(n: number): Generator<Act> { yield this.blow(() => this.world.hit(n, this.stand), 1); }
   /** Sits and washes its face. */
   *groom(seconds: number): Generator<Act> { yield { seconds, pose: (u) => ({ groom: hold(u, 0.15), turn: hold(u, 0.15) }) }; }
-  /** Plays with the pieces round the figure, one after the other, until all are back in it (or in the tray). */
+  /** Lies down for a nap. */
+  *rest(seconds: number): Generator<Act> { yield { seconds, pose: (u) => ({ rest: hold(u, 0.15), turn: hold(u, 0.15) * 0.5 }) }; }
+  /** Between a piece and the next: a wash or a nap. */
+  *pause(): Generator<Act> { yield* this.rng() < 0.5 ? this.groom(4) : this.rest(5); }
+  /** Plays with the pieces round the figure, one after the other with a pause between, until all are back in it (or in the tray). */
   *play(): Generator<Act> {
-    let last: Piece | null = null;
-    for (let all; (all = this.world.loose()).length; ) {
-      const others = all.filter((l) => l.piece !== last), from = others.length ? others : all;
-      const { piece, at } = from[Math.floor(this.rng() * from.length)];
-      last = piece;
+    while (this.world.loose().length) {
+      yield* this.tease();
+      if (this.world.loose().length) yield* this.pause();
+    }
+  }
+  private toy: Piece | null = null;
+  /** Goes to a loose piece, not the one of before if there are others, and hits it. */
+  private *tease(): Generator<Act> {
+    const all = this.world.loose(), others = all.filter((l) => l.piece !== this.toy), from = others.length ? others : all;
+    if (!from.length) return;
+    const { piece, at } = from[Math.floor(this.rng() * from.length)];
+    this.toy = piece;
+    yield* this.down();
+    // inside the empty figure, where it is seen best; else behind the piece
+    const r = Math.hypot(at[0], at[2]) || 1, k = Math.max(0, r + this.world.size * (this.world.clear() ? -0.9 : 0.8)) / r;
+    yield this.run([at[0] * k, 0, at[2] * k]);
+    const yaw = toward(this.pose.at, at);
+    yield this.blow(() => this.world.tease(piece), 0, yaw);
+  }
+  /**
+   * Near the figure, washing or resting; when the player leaves it alone it plays with a loose piece, then rests again. True when it is time
+   * for another trick, false when it is to go.
+   */
+  private *stay(): Generator<Act, boolean> {
+    for (;;) {
+      if (!this.world.stays()) return false;
+      if (this.world.again()) return true;
       yield* this.down();
-      // inside the empty figure, where it is seen best; else behind the piece
-      const r = Math.hypot(at[0], at[2]) || 1, k = Math.max(0, r + this.world.size * (this.world.clear() ? -0.9 : 0.8)) / r;
-      yield this.run([at[0] * k, 0, at[2] * k]);
-      const yaw = toward(this.pose.at, at);
-      yield { ...this.blow(() => this.world.tease(piece), 0, yaw) };
-      if (this.rng() < 0.3) yield* this.groom(2);
+      const nook = this.world.nook();
+      if (Math.hypot(nook[0] - this.pose.at[0], nook[2] - this.pose.at[2]) > this.world.size * 0.7) yield this.run(nook);
+      yield { seconds: 1.5, pose: (u) => ({ turn: hold(u, 0.3) }) }; // looks at the player
+      yield* this.pause();
+      if (this.world.quiet()) yield* this.tease();
     }
   }
   /** Off the figure, to the floor on the other side (right below, if the figure is empty). */
@@ -225,7 +267,8 @@ export class Visitor {
 export const preyOf = (game: Game, spared: (p: Piece) => boolean) => game.pieces.filter((p) => p.onBoard && p.state === "ok" && !spared(p));
 
 /** Where a piece was before it was hit. */
-export interface Damage extends Placement { piece: Piece; formIndex: number }
+export interface Damage extends Placement { piece: Piece; formIndex: number; /** it was put back in the tray, not by the player */ inTray?: boolean }
+const damageOf = (piece: Piece): Damage => ({ piece, pos: piece.pos.slice(), rot: piece.rot, formIndex: piece.formIndex });
 
 /**
  * Throws up to `most` of these pieces round the figure, turned as it comes; one that has no room goes back to the
@@ -235,25 +278,40 @@ export function scatter(game: Game, prey: Piece[], most: number, score: (cells: 
   const left = prey.slice(), hit: Damage[] = [];
   while (left.length && hit.length < most) {
     const [piece] = left.splice(left.length > 1 ? 1 + Math.floor(rng() * (left.length - 1)) : 0, 1);
-    hit.push({ piece, pos: piece.pos.slice(), rot: piece.rot, formIndex: piece.formIndex });
+    hit.push(damageOf(piece));
   }
-  for (const { piece: p } of hit) {
+  for (const d of hit) {
+    const p = d.piece;
     const spot = game.parkSpot(p, game.occupancy(p), (cells) => score(cells) + rng() * 250);
     if (spot) { p.pos = spot.pos; p.rot = spot.rot; }
-    else p.onBoard = false;
+    else { p.onBoard = false; d.inTray = true; }
   }
   if (hit.length) game.emit();
   return hit;
 }
+/** Pushes a loose piece a cell or two away from the figure; too far, or with no room there, it goes back to the tray. One change of the game. */
+export function push(game: Game, p: Piece, rng: () => number = Math.random): Damage {
+  const d = damageOf(p), cells = p.worldCells(), occ = game.occupancy(p);
+  // away from the figure, along the side it is on
+  const out = [0, 2].map((i) => cells.reduce((s, c) => s + c[i], 0) / cells.length - (game.dims[i] - 1) / 2);
+  const dir = Math.abs(out[0]) >= Math.abs(out[1]) ? [Math.sign(out[0]) || 1, 0, 0] : [0, 0, Math.sign(out[1])];
+  const steps = rng() < 0.5 ? 1 : 2, pos = p.pos.map((v, i) => v + dir[i] * steps);
+  if (p.worldCells(pos).every((c) => game.boxDistance(c) <= VISITOR.reach && !occ.has(key(c)))) p.pos = pos;
+  else { p.onBoard = false; d.inTray = true; }
+  game.emit();
+  return d;
+}
 /**
- * Puts back the pieces still round the figure where their place is free, whatever the player did meanwhile
- * (a piece already put in the figure or in the tray stays there). Gives how many went back.
+ * Puts back the pieces still out of the figure where their place is free, whatever the player did meanwhile
+ * (a piece the player has put in the figure or in the tray stays there). Gives how many went back.
  */
 export function repair(game: Game, damage: Damage[], spared: (p: Piece) => boolean): number {
   let n = 0;
-  for (const { piece: p, pos, rot, formIndex } of damage) {
-    if (!p.onBoard || p.state === "ok" || p.formIndex !== formIndex || spared(p) || !game.fits(p, pos, rot, game.occupancy(p))) continue;
-    p.pos = pos.slice(); p.rot = rot;
+  for (const { piece: p, pos, rot, formIndex, inTray } of damage) {
+    if ((p.onBoard ? p.state === "ok" : !inTray) || p.formIndex !== formIndex || spared(p)) continue;
+    const occ = game.occupancy(p);
+    if (p.worldCells(pos, rot).some((c) => occ.has(key(c)))) continue;
+    p.pos = pos.slice(); p.rot = rot; p.onBoard = true;
     n++;
   }
   if (n) game.emit();
