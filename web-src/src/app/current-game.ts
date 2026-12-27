@@ -6,6 +6,7 @@ import { readSources } from "../goal-sources.js";
 import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js";
 import { parseColor } from "../material.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
+import { keptTags, shownTags } from "../tags.js";
 import { profile, settings, store } from "./settings.js";
 import { state } from "./state.js";
 
@@ -55,9 +56,13 @@ export const sourcesOn = () => readSources(settings.sources);
 /** The game's own figure with the shape of a player's one (goal=mia-CODE), if any: the menu shows it once. */
 const builtInOf = (name: string) => (!sourcesOn().includes("goals") ? undefined : unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name)));
 export const goals = [...unityGoals, ...customGoals(location.search).filter((g) => !builtInOf(g.name))]; // the player's own figures (build.html) last
-const asked = new URLSearchParams(location.search).get("goal") || store.get("kuedro.goal") || DEFAULT_GOAL;
+/** The figure the address asks for: it can be played even if the menu leaves it out. */
+export const linkedGoal = new URLSearchParams(location.search).get("goal");
+const asked = linkedGoal || store.get("kuedro.goal") || DEFAULT_GOAL;
 const wanted = (isCustomName(asked) && builtInOf(asked)?.name) || asked;
-export const goal = goals.find((g) => g.name === wanted) || goals.find((g) => g.name === DEFAULT_GOAL) || goals[0] || null;
+const inOrder = [goals.find((g) => g.name === wanted), goals.find((g) => g.name === DEFAULT_GOAL), ...goals].filter((g): g is Goal => !!g);
+const kept = keptTags();
+export const goal = (linkedGoal ? null : inOrder.find((g) => shownTags(kept, g, settings).length)) || inOrder[0] || null;
 export const ownGoal = !!goal && !inDatabase(goal); // not one of the Unity database: its solutions come with it
 if (goal) store.set("kuedro.goal", goal.name);
 

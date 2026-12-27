@@ -59,7 +59,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/solution-tally.ts` | Statistiche delle soluzioni: doppioni col jolly uguale a un altro pezzo o con la figura girata (`tests/solution-tally.test.mjs`) |
 | `src/search-view.ts` | «Mostra la ricerca»: i pezzi che la ricerca sta provando, al posto dei cubi |
 | `src/shared-figures.ts` | Le figure sul server (`GET`/`POST /figures`, `figures.js` in SQLServer): `sharedFigures`, `sendFigure`, `sendUnsent`, `sendSolutions`, `resetSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
-| `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`tagMenu`); testata in `tests/tags.test.mjs` |
+| `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`shownTags`, `tagMenu`); testata in `tests/tags.test.mjs` |
 | `src/build-goal.ts` | «Livello» e «Autore» di build.html: quelli della figura sul server (`GET` e `PUT /figures/goal`, tabella `goalsNT`) |
 | `src/build-tags.ts` | Il riquadro «TAG» di build.html: creare, dare, togliere, eliminare |
 | `src/face-print.ts` | **Serigrafia sulle facce** di una figura, senza pagina (testata in `tests/face-print.test.mjs`): i lati (`SIDES`), il codice `front.top~TESTO` (`encodePrint`/`decodePrint`; senza testo il logo; `front(10,-5,150,45)` il disegno spostato e ingrandito, in %, e girato, in gradi (facoltativo): `Place`, controllato anche dal server in `goals-nt.js`), quali caselle si vedono da un lato (`printedSide`). Sta nella figura salvata nel browser e nel link (`&print=`, `printFor` in `figures.ts`) e sul server tra le opzioni della figura (`print` in `opts`). Nel gioco vince, in ordine: indirizzo, figura salvata qui e non ancora sul server, `goalsNT.opts`, ⚙ (`printCode` in `app/figure-print.ts`) |
@@ -152,7 +152,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
-| | scelta della figura: tag disponibili, visualizza in tab | `setTags` (`tagsOff`: i tag spenti, `showTagSetting`), `setTagTabs` (`tagTabs`) |
+| | scelta della figura: mostra / escludi le figure con il tag, visualizza in tab | `setTags` (`tagsOff`: i tag spenti), `setTagsOut` (`tagsOut`: quelli esclusi, vincono sempre), `showTagSetting`, `setTagTabs` (`tagTabs`) |
 | | bottoni zoom, «0 / 13», caselle vuote | `setZoomBtns`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
 | | leggi figure e soluzioni da | `setSources` (`sources`, `showSourceSetting`) |
 | | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |

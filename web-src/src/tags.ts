@@ -22,21 +22,28 @@ export const tagsOfCode = (book: TagBook, code: string, goal: Goal | null): stri
 export const tagsOf = (book: TagBook, goal: Goal): string[] => tagsOfCode(book, encodeFigure(goal.cells), goal);
 
 // ---------------------------------------------------------------- the figure menu
-// The tags left out are kept, not those shown: a tag made later is in the menu at once.
+// A figure is there with at least one tag that is shown and none that is excluded. The tags not shown are kept,
+// not those shown: a tag made later is in the menu at once.
 
-/** The setting «tagsOff» ("A,B"; no tag has a comma) as a list, and back. */
-export const readOff = (setting: string): string[] => setting.split(",").map((t) => t.trim()).filter(Boolean);
-export const toggleOff = (setting: string, tag: string): string => {
-  const off = readOff(setting);
-  return (off.includes(tag) ? off.filter((t) => t !== tag) : [...off, tag]).join(",");
+/** Which tags the menu goes by, as the settings «tagsOff» (not shown) and «tagsOut» (excluded) keep them: "A,B"; no tag has a comma. */
+export interface TagFilter { tagsOff: string; tagsOut: string }
+export const readTagList = (setting: string): string[] => setting.split(",").map((t) => t.trim()).filter(Boolean);
+/** The list with the tag added, or without it if it was there. */
+export const toggleTag = (setting: string, tag: string): string => {
+  const list = readTagList(setting);
+  return (list.includes(tag) ? list.filter((t) => t !== tag) : [...list, tag]).join(",");
 };
+/** The tags a figure is in the menu for; none: it is not there. */
+export function shownTags(book: TagBook, goal: Goal, { tagsOff, tagsOut }: TagFilter): string[] {
+  const tags = tagsOf(book, goal), off = readTagList(tagsOff), out = readTagList(tagsOut);
+  return tags.some((t) => out.includes(t)) ? [] : tags.filter((t) => !off.includes(t));
+}
 
 /** The menu: its tabs (none when not wanted), the one open, and whether each figure shows. */
 export interface TagMenu { tabs: string[]; tab: string | null; shows: boolean[] }
 /** asked: the tabs that would do, best first (the one last opened, those of the figure being played). */
-export function tagMenu(book: TagBook, goals: Goal[], { off, inTabs, asked }: { off: string; inTabs: boolean; asked: (string | null)[] }): TagMenu {
-  const hidden = readOff(off);
-  const each = goals.map((g) => tagsOf(book, g).filter((t) => !hidden.includes(t)));
+export function tagMenu(book: TagBook, goals: Goal[], { filter, inTabs, asked }: { filter: TagFilter; inTabs: boolean; asked: (string | null)[] }): TagMenu {
+  const each = goals.map((g) => shownTags(book, g, filter));
   if (!inTabs) return { tabs: [], tab: null, shows: each.map((tags) => tags.length > 0) };
   const tabs = book.tags.filter((t) => each.some((tags) => tags.includes(t)));
   const tab = asked.find((t) => t !== null && tabs.includes(t)) ?? tabs[0] ?? null;
