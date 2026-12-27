@@ -12,7 +12,10 @@ import {
   CUBES, MAX_SIDE, cleanTitle, codeOfName, decodeFigure, deleteFigure, encodeFigure, freeTitle, goalName, isCustomName,
   loadFigures, normalise, partsFit, printFor, saveFigure, sides, solutionOf, uniqueTitle,
 } from "./figures.js";
-import { goalsOf } from "./goal-sources.js";
+import { codeOf, goalsOf } from "./goal-sources.js";
+import { loadSearches, stateText, tableStates, unityCount, type Coverage } from "./search-coverage.js";
+import { SolutionCounts } from "./solution-counts.js";
+import { createSolutionsDb } from "./solutions-db.js";
 import { resetSolutions, sendFigure, sendPrint, sendUnsent, type SearchState } from "./shared-figures.js";
 import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createGoalBoxes } from "./build-goal.js";
@@ -605,6 +608,28 @@ const group = (label: string) => {
 option("", "Parti da…");
 option("empty", "Piano vuoto");
 let goals: Goal[] = [];
+/** Whether the solutions of the figure's own table are all there; a list can show no colours but these. */
+const DOTS: Record<Coverage["is"], string> = { done: "🟢", checking: "🔵", open: "🟠", error: "🔴", none: "⚪", waiting: "⚪" };
+const counts = new SolutionCounts(createSolutionsDb(() => true), {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } },
+});
+/** Writes beside each figure of the list how many solutions every table has, and the state of those not complete. */
+async function labelOptions() {
+  const unity = goals.filter(inDatabase), byCode = new Map(unity.map((g) => [codeOf(g), g]));
+  const [searches] = await Promise.all([loadSearches(), counts.countAll(unity)]);
+  const byName = new Map(goals.map((g) => [g.name, g]));
+  for (const o of startFrom.querySelectorAll<HTMLOptionElement>("optgroup option")) {
+    const g = byName.get(o.value);
+    if (!g) continue;
+    const same = byCode.get(codeOf(g));
+    const states = tableStates(g, inDatabase(g) ? "goals" : g.source ?? "file", unityCount(same && counts.known(same)), searches);
+    const known = states.filter(({ is }) => is !== "none");
+    const text = `${DOTS[known[0]?.is ?? "none"]} ${titleOf(g) || g.name}${known.length ? ` (${known.map(stateText).join(", ")})` : ""}`;
+    if (o.textContent !== text) o.textContent = text; // the list may be open
+  }
+}
+startFrom.addEventListener("focus", () => { labelOptions(); }); // the searches go on, also elsewhere
 startFrom.addEventListener("change", () => {
   const g = goals.find((x) => x.name === startFrom.value);
   if (g || startFrom.value === "empty") open(g ? g.cells : [], g ? titleOf(g) : "");
@@ -645,3 +670,4 @@ if (made.length) {
   followTitle();
   if (!printBox.code() && knownPrint(check.code)) { printBox.set(knownPrint(check.code)); showPrint(); }
 }
+labelOptions();
