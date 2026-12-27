@@ -1,18 +1,18 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=6c03e39ef3";
-import { createSolutionsDb } from "../solutions-db.js?v=6c03e39ef3";
-import { inDatabase } from "../game.js?v=6c03e39ef3";
-import { $, find } from "../dom.js?v=6c03e39ef3";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=6c03e39ef3";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=6c03e39ef3";
-import { shapeCodeOf } from "../figures.js?v=6c03e39ef3";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=6c03e39ef3";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=6c03e39ef3";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=6c03e39ef3";
-import { onTap, ui } from "./ui.js?v=6c03e39ef3";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=6c03e39ef3";
-import { select } from "./selection.js?v=6c03e39ef3";
-import { later, provide } from "./links.js?v=6c03e39ef3";
+import { SolutionCounts } from "../solution-counts.js?v=b273e3117f";
+import { createSolutionsDb } from "../solutions-db.js?v=b273e3117f";
+import { inDatabase } from "../game.js?v=b273e3117f";
+import { $, find } from "../dom.js?v=b273e3117f";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=b273e3117f";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=b273e3117f";
+import { shapeCodeOf } from "../figures.js?v=b273e3117f";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=b273e3117f";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=b273e3117f";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=b273e3117f";
+import { onTap, ui } from "./ui.js?v=b273e3117f";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=b273e3117f";
+import { select } from "./selection.js?v=b273e3117f";
+import { later, provide } from "./links.js?v=b273e3117f";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString("it-IT");
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -91,10 +91,10 @@ async function updateCoverage() {
     showTables();
 }
 export function showGoalTags() {
-    const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
+    const inMenu = shownGoals(goals, sourcesOn()), listed = goals.filter((_, i) => inMenu[i]);
     const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
     const shows = new Set(listed.filter((_, i) => menu.shows[i]));
-    origins = originsOf(goals, menuSources());
+    origins = originsOf(goals, sourcesOn());
     goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
     showTables();
     // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
@@ -140,24 +140,16 @@ export function showSourceSetting() {
         return b;
     }));
 }
-const sourcesAsked = new Set();
-let noNewTable = false; // a server not updated: the older table stands in
-const menuSources = () => (noNewTable && sourcesOn().includes("goalsNT") ? [...sourcesOn(), "figures"] : sourcesOn());
-/** The figures on the server, from the tables chosen: added to the menu when it opens, each table once. */
+let createdAsked = false;
+/** The figures of goalsNT, if that table is chosen: added to the menu when it opens, once. */
 async function addSharedGoals() {
-    for (const source of ["goalsNT", "figures"]) {
-        if (sourcesAsked.has(source) || !menuSources().includes(source))
-            continue;
-        sourcesAsked.add(source);
-        const list = await goalsOf(source);
-        if (!list)
-            noNewTable = true;
-        for (const gl of list ?? []) {
+    if (!createdAsked && sourcesOn().includes("goalsNT")) {
+        createdAsked = true;
+        for (const gl of (await createdGoals()) ?? []) {
             goals.push(gl);
             goalThumbs.push(goalThumb(gl));
             goalCards.push(goalCard(gl, goals.length - 1));
         }
-        showGoalTags(); // before asking the next table: a figure that is there already must not show twice
     }
     showGoalTags();
     updateTotals();

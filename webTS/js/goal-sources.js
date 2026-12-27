@@ -1,15 +1,13 @@
 // Where the game reads the figures and their solutions from, chosen in ⚙ (setting «sources»): the tables of the server's
 // database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
-import { dbQuery, textOfHex } from "./db.js?v=6c03e39ef3";
-import { codeOf, encodeFigure, toGoal } from "./figures.js?v=6c03e39ef3";
-import { goalsFromUnity, inDatabase } from "./game.js?v=6c03e39ef3";
-import { readOpts } from "./level-options.js?v=6c03e39ef3";
-import { sharedFigures } from "./shared-figures.js?v=6c03e39ef3";
+import { dbQuery, textOfHex } from "./db.js?v=b273e3117f";
+import { codeOf, encodeFigure, toGoal } from "./figures.js?v=b273e3117f";
+import { goalsFromUnity, inDatabase } from "./game.js?v=b273e3117f";
+import { readOpts } from "./level-options.js?v=b273e3117f";
 /** Each table of figures, with that of its solutions. */
 export const SOURCES = {
     goals: "Le figure del gioco; le loro soluzioni sono nella tabella solutions",
     goalsNT: "Le figure create con «Crea una figura»; le loro soluzioni sono nella tabella solutionsNT",
-    figures: "La prima tabella delle figure create, con le soluzioni in figure_solutions: sarà eliminata",
 };
 export const SOURCE_NAMES = Object.keys(SOURCES);
 /** The setting ("goals,goalsNT") as a list, and with a source turned on or off: one at least stays on. */
@@ -46,20 +44,13 @@ export function newGoals() {
 /** The table changed: asked again the next time. */
 export const forgetNewGoals = () => { asked = null; };
 // ---------------------------------------------------------------- the figures of a source
-/** The figures of a source as goals of the game (not of `goals`: they are there already). null: goalsNT cannot be read. */
-export async function goalsOf(source) {
-    const list = [];
-    if (source === "figures")
-        for (const f of await sharedFigures())
-            list.push({ goal: toGoal(f) });
-    else {
-        const table = await newGoals().catch(() => null);
-        if (!table)
-            return null;
-        for (const [code, { name, level, opts }] of table)
-            list.push({ goal: toGoal({ title: name, code, solution: null }), level, opts });
-    }
-    return list.flatMap(({ goal, level, opts }) => (goal ? [{ ...goal, shared: true, source, ...(level === undefined ? {} : { level }), ...(opts ? { opts } : {}) }] : []));
+/** The figures of goalsNT as goals of the game. null: the table cannot be read. */
+export async function createdGoals() {
+    const table = await newGoals().catch(() => null);
+    return table && [...table].flatMap(([code, { name, level, opts }]) => {
+        const goal = toGoal({ title: name, code, solution: null });
+        return goal ? [{ ...goal, shared: true, source: "goalsNT", level, opts }] : [];
+    });
 }
 /** Whether each figure is in the menu with these sources: the player's own always, and each one once (the first). */
 export function shownGoals(goals, on) {
@@ -75,7 +66,6 @@ export function shownGoals(goals, on) {
 export const ORIGINS = {
     goals: "Dalla tabella goals; le soluzioni sono in solutions",
     goalsNT: "Dalla tabella goalsNT; le soluzioni sono in solutionsNT",
-    figures: "Dalla tabella figures; le soluzioni sono in figure_solutions",
     file: "Dal file del gioco: non è in nessuna delle tabelle lette",
     browser: "Solo in questo browser: non è in nessuna delle tabelle lette",
 };

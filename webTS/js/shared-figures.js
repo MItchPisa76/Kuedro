@@ -1,22 +1,9 @@
-// The figures of all the players, on the game's server (SQLServer figures.js): GET and POST /figures, and their
+// The figures of all the players, on the game's server (SQLServer figures.js): POST /figures (they are read from goalsNT, goal-sources.ts), and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { DB_URL } from "./db.js?v=6c03e39ef3";
-import { loadFigures, markPrintSent, markSent } from "./figures.js?v=6c03e39ef3";
+import { DB_URL } from "./db.js?v=b273e3117f";
+import { loadFigures, markPrintSent, markSent } from "./figures.js?v=b273e3117f";
 const URL_FIGURES = DB_URL + "/figures";
-/** The newest figures of the server, or [] when it does not answer. */
-export async function sharedFigures() {
-    if (DB_URL === "off")
-        return [];
-    try {
-        const r = await fetch(URL_FIGURES, { signal: AbortSignal.timeout(15000) });
-        const list = r.ok ? await r.json() : [];
-        return Array.isArray(list) ? list.filter((f) => f && typeof f.code === "string" && typeof f.title === "string") : [];
-    }
-    catch {
-        return [];
-    }
-}
 /**
  * Sends a figure to the server, for everyone; null if it did not go. One already there keeps its name, unless rename.
  * fresh and replaces: see CustomFigure.

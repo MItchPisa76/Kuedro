@@ -1,12 +1,12 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=6c03e39ef3";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=6c03e39ef3";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=6c03e39ef3";
-import { VISITOR, modeChoices } from "../visitor.js?v=6c03e39ef3";
-import { VISITORS } from "../visitors/index.js?v=6c03e39ef3";
-import { FixedOptions } from "../level-options.js?v=6c03e39ef3";
-import { LOOK, LOOK_NAME } from "./looks.js?v=6c03e39ef3";
-import { state } from "./state.js?v=6c03e39ef3";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=b273e3117f";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=b273e3117f";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=b273e3117f";
+import { VISITOR, modeChoices } from "../visitor.js?v=b273e3117f";
+import { VISITORS } from "../visitors/index.js?v=b273e3117f";
+import { FixedOptions } from "../level-options.js?v=b273e3117f";
+import { LOOK, LOOK_NAME } from "./looks.js?v=b273e3117f";
+import { state } from "./state.js?v=b273e3117f";
 // The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).

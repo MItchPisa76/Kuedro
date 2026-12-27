@@ -1,28 +1,12 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
-// for all the others those found from build.html: `solutionsNT`, made like that one, or the first table,
-// `figure_solutions`, where a solution is a text (figures.ts solutionOf).
-import { dbQuery, firstNumber } from "./db.js?v=5eba8fdfec";
-import { LEVEL } from "./level-data.js?v=5eba8fdfec";
-import { codeOf, encodeFigure, solutionOf } from "./figures.js?v=5eba8fdfec";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=5eba8fdfec";
-import { JOLLYS_SQL } from "./jolly-shapes.js?v=5eba8fdfec";
-import { newGoals } from "./goal-sources.js?v=5eba8fdfec";
-const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;
-const inFirst = (code) => `FROM ${FIRST} WHERE code='${code}'`;
-async function foundTotal(goal) {
-    return firstNumber(await dbQuery(`SELECT COUNT(*) AS n ${inFirst(encodeFigure(goal.cells))}`));
-}
-/** The last solutions the server sent (many in a row): the next one is often among them. */
-let batch = { code: "", from: 0, texts: [] };
-async function foundSolution(goal, index) {
-    const code = encodeFigure(goal.cells);
-    if (batch.code !== code || !batch.texts[index - batch.from]) {
-        const rows = await dbQuery(`SELECT solution ${inFirst(code)} ORDER BY id LIMIT ${Math.max(0, Math.floor(index))},${BATCH}`);
-        batch = { code, from: index, texts: Array.isArray(rows) ? rows.map((r) => String(r.solution)) : [] };
-    }
-    const text = batch.texts[index - batch.from];
-    return text?.length === goal.cells.length ? solutionOf(text, goal.cells) : null;
-}
+// for all the others those found from build.html: `solutionsNT`, made like that one.
+import { dbQuery, firstNumber } from "./db.js?v=e5d6c54298";
+import { LEVEL } from "./level-data.js?v=e5d6c54298";
+import { codeOf } from "./figures.js?v=e5d6c54298";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=e5d6c54298";
+import { JOLLYS_SQL } from "./jolly-shapes.js?v=e5d6c54298";
+import { newGoals } from "./goal-sources.js?v=e5d6c54298";
+const NEW = "solutionsNT";
 /** The solution at an index in the Unity game's table. */
 async function rowSolution(goal, index) {
     const rows = await dbQuery(`SELECT * FROM solutions WHERE goal='${goal.name.replace(/'/g, "''")}' LIMIT ${Math.max(0, Math.floor(index))},1`);
@@ -58,23 +42,16 @@ export async function newTotals() {
         throw new Error("bad answer");
     return new Map(rows.map((r) => [Number(r.id), Number(r.n)]));
 }
-/** useNew: whether the solutions of the figures out of the Unity table are read from solutionsNT; where it lacks them, from figure_solutions. */
+/** useNew: whether the solutions of the figures out of the Unity table are read from solutionsNT; without it they have none. */
 export function createSolutionsDb(useNew) {
-    /** `read` from solutionsNT, or `old` for a figure it does not have and for a server without that table. */
-    async function fromNew(goal, read, old) {
-        if (useNew()) {
-            try {
-                const row = (await newGoals()).get(codeOf(goal));
-                if (row)
-                    return await read(row);
-            }
-            catch { /* the old table */ }
-        }
-        return old();
+    /** `read` for a figure of goalsNT, `none` for the others. */
+    async function fromNew(goal, read, none) {
+        const row = useNew() ? (await newGoals()).get(codeOf(goal)) : null;
+        return row ? read(row) : none;
     }
     return {
         total: async (goal) => (inDatabase(goal) ? firstNumber(await dbQuery(countSql(goal.name)))
-            : fromNew(goal, newTotal, () => foundTotal(goal))),
+            : fromNew(goal, newTotal, 0)),
         async totals(goals) {
             const out = new Map();
             if (goals.some(inDatabase))
@@ -83,10 +60,10 @@ export function createSolutionsDb(useNew) {
             const others = goals.filter((g) => !inDatabase(g)), found = others.length && useNew() ? newTotals() : null;
             found?.catch(() => { }); // told by fromNew
             for (const g of others)
-                out.set(g.name, await fromNew(g, async (row) => (await found).get(row.row) ?? 0, () => foundTotal(g)));
+                out.set(g.name, await fromNew(g, async (row) => (await found).get(row.row) ?? 0, 0));
             return out;
         },
         solution: async (goal, index) => (inDatabase(goal) ? rowSolution(goal, index)
-            : fromNew(goal, async (row) => { const r = await newRow(row, index); return r && solutionFromRow(row, r); }, () => foundSolution(goal, index))),
+            : fromNew(goal, async (row) => { const r = await newRow(row, index); return r && solutionFromRow(row, r); }, null)),
     };
 }
