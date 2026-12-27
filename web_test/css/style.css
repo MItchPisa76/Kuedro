@@ -249,8 +249,10 @@ html, body {
 /* the table the figure comes from, over its name */
 .card--goal { flex-direction: column; align-items: center; justify-content: flex-end; }
 .card__table { font-size: 10px; font-weight: 700; line-height: 1.3; padding: 0 6px; margin-bottom: 2px; border-radius: 7px; background: rgba(60, 60, 60, 0.85); }
-.card__table[data-table="goals"] { background: #8a5a1c; }
-.card__table[data-table="goalsNT"] { background: #1f6f9e; }
+/* are all its solutions there (search-coverage.ts)? green: yes; orange, greener as --share grows: not yet; red: error */
+.card__table[data-coverage="done"] { background: #1f7a3d; }
+.card__table[data-coverage="open"] { background: #b35300; background: color-mix(in oklab, #1f7a3d calc(var(--share, 0%) * 0.8), #b35300); }
+.card__table[data-coverage="error"] { background: #c0211c; }
 
 /* solutions still possible, under the figure name */
 .solcount {
