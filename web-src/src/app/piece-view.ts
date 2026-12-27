@@ -101,6 +101,8 @@ export class PieceView {
 
   /** At the next frames: in the tray for «delay» seconds, then a slower flight from its card to its place. */
   flyIn(delay: number) { this.inTray = true; this.wait = delay; this.rate = FLY.lay; }
+  /** Thrown to its place by the cat: a hop, a paw print over it, and a slow flight. */
+  toss() { this.rate = FLY.lay; this.react("cat"); }
   /** On its way: to its place on the board, or back to the tray. */
   get flying() { return this.piece.onBoard ? this.wait > 0 || this.rate !== FLY.move : !this.inTray; }
 
