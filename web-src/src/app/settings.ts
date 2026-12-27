@@ -2,7 +2,7 @@
 import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey, type SettingValue } from "../profiles.js";
 import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js";
-import { ANY_MODE, VISITOR, modeChoices } from "../visitor.js";
+import { VISITOR, modeChoices } from "../visitor.js";
 import { VISITORS } from "../visitors/index.js";
 import { FixedOptions } from "../level-options.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
@@ -37,7 +37,7 @@ export const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: ANY_MODE.id, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;

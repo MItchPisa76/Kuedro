@@ -14,7 +14,7 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "tag", "gatto"];
+  "profili", "aiuto-misto", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "tag", "gatto", "gatto-resta"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
@@ -47,7 +47,7 @@ export const MODULES = [
   { name: "annulla", files: [...app("undo"), ...src("history")], sections: ["annulla"] },
   { name: "aiuto", files: app("hints"), sections: ["telefono", "quadrato", "aiuto-misto", "vuoti", "impostazioni"] },
   { name: "pezzo lasciato", files: [...app("put-down"), ...src("reactions")], sections: ["vuoti", "aiuto-misto", "serigrafia", "impostazioni", "gatto"] },
-  { name: "gatto", files: [...app("visitor", "plugins-panel"), ...src("visitor"), "src/visitors/"], sections: ["gatto"] },
+  { name: "gatto", files: [...app("visitor", "plugins-panel"), ...src("visitor"), "src/visitors/"], sections: ["gatto", "gatto-resta"] },
   { name: "festa", files: [...app("party"), ...src("celebrate")], sections: ["telefono", "annulla", "vuoti"] },
   { name: "conteggio soluzioni", files: [...app("solution-count"), ...src("count-worker", "solver")],
     sections: ["quadrato", "sfida", "aiuto-misto", "vuoti", "foto", "foto-angoli", "costruisci"] },

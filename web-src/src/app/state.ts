@@ -25,6 +25,8 @@ export const state = {
   partyReady: false,
   /** a tray card pressed in gesture mode (it may be dragged to the table) */
   pendingCard: null as { id: number; piece: Piece; y: number } | null,
+  /** how many games were started: a new number, nothing of the one before holds */
+  games: 0,
   /** the piece following the pointer now */
   drag: null as MoveDrag | EdgeDrag | RotDrag | null,
   /** the piece under the pointer, and which of its zones */

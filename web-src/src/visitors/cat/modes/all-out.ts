@@ -9,6 +9,5 @@ export const allOut: VisitorMode = {
     yield* cat.arrive();
     yield* cat.swipe(Infinity);
     yield* cat.play();
-    yield* cat.leave();
   },
 };

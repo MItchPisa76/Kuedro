@@ -1,15 +1,15 @@
 // The visitors (../visitors/: the cat) in the game: when one comes, what it finds, how it is sent away.
 // How they move: ../visitor.ts.
 import * as THREE from "../../vendor/three.module.min.js";
-import { Visitor, modeOf, preyOf, repair, scatter, type Damage, type Spot, type VisitorBody, type VisitorPlugin, type VisitorWorld } from "../visitor.js";
+import { Visitor, VISITOR, modeOf, preyOf, push, repair, scatter, type Damage, type Spot, type VisitorBody, type VisitorPlugin, type VisitorWorld } from "../visitor.js";
 import { VISITORS } from "../visitors/index.js";
 import { applySnapshot } from "../history.js";
 import type { Piece } from "../game.js";
 import { byName, settings } from "./settings.js";
 import { S, game, isLocked } from "./current-game.js";
 import { stillMQ, toast } from "./ui.js";
-import { boardSize, camera, canvas, cellToWorld, scene } from "./scene.js";
-import { orbit } from "./camera.js";
+import { boardSize, camera, canvas, cellToWorld, scene, toScreen } from "./scene.js";
+import { freeArea, orbit } from "./camera.js";
 import { viewOf, views } from "./views.js";
 import { parkScore } from "./selection.js";
 import { clearHint } from "./hints.js";
@@ -28,10 +28,13 @@ interface Visit {
   /** the player has changed the game: since the first blow, since the last one */
   touched: boolean;
   touchedSince: boolean;
+  /** the game it came in (state.games) */
+  games: number;
 }
 const bodies = new Map<string, VisitorBody>(); // each made at its first visit
 let visit: Visit | null = null;
-let idle = 0, pressed = false;
+let idle = 0, pressed = false; // idle: seconds since the player's last move
+let still = 0; // seconds since the player did anything, a turn of the view too
 let came = false; // since the player's last move: it comes once for each wait
 let own = false; // the change of the game going on is the visitor's, not the player's
 
@@ -40,7 +43,7 @@ const spared = (p: Piece) => isLocked(p) || p === state.selected;
 const prey = () => preyOf(game, spared);
 const byVisitor = (change: () => void) => { own = true; try { change(); } finally { own = false; } };
 
-/** What a visitor is set to do: whether it comes, after how long, its mode, whether the damage stays. */
+/** What a visitor is set to do: whether it comes, after how long, its mode, whether it stays near, whether the damage stays. */
 const setting = (p: VisitorPlugin, k: keyof VisitorPlugin["settings"]) => byName(settings)[p.settings[k]];
 
 /** The game as the visitor sees it, from the side of the screen as it is now. */
@@ -57,52 +60,89 @@ function look(mode: () => Visit): VisitorWorld {
       return best ? { piece: best.piece, at: [best.w.x, best.w.y + S / 2 - FLOOR, best.w.z] } : null;
     },
     loose() {
-      return mode().damage.map((d) => d.piece).filter((p) => p.onBoard && p.state !== "ok" && !spared(p)).map((piece) => {
+      return game.pieces.filter((p) => p.onBoard && p.state !== "ok" && !spared(p)).map((piece) => {
         const cells = piece.worldCells().map((c) => cellToWorld(c)), at = cells.reduce((s, w) => s.add(w), new THREE.Vector3()).divideScalar(cells.length);
         return { piece, at: [at.x, 0, at.z] as Spot };
       });
     },
     clear: () => !game.pieces.some((p) => p.onBoard && p.state === "ok"),
     hit: (n, stand) => strike(mode(), n, stand),
-    tease: (p) => { if (p.onBoard && p !== state.selected) viewOf(p).react(mode().plugin.reactions.play); },
+    tease(p) {
+      if (!p.onBoard || p.state === "ok" || spared(p)) return;
+      const v = mode();
+      if (still >= VISITOR.quiet) act(v, () => [push(game, p)]);
+      if (p.onBoard) viewOf(p).react(v.plugin.reactions.play);
+    },
+    stays: () => !!setting(mode().plugin, "stays"),
+    nook: () => nook(size),
+    quiet: () => still >= VISITOR.quiet,
+    again: () => mode().touchedSince && idle >= Number(setting(mode().plugin, "after")) && prey().length > 0,
   };
+}
+/** A place on the floor near the figure to sit in: in sight, off the pieces, before the figure rather than behind it. */
+function nook(size: number): Spot {
+  const taken = game.pieces.filter((p) => p.onBoard).flatMap((p) => p.worldCells()).map((c) => cellToWorld(c));
+  const area = freeArea(), right = new THREE.Vector3(Math.cos(orbit.theta), 0, -Math.sin(orbit.theta)).multiplyScalar(size * 0.45);
+  const half = Math.hypot(boardSize.x, boardSize.z) / 2;
+  let best: Spot = [0, 0, 0], least = Infinity;
+  for (let i = 0; i < 24; i++) for (const far of [0, 0.35, 0.6, 0.85, 1.1]) {
+    const a = (i / 24) * Math.PI * 2, r = far * half + (far ? size * 0.5 : 0), at = new THREE.Vector3(r * Math.cos(a), FLOOR, r * Math.sin(a));
+    // how much of it is off the free part of the screen (px), and on the pieces (cells)
+    const points = [right, right.clone().negate(), new THREE.Vector3(0, size, 0), new THREE.Vector3()].map((d) => toScreen(at.clone().add(d)));
+    const off = points.reduce((s, q) => s + Math.max(0, area.left - q.x, q.x - area.right) + Math.max(0, area.top - q.y, q.y - area.bottom), 0);
+    const on = taken.filter((w) => Math.hypot(w.x - at.x, w.z - at.z) < size * 0.4 + S / 2).length;
+    const behind = Math.max(0, -(at.x * Math.sin(orbit.theta) + at.z * Math.cos(orbit.theta))) / S;
+    const cost = off * 2 + on * 60 + behind * 15 + r / S;
+    if (cost < least) { least = cost; best = [at.x, 0, at.z]; }
+  }
+  return best;
 }
 function come(plugin: VisitorPlugin) {
   let body = bodies.get(plugin.id);
   if (!body) { body = plugin.body(); bodies.set(plugin.id, body); scene.add(body.group); }
-  const mode = modeOf(plugin, String(setting(plugin, "mode"))), world = look(() => visit!);
+  const world = look(() => visit!);
+  const pick = () => { const m = modeOf(plugin, String(setting(plugin, "mode"))); visit!.mode = m.id; return m; };
   body.group.scale.setScalar(world.size);
-  visit = { plugin, who: new Visitor(world, mode), body, mode: mode.id, damage: [], touched: false, touchedSince: false };
+  visit = { plugin, who: new Visitor(world, pick), body, mode: "", damage: [], touched: false, touchedSince: false, games: state.games };
 }
 
-function strike(v: Visit, n: number, stand: Piece | null) {
-  const pieces = prey().sort((a, b) => Number(b === stand) - Number(a === stand));
-  const first = !v.damage.length;
+/** Something it does to the pieces; what it does with no move of the player in between is one step of «Annulla». */
+function act(v: Visit, change: () => Damage[]): Damage[] {
   let hit: Damage[] = [];
-  const blow = () => byVisitor(() => { hit = scatter(game, pieces, n, parkScore); });
-  // blows with no move of the player between them are one step of «Annulla»
-  if (first || v.touchedSince) blow();
-  else history.join(blow);
-  if (!hit.length) return;
+  const first = !v.damage.length, run = () => byVisitor(() => { hit = change(); });
+  if (first || v.touchedSince) run();
+  else history.join(run);
+  if (!hit.length) return hit;
   v.touchedSince = false;
   if (first) v.touched = false;
-  const again = new Set(hit.map((d) => d.piece));
-  v.damage = [...v.damage.filter((d) => !again.has(d.piece)), ...hit];
+  for (const d of hit) {
+    // a piece out of its place already: what counts is where it was before
+    const before = v.damage.find((x) => x.piece === d.piece), placed = game.fits(d.piece, d.pos, d.rot, new Map());
+    if (before && !placed) before.inTray = d.inTray;
+    else v.damage = [...v.damage.filter((x) => x !== before), d];
+  }
   clearHint();
+  return hit;
+}
+function strike(v: Visit, n: number, stand: Piece | null) {
+  const pieces = prey().sort((a, b) => Number(b === stand) - Number(a === stand)), first = !v.damage.length;
+  const hit = act(v, () => scatter(game, pieces, n, parkScore));
+  if (!hit.length) return;
   for (const { piece } of hit) if (piece.onBoard) viewOf(piece).toss(v.plugin.reactions.hit);
   if (first) toast(setting(v.plugin, "permanent") ? v.plugin.says.hitForGood : v.plugin.says.hit, 5000);
 }
 /** The figure as it was before the visit; what the player has done meanwhile stays. */
 function putBack(v: Visit) {
   if (!v.damage.length) return;
+  let back = true;
   if (!v.touched) {
     // nothing but its blows since then: as if it had never come
     const step = history.undo();
     if (step) byVisitor(() => { for (const i of applySnapshot(game, step.board)) views[i].rebuild(); game.emit(); });
-  } else byVisitor(() => { repair(game, v.damage, spared); });
+  } else byVisitor(() => { back = repair(game, v.damage, spared) > 0; });
   v.damage = [];
   clearHint();
-  toast(v.plugin.says.putBack, 3200);
+  if (back) toast(v.plugin.says.putBack, 3200);
 }
 /** Sent away, before or after it has done something. */
 function shoo(v: Visit) {
@@ -125,7 +165,10 @@ let last = performance.now();
 export function visitorFrame(now: number) {
   const dt = Math.min(0.25, Math.max(0, (now - last) / 1000)); // a page left in the background does not count
   last = now;
+  idle += dt;
+  still += dt;
   if (visit) {
+    if (visit.games !== state.games) Object.assign(visit, { games: state.games, damage: [], touched: false, touchedSince: true }); // another game
     if (!setting(visit.plugin, "on") || game.solved) visit.who.flee();
     else if (menuOpen()) { if (visit.damage.length) return; shoo(visit); } // a menu: it waits, or goes if it has just come
     if (!visit.who.step(dt, pressed)) { visit.body.group.visible = false; visit = null; idle = 0; return; }
@@ -134,7 +177,6 @@ export function visitorFrame(now: number) {
   }
   const on = VISITORS.filter((p) => setting(p, "on"));
   if (!on.length || came || game.solved || menuOpen()) { idle = 0; return; }
-  idle += dt;
   const ready = on.filter((p) => idle >= Number(setting(p, "after")));
   if (!ready.length || pressed || state.drag || stillMQ.matches || !prey().length) return;
   came = true;
@@ -143,7 +185,7 @@ export function visitorFrame(now: number) {
 
 game.onChange(() => {
   if (own) return;
-  idle = 0;
+  idle = still = 0;
   came = false;
   if (!visit) return;
   if (visit.damage.length) visit.touched = visit.touchedSince = true;
@@ -157,6 +199,7 @@ function onIt(e: PointerEvent, { body }: Visit) {
   return !!it && (!piece || it.distance < piece.distance);
 }
 window.addEventListener("pointerdown", (e) => {
+  still = 0;
   if (visit && !visit.who.fled && !menuOpen()) {
     // before its first blow any touch sends it away; then only one on the visitor, which is for nothing else
     if (onIt(e, visit)) { e.stopPropagation(); shoo(visit); return; }
@@ -168,8 +211,8 @@ for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () 
 
 /** For the tests: what the visitor is doing and a wait already gone by. */
 export const visitorNow = () => ({ here: !!visit, who: visit?.plugin.id ?? null, mode: visit?.mode ?? null, struck: !!visit?.damage.length, hit: visit?.damage.length ?? 0, fled: !!visit?.who.fled,
-  visible: !!visit?.body.group.visible, grooming: (visit?.who.pose.groom ?? 0) > 0.5, modes: VISITORS[0].modes.map((m) => m.id) });
-export const waited = (seconds: number) => { idle = seconds; };
+  visible: !!visit?.body.group.visible, resting: Math.max(visit?.who.pose.groom ?? 0, visit?.who.pose.rest ?? 0) > 0.5, modes: VISITORS[0].modes.map((m) => m.id) });
+export const waited = (seconds: number) => { idle = still = seconds; };
 export const sendAway = () => { if (visit) shoo(visit); };
 /** The middle of its body, in the world. */
 export const visitorMiddle = () => visit?.body.group.localToWorld(new THREE.Vector3(0, 0.5, 0)) ?? new THREE.Vector3();
