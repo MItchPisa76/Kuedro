@@ -1,11 +1,11 @@
-import { game, goal, goals, lockedPieces } from "./current-game.js?v=9f5d08cb0e";
-import { setGoalPanel } from "./goal-menu.js?v=9f5d08cb0e";
-import { placeLayout, start } from "./restart.js?v=9f5d08cb0e";
-import { challenge, challengeUi, setPreview } from "./challenge.js?v=9f5d08cb0e";
-import { refresh } from "./progress.js?v=9f5d08cb0e";
-import { forgetMoves } from "./undo.js?v=9f5d08cb0e";
-import { frame } from "./frame.js?v=9f5d08cb0e";
-import { state } from "./state.js?v=9f5d08cb0e";
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=7cd478fe55";
+import { setGoalPanel } from "./goal-menu.js?v=7cd478fe55";
+import { placeLayout, start } from "./restart.js?v=7cd478fe55";
+import { challenge, challengeUi, setPreview } from "./challenge.js?v=7cd478fe55";
+import { refresh } from "./progress.js?v=7cd478fe55";
+import { forgetMoves } from "./undo.js?v=7cd478fe55";
+import { frame } from "./frame.js?v=7cd478fe55";
+import { state } from "./state.js?v=7cd478fe55";
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
