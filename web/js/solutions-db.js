@@ -1,12 +1,12 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
 // for all the others those found from build.html: `solutionsNT`, made like that one, or the first table,
 // `figure_solutions`, where a solution is a text (figures.ts solutionOf).
-import { dbQuery, firstNumber } from "./db.js?v=ec1fc07319";
-import { LEVEL } from "./level-data.js?v=ec1fc07319";
-import { codeOf, encodeFigure, solutionOf } from "./figures.js?v=ec1fc07319";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=ec1fc07319";
-import { JOLLYS_SQL } from "./jolly-shapes.js?v=ec1fc07319";
-import { newGoals } from "./goal-sources.js?v=ec1fc07319";
+import { dbQuery, firstNumber } from "./db.js?v=5eba8fdfec";
+import { LEVEL } from "./level-data.js?v=5eba8fdfec";
+import { codeOf, encodeFigure, solutionOf } from "./figures.js?v=5eba8fdfec";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=5eba8fdfec";
+import { JOLLYS_SQL } from "./jolly-shapes.js?v=5eba8fdfec";
+import { newGoals } from "./goal-sources.js?v=5eba8fdfec";
 const NEW = "solutionsNT", FIRST = "figure_solutions", BATCH = 50;
 const inFirst = (code) => `FROM ${FIRST} WHERE code='${code}'`;
 async function foundTotal(goal) {
@@ -29,8 +29,9 @@ async function rowSolution(goal, index) {
     const row = Array.isArray(rows) ? rows[0] : null;
     return row ? solutionFromRow(goal, row) : null;
 }
-async function groupTotals() {
-    const rows = await dbQuery(`SELECT goal, COUNT(*) AS n FROM solutions GROUP BY goal`);
+/** How many solutions each figure of the Unity game has in its table, by name. */
+export async function unityTotals(timeout) {
+    const rows = await dbQuery(`SELECT goal, COUNT(*) AS n FROM solutions GROUP BY goal`, { timeout });
     if (!Array.isArray(rows))
         throw new Error("bad answer");
     return new Map(rows.map((r) => [String(r.goal), Number(r.n)]));
@@ -77,7 +78,7 @@ export function createSolutionsDb(useNew) {
         async totals(goals) {
             const out = new Map();
             if (goals.some(inDatabase))
-                for (const [name, n] of await groupTotals())
+                for (const [name, n] of await unityTotals())
                     out.set(name, n);
             const others = goals.filter((g) => !inDatabase(g)), found = others.length && useNew() ? newTotals() : null;
             found?.catch(() => { }); // told by fromNew

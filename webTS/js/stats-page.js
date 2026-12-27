@@ -1,14 +1,15 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
-// the search, which stations worked on it, how much each range gave. What the numbers mean is in search-stats.ts, the drawing
+// the search, which stations worked on it, how much each range gave, how many the original database has (original-solutions.ts). What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import { createChart } from "./charts.js?v=d586244210";
-import { DB_URL } from "./db.js?v=d586244210";
-import { $ } from "./dom.js?v=d586244210";
-import { drawDoubles, showDoubles } from "./doubles.js?v=d586244210";
-import { GOAL_NAMES } from "./goal-names.js?v=d586244210";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=d586244210";
-import { reallyDifferent } from "./solution-tally.js?v=d586244210";
-import { duration } from "./solutions-search.js?v=d586244210";
+import { createChart } from "./charts.js?v=6c03e39ef3";
+import { DB_URL } from "./db.js?v=6c03e39ef3";
+import { $ } from "./dom.js?v=6c03e39ef3";
+import { drawDoubles, showDoubles } from "./doubles.js?v=6c03e39ef3";
+import { GOAL_NAMES } from "./goal-names.js?v=6c03e39ef3";
+import { compareText, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=6c03e39ef3";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=6c03e39ef3";
+import { reallyDifferent } from "./solution-tally.js?v=6c03e39ef3";
+import { duration } from "./solutions-search.js?v=6c03e39ef3";
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;
 const number = (n) => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });
@@ -33,6 +34,8 @@ function fillTable(id, head, rows) {
 const goalSelect = $("goal"), measureSelect = $("measure");
 const pathChart = createChart($("path")), growChart = createChart($("grow")), yieldChart = createChart($("yield"));
 let searches = [], search = null, ranges = [];
+/** The solutions of the original database; before the answer, and when there is none, why. */
+let originals = "waiting";
 let asked = 0; // the last request: the answers to older ones are dropped
 {
     const by = new URLSearchParams(location.search).get("by");
@@ -45,12 +48,23 @@ function whyLink() {
     a.href = "#doubles";
     return a;
 }
+/** The tile of the original database for the figure shown. */
+function originalTile(s) {
+    const name = "Nel database originale";
+    if (originals === "waiting")
+        return [name, "…", "le sto contando"];
+    if (originals === "failed")
+        return [name, "–", "il server non le ha contate"];
+    const figure = originalOf(originals, s.goal);
+    return figure ? [name, number(figure.total), compareText(figure.total, s)] : [name, "–", "non ha questa figura"];
+}
 function showTiles(s, team) {
     const lasted = s.started && s.updated ? (s.updated - s.started) * 1000 : 0, working = team.filter((t) => t.name).length;
     const explored = ranges.reduce((sum, r) => sum + r.weight * (r.done ? 1 : r.share), 0) / (ranges.reduce((sum, r) => sum + r.weight, 0) || 1);
     const tiles = [
         ["Soluzioni trovate", s.found === null ? "–" : number(s.found), s.found === null ? "non contate da una pagina vecchia" : s.twins === null || s.different === null || s.shapes === null ? ""
                 : `davvero diverse: ${s.finished ? "" : "circa "}${number(reallyDifferent({ found: s.found, twins: s.twins, different: s.different, shapes: s.shapes }, s.finished))}`],
+        originalTile(s),
         ["Percorso esplorato", s.finished ? "100%" : percent(Math.min(explored, 0.999), 1), s.finished ? "ricerca completata" : "ricerca non finita"],
         ["Postazioni", number(working), `${number(ranges.length)} range in tutto`],
         ["Prove fatte", short(s.nodes), s.ms ? `${short(s.nodes / s.ms * 1000)} al secondo per processore` : ""],
@@ -58,6 +72,21 @@ function showTiles(s, team) {
         ["Dall'inizio alla fine", lasted ? duration(lasted) : "–", s.started ? `dal ${when(s.started)}, pause comprese` : ""],
     ];
     $("tiles").replaceChildren(...tiles.map(([name, value, more]) => el("div", "", el("dt", "", name), el("dd", "", value, el("small", "", more, ...(name === "Soluzioni trovate" && more ? [" ", whyLink()] : []))))));
+}
+/** Every figure of the original database, also those without a search. */
+function showOriginals() {
+    const all = originals;
+    $("originalsTable").hidden = typeof all === "string";
+    if (typeof all === "string") {
+        $("originalsNote").textContent = all === "waiting" ? "Conto le soluzioni del database originale: può volerci un po'…" : "Non riesco a contare le soluzioni del database originale. Riprova con «Aggiorna».";
+        return;
+    }
+    const total = all.figures.reduce((sum, f) => sum + f.total, 0);
+    $("originalsNote").textContent = `Le tabelle goals e solutions del gioco originale hanno ${some(total, "soluzione", "soluzioni")} di ${some(all.figures.length, "figura", "figure")}. Accanto, quelle trovate da «Trova le soluzioni» per la stessa forma, contate allo stesso modo: ogni riga del database è una soluzione, anche se è doppia o girata.`;
+    fillTable("originalsTable", ["Figura", "Database originale", "Trovate", "Confronto"], all.figures.map((f) => {
+        const s = searchOf(all, f, searches);
+        return [nameOf(f.name), number(f.total), s?.found == null ? "–" : number(s.found), compareText(f.total, s)];
+    }));
 }
 const PATH_MARKS = [0, 0.25, 0.5, 0.75, 1].map((at) => ({ at, text: percent(at) }));
 const whereText = (s) => `dal ${percent(s.from)} al ${percent(s.to)} del percorso`;
@@ -122,6 +151,15 @@ function show() {
     showYield();
 }
 // ---- reading
+/** Apart from the rest: the count is slow, and the charts do not wait for it. */
+async function readOriginals() {
+    originals = "waiting";
+    showOriginals();
+    originals = await loadOriginals().catch(() => "failed");
+    showOriginals();
+    if (search)
+        showTiles(search, stations(ranges));
+}
 /** Reads the ranges of a figure and draws them; meanwhile the charts of before stay, dimmed. */
 async function open(goal) {
     const mine = ++asked;
@@ -156,6 +194,7 @@ async function read() {
         if (mine !== asked)
             return;
         searches = list.filter((s) => s.nodes > 0);
+        showOriginals();
     }
     catch (e) {
         const why = e.message;
@@ -186,6 +225,7 @@ function keepAddress() {
 goalSelect.onchange = () => void open(goalSelect.value);
 measureSelect.onchange = () => { show(); if (search)
     keepAddress(); };
-$("again").onclick = () => void read();
+const readAll = () => { void read(); void readOriginals(); };
+$("again").onclick = readAll;
 drawDoubles();
-void read();
+readAll();
