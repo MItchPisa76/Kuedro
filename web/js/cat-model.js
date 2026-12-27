@@ -1,0 +1,57 @@
+// The cat's body in 3D (three.js), made of a few round shapes so that it is light on /webTS too. It looks toward +x,
+// its paws on y = 0, about 1 tall: app/cat.ts sizes and places it.
+import * as THREE from "../vendor/three.module.min.js?v=d0bd0fd240";
+const COLORS = { fur: 0x4a4d57, white: 0xf4efe6, eyes: 0x9be15d, dark: 0x15161a, pink: 0xf29ca3 };
+export function createCat() {
+    const mats = Object.fromEntries(Object.entries(COLORS).map(([k, color]) => [k, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 })]));
+    const ball = new THREE.SphereGeometry(1, 14, 10), cone = new THREE.ConeGeometry(1, 1, 5), tube = new THREE.CylinderGeometry(1, 0.85, 1, 8);
+    const add = (to, geo, mat, at, size) => {
+        const m = new THREE.Mesh(geo, mats[mat]);
+        m.position.set(...at);
+        m.scale.set(...size);
+        m.castShadow = m.receiveShadow = true;
+        to.add(m);
+        return m;
+    };
+    const joint = (to, at) => { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; };
+    const group = new THREE.Group(), body = joint(group, [0, 0, 0]);
+    add(body, ball, "fur", [0, 0.5, 0], [0.42, 0.21, 0.2]);
+    add(body, ball, "white", [0.27, 0.46, 0], [0.17, 0.18, 0.15]);
+    const head = joint(body, [0.42, 0.76, 0]);
+    add(head, ball, "fur", [0, 0, 0], [0.22, 0.21, 0.24]);
+    add(head, ball, "white", [0.17, -0.07, 0], [0.09, 0.075, 0.11]);
+    add(head, ball, "pink", [0.255, -0.035, 0], [0.022, 0.02, 0.03]);
+    for (const z of [-1, 1]) {
+        add(head, cone, "fur", [-0.02, 0.23, z * 0.14], [0.085, 0.19, 0.085]).rotation.x = z * 0.2;
+        add(head, cone, "pink", [0.03, 0.22, z * 0.14], [0.05, 0.13, 0.05]).rotation.x = z * 0.2;
+        add(head, ball, "eyes", [0.175, 0.045, z * 0.1], [0.045, 0.052, 0.045]);
+        add(head, ball, "dark", [0.212, 0.045, z * 0.105], [0.016, 0.042, 0.016]);
+    }
+    // legs from the hip: front left, front right, back left, back right
+    const legs = [[0.26, -0.11], [0.26, 0.11], [-0.27, -0.11], [-0.27, 0.11]].map(([x, z]) => {
+        const leg = joint(body, [x, 0.42, z]);
+        add(leg, tube, "fur", [0, -0.19, 0], [0.065, 0.36, 0.065]);
+        add(leg, ball, "white", [0.025, -0.37, 0], [0.085, 0.05, 0.07]);
+        return leg;
+    });
+    const tail = [];
+    for (let i = 0; i < 5; i++) {
+        const g = joint(tail[i - 1] ?? body, i ? [-0.14, 0, 0] : [-0.38, 0.56, 0]);
+        add(g, ball, i === 4 ? "white" : "fur", [-0.07, 0, 0], [0.1, 0.05, 0.05]);
+        tail.push(g);
+    }
+    return {
+        group,
+        pose(p, time) {
+            const swing = Math.sin(p.step * Math.PI * 2) * 0.75, air = Math.abs(p.pitch) > 0 ? 0.7 : 0;
+            // the legs cross while it walks and stretch in a jump; the right front paw is the one that strikes
+            legs.forEach((leg, i) => { leg.rotation.z = (i === 0 || i === 3 ? swing : -swing) + (i < 2 ? air : -air); });
+            legs[1].rotation.z += p.paw * 1.9;
+            body.position.y = Math.abs(Math.sin(p.step * Math.PI * 2)) * 0.05;
+            body.rotation.z = p.pitch;
+            body.scale.set(1 + 0.08 * p.crouch, 1 - 0.22 * p.crouch, 1);
+            head.rotation.set(0, -0.5 * p.turn, -p.pitch * 0.5 + 0.12 * p.paw);
+            tail.forEach((g, i) => g.rotation.set(0, Math.sin(time * 5 - i * 0.7) * 0.22, i ? -0.28 : -0.55));
+        },
+    };
+}

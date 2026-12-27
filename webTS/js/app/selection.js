@@ -1,14 +1,14 @@
 // The piece being moved, the cards of the tray, the forms of the jolly.
-import * as THREE from "../../vendor/three.module.min.js?v=978f8b8ad3";
-import { find } from "../dom.js?v=978f8b8ad3";
-import { settings } from "./settings.js?v=978f8b8ad3";
-import { S, game, isLocked, pieceLabel } from "./current-game.js?v=978f8b8ad3";
-import { onTap, toast, ui } from "./ui.js?v=978f8b8ad3";
-import { camera, cellToWorld } from "./scene.js?v=978f8b8ad3";
-import { viewOf } from "./views.js?v=978f8b8ad3";
-import { gestures } from "./controls.js?v=978f8b8ad3";
-import { state } from "./state.js?v=978f8b8ad3";
-import { later, provide } from "./links.js?v=978f8b8ad3";
+import * as THREE from "../../vendor/three.module.min.js?v=c91f85db26";
+import { find } from "../dom.js?v=c91f85db26";
+import { settings } from "./settings.js?v=c91f85db26";
+import { S, game, isLocked, pieceLabel } from "./current-game.js?v=c91f85db26";
+import { onTap, toast, ui } from "./ui.js?v=c91f85db26";
+import { camera, cellToWorld } from "./scene.js?v=c91f85db26";
+import { viewOf } from "./views.js?v=c91f85db26";
+import { gestures } from "./controls.js?v=c91f85db26";
+import { state } from "./state.js?v=c91f85db26";
+import { later, provide } from "./links.js?v=c91f85db26";
 /**
  * One piece at a time: with a piece selected, another one already on the board is taken only after
  * a click off the pieces, «Fatto» or Esc lets the first go. A piece from the tray may always be taken. Says why when not.
@@ -30,7 +30,7 @@ function canSelect(p) {
  * Where a piece taken from the tray is laid round the figure (game.parkSpot; lower is better): in
  * sight, away from the edges of the screen and from the controls at the bottom, nearest the viewer.
  */
-function parkScore(cells) {
+export function parkScore(cells) {
     const c = new THREE.Vector3(), w = new THREE.Vector3();
     for (const cell of cells)
         c.add(cellToWorld(cell, w));

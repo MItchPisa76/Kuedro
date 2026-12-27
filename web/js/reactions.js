@@ -1,5 +1,5 @@
 // How a piece answers when it has been checked after being put down: a solution is still there (two
-// little hops, wagging, a green ✓) or none is left (it shakes its head, a red ✗). Only numbers here, no
+// little hops, wagging, a green ✓) or none is left (it shakes its head, a red ✗). And how it flies when the cat (cat.ts) hits it. Only numbers here, no
 // three.js: the movement at a moment. app/piece-view.ts plays it (PieceView.react) and shows the mark.
 // To change an animation, change its entry in REACTIONS.
 /** A hop from u = a to b, as high as h. */
@@ -14,6 +14,10 @@ export const REACTIONS = {
     bad: {
         seconds: 0.7, color: 0xff2a1a, mark: "✗",
         move: (u) => ({ lift: 0, side: 0.24 * wag(u, 4), tilt: 0, scale: 1 }),
+    },
+    cat: {
+        seconds: 1.1, color: 0xffb347, mark: "🐾",
+        move: (u) => ({ lift: hop(u, 0, 0.7, 0.95) + hop(u, 0.7, 1, 0.2), side: 0, tilt: 0.7 * wag(u, 2), scale: 1 }),
     },
 };
 const REST = { lift: 0, side: 0, tilt: 0, scale: 1 };
