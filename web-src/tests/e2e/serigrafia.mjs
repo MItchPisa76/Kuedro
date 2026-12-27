@@ -3,9 +3,10 @@ import { fakeDb, fakeFigures } from "../fake-db.mjs";
 
 section("serigrafia", "un disegno sulle facce della figura: scelto in build.html, sui pezzi al loro posto, spento da ⚙", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
-  await ctx.route(DB, fakeDb(allGoals));
+  const onServer = [];
+  await ctx.route(DB, fakeDb(allGoals, { made: { list: onServer } }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
-  await ctx.route(FIGURES, fakeFigures([], {}, {}, {}));
+  await ctx.route(FIGURES, fakeFigures(onServer));
   const page = await ctx.newPage();
   trackErrors(page);
   await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/") + "?advanced=1");
@@ -78,7 +79,8 @@ section("serigrafia", "un disegno sulle facce della figura: scelto in build.html
   await page.fill("#setPrintText", "KUEDRO");
   check((await page.evaluate(() => window.kuedroTest.settings().print)) === "top~KUEDRO", "print: a text from ⚙");
   await start("goal=Cube4x4x4&print=front");
-  check((await page.evaluate(() => window.kuedroTest.settings().print)) === "top~KUEDRO", "print: the one of the address leaves the general one alone");
+  // the one kept: the one in use is the cube's own, saved by «Gioca», as soon as the server says it
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("kuedro.settings")).print)) === "top~KUEDRO", "print: the one of the address leaves the general one alone");
   // it comes up shining
   await start("goal=Square8x8&reactions=0");
   await page.evaluate(() => window.kuedroTest.layStored());

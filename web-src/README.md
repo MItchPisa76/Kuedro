@@ -96,7 +96,7 @@ Nessuna foto lascia il browser.
 
 Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser (`localStorage`, chiave `kuedro.settings`); un parametro con lo stesso nome nell'indirizzo vale per quella visita (per esempio `?shadows=0&hints=3&sens=1.5`). «Ripristina» torna ai valori di base.
 
-«Leggi figure e soluzioni da» (`?sources=goals,goalsNT`) sceglie le tabelle del database: `goals` (figure del gioco, con le soluzioni in `solutions`), `goalsNT` (figure create, con le soluzioni in `solutionsNT`) e `figures` (la prima tabella delle figure create, con le soluzioni in `figure_solutions`: sarà eliminata). Almeno una resta accesa; una figura presente in più tabelle si vede una volta sola. Nel menu delle figure ogni carta porta il nome della tabella da cui viene (`file`: c'è solo nel file del gioco; `browser`: solo in questo browser).
+«Leggi figure e soluzioni da» (`?sources=goals,goalsNT`) sceglie le tabelle del database: `goals` (figure del gioco, con le soluzioni in `solutions`) e `goalsNT` (figure create, con le soluzioni in `solutionsNT`). Almeno una resta accesa; una figura presente in tutte e due si vede una volta sola. Nel menu delle figure ogni carta porta il nome della tabella da cui viene (`file`: c'è solo nel file del gioco; `browser`: solo in questo browser).
 
 | Voce | Parametro | Cosa fa |
 |---|---|---|

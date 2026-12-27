@@ -4,13 +4,11 @@ import { dbQuery, textOfHex } from "./db.js";
 import { codeOf, encodeFigure, toGoal } from "./figures.js";
 import { goalsFromUnity, inDatabase, type Goal } from "./game.js";
 import { readOpts, type LevelOptions } from "./level-options.js";
-import { sharedFigures } from "./shared-figures.js";
 
 /** Each table of figures, with that of its solutions. */
 export const SOURCES = {
   goals: "Le figure del gioco; le loro soluzioni sono nella tabella solutions",
   goalsNT: "Le figure create con «Crea una figura»; le loro soluzioni sono nella tabella solutionsNT",
-  figures: "La prima tabella delle figure create, con le soluzioni in figure_solutions: sarà eliminata",
 } as const;
 export type Source = keyof typeof SOURCES;
 export const SOURCE_NAMES = Object.keys(SOURCES) as Source[];
@@ -54,16 +52,13 @@ export const forgetNewGoals = (): void => { asked = null; };
 
 // ---------------------------------------------------------------- the figures of a source
 
-/** The figures of a source as goals of the game (not of `goals`: they are there already). null: goalsNT cannot be read. */
-export async function goalsOf(source: Exclude<Source, "goals">): Promise<Goal[] | null> {
-  const list: { goal: Goal | null; level?: number; opts?: LevelOptions }[] = [];
-  if (source === "figures") for (const f of await sharedFigures()) list.push({ goal: toGoal(f) });
-  else {
-    const table = await newGoals().catch(() => null);
-    if (!table) return null;
-    for (const [code, { name, level, opts }] of table) list.push({ goal: toGoal({ title: name, code, solution: null }), level, opts });
-  }
-  return list.flatMap(({ goal, level, opts }) => (goal ? [{ ...goal, shared: true, source, ...(level === undefined ? {} : { level }), ...(opts ? { opts } : {}) }] : []));
+/** The figures of goalsNT as goals of the game. null: the table cannot be read. */
+export async function createdGoals(): Promise<Goal[] | null> {
+  const table = await newGoals().catch(() => null);
+  return table && [...table].flatMap(([code, { name, level, opts }]) => {
+    const goal = toGoal({ title: name, code, solution: null });
+    return goal ? [{ ...goal, shared: true, source: "goalsNT" as const, level, opts }] : [];
+  });
 }
 
 /** Whether each figure is in the menu with these sources: the player's own always, and each one once (the first). */
@@ -82,7 +77,6 @@ export type Origin = Source | "file" | "browser";
 export const ORIGINS: Record<Origin, string> = {
   goals: "Dalla tabella goals; le soluzioni sono in solutions",
   goalsNT: "Dalla tabella goalsNT; le soluzioni sono in solutionsNT",
-  figures: "Dalla tabella figures; le soluzioni sono in figure_solutions",
   file: "Dal file del gioco: non è in nessuna delle tabelle lette",
   browser: "Solo in questo browser: non è in nessuna delle tabelle lette",
 };

@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { shapeCode } from "../js/figures.js";
+import { decodeFigure, shapeCode } from "../js/figures.js";
 import { serverAnswer } from "./sqlite-server.mjs";
 
 /**
@@ -78,7 +78,7 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
       delete searches[code];
       return route.fulfill({ headers, json: { removed } });
     }
-    if (r.method() === "GET") return route.fulfill({ headers, json: list });
+    if (r.method() === "GET") return route.fulfill({ status: 404, headers, json: {} });
     const { rename, fresh, replaces, ...f } = r.postDataJSON();
     if (page !== "/figures") f.code = shapeCode(f.code);
     const same = list.filter((x) => shapeCode(x.code) === shapeCode(f.code)), there = page === "/figures" ? list.some((x) => x.code === f.code) : same.length > 0;
@@ -125,6 +125,34 @@ export function fakeProfiles(table = {}, state = {}) {
   };
 }
 
+/** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
+export const rowOf = (name, cells, level, opts = "") => {
+  const low = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i]))), at = cells.map((c) => c.map((v, i) => v - low[i]));
+  const [X, Y, Z] = [0, 1, 2].map((i) => Math.max(...at.map((c) => c[i])) + 1), full = new Set(at.map(String)), ids = new Map();
+  const seeds = Array.from({ length: Y }, (_, p) => Array.from({ length: Z }, (_, z) => Array.from({ length: X }, (_, x) => {
+    const k = `${x},${Y - 1 - p},${z}`;
+    return full.has(k) ? (ids.set(k, ids.size + 1), ids.size) : 0;
+  })));
+  return { row: { name, level: String(level), hashSeeds: JSON.stringify(seeds), opts }, idOf: (c) => ids.get(String(c.map((v, i) => v - low[i]))) };
+};
+/** The rows of goalsNT and solutionsNT for the figures and the solutions of fakeFigures. */
+function madeTables({ list, solutions = {} }) {
+  const goals = [], rows = [], byClone = [...list].sort((a, b) => a.code.localeCompare(b.code));
+  for (const f of byClone) {
+    const cells = decodeFigure(f.code), shape = shapeCode(f.code), clone = Number(f.code.slice(shape.length + 1)) || 1;
+    const opts = { ...f.goal?.opts, ...(clone > 1 ? { clone } : {}) }, { row, idOf } = rowOf(f.title, cells, f.goal?.level ?? 7, JSON.stringify(opts));
+    goals.push(row);
+    if (byClone.find((x) => shapeCode(x.code) === shape) !== f) continue; // the first one has them
+    const ids = cells.map(idOf);
+    for (const text of solutions[shape] ?? []) {
+      const at = {};
+      [...text].forEach((p, i) => (at[p] ||= []).push(ids[i]));
+      rows.push({ goal: f.title, ...Object.fromEntries(Object.entries(at).map(([p, l]) => ["hash_" + p, l.sort((a, b) => a - b).map((id) => String(id).padStart(2, "0")).join("").padEnd(10, "0")])) });
+    }
+  }
+  return { goals, solutions: rows };
+}
+
 /** The tables goalsNT and solutionsNT with these rows, in a real SQLite. */
 function ntDatabase({ goals, solutions, searches = [] }) {
   const db = new DatabaseSync(":memory:"), hashes = [..."XTUWZVNFYLPOJ"].map((p) => "hash_" + p);
@@ -143,9 +171,9 @@ function ntDatabase({ goals, solutions, searches = [] }) {
 // A stand-in for the game's database server in the browser tests: answers the few queries the page
 // asks (COUNT(*) and LIMIT i,1 on the solutions table, with hash_X='..' conditions) from the solutions
 // saved in data/goals.json, the rows as JSON in base64 like the real server.
-// nt: the tables goalsNT and solutionsNT ({ goals: rows, solutions: rows, searches: [{ goal, version, share, found, finished }] }); without it the answer is no list, as from a server that lacks them.
-// first: the table figure_solutions (code -> Set of texts).
-export function fakeDb(goals, { log = [], nt, first = {} } = {}) {
+// nt: the tables goalsNT and solutionsNT ({ goals: rows, solutions: rows, searches: [{ goal, version, share, found, finished }] }); without it they are empty.
+// made: those tables as fakeFigures has them now ({ list, solutions }), in the place of nt.
+export function fakeDb(goals, { log = [], nt = { goals: [], solutions: [] }, made } = {}) {
   const rowsOf = new Map();
   for (const g of goals) {
     if (!g.ids) continue; // the game's own figures are not in the database
@@ -166,26 +194,10 @@ export function fakeDb(goals, { log = [], nt, first = {} } = {}) {
     // like the real server: no key, no answer
     if (!body.key) { route.fulfill({ status: 400, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: '{"message":"NOT AUTHORIZED - NEED KEY"}' }); return; }
     log.push(sql);
-    if (/FROM figure_solutions GROUP BY|FROM figure_searches/.test(sql)) {
-      const rows = sql.includes("GROUP BY") ? Object.entries(first).map(([code, kept]) => ({ code, n: String(kept.size) })) : [];
-      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
-      return;
-    }
-    if (sql.includes("FROM figure_solutions")) {
-      const kept = [...(first[sql.match(/code='([^']*)'/)[1]] ?? [])], at = sql.match(/LIMIT (\d+),(\d+)$/);
-      const rows = at ? kept.slice(+at[1], +at[1] + +at[2]).map((solution) => ({ solution })) : [{ n: String(kept.length) }];
-      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
-      return;
-    }
-    if (/goalsNT|solutionsNT/.test(sql) && nt) {
-      const db = ntDatabase(nt); // the real questions on a real SQLite, with the letters cut as the server does
+    if (/goalsNT|solutionsNT/.test(sql)) {
+      const db = ntDatabase(made ? madeTables(made) : nt); // the real questions on a real SQLite, with the letters cut as the server does
       route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(serverAnswer(db, Buffer.from(body.query, "base64").toString("ascii"))) });
       db.close();
-      return;
-    }
-    if (/goalsNT|solutionsNT/.test(sql)) {
-      const rows = null;
-      route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(Buffer.from(JSON.stringify(rows)).toString("base64")) });
       return;
     }
     if (sql.endsWith("GROUP BY goal")) {

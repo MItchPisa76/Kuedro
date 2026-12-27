@@ -74,16 +74,7 @@ export async function settle(page, timeout = 20000) {
 }
 // the shared profiles of the tests: the real file may change, the tests must not
 export const PROFILES = { semplice: { name: "semplice", settings: { hints: 1, zones: false, arrows: false, solLocal: false, zoomBtns: "auto" }, color: "multi", controls: "gesti", panel: ["color", "help"] } };
-/** A figure as a row of goalsNT, and one of its solutions as a row of solutionsNT (SQLServer goals-nt.js, solutions-nt.js). */
-export const rowOf = (name, cells, level, opts = "") => {
-  const low = [0, 1, 2].map((i) => Math.min(...cells.map((c) => c[i]))), at = cells.map((c) => c.map((v, i) => v - low[i]));
-  const [X, Y, Z] = [0, 1, 2].map((i) => Math.max(...at.map((c) => c[i])) + 1), full = new Set(at.map(String)), ids = new Map();
-  const seeds = Array.from({ length: Y }, (_, p) => Array.from({ length: Z }, (_, z) => Array.from({ length: X }, (_, x) => {
-    const k = `${x},${Y - 1 - p},${z}`;
-    return full.has(k) ? (ids.set(k, ids.size + 1), ids.size) : 0;
-  })));
-  return { row: { name, level: String(level), hashSeeds: JSON.stringify(seeds), opts }, idOf: (c) => ids.get(String(c.map((v, i) => v - low[i]))) };
-};
+export { rowOf } from "../fake-db.mjs";
 export async function open(options, query = "", expected = null) {
   const ctx = await browser.newContext(options);
   await ctx.route(DB, fakeDb(allGoals));

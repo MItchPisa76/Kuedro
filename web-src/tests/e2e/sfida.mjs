@@ -26,7 +26,7 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     const kept = horns.layouts.slice(0, 5).map((l) => decodeFigure(code).map((c) => l[at.get(c.join())]).join(""));
     const first = { [code]: new Set(kept) };
     await page.unroute(DB);
-    await page.route(DB, fakeDb(goalsJson, { log: asked, first }));
+    await page.route(DB, fakeDb(goalsJson, { log: asked, made: { list: [{ code, title: "Rock" }], solutions: first } }));
     await page.unroute(FIGURES);
     await page.route(FIGURES, fakeFigures([{ code, title: "Rock" }], {}, first, { [code]: { parts: [{ part: 0, share: 1, done: true, nodes: 9, worker: "" }, { part: 1, share: 0, done: false, nodes: 0, worker: "" }] } }));
     await page.goto(url + "?admin=1&goal=RockHorns&shadows=0");

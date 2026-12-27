@@ -6,7 +6,7 @@ import { $, find } from "../dom.js";
 import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js";
 import { loadSearches, stateText, tableStates, unityCount, type Searches } from "../search-coverage.js";
 import { shapeCodeOf } from "../figures.js";
-import { ORIGINS, SOURCES, SOURCE_NAMES, goalsOf, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
 import { ADMIN, saveSettings, settings, store } from "./settings.js";
 import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js";
 import { onTap, ui } from "./ui.js";
@@ -83,10 +83,10 @@ async function updateCoverage() {
   showTables();
 }
 export function showGoalTags() {
-  const inMenu = shownGoals(goals, menuSources()), listed = goals.filter((_, i) => inMenu[i]);
+  const inMenu = shownGoals(goals, sourcesOn()), listed = goals.filter((_, i) => inMenu[i]);
   const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
   const shows = new Set(listed.filter((_, i) => menu.shows[i]));
-  origins = originsOf(goals, menuSources());
+  origins = originsOf(goals, sourcesOn());
   goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
   showTables();
   // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
@@ -132,22 +132,16 @@ export function showSourceSetting() {
     return b;
   }));
 }
-const sourcesAsked = new Set<Source>();
-let noNewTable = false; // a server not updated: the older table stands in
-const menuSources = (): Source[] => (noNewTable && sourcesOn().includes("goalsNT") ? [...sourcesOn(), "figures"] : sourcesOn());
-/** The figures on the server, from the tables chosen: added to the menu when it opens, each table once. */
+let createdAsked = false;
+/** The figures of goalsNT, if that table is chosen: added to the menu when it opens, once. */
 async function addSharedGoals() {
-  for (const source of ["goalsNT", "figures"] as const) {
-    if (sourcesAsked.has(source) || !menuSources().includes(source)) continue;
-    sourcesAsked.add(source);
-    const list = await goalsOf(source);
-    if (!list) noNewTable = true;
-    for (const gl of list ?? []) {
+  if (!createdAsked && sourcesOn().includes("goalsNT")) {
+    createdAsked = true;
+    for (const gl of (await createdGoals()) ?? []) {
       goals.push(gl);
       goalThumbs.push(goalThumb(gl));
       goalCards.push(goalCard(gl, goals.length - 1));
     }
-    showGoalTags(); // before asking the next table: a figure that is there already must not show twice
   }
   showGoalTags();
   updateTotals();

@@ -11,7 +11,7 @@ const cells = [[0, 0, 0], [1, 0, 0]], code = encodeFigure(cells);
 const unity = { name: "Cube", ids: [1, 2], cells, solutions: 0, solution: null, level: 0 }, made = { ...unity, name: "mia-" + code, ids: undefined, custom: true };
 const search = (s) => ({ version: SEARCH_VERSION, state: "done", found: 100, share: 1, ...s });
 const of = (goal, origin, s, count = { total: 100, answered: true }) =>
-  coverageOf(goal, origin, count, { goalsNT: s === null ? null : new Map(s ? [[code, search(s)]] : []), figures: null });
+  coverageOf(goal, origin, count, { goalsNT: s === null ? null : new Map(s ? [[code, search(s)]] : []) });
 
 test("goalsNT: the search of the figure", () => {
   assert.equal(of(made, "goalsNT", {}).is, "done");
@@ -36,12 +36,13 @@ test("the server's last check: under way, and gone wrong", () => {
 });
 
 test("every table that has solutions of the figure, its own first", () => {
-  const texts = (goal, origin, unityTotal, nt, first) => tableStates(goal, origin, { total: unityTotal, answered: true },
-    { goalsNT: new Map(nt ? [[code, search(nt)]] : []), figures: first === null ? null : new Map(first ? [[code, search({ version: 1, ...first })]] : []) }).map(stateText);
-  assert.deepEqual(texts(unity, "goals", 12345, { found: 50000, state: "open", share: 0.4 }, { found: 12 }), ["goals 12.345 · incompleto?", "goalsNT 50.000 · 40%", "figures 12"]);
-  assert.deepEqual(texts(made, "goalsNT", 0, { found: 7 }, undefined), ["goalsNT 7"]);
-  assert.deepEqual(texts(made, "goalsNT", 0, undefined, null), ["goalsNT 0 · incompleto?"], "a table that cannot be read is told only on its own figures");
-  assert.deepEqual(texts(made, "browser", 0, { found: 7 }, undefined), ["browser", "goalsNT 7"]);
+  const texts = (goal, origin, unityTotal, nt) => tableStates(goal, origin, { total: unityTotal, answered: true },
+    { goalsNT: nt === null ? null : new Map(nt ? [[code, search(nt)]] : []) }).map(stateText);
+  assert.deepEqual(texts(unity, "goals", 12345, { found: 50000, state: "open", share: 0.4 }), ["goals 12.345 · incompleto?", "goalsNT 50.000 · 40%"]);
+  assert.deepEqual(texts(made, "goalsNT", 0, { found: 7 }), ["goalsNT 7"]);
+  assert.deepEqual(texts(made, "goalsNT", 0, undefined), ["goalsNT 0 · incompleto?"]);
+  assert.deepEqual(texts(unity, "goals", 5, null), ["goals 5 · incompleto?"], "a table that cannot be read is told only on its own figures");
+  assert.deepEqual(texts(made, "browser", 0, { found: 7 }), ["browser", "goalsNT 7"]);
 });
 
 test("the number of the game's file is not one of the database", () => {
@@ -51,7 +52,6 @@ test("the number of the game's file is not one of the database", () => {
 });
 
 test("the other cards", () => {
-  assert.equal(of(made, "figures", {}).is, "error", "its table was not read");
   assert.equal(of(made, "browser", {}).is, "none");
   assert.equal(of(unity, "file", {}).is, "none");
   assert.equal(coverageOf(unity, "goals", { total: 1, answered: true }, null).is, "waiting");
