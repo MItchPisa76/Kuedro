@@ -43,6 +43,17 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await page.mouse.click(30, 400);
   check((await cat()).fled && (await gone()) && (await board()) === before, "cat: a touch before it strikes sends it away, the pieces as they were");
 
+  // its section in ⚙: every option, the switch at the top right
+  {
+    await page.click("#settingsBtn");
+    const at = await page.evaluate(() => {
+      const box = document.getElementById("plugin-gatto"), b = box.getBoundingClientRect(), c = document.getElementById("setCat").getBoundingClientRect();
+      return { right: b.right - c.right, top: c.top - b.top, half: b.width / 2, rows: [...box.querySelectorAll(".setrow")].map((r) => r.dataset.set).join() };
+    });
+    check(at.rows === "cat,catAfter,catMode,catPermanent" && at.right < 40 && at.top < 30, `cat: a section in ⚙ with all its options, «Abilita» at the top right (${JSON.stringify(at)})`);
+    await page.click("#settingsClose");
+  }
+
   // one piece at a time, a wash in between; a touch on the cat puts the figure back
   const buttons = await page.$$eval("#setCatMode button", (bs) => bs.map((b) => b.dataset.v));
   check(String(buttons) === String(["caso", ...(await cat()).modes]), `cat: a button in ⚙ for each mode (${buttons})`);

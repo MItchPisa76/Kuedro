@@ -47,7 +47,7 @@ export const MODULES = [
   { name: "annulla", files: [...app("undo"), ...src("history")], sections: ["annulla"] },
   { name: "aiuto", files: app("hints"), sections: ["telefono", "quadrato", "aiuto-misto", "vuoti", "impostazioni"] },
   { name: "pezzo lasciato", files: [...app("put-down"), ...src("reactions")], sections: ["vuoti", "aiuto-misto", "serigrafia", "impostazioni", "gatto"] },
-  { name: "gatto", files: [...app("visitor"), ...src("visitor"), "src/visitors/"], sections: ["gatto"] },
+  { name: "gatto", files: [...app("visitor", "plugins-panel"), ...src("visitor"), "src/visitors/"], sections: ["gatto"] },
   { name: "festa", files: [...app("party"), ...src("celebrate")], sections: ["telefono", "annulla", "vuoti"] },
   { name: "conteggio soluzioni", files: [...app("solution-count"), ...src("count-worker", "solver")],
     sections: ["quadrato", "sfida", "aiuto-misto", "vuoti", "foto", "foto-angoli", "costruisci"] },

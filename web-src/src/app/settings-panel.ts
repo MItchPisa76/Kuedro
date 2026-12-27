@@ -3,8 +3,6 @@ import * as THREE from "../../vendor/three.module.min.js";
 import { $, find, kids } from "../dom.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js";
 import { WHITE, lightColor } from "../light.js";
-import { modeChoices } from "../visitor.js";
-import { cat } from "../visitors/cat/index.js";
 import { createPrintBox } from "../print-box.js";
 import { LOOK, rgb } from "./looks.js";
 import { BASE_SETTINGS, HINT, fixed, saveSettings, settings, type SettingKey, type Settings } from "./settings.js";
@@ -17,6 +15,7 @@ import { setLight } from "./thumbs.js";
 import { setJollyPanel } from "./selection.js";
 import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js";
 import { buildPreview, updateSearchDone } from "./challenge.js";
+import { showPlugins } from "./plugins-panel.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
 
@@ -71,8 +70,8 @@ export function showSettings() {
     $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
   }
   for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + "%"; }
-  for (const [id, k] of SECOND_SLIDERS) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + " s"; }
   for (const [id, k] of CHOICE_SEGS) for (const b of kids($(id))) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
+  showPlugins();
   showSourceSetting();
   showTagSetting();
   showGoalTags();
@@ -86,19 +85,15 @@ export function showSettings() {
   applyLogo();
   applyHints();
 }
-// a button for each mode of the cat
-$("setCatMode").append(...modeChoices(cat).map(({ id, label, title }) => Object.assign(document.createElement("button"), { className: "btn btn--small", textContent: label, title })));
-kids($("setCatMode")).forEach((b, i) => { b.dataset.v = modeChoices(cat)[i].id; });
 /** The settings whose value is of type T. */
 type KeysOf<T> = { [K in SettingKey]: Settings[K] extends T ? K : never }[SettingKey];
 // the rows of ⚙: element id and the setting it shows
-const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"], ["setCatMode", "catMode"]];
+const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
-const SECOND_SLIDERS: [string, KeysOf<number>][] = [["setCatAfter", "catAfter"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setCat", "cat"], ["setCatPermanent", "catPermanent"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -116,7 +111,7 @@ for (const [id, k] of GAP_SLIDERS)
     for (const v of views) v.rebuild(); // the tray's pictures too
     buildPreview();
   });
-for (const [id, k] of [...BEVEL_SLIDERS, ...LIGHT_SLIDERS, ...SPEED_SLIDERS, ...SECOND_SLIDERS])
+for (const [id, k] of [...BEVEL_SLIDERS, ...LIGHT_SLIDERS, ...SPEED_SLIDERS])
   $(id).addEventListener("input", () => { settings[k] = Number($<HTMLInputElement>(id).value); saveSettings(); showSettings(); });
 // some browsers send "input" while picking, others only "change" when the picker closes
 for (const ev of ["input", "change"]) $<HTMLInputElement>("bgPick").addEventListener(ev, () => { settings.bg = $<HTMLInputElement>("bgPick").value; saveSettings(); applyBackground(); });

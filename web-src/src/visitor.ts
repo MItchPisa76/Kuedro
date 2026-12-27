@@ -57,6 +57,8 @@ export interface VisitorBody { group: Object3D; /** time (seconds) moves what is
 /** An animal, with all that is its own. */
 export interface VisitorPlugin {
   id: string;
+  /** its section in ⚙: name, sign, and what it does */
+  name: string; icon: string; about: string;
   /** its settings, by name (app/settings.ts): whether it comes, after how many seconds, its mode, whether the damage stays when it is sent away */
   settings: { on: string; after: string; mode: string; permanent: string };
   modes: readonly VisitorMode[];

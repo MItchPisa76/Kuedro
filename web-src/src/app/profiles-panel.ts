@@ -18,9 +18,11 @@ export const setRows = [...document.querySelectorAll<HTMLElement>("#settingsPane
 function tidySections() {
   for (const h of document.querySelectorAll<HTMLElement>("#settingsPanel .settings__body > h3")) {
     let n = h.nextElementSibling, any = false;
-    for (; n && n.tagName !== "H3"; n = n.nextElementSibling) if (n.matches(".setrow[data-set]:not([data-set=reset])") && !n.classList.contains("hidden")) any = true;
+    for (; n && n.tagName !== "H3"; n = n.nextElementSibling)
+      if ([n, ...n.querySelectorAll(".setrow")].some((r) => r.matches(".setrow[data-set]:not([data-set=reset])") && !r.classList.contains("hidden"))) any = true;
     h.classList.toggle("hidden", !any);
   }
+  for (const s of document.querySelectorAll("#plugins .plugin")) s.classList.toggle("hidden", !s.querySelector(".setrow:not(.hidden)"));
 }
 if (reduced && profile) {
   const keep = new Set([...profile.panel, "reset"]);
