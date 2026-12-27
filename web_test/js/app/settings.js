@@ -1,12 +1,12 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=988f60a074";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=988f60a074";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=988f60a074";
-import { VISITOR, modeChoices } from "../visitor.js?v=988f60a074";
-import { VISITORS } from "../visitors/index.js?v=988f60a074";
-import { FixedOptions } from "../level-options.js?v=988f60a074";
-import { LOOK, LOOK_NAME } from "./looks.js?v=988f60a074";
-import { state } from "./state.js?v=988f60a074";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=9119a418e3";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=9119a418e3";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=9119a418e3";
+import { ANY_MODE, VISITOR, modeChoices } from "../visitor.js?v=9119a418e3";
+import { VISITORS } from "../visitors/index.js?v=9119a418e3";
+import { FixedOptions } from "../level-options.js?v=9119a418e3";
+import { LOOK, LOOK_NAME } from "./looks.js?v=9119a418e3";
+import { state } from "./state.js?v=9119a418e3";
 // The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
@@ -47,7 +47,8 @@ export const store = {
 };
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const HINT_LOCAL_MAX = 14;
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: ANY_MODE.id, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
     zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 export const byName = (s) => s;
@@ -81,6 +82,11 @@ for (const [k, d] of Object.entries(SETTINGS)) {
         const q = new URLSearchParams(location.search).get(k);
         let v = q !== null ? Number(q) : old === false && settings[k] === SETTINGS[k] ? 0 : Number(settings[k]);
         settings[k] = Number.isFinite(v) ? Math.min(20, Math.max(0, Math.round(v))) : SETTINGS[k];
+    }
+    // «Aiuto» searches on the device with fewer pieces missing than this (0 never, more than the pieces always)
+    {
+        const q = new URLSearchParams(location.search).get("hintLocal"), v = Number(q !== null ? q : settings.hintLocal);
+        settings.hintLocal = Number.isFinite(v) ? Math.min(HINT_LOCAL_MAX, Math.max(0, Math.round(v))) : SETTINGS.hintLocal;
     }
     // the rounded edges, in % of half a cell (0 = sharp, ?bevel=0 allowed)
     for (const k of ["bevel", "bevelFixed"]) {

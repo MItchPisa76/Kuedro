@@ -1,12 +1,12 @@
-import { createCat } from "./model.js?v=988f60a074";
-import { oneSwipe } from "./modes/one-swipe.js?v=988f60a074";
-import { oneByOne } from "./modes/one-by-one.js?v=988f60a074";
-import { allOut } from "./modes/all-out.js?v=988f60a074";
+import { createCat } from "./model.js?v=9119a418e3";
+import { oneSwipe } from "./modes/one-swipe.js?v=9119a418e3";
+import { oneByOne } from "./modes/one-by-one.js?v=9119a418e3";
+import { allOut } from "./modes/all-out.js?v=9119a418e3";
 export const cat = {
     id: "gatto",
     name: "Gatto", icon: "🐈",
     about: "Se non fai nessuna mossa per un po' arriva un gatto e sposta i pezzi messi, mai quelli fissi; ↶ li rimette a posto",
-    settings: { on: "cat", after: "catAfter", mode: "catMode", stays: "catStays", permanent: "catPermanent" },
+    settings: { on: "cat", after: "catAfter", mode: "catMode", permanent: "catPermanent" },
     modes: [oneSwipe, oneByOne, allOut],
     body: createCat,
     reactions: { hit: "cat", play: "play" },
