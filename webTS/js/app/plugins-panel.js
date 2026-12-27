@@ -1,10 +1,10 @@
 // The plugins in ⚙ (../visitors/: the cat): a section each, with its switch at the top right and all its options.
 // The rows are made from the plugin; as every other row of ⚙ they have `data-set`, so the profiles, the ticks and the 📌 of
 // the admin version find them. Loaded before the modules that look for the rows.
-import { $ } from "../dom.js?v=19e2182b6f";
-import { VISITOR, modeChoices } from "../visitor.js?v=19e2182b6f";
-import { VISITORS } from "../visitors/index.js?v=19e2182b6f";
-import { byName, saveSettings, settings } from "./settings.js?v=19e2182b6f";
+import { $ } from "../dom.js?v=2739ea6293";
+import { VISITOR, modeChoices } from "../visitor.js?v=2739ea6293";
+import { VISITORS } from "../visitors/index.js?v=2739ea6293";
+import { byName, saveSettings, settings } from "./settings.js?v=2739ea6293";
 function el(tag, props = {}, ...inside) {
     const e = document.createElement(tag);
     Object.assign(e, props);
@@ -17,7 +17,7 @@ const row = (key, ...inside) => { const r = el("div", { className: "setrow" }, .
 const change = (key, value) => { byName(settings)[key] = value; saveSettings(); showPlugins(); };
 /** The section of a plugin; `show` brings it up to date with the settings. */
 function sectionOf(p) {
-    const { on, after, mode, permanent } = p.settings, now = (k) => byName(settings)[k];
+    const { on, after, mode, stays, permanent } = p.settings, now = (k) => byName(settings)[k];
     const enable = el("input", { type: "checkbox", id: idOf(on) });
     enable.addEventListener("change", () => change(on, enable.checked));
     const enableRow = row(on, el("label", {}, "Abilita ", enable));
@@ -31,9 +31,15 @@ function sectionOf(p) {
         b.addEventListener("click", () => change(mode, id));
         return b;
     });
-    const stays = el("button", { className: "btn btn--small btn--toggle", id: idOf(permanent) });
-    stays.addEventListener("click", () => change(permanent, !now(permanent)));
-    const section = el("section", { className: "plugin", id: "plugin-" + p.id, ariaLabel: `Plugin ${p.name}` }, head, row(after, el("span", { textContent: "Arriva dopo" }), wait, waitOut), row(mode, el("span", { textContent: "Che cosa fa" }), el("span", { className: "seg", id: idOf(mode) }, ...modes)), row(permanent, el("span", { textContent: "Danni permanenti anche se lo scacci", title: "Sì: se lo scacci i pezzi restano dove li ha messi. No: se lo tocchi scappa e la figura torna com'era" }), stays));
+    const toggles = [
+        [stays, "Poi resta nei paraggi", "Si ferma vicino alla figura, si lava e riposa; se lo lasci stare gioca con i pezzi fuori, uno alla volta: li allontana e li ripone nel vassoio. No: se ne va"],
+        [permanent, "Danni permanenti anche se lo scacci", "Sì: se lo scacci i pezzi restano dove li ha messi. No: se lo tocchi scappa e la figura torna com'era"],
+    ].map(([key, textContent, title]) => {
+        const b = el("button", { className: "btn btn--small btn--toggle", id: idOf(key) });
+        b.addEventListener("click", () => change(key, !now(key)));
+        return { key, b, row: row(key, el("span", { textContent, title }), b) };
+    });
+    const section = el("section", { className: "plugin", id: "plugin-" + p.id, ariaLabel: `Plugin ${p.name}` }, head, row(after, el("span", { textContent: "Arriva dopo" }), wait, waitOut), row(mode, el("span", { textContent: "Che cosa fa" }), el("span", { className: "seg", id: idOf(mode) }, ...modes)), ...toggles.map((t) => t.row));
     return {
         section,
         show() {
@@ -43,8 +49,10 @@ function sectionOf(p) {
             waitOut.textContent = now(after) + " s";
             for (const b of modes)
                 b.classList.toggle("btn--on", b.dataset.v === now(mode));
-            stays.textContent = now(permanent) ? "Sì" : "No";
-            stays.classList.toggle("btn--on", !!now(permanent));
+            for (const { key, b } of toggles) {
+                b.textContent = now(key) ? "Sì" : "No";
+                b.classList.toggle("btn--on", !!now(key));
+            }
         },
     };
 }

@@ -1,9 +1,9 @@
-import { LEVEL } from "./level-data.js?v=19e2182b6f";
-import { decodeFigure } from "./figures.js?v=19e2182b6f";
-import { pathOf, pathText } from "./cover-search.js?v=19e2182b6f";
-import { searchOf } from "./figure-search.js?v=19e2182b6f";
-import { isJollys, jollyNamer } from "./jolly-shapes.js?v=19e2182b6f";
-import { createCounter, noTally } from "./solution-tally.js?v=19e2182b6f";
+import { LEVEL } from "./level-data.js?v=2739ea6293";
+import { decodeFigure } from "./figures.js?v=2739ea6293";
+import { pathOf, pathText } from "./cover-search.js?v=2739ea6293";
+import { searchOf } from "./figure-search.js?v=2739ea6293";
+import { isJollys, jollyNamer } from "./jolly-shapes.js?v=2739ea6293";
+import { createCounter, noTally } from "./solution-tally.js?v=2739ea6293";
 const worker = self;
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
