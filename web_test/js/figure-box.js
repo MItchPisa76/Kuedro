@@ -1,14 +1,13 @@
 // The box beside the first chart of /stats: the chosen figure in 3D and, for a point of the way of the search, the pieces of its
 // combination. A combination is a range: the first pieces, already in their places, that all its solutions have in common. The
 // rest of the picture, see-through, is one of its solutions, or the try that got furthest (range-explorer.ts).
-import { SEARCH_VERSION } from "./cover-search.js?v=6cef7da58e";
-import { $ } from "./dom.js?v=6cef7da58e";
-import { piecesOf, searchOf } from "./figure-search.js?v=6cef7da58e";
-import { createFigureView } from "./figure-view.js?v=6cef7da58e";
-import { decodeFigure } from "./figures.js?v=6cef7da58e";
-import { pieceCss } from "./placed-pieces.js?v=6cef7da58e";
-import { createExplorer } from "./range-explorer.js?v=6cef7da58e";
-import { hasWebGL } from "./webgl.js?v=6cef7da58e";
+import { SEARCH_VERSION } from "./cover-search.js?v=3c3cc98bf4";
+import { $ } from "./dom.js?v=3c3cc98bf4";
+import { piecesOf, searchOf } from "./figure-search.js?v=3c3cc98bf4";
+import { createFigureView } from "./figure-view.js?v=3c3cc98bf4";
+import { decodeFigure } from "./figures.js?v=3c3cc98bf4";
+import { pieceCss } from "./placed-pieces.js?v=3c3cc98bf4";
+import { createExplorer } from "./range-explorer.js?v=3c3cc98bf4";
 const PIECES = 13;
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 /** What a range gave, in words. */
@@ -17,6 +16,12 @@ export function rangeText({ ordered, at }) {
     return `Range ${number(at + 1)} di ${number(ordered.length)}: `
         + (done ? found ? solutions : "nessuna soluzione" : `${share || found ? `${solutions} finora` : "ancora da esplorare"}`);
 }
+const NO_SHAPE = {
+    waiting: "Chiedo la forma della figura al server…",
+    failed: "Il server non ha dato la forma della figura: riprova con «Aggiorna».",
+    absent: "Questa figura non è più nella tabella goalsNT: forse ha cambiato nome.",
+};
+const LOST = "Il browser ha smesso di disegnare in 3D: ricarica la pagina.";
 /** Whether the search found nothing there: what it left to look at is only how far one gets. */
 const isEmpty = ({ done, found }) => done && !found;
 /** What is shown after the pieces of the range, in words. fixed: how many these are; nth: the solution, from 0. */
@@ -38,12 +43,11 @@ export function insideText(range, inside, fixed, nth) {
 export function createFigureBox() {
     const note = $("figureNote"), steps = $("figureSteps"), before = $("solutionBefore"), after = $("solutionAfter");
     let explorer = null, now = null, nth = 0; // what is shown, and which of its solutions
-    let view = null, cells = null, search = null;
-    let title = "", missing = "", readable = false, opened = null, pinned = null;
-    if (hasWebGL())
-        view = createFigureView($("view"));
-    else
-        $("view").hidden = true; // the words are enough
+    let lost = false, cells = null, search = null;
+    let title = "", missing = "", readable = false, opened = "", pinned = null;
+    const view = createFigureView($("view"), (now) => { lost = now; tellMissing(); });
+    /** Over the picture, why there is none: never an empty box. */
+    function tellMissing() { $("figureMissing").textContent = missing || (lost ? LOST : ""); }
     function say(head, ...lines) {
         const b = document.createElement("b");
         b.textContent = head;
@@ -70,8 +74,8 @@ export function createFigureBox() {
         if (!c) {
             explorer?.rest();
             if (cells)
-                view?.show(null);
-            say(title, missing);
+                view.show(null);
+            say(title);
             return;
         }
         const range = rangeOf(c), pieces = cells && readable ? piecesOf(search ??= searchOf(cells), range.prefix) : null;
@@ -84,13 +88,13 @@ export function createFigureBox() {
         // while the next solution is looked for the one before stays
         const rest = solution ?? solutions[nth - 1] ?? inside?.deepest ?? [];
         if (cells)
-            view?.show(pieces && withRest(pieces, rest), pieces?.length);
+            view.show(pieces && withRest(pieces, rest), pieces?.length);
         before.disabled = !nth;
         after.disabled = !solution || (range.done && nth + 1 >= range.found) || (!!inside?.finished && nth + 1 >= solutions.length);
         const what = document.createElement("div");
         what.append(rangeText(c), document.createElement("br"), insideText(range, inside, pieces?.length ?? 0, nth));
         say(`Al ${c.where} del percorso`, ...(pieces?.length ? ["Pezzi fissi: ", ...pieces.map(chip)]
-            : [pieces ? "Nessun pezzo fisso: il range comincia dalla figura vuota." : missing || "Questa ricerca è di una versione vecchia: i pezzi non si possono ricostruire."]), what);
+            : [pieces ? "Nessun pezzo fisso: il range comincia dalla figura vuota." : missing ? "" : "Questa ricerca è di una versione vecchia: i pezzi non si possono ricostruire."]), what);
     }
     /** The pieces of the range, then the others. */
     const withRest = (fixed, all) => [...fixed, ...all.filter((p) => !fixed.some((f) => f.name === p.name))];
@@ -98,8 +102,9 @@ export function createFigureBox() {
     after.onclick = () => { nth++; draw(); };
     $("wholeFigure").onclick = () => { pinned = null; show(null); };
     return {
-        /** The figure of a search, whole. code: that of its shape, null when it is not known (asked: the server has answered). version: of the search. */
-        open(name, code, asked, version) {
+        /** The figure of a search, whole. version: of the search. */
+        open(name, shape, version) {
+            const code = typeof shape === "string" ? "" : shape.code;
             title = name;
             readable = version === SEARCH_VERSION;
             pinned = null;
@@ -109,12 +114,11 @@ export function createFigureBox() {
                 search = null;
                 explorer?.close();
                 explorer = null;
-                if (view)
-                    $("view").hidden = !cells;
                 if (cells)
-                    view?.open(cells);
+                    view.open(cells);
             }
-            missing = cells ? "" : asked ? "La forma di questa figura non è nel database." : "Chiedo la forma al server…";
+            missing = cells ? "" : NO_SHAPE[typeof shape === "string" ? shape : "failed"];
+            tellMissing();
             show(null);
         },
         /** A point of the way while the pointer is there; null: it has left. */

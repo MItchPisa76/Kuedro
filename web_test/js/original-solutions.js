@@ -1,10 +1,10 @@
 // The solutions of the original database (the Unity game's tables goals and solutions) beside those found by the searches
 // of «Trova le soluzioni», for the page /stats: the questions to the server and the comparison, without the page
 // (tests/original-solutions.test.mjs). The two databases give different names to a figure: it is the same if its shape is.
-import { dbQuery, textOfHex } from "./db.js?v=6cef7da58e";
-import { encodeFigure } from "./figures.js?v=6cef7da58e";
-import { goalsFromUnity } from "./game.js?v=6cef7da58e";
-import { unityTotals } from "./solutions-db.js?v=6cef7da58e";
+import { dbQuery, textOfHex } from "./db.js?v=3c3cc98bf4";
+import { encodeFigure } from "./figures.js?v=3c3cc98bf4";
+import { goalsFromUnity } from "./game.js?v=3c3cc98bf4";
+import { unityTotals } from "./solutions-db.js?v=3c3cc98bf4";
 const TIMEOUT = 120000; // counting all the solutions is slow on the server
 export const ORIGINAL_SQL = "SELECT name, hashSeeds, level FROM goals";
 export const MADE_SQL = "SELECT hex(name) AS name, hashSeeds, level FROM goalsNT";
@@ -16,11 +16,21 @@ const rowsOf = async (sql) => {
 };
 export const readOriginals = (rows, totals) => goalsFromUnity(rows).map((g) => ({ name: g.name, code: encodeFigure(g.cells), total: totals.get(g.name) ?? 0 }));
 export const readMadeCodes = (rows) => new Map(goalsFromUnity(rows.map((r) => ({ ...r, name: textOfHex(r.name) }))).map((g) => [g.name, encodeFigure(g.cells)]));
-/** The figures of goalsNT; none if that table cannot be read. */
-export const loadMadeCodes = () => rowsOf(MADE_SQL).then(readMadeCodes).catch(() => new Map());
+/** The figures of goalsNT. Throws if the server does not give them, after a few tries. */
+export async function loadMadeCodes(waits = [1500, 5000]) {
+    for (const wait of waits) {
+        try {
+            return readMadeCodes(await rowsOf(MADE_SQL));
+        }
+        catch {
+            await new Promise((ok) => setTimeout(ok, wait));
+        }
+    }
+    return readMadeCodes(await rowsOf(MADE_SQL));
+}
 /** Throws if the original tables cannot be read; without goalsNT there is only nothing to compare them with. */
-export async function loadOriginals(made) {
-    const [rows, totals, madeCodes] = await Promise.all([rowsOf(ORIGINAL_SQL), unityTotals(TIMEOUT), made]);
+export async function loadOriginals(madeCodes) {
+    const [rows, totals] = await Promise.all([rowsOf(ORIGINAL_SQL), unityTotals(TIMEOUT)]);
     return { figures: readOriginals(rows, totals), madeCodes };
 }
 /** The original figure with the shape of a figure of goalsNT, if any. */
