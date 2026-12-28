@@ -92,8 +92,8 @@ function keepAwake() {
   return { end() { ended = true; document.removeEventListener("visibilitychange", ask); void lock?.release().catch(() => {}); } };
 }
 
-/** A worker, with an answer to wait for. */
-function openWorker(code: string, onLook: SearchEvents["onLook"]) {
+/** A worker, with an answer to wait for; also for range-explorer.ts. */
+export function openWorker(code: string, onLook: SearchEvents["onLook"]) {
   const w = new Worker(new URL("./search-worker.js", import.meta.url), { type: "module" });
   const ask = <T extends SearchAnswer["type"]>(request: SearchRequest, type: T) => new Promise<Extract<SearchAnswer, { type: T }>>((resolve, reject) => {
     w.onmessage = ({ data }: MessageEvent<SearchAnswer>) => {
@@ -105,7 +105,7 @@ function openWorker(code: string, onLook: SearchEvents["onLook"]) {
   });
   return {
     plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-    run: (part: WorkPart, most: number, one: boolean, looks: Looks | null) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, most, one, looks }, "end"),
+    run: (part: Pick<WorkPart, "prefix" | "at">, most: number, one: boolean, looks: Looks | null, ms = SLICE) => ask({ type: "run", prefix: part.prefix, at: part.at, ms, most, one, looks }, "end"),
     split: (part: WorkPart) => ask({ type: "split", prefix: part.prefix, at: part.at! }, "split").then((a) => a.split),
     close: () => w.terminate(),
   };

@@ -82,7 +82,7 @@ export const MODULES = [
   { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors")], sections: ["viewer", "pannelli"] },
   { name: "indirizzi di prima", files: src("old-address"), sections: ["accesso", "viewer", "profili"] },
   { name: "database", files: ["db.html", ...src("db-page", "db-tables", "column-filters")], sections: ["database"] },
-  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions", "figure-box", "figure-view")], sections: ["grafici"] },
+  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions", "figure-box", "figure-view", "range-explorer")], sections: ["grafici"] },
   { name: "stile di database e grafici", files: ["css/db.css", "tests/sqlite-server.mjs"], sections: ["database", "grafici"] },
 
   // ---- looks, tools
