@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=6cef7da58e">
-  <link rel="stylesheet" href="../web/css/stats.css?v=6cef7da58e">
-  <link rel="stylesheet" href="../web/css/auth.css?v=6cef7da58e">
+  <link rel="stylesheet" href="../web/css/db.css?v=3c3cc98bf4">
+  <link rel="stylesheet" href="../web/css/stats.css?v=3c3cc98bf4">
+  <link rel="stylesheet" href="../web/css/auth.css?v=3c3cc98bf4">
 </head>
 <body>
   <header>
@@ -42,7 +42,7 @@
           <p class="key">Passa sul grafico per vedere la combinazione in quel punto e una sua soluzione; un clic la tiene ferma, e si possono scorrere le altre.</p>
         </div>
         <figure id="figure" class="figure">
-          <canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas>
+          <div><canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas><p id="figureMissing" role="status"></p></div>
           <figcaption id="figureNote" role="status"></figcaption>
           <div id="figureSteps" hidden>
             <button id="solutionBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
@@ -106,6 +106,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../web/js/stats-page.js?v=6cef7da58e"></script>
+  <script type="module" src="../web/js/stats-page.js?v=3c3cc98bf4"></script>
 </body>
 </html>

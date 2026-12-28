@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ece0c8">
+  <title>Kuedro — i grafici della ricerca</title>
+  <link rel="icon" href="../webTS/textures/kuedro_logo.png">
+  <link rel="stylesheet" href="../webTS/css/db.css?v=b84c3e92df">
+  <link rel="stylesheet" href="../webTS/css/stats.css?v=b84c3e92df">
+  <link rel="stylesheet" href="../webTS/css/auth.css?v=b84c3e92df">
+</head>
+<body>
+  <header>
+    <h1>KUEDRO · grafici della ricerca</h1>
+    <a href="../db/">Il database</a>
+    <span data-account></span>
+    <a href="../webTS/">← Al gioco</a>
+  </header>
+
+  <section class="card choose" aria-label="Che cosa si guarda">
+    <label>Figura <select id="goal" disabled></select></label>
+    <label>Percorso misurato in
+      <select id="measure">
+        <option value="combinations">combinazioni da esaminare</option>
+        <option value="tries">prove fatte</option>
+      </select>
+    </label>
+    <button id="again" title="Rilegge i dati dal server">↻ Aggiorna</button>
+    <p id="note" role="status">Chiedo i dati al server…</p>
+  </section>
+
+  <div id="charts" hidden>
+    <dl id="tiles" class="tiles"></dl>
+
+    <section class="card">
+      <h2>Dove sono le soluzioni lungo il percorso</h2>
+      <p id="pathNote"></p>
+      <div class="way">
+        <div>
+          <div id="path" class="chart"></div>
+          <p class="key">Passa sul grafico per vedere la combinazione in quel punto e una sua soluzione; un clic la tiene ferma, e si possono scorrere le altre.</p>
+        </div>
+        <figure id="figure" class="figure">
+          <div><canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas><p id="figureMissing" role="status"></p></div>
+          <figcaption id="figureNote" role="status"></figcaption>
+          <div id="figureSteps" hidden>
+            <button id="solutionBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
+            <button id="solutionAfter" title="Soluzione successiva" aria-label="Soluzione successiva">›</button>
+            <button id="wholeFigure">Figura intera</button>
+          </div>
+        </figure>
+      </div>
+      <p id="pathKey" class="key"><i class="done"></i> sotto le colonne: più la striscia è scura, più quel tratto è già esplorato</p>
+      <details><summary>I numeri in tabella</summary><div class="scroll"><table id="pathTable"></table></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Soluzioni accumulate andando avanti</h2>
+      <p id="growNote"></p>
+      <div id="grow" class="chart"></div>
+      <p class="key"><i class="blue"></i> soluzioni trovate fin lì <i class="even"></i> se fossero sparse in modo uniforme</p>
+    </section>
+
+    <section class="card">
+      <h2 id="stationsTitle">Le postazioni</h2>
+      <p>Tempo di lavoro dei processori di ognuna. Conta come postazione ogni volta che in una pagina si preme «Trova le soluzioni»: lo stesso computer, fermato e ripreso, ne fa due. Un range passato da una all'altra vale per chi l'ha finito.</p>
+      <div id="stations"></div>
+      <details><summary>I numeri in tabella</summary><div class="scroll"><table id="stationsTable"></table></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Quante soluzioni dà ogni range</h2>
+      <p id="yieldNote"></p>
+      <div id="yield" class="chart"></div>
+    </section>
+
+    <section class="card" id="doubles">
+      <h2>Quali soluzioni sono doppie, e perché</h2>
+      <p id="doublesNote"></p>
+      <dl id="doublesCount" class="count"></dl>
+      <div class="examples">
+        <figure id="exampleOne"><figcaption><b>Una soluzione.</b> Il jolly (J) ha preso la forma della L.</figcaption></figure>
+        <figure id="exampleSwapped"><figcaption><b>Doppione.</b> J e L si sono scambiati il posto, il resto è identico.</figcaption></figure>
+        <figure id="exampleTurned"><figcaption><b>La stessa, girata.</b> Contata a parte, non tra i doppioni.</figcaption></figure>
+      </div>
+      <h3>Doppioni: il jolly scambiato con un pezzo uguale</h3>
+      <p>Il jolly può prendere la forma di <span id="twinNames"></span>. Quando succede, sul tavolo ci sono due pezzi identici: se si scambiano di posto la costruzione resta la stessa, cambia solo quale dei due è il jolly. La ricerca le trova tutte e due, perché per lei sono pezzi diversi. Qui ogni coppia vale una soluzione sola.</p>
+      <h3>Girate: contate a parte</h3>
+      <p>Se la figura è simmetrica, una soluzione girata riempie la stessa figura e la ricerca la trova di nuovo. Il quadrato, per esempio, si può girare e capovolgere in 8 modi. Restano tra le «davvero diverse», perché i pezzi stanno in altri posti; l'ultimo numero dice quante sono senza ripeterle.</p>
+      <h3>Che cosa non è un doppione</h3>
+      <ul>
+        <li>Due soluzioni in cui anche un solo altro pezzo occupa caselle diverse.</li>
+        <li>Le soluzioni in cui il jolly ha una forma che nessun altro pezzo ha, come la I o quelle in 3D: non c'è niente con cui scambiarlo.</li>
+        <li>Lo stesso pezzo simmetrico girato su se stesso (una X, una O): la ricerca prova ogni gruppo di caselle una volta sola, quindi queste ripetizioni non nascono.</li>
+        <li>Le soluzioni in cui i 5 cubi del jolly hanno una forma che il jolly non ha: in questa pagina non contano affatto, si vedono a parte in «Crea una figura».</li>
+        <li>In una figura in 3D, la soluzione vista allo specchio, se girando la figura non ci si arriva.</li>
+      </ul>
+      <p>I doppioni non si cancellano dal database: il gioco e il totale li contano ancora.</p>
+    </section>
+  </div>
+
+  <section class="card" id="originals">
+    <h2>Le soluzioni del database originale</h2>
+    <p id="originalsNote"></p>
+    <div class="scroll"><table id="originalsTable" hidden></table></div>
+  </section>
+
+  <script type="module" src="../webTS/js/stats-page.js?v=b84c3e92df"></script>
+</body>
+</html>

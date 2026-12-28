@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=6cef7da58e";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=6cef7da58e";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=6cef7da58e";
+import * as THREE from "../vendor/three.module.min.js?v=3c3cc98bf4";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=3c3cc98bf4";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=3c3cc98bf4";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -11,10 +11,11 @@ export const S = 3, GAP = 0.03 * S; // cell size and groove, as in the game ("le
 export const RED = [0.88, 0.11, 0.16]; // the red of the real set
 /**
  * The stage on a canvas. Returns { THREE, scene, view, render, frame, piece, resetView }.
+ * onLost: the browser took the graphics away (true), or gave them back: until then the canvas is empty.
  * inPage: a small box in a page that scrolls: the wheel, the keys and a finger up or down stay the page's.
  * extraZoom(): a factor on the camera distance (the solution viewer's explosion makes the figure larger).
  */
-export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => { }, inPage = false } = {}) {
+export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => { }, onLost, inPage = false } = {}) {
     const q = new URLSearchParams(location.search);
     const num = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
     // ?ui=0: only the 3D view, no panels (for a page put inside another one)
@@ -303,6 +304,8 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
         renderer.render(scene, camera);
     }
     new ResizeObserver(render).observe(canvas); // the window, or what is beside the canvas, has changed size
+    canvas.addEventListener("webglcontextlost", () => onLost?.(true));
+    canvas.addEventListener("webglcontextrestored", () => { onLost?.(false); render(); });
     /** Where a point of the canvas (client coordinates) first meets one of these objects, or null. */
     const ray = new THREE.Raycaster();
     function hit(x, y, objects) {
