@@ -25,12 +25,21 @@ section("cronometro", "il cronometro della sfida: parte, si ferma con un menu ap
     check((await seconds()) <= before + 1 && (await reaches(before + 1)), `timer: it goes on from there once ${name} closed`);
   }
 
+  // the time the page left behind, and the first one shown after the reload: read in the page, or a slow machine counts too
   const left = await seconds();
+  await page.addInitScript(() => {
+    const kept = Object.keys(sessionStorage).find((k) => k.startsWith("kuedro.session."));
+    window.timeKept = JSON.parse(sessionStorage.getItem(kept) ?? "null")?.challenge?.time / 1000;
+    new MutationObserver((_, watcher) => {
+      const el = document.getElementById("timer");
+      if (!el?.textContent || el.classList.contains("hidden")) return;
+      window.timeFound = el.textContent.match(/\d+/g).reduce((sum, n) => sum * 60 + Number(n), 0);
+      watcher.disconnect();
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   await page.reload();
-  await page.waitForFunction(() => window.kuedroTest?.challenge().on, null, { timeout: 15000 });
-  await page.waitForSelector("#timer:not(.hidden)");
-  const found = await seconds();
-  check(found >= left && found <= left + 3, `timer: found again after a reload (${left} s, then ${found} s)`);
+  const { kept, found } = await (await page.waitForFunction(() => window.timeFound != null && { kept: window.timeKept, found: window.timeFound }, null, { timeout: 15000 })).jsonValue();
+  check(kept >= left && Math.abs(found - Math.floor(kept)) <= 1, `timer: found again after a reload (${left} s, kept at ${kept.toFixed(1)} s, then ${found} s)`);
 
   await solveWithHints(page);
   check(await page.isVisible("#solved"), "timer: the figure is finished");
