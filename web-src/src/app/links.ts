@@ -40,7 +40,7 @@ type Later =
   & Pick<typeof undo, "forgetMoves" | "history">
   & Pick<typeof keyboard, "menuOpen">
   & Pick<typeof drag, "endDrag" | "endSpin" | "grabZone" | "moveOne" | "startGesture" | "turnBy">
-  & Pick<typeof axisMoves, "axisInHand" | "nextAxis">;
+  & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">;
 
 export const later = {} as Later;
 export const provide = (part: Partial<Later>) => { Object.assign(later, part); };

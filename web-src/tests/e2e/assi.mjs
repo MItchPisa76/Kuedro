@@ -48,8 +48,17 @@ section("assi", "«SketchUp»: il pezzo segue il mouse lungo un asse, ogni clic 
     await nextFrame();
   }
   check(new Set(seen.map(axisNo)).size === 3 && seen[0].says === "destra e sinistra" && seen[2].says === "su e giù", `axes: each click passes to the next one (${seen.map((a) => a.says).join(", ")})`);
-  check((await line()).says === seen[0].says && await held(), "axes: after the third the first again, the piece still in hand");
-  // two quick clicks are two axes on
+  // the click after the last axis stops it: it stays where it is, still in hand, and shows its zones
+  const mode = () => T("axisMode"), stop = await pos();
+  await page.mouse.move(mouse.x + 90, mouse.y + 90, { steps: 6 });
+  check((await mode()) === "still" && moved(stop, await pos()) === "" && await held() && (await T("axis")) === null, "axes: after the third a click takes the movement away, the piece stays in hand");
+  check(await page.waitForFunction(() => window.kuedroTest.zones().on, null, { timeout: 5000 }).then(() => true, () => false), "axes: still, it shows where to click to move and to turn");
+  await settle(page);
+  at = await T("screen", name);
+  // in the middle: it moves again, from the first; two quick clicks are two axes on
+  await page.mouse.click(at.x, at.y);
+  check((await line())?.says === seen[0].says, "axes: still, a click in the middle moves it again");
+  mouse = at;
   await page.mouse.dblclick(mouse.x, mouse.y);
   await nextFrame();
   check((await line())?.says === seen[2].says && await held(), "axes: a double click is two clicks");
@@ -69,6 +78,43 @@ section("assi", "«SketchUp»: il pezzo segue il mouse lungo un asse, ogni clic 
   const rot = (await T("piece", name)).rot;
   await page.keyboard.press("e");
   check((await T("piece", name)).rot !== rot, "axes: the keys still turn it");
+  // the turns, in the same way: the ring of the still piece, one axis at a time, and a click to stop
+  await page.mouse.click(210, 300);
+  check((await mode()) === "still", "axes: a click anywhere passes on");
+  await settle(page);
+  at = await T("screen", name);
+  const ringAt = { x: at.x + (await T("zone", name, at.x, at.y)).r * 0.75, y: at.y };
+  await page.mouse.click(ringAt.x, ringAt.y);
+  check((await mode()) === "turn", "axes: still, a click on the ring turns it");
+  const R = await T("rotations"), turns = [];
+  const p1 = await pos();
+  mouse = ringAt;
+  for (let k = 0; k < 4 && (await mode()) === "turn"; k++) {
+    const a = await line(), from = (await T("piece", name)).rot;
+    await walk(k % 2 ? -90 : 90, 0);
+    await walk(0, 90); // one of the two ways goes along with it
+    const to = (await T("piece", name)).rot;
+    // the axis of the turn is the row its matrix leaves alone
+    const row = (r, i) => R[r].slice(i * 3, i * 3 + 3).join();
+    turns.push({ says: a.says, ok: from !== to && row(from, axisNo(a)) === row(to, axisNo(a)) });
+    await page.mouse.click(mouse.x, mouse.y);
+    await walk(0, -90);
+    if ((await mode()) === "still") break;
+    await page.keyboard.press("Control+z"); // what the way back did
+  }
+  check(turns.length === 3 && turns.every((t) => t.ok) && moved(p1, await pos()) === "", `axes: with no button held it turns round one axis at a time (${turns.map((t) => `${t.says} ${t.ok}`).join(", ")})`);
+  const r0 = (await T("piece", name)).rot;
+  await walk(-80, 60);
+  check((await mode()) === "still" && (await T("piece", name)).rot === r0, "axes: after the last a click takes the rotation away");
+  // the space bar goes from moving to turning
+  await page.keyboard.press("Space");
+  const first = await mode();
+  await page.keyboard.press("Space");
+  check(first === "move" && (await mode()) === "turn", `axes: the space bar passes from turning to moving and back (${first})`);
+  await page.keyboard.press("Space");
+  await nextFrame();
+  await page.mouse.click(210, 300);
+  await page.mouse.click(210, 300); // up and down
   // however far the mouse goes, the piece is not thrown away; the right button lets it go
   await page.mouse.move(400, 560);
   await page.mouse.move(400, 90, { steps: 20 });
@@ -102,6 +148,17 @@ section("assi", "«SketchUp»: il pezzo segue il mouse lungo un asse, ogni clic 
   await nextFrame();
   const two = await line();
   check(two && axisNo(two) !== axisNo(one) && await held(), `axes, phone: a tap passes to the next direction (${two?.says})`);
+  // still, the ring: a drag then turns it
+  await page.touchscreen.tap(at.x, at.y);
+  await page.touchscreen.tap(at.x, at.y);
+  await settle(page);
+  at = await T("screen", name);
+  await page.touchscreen.tap(at.x + (await T("zone", name, at.x, at.y)).r * 0.75, at.y);
+  const mt = await T("axisMode"), before = (await T("piece", name)).rot;
+  await touch("touchStart", at.x, at.y);
+  for (let k = 1; k <= 8; k++) await touch("touchMove", at.x + 11 * k, at.y);
+  await touch("touchEnd");
+  check(mt === "turn" && (await T("piece", name)).rot !== before, `axes, phone: still, a tap on the ring, then a drag turns it (${mt})`);
   await page.tap("#done");
   check(!(await held()), "axes, phone: «Fatto» lets it go");
   await ctx.close();

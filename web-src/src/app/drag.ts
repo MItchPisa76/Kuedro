@@ -47,8 +47,8 @@ export function moveOne(piece: Piece, axis: Cell) {
   if (settings.outToTray && farOut(piece)) { backToTray(piece); return false; }
   return true;
 }
-/** The moves of a press now: Shift, only away / near; axis by axis, only the axis in hand. */
-const offerOf = (e: PointerEvent): MoveDrag["offer"] => (axisByAxis() ? "axis" : e.shiftKey ? "depth" : "all");
+/** The moves of a press now: Shift, only away / near; axis by axis, only the axis in hand (none, with the piece still: as ever). */
+const offerOf = (e: PointerEvent): MoveDrag["offer"] => (axisByAxis() && later.axisMode() === "move" ? "axis" : e.shiftKey ? "depth" : "all");
 /** A piece about to follow the pointer from (x, y). */
 export function newMove(id: number, piece: Piece, x: number, y: number, offer: MoveDrag["offer"]): MoveDrag {
   const d: MoveDrag = { id, piece, kind: "move", offer, ax: x, ay: y, lx: x, ly: y, lock: null };
@@ -65,7 +65,7 @@ function beginMove(id: number, piece: Piece, x: number, y: number, offer: MoveDr
 /** The moves on offer now. */
 function dragMoves(d: MoveDrag): GestureOption[] {
   if (d.offer === "all") return moveOptions(d.piece);
-  return [axisOption(d.piece, d.offer === "axis" ? later.axisInHand(d.piece) : gridAxes().fwd)];
+  return [axisOption(d.piece, d.offer === "axis" ? later.axisInHand(d.piece)! : gridAxes().fwd)];
 }
 /** Their arrows; the axis in hand has its own lines (axis-moves.ts). */
 function showMoves(d: MoveDrag, options: GestureOption[], chosen: Chosen | null = null) {
@@ -128,24 +128,40 @@ function showRing(x: number, y: number, r: number) {
   ring.style.width = ring.style.height = 2 * r + "px";
   ring.classList.remove("hidden");
 }
-/** Turns the piece round the view axis with the pointer; a turn is made when it went far enough. */
+/** Turns the piece round the view axis with the pointer. */
 export function turnBy(t: Spin, piece: Piece, ang: number) {
   let d = ang - t.ang;
   if (d > Math.PI) d -= 2 * Math.PI;
   if (d < -Math.PI) d += 2 * Math.PI;
   t.ang = ang;
-  t.acc += d;
+  spin(t, piece, d);
+}
+/** Turns the piece with the pointer along its rail. */
+export function turnAlong(t: Spin, piece: Piece, x: number, y: number) {
+  const { rail } = t;
+  if (!rail) return;
+  const px = rail.v.x * (x - rail.x) + rail.v.y * (y - rail.y);
+  rail.x = x; rail.y = y;
+  spin(t, piece, ((px / TURN_PX) * Math.PI) / 2);
+}
+/** The pointer went on by this angle; a turn is made when it went far enough. */
+function spin(t: Spin, piece: Piece, angle: number) {
+  t.acc += angle * settings.sens;
   if (!t.live) {
     if (Math.abs(t.acc) < SPIN_START) return; // two fingers zooming always twist a little
     // screen y goes down, so a positive angle is clockwise for the player: round the axis going away
-    const axis = gridAxes().fwd;
+    const axis = t.rail?.axis ?? gridAxes().fwd;
     t.live = { piece, axis, swing: viewOf(piece).swing(axis, 0, true), made: 0 };
   }
   const { axis, swing } = t.live, turns = (sign: number) => turnsOf(piece)(axis.map((v) => v * sign));
-  if (Math.abs(t.acc) >= TURN_AT / settings.sens) {
+  while (Math.abs(t.acc) >= TURN_AT) {
     const sign = Math.sign(t.acc), quarters = turns(sign);
     if (quarters) game.rotate(piece, axis.map((v) => v * sign), quarters);
-    else turnPiece(piece, axis, 0); // says why not
+    else {
+      if (!t.told) turnPiece(piece, axis, 0); // says why not
+      // on a rail it waits there: going back is felt at once
+      if (t.rail) { t.told = true; t.acc = sign * TURN_AT * 0.99; break; }
+    }
     t.live.made += (sign * quarters * Math.PI) / 2;
     t.acc -= sign * (Math.PI / 2);
   }
@@ -227,6 +243,11 @@ export function startGesture(e: PointerEvent) {
   const other = hitPieceNow && hitPieceNow !== piece ? hitPieceNow : null;
   const point = hit && !other ? hit.point.clone() : pointNear(piece, e.clientX, e.clientY);
   const z = grabZone(piece, e.clientX, e.clientY);
+  if (axisByAxis() && later.axisMode() === "turn") {
+    // pressed anywhere on it, it turns round the axis in hand
+    state.drag = { id: e.pointerId, piece, kind: "rot", cx: z.c.x, cy: z.c.y, ...later.newTurn(piece, e.clientX, e.clientY), sx: e.clientX, sy: e.clientY };
+    return true;
+  }
   const grabLocal = viewOf(piece).mesh.worldToLocal(point.clone());
   let d: MoveDrag | EdgeDrag;
   if (z.edge && !e.shiftKey) {
@@ -315,6 +336,8 @@ window.addEventListener("pointermove", (e) => {
     dragTo(state.drag, e.clientX, e.clientY);
   } else if (state.drag.kind === "edge") {
     turnTo(state.drag, e.clientX, e.clientY);
+  } else if (state.drag.rail) {
+    turnAlong(state.drag, state.drag.piece, e.clientX, e.clientY);
   } else {
     const dx = e.clientX - state.drag.cx, dy = e.clientY - state.drag.cy;
     if (Math.hypot(dx, dy) < 14) return; // too near the middle to tell the direction
@@ -337,14 +360,14 @@ window.addEventListener("pointerup", (e) => {
   const out = settings.outToTray && state.drag && state.drag.kind === "move" && farOut(state.drag.piece) ? state.drag.piece : null;
   // a click (no move, no turn) inside the active piece's circle: on another piece selects that one, off
   // the pieces lets the active one go
-  const drag = state.drag, turned = drag?.kind === "rot" && (!!drag.live || Math.abs(drag.acc) > 0.1);
+  const drag = state.drag, turned = drag?.kind === "rot" && (!!drag.live || Math.abs(drag.acc) > (drag.rail ? 0.2 : 0.1));
   const click = state.drag && !(state.drag.kind === "move" && state.drag.lockSign) && !state.drag.done && !turned && Math.hypot(e.clientX - (state.drag.sx ?? NaN), e.clientY - (state.drag.sy ?? NaN)) < 10;
   const other = click ? state.drag?.other : null, off = click && !!state.drag?.off;
   endDrag();
   if (out) backToTray(out);
   if (axisByAxis()) {
     // a click: the right button lets the piece go, the left one passes to the next axis; not the one that took it
-    if (click && drag && !drag.taken) { if (drag.kind === "rot") select(null); else later.nextAxis(); }
+    if (click && drag && !drag.taken) { if (drag.kind === "rot" && !drag.rail) select(null); else later.axisClick(e.clientX, e.clientY); }
     return;
   }
   if (drag?.kind === "rot") return;

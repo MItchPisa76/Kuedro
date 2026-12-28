@@ -25,7 +25,7 @@ import { axisOption, len2, moveOptions, turnOptions, type GestureOption } from "
 import { guideG } from "./arrows.js";
 import { zones } from "./zones.js";
 import { grabZone, outBy, screenOf } from "./drag.js";
-import { axisInHand, axisShown } from "./axis-moves.js";
+import { axisInHand, axisMode, axisShown } from "./axis-moves.js";
 import { sendAway, visitorMiddle, visitorNow, visitorSeen, waited } from "./visitor.js";
 import { restFrames } from "./frame.js";
 import { state } from "./state.js";
@@ -50,10 +50,13 @@ const kuedroTest = {
   /** The grid axes the view gives: right, up and away. */
   viewAxes: () => gridAxes(),
   controls: () => state.controlsMode,
-  /** «SketchUp»: the axis in hand, its way on the screen and what its line says (null: no line shown). */
+  /** «SketchUp»: moving, turning or still. */
+  axisMode: () => axisMode(),
+  /** The axis in hand, its way on the screen for a move and what its line says (null: no line shown). */
   axis: () => {
-    if (!state.selected) return null;
-    const { axis, v, len } = axisOption(state.selected, axisInHand(state.selected));
+    const now = state.selected && axisInHand(state.selected);
+    if (!state.selected || !now) return null;
+    const { axis, v, len } = axisOption(state.selected, now);
     return { axis, x: v.x / len2(v), y: v.y / len2(v), len, says: axisShown() };
   },
   zone: (name: string, x: number, y: number) => grabZone(pieceNamed(name), x, y),

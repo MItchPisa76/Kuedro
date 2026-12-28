@@ -59,10 +59,11 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
   - Trascinare fuori dai pezzi ruota la vista, la rotella fa lo zoom; la tastiera funziona sempre.
   - Anche sul telefono si parte con i gesti (un dito trascina, due dita ruotano); i bottoni si scelgono nelle Impostazioni o con `?controls=bottoni`. Una scelta fatta prima resta salvata.
 - **Comandi «SketchUp»** (`?controls=sketchup`): come i gesti, ma il pezzo si sposta lungo **una direzione alla volta**.
-  - **Con il mouse**: un clic prende il pezzo, che poi segue il mouse senza tenere premuto, lungo la linea colorata (rosso e verde: gli assi del piano; blu: su e giù; un'etichetta dice la direzione). **Ogni clic**, ovunque sulla scena, passa alla direzione dopo: destra e sinistra, avanti e indietro, su e giù, e da capo. **Clic destro**, Esc o «Fatto» lasciano il pezzo.
-  - **Con il dito**: trascinando il pezzo si va lungo la linea, un tocco passa alla direzione dopo, «Fatto» lascia il pezzo.
+  - **Con il mouse**: un clic prende il pezzo, che poi segue il mouse senza tenere premuto, lungo la linea colorata (rosso e verde: gli assi del piano; blu: su e giù; un'etichetta dice la direzione). **Ogni clic**, ovunque sulla scena, passa alla direzione dopo: destra e sinistra, avanti e indietro, su e giù; il clic dopo toglie il movimento e il pezzo resta **fermo** dov'è. Da fermo: un clic al centro lo fa muovere di nuovo, sull'anello lo fa ruotare, fuori lo lascia. **Clic destro**, Esc o «Fatto» lasciano il pezzo.
+  - **Con il dito**: trascinando il pezzo si va lungo la linea, un tocco vale come un clic, «Fatto» lascia il pezzo.
   - Una direzione vista quasi di punta si segue muovendo il mouse in su (lontano, o in alto). Il pezzo che segue il mouse non si allontana mai tanto da tornare nel vassoio.
-  - Per ruotare: dal bordo, tasto destro in cerchio, due dita o tastiera, come con i gesti. ↶ annulla tutta la strada fatta tra due clic.
+  - **Rotazioni**, con lo stesso giro: dall'anello del pezzo fermo (o con la barra spaziatrice, in ogni momento) il pezzo gira con il mouse attorno a un asse, segnato da un cerchio colorato; ogni clic passa all'asse dopo (volta, inclina, gira; saltati quelli inutili) e l'ultimo lo ferma.
+  - Si ruota anche dal bordo, con il tasto destro in cerchio, due dita o tastiera, come con i gesti. ↶ annulla tutta la strada fatta tra due clic.
 - **Tastiera:** frecce, PagSu e PagGiù per muovere; Q/E, R/F, A/D per ruotare; Esc per Fatto, Backspace per Vassoio, H per Aiuto.
 
 Un pezzo fuori dal cubo o sovrapposto a un altro diventa semitrasparente con il bordo rosso.
