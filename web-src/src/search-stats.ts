@@ -5,7 +5,7 @@ import { dbQuery, textOfHex, type DbRow } from "./db.js";
 
 /** The search of a figure (a row of goalsNT_stats). null: a page not updated took part, and did not say. */
 export interface SearchInfo {
-  goal: string; parts: number; nodes: number; finished: boolean;
+  goal: string; version: number; parts: number; nodes: number; finished: boolean;
   found: number | null; twins: number | null; different: number | null; shapes: number | null; ms: number | null;
   /** seconds from 1970 */
   started: number | null; updated: number | null;
@@ -18,7 +18,7 @@ export interface Range {
 
 // ---- the questions
 
-export const SEARCHES_SQL = "SELECT hex(goal) AS goal, parts, nodes, finished, found, twins, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
+export const SEARCHES_SQL = "SELECT hex(goal) AS goal, version, parts, nodes, finished, found, twins, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
 const hexOf = (text: string): string => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
 /** The name goes as hexadecimal digits: /query would spoil an accent. */
 export const rangesSql = (goal: string): string =>
@@ -28,7 +28,7 @@ const orNull = (v: unknown): number | null => (v == null ? null : Number(v));
 /** 1: ready; 2: all searched too, the server is making its last check. */
 const isOver = (finished: unknown): boolean => [1, 2].includes(Number(finished));
 export const readSearches = (rows: DbRow[]): SearchInfo[] => rows.map((r) => ({
-  goal: textOfHex(r.goal), parts: Number(r.parts), nodes: Number(r.nodes), finished: isOver(r.finished),
+  goal: textOfHex(r.goal), version: Number(r.version), parts: Number(r.parts), nodes: Number(r.nodes), finished: isOver(r.finished),
   found: orNull(r.found), twins: orNull(r.twins), different: orNull(r.different), shapes: orNull(r.shapes), ms: orNull(r.ms), started: orNull(r.started), updated: orNull(r.updated),
 }));
 export const readRanges = (rows: DbRow[]): Range[] => rows.map((r) => ({
@@ -40,6 +40,9 @@ export const loadSearches = async (): Promise<SearchInfo[]> => readSearches(awai
 export const loadRanges = async (goal: string): Promise<Range[]> => readRanges(await dbQuery(rangesSql(goal), { timeout: 120000 }));
 
 // ---- the way of the search
+
+/** How long a range is on the way. */
+const sizeOf = (r: Range, measure: Measure): number => (measure === "tries" ? r.nodes : r.weight);
 
 /**
  * The ranges in the order the search meets them. Those of the beginning are numbered so; the pieces of a range cut later
@@ -66,7 +69,7 @@ export interface Stretch { from: number; to: number; found: number; nodes: numbe
 
 /** The way in `n` equal stretches. The solutions of a range longer than a stretch are spread evenly on the part of it already done. */
 export function stretches(ordered: Range[], measure: Measure, n: number): Stretch[] {
-  const size = (r: Range) => (measure === "tries" ? r.nodes : r.weight), total = ordered.reduce((s, r) => s + size(r), 0);
+  const size = (r: Range) => sizeOf(r, measure), total = ordered.reduce((s, r) => s + size(r), 0);
   const out = Array.from({ length: n }, (_, i): Stretch => ({ from: i / n, to: (i + 1) / n, found: 0, nodes: 0, explored: 0 }));
   if (!total) return out;
   let before = 0;
@@ -88,6 +91,18 @@ export function stretches(ordered: Range[], measure: Measure, n: number): Stretc
   }
   for (const s of out) s.explored = Math.min(1, s.explored);
   return out;
+}
+
+/** The place in the list of the range at a point of the way (0 to 1); -1 if there is none. */
+export function rangeAt(ordered: Range[], measure: Measure, share: number): number {
+  let left = share * ordered.reduce((s, r) => s + sizeOf(r, measure), 0), last = -1;
+  for (const [i, r] of ordered.entries()) {
+    const size = sizeOf(r, measure);
+    if (!size) continue;
+    last = i;
+    if ((left -= size) < 0) break;
+  }
+  return last;
 }
 
 /** The share of the solutions found up to the end of each stretch, 0 to 1. */

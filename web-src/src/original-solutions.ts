@@ -26,11 +26,11 @@ export const readOriginals = (rows: DbRow[], totals: Map<string, number>): Origi
 export const readMadeCodes = (rows: DbRow[]): Map<string, string> =>
   new Map(goalsFromUnity(rows.map((r) => ({ ...r, name: textOfHex(r.name) }))).map((g) => [g.name, encodeFigure(g.cells)]));
 
+/** The figures of goalsNT; none if that table cannot be read. */
+export const loadMadeCodes = (): Promise<Map<string, string>> => rowsOf(MADE_SQL).then(readMadeCodes).catch(() => new Map<string, string>());
 /** Throws if the original tables cannot be read; without goalsNT there is only nothing to compare them with. */
-export async function loadOriginals(): Promise<Originals> {
-  const [rows, totals, madeCodes] = await Promise.all([
-    rowsOf(ORIGINAL_SQL), unityTotals(TIMEOUT), rowsOf(MADE_SQL).then(readMadeCodes).catch(() => new Map<string, string>()),
-  ]);
+export async function loadOriginals(made: Promise<Map<string, string>>): Promise<Originals> {
+  const [rows, totals, madeCodes] = await Promise.all([rowsOf(ORIGINAL_SQL), unityTotals(TIMEOUT), made]);
   return { figures: readOriginals(rows, totals), madeCodes };
 }
 

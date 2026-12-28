@@ -1,4 +1,4 @@
-import { DB, browser, check, section, trackErrors, url } from "./harness.mjs";
+import { DB, WEBTS, browser, check, section, trackErrors, url } from "./harness.mjs";
 import { searchDatabase, serverAnswer } from "../sqlite-server.mjs";
 
 section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, indirizzo", async () => {
@@ -22,6 +22,21 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   check(/1\.000ne mancano 3\.000: ha il 25% /.test(await original()), "charts: the solutions of the original database, matched by shape: " + (await original()));
   const rows = await page.$$eval("#originalsTable tbody tr", (l) => l.map((r) => [...r.children].map((c) => c.textContent).join("|")));
   check(rows.length === 2 && /^Quadrato 8×8\|1\.000\|4\.000\|/.test(rows[0]) && rows[1] === "Triangolo|1|–|ricerca mai fatta", "charts: every figure of the original database: " + rows.join(" / "));
+  const beside = () => page.textContent("#figureNote");
+  await page.waitForFunction(() => document.getElementById("figureNote").textContent === "Città");
+  check((await page.isHidden("#view")) === WEBTS, "charts: the figure is drawn, but where there is no WebGL");
+  const picture = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(document.getElementById("view").toDataURL())))));
+  const whole = await picture();
+  await page.locator("#path").scrollIntoViewIfNeeded();
+  const box = await (await page.$("#path svg")).boundingBox(), over = (share) => [box.x + 56 + (box.width - 70) * share, box.y + 100];
+  await page.mouse.move(...over(0.105));
+  check(/^Al 10,\d% del percorsoPezzi fissi: [A-Z]Range 11 di 100: 100 soluzioni$/.test(await beside()), "charts: the pointer on the chart shows the pieces of the combination there: " + (await beside()));
+  check(WEBTS || (await picture()) !== whole, "charts: and draws them in the figure");
+  await page.mouse.click(...over(0.505));
+  await page.mouse.move(5, 5);
+  check(/Range 51 di 100: nessuna soluzione/.test(await beside()), "charts: a click keeps a combination: " + (await beside()));
+  await page.click("#wholeFigure");
+  check((await beside()) === "Città" && (await picture()) === whole && (await page.isHidden("#wholeFigure")), "charts: back to the whole figure");
   await page.focus("#path svg");
   await page.keyboard.press("ArrowRight");
   check(/^200 soluzioni/.test(await page.textContent(".tip")), "charts: the values of a column with the arrow keys: " + (await page.textContent(".tip")));
@@ -30,6 +45,9 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   await page.selectOption("#goal", "Onda");
   await page.waitForFunction(() => /1 postazione$/.test(document.getElementById("stationsTitle").textContent));
   check(/non finita/.test(await page.textContent("#tiles")) && new URL(page.url()).searchParams.get("goal") === "Onda", "charts: another figure, not finished");
+  await page.focus("#path svg");
+  await page.keyboard.press("ArrowRight");
+  check(/versione vecchia/.test(await beside()), "charts: a search done the old way has no combinations to show");
   check(/non ha questa figura/.test(await original()), "charts: a figure the original database has not");
   check((await counted()) === "5 circa − 2 circa 3" && /stima/.test(await page.textContent("#doublesNote")), "charts: before the end the doubles are a guess, and the page says so");
   check((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && asked.every((q) => /^SELECT /.test(q)), "charts: they fit a phone, and the page only reads");

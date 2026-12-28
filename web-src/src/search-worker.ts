@@ -1,9 +1,7 @@
 // The worker of «Trova le soluzioni» (solutions-search.ts): it runs one part of the search at a time, for a while.
-import type { Cell } from "./game.js";
-import { LEVEL } from "./level-data.js";
 import { decodeFigure } from "./figures.js";
 import { pathOf, pathText } from "./cover-search.js";
-import { searchOf } from "./figure-search.js";
+import { searchOf, type Piece } from "./figure-search.js";
 import { isJollys, jollyNamer } from "./jolly-shapes.js";
 import { createCounter, noTally, type Tally } from "./solution-tally.js";
 import type { PartSplit } from "./shared-figures.js";
@@ -13,7 +11,7 @@ export type SearchRequest = { type: "open"; code: string } | { type: "run"; pref
 /** When to show the pieces tried: the first time after `wait` milliseconds, then every `every`. */
 export interface Looks { wait: number; every: number }
 /** A piece the search has placed: the nth of the `of` ways tried there. */
-export interface Placed { name: string; cells: Cell[]; nth: number; of: number }
+export interface Placed extends Piece { nth: number; of: number }
 /** fixed: how many of the first pieces are the ones of the part, the same until it is finished. nodes: steps of this run. */
 export interface Look { placed: Placed[]; fixed: number; nodes: number }
 /** A solution (figures.ts solutionOf) and the shape its jolly has (jolly-shapes.ts). */
@@ -29,19 +27,16 @@ const worker = self as unknown as { onmessage: ((e: MessageEvent<SearchRequest>)
 
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code: string) {
-  const columns = decodeFigure(code)!, { search, rows, meta } = searchOf(columns);
-  const names = meta.map(({ pi }) => LEVEL.pieces[pi].name);
-  // the column of a cell is its place here; the pieces' own columns come after
-  const cellsOf = rows.map((row) => row.filter((c) => c < columns.length));
+  const cells = decodeFigure(code)!, { search, columns, names, piece } = searchOf(cells);
   return {
     search,
-    count: createCounter(columns),
-    jolly: jollyNamer(columns),
-    placed: (row: number) => ({ name: names[row], cells: cellsOf[row].map((c) => columns[c]) }),
+    count: createCounter(cells),
+    jolly: jollyNamer(cells),
+    piece,
     /** The letters of a solution, as the server keeps it (figures.ts solutionOf). */
     text: (path: number[]) => {
-      const letters: string[] = Array(columns.length).fill("J"); // what is left is the jolly
-      for (const row of path) for (const c of cellsOf[row]) letters[c] = names[row];
+      const letters: string[] = Array(cells.length).fill("J"); // what is left is the jolly
+      for (const row of path) for (const c of columns[row]) letters[c] = names[row];
       return letters.join("");
     },
   };
@@ -60,7 +55,7 @@ worker.onmessage = ({ data }) => {
     worker.postMessage({ type: "split", split: cut && { weight: cut.weight, parts: parts! } });
     return;
   }
-  const { search, count, jolly, placed, text } = job!, solutions: Found[] = [], tally = noTally();
+  const { search, count, jolly, piece, text } = job!, solutions: Found[] = [], tally = noTally();
   const start = performance.now();
   const prefix = pathOf(data.prefix), { looks } = data;
   let next = looks ? start + looks.wait : Infinity;
@@ -70,7 +65,7 @@ worker.onmessage = ({ data }) => {
     pause: (nodes, tries) => {
       const now = performance.now();
       if (looks && now >= next) {
-        worker.postMessage({ type: "look", look: { placed: tries().map(({ row, nth, of }) => ({ ...placed(row), nth, of })), fixed: prefix.length, nodes } });
+        worker.postMessage({ type: "look", look: { placed: tries().map(({ row, nth, of }) => ({ ...piece(row), nth, of })), fixed: prefix.length, nodes } });
         next = now + looks.every;
       }
       return now - start > data.ms || solutions.length >= data.most;
