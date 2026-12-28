@@ -17,6 +17,6 @@
 [data-account]:empty { display: none; }
 .account__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-account] .account__out { flex: none; padding: 1px 9px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
-/* in the game (?admin=1), under the name of the figure */
+/* in the game (/admin), under the name of the figure */
 .account--game { position: absolute; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(300px, calc(100vw - 90px)); background: rgba(255, 250, 240, .92); color: #3a3226; pointer-events: auto; }
 @media (max-width: 700px) { .account--game { top: calc(100% + 36px); } } /* under the messages */

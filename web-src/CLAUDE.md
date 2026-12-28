@@ -34,7 +34,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/profiles-db.ts` | I profili per tutti sul server (tabella `watermarksNT`, `/profiles`, `watermarks-nt.js` in SQLServer): `tableProfiles` (con l'ultima risposta in `localStorage`, `kuedro.profiles.db`), `sendProfile` («Pubblica per tutti»), `removeProfile` |
-| `src/auth.ts`, `src/gate.ts`, `src/login-buttons.ts` + `css/auth.css` | **Il login con Google e Facebook** davanti a `/build`, `/db`, `/stats` e `?admin=1`: `requireLogin()` (gate.ts) ferma la pagina finché non si è entrati; per proteggerne un'altra basta `await requireLogin()` all'inizio del suo script e il link a `css/auth.css`; un elemento `data-account` dice chi è entrato, con «Esci». `auth.ts` parla con il server (`/auth`, `auth.js` in SQLServer) e tiene il token: ogni richiesta che scrive usa `jsonHeaders()`. Chi può scrivere lo decide solo il server (`access.js`), e senza `data/auth.json` lì tutto resta aperto. Testata in `tests/auth.test.mjs` |
+| `/admin` | La versione admin: è `index.html` con `data-admin` e `<base href="../web/">` (`buildAdmin` in `scripts/build.mjs`; `ADMIN` in `app/settings.ts`), con `?profile=nome` come nel gioco. `src/old-address.ts` ci porta chi apre `/web/?admin=1`; in locale e in `web_test/` vale `?admin=1`. Un link al gioco si fa con `gameHome()` |
+| `src/auth.ts`, `src/gate.ts`, `src/login-buttons.ts` + `css/auth.css` | **Il login con Google e Facebook** davanti a `/build`, `/db`, `/stats` e `/admin`: `requireLogin()` (gate.ts) ferma la pagina finché non si è entrati; per proteggerne un'altra basta `await requireLogin()` all'inizio del suo script e il link a `css/auth.css`; un elemento `data-account` dice chi è entrato, con «Esci». `auth.ts` parla con il server (`/auth`, `auth.js` in SQLServer) e tiene il token: ogni richiesta che scrive usa `jsonHeaders()`. Chi può scrivere lo decide solo il server (`access.js`), e senza `data/auth.json` lì tutto resta aperto. Testata in `tests/auth.test.mjs` |
 | `src/db.ts` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
 | `src/webgl-check.ts` | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`, `build.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
 | `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
@@ -147,7 +148,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | tab dei tag, «Nessuna figura…» | `goalTabs`, `goalNone` (`showGoalTags`) |
 | Dialogo **Soluzione da giocare** | pannello, vista 3D, info | `previewPanel` (centrato, la vista 3D si stringe per primi: CSS `#previewPanel`), `pvView`, `pvInfo`, `pvGoal` |
 | | ◀ numero ▶ / totale, 🎲 | `pvPrev`, `pvIndex`, `pvNext`, `pvTotal`, `pvRandom` |
-| | «Soluzioni esistenti: N · origine dati: …», ricerca completata o no | `pvSource`, `pvSearch` (sempre con `?admin=1`, altrimenti con l'impostazione `searchDone`) |
+| | «Soluzioni esistenti: N · origine dati: …», ricerca completata o no | `pvSource`, `pvSearch` (sempre in `/admin`, altrimenti con l'impostazione `searchDone`) |
 | | **Pezzi già messi** − N + | `pvLess`, `pvCount`, `pvMore` |
 | | «🔀 Altri pezzi», «Jolly: solo la forma…» | `pvShuffle`, `pvJolly`, `pvJollyRow` |
 | | «← Figure e foto», «▶ Gioca questa soluzione», ✕ | `pvBack`, `pvPlay`, `pvClose` |
@@ -161,8 +162,8 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | luce: intensità, colore, «Bianca» | `setLight`, `lightPick`, `lightDefault` (`applyLight`); nei viewer `lightRange`, `lightPick` |
 | | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
 | | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app/moves.ts`, `usefulTurns` in `game.ts`) |
-| | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo con `?admin=1`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
-| | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo con `?admin=1`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
+| | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo in `/admin`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
+| | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo in `/admin`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |
 | | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatStays` (`catStays`), `setCatPermanent` (`catPermanent`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
@@ -173,7 +174,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | scelta della figura: mostra / escludi le figure con il tag, visualizza in tab | `setTags` (`tagsOff`: i tag spenti), `setTagsOut` (`tagsOut`: quelli esclusi, vincono sempre), `showTagSetting`, `setTagTabs` (`tagTabs`) |
 | | bottoni zoom, «0 / 13», caselle vuote | `setZoomBtns`, `setProgress`, `setEmptyCells` (scelte con `data-v`) |
 | | leggi figure e soluzioni da | `setSources` (`sources`, `showSourceSetting`) |
-| | profili (con `?admin=1`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
+| | profili (in `/admin`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, ricerca completata, Ripristina | `setSolCount`, `setSolLocal`, `setSearchDone`, `setReset` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma: sta in `.spacer`, accanto alla figura (colonna a destra; su telefono una riga sopra i comandi, girato una colonna a sinistra), e `freeArea()` inquadra la figura nel resto; se la figura è piana ci sono solo le forme piane (`jollyChoice` in `game.ts`) | `jollyPanel`, `jollyGrid`, `jollyClose` |
@@ -256,4 +257,4 @@ La CI (`scripts/ci-scope.sh`) conta le modifiche dall'ultimo `main` con i test p
 ## Pubblicazione
 
 Push su un ramo → CI (test) → copia in `web_test/` su `main` (condivisa: vince l'ultimo push).
-Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure), `/viewer` e `/viewerTS` (le soluzioni in 3D) `/db` (il database) e `/stats` (i grafici della ricerca) escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).
+Push su `main` → CI → `https://mitchpisa76.github.io/Kuedro/web/` e la versione senza WebGL `https://mitchpisa76.github.io/Kuedro/webTS/`. Anche `/build` e `/buildTS` (la pagina che crea le figure), `/viewer` e `/viewerTS` (le soluzioni in 3D) `/db` (il database) e `/stats` (i grafici della ricerca) e `/admin` e `/adminTS` escono solo da `main`. Dettagli nel README e in `.github/workflows/web.yml` (alla radice del repository).

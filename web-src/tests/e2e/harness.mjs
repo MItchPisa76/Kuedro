@@ -95,7 +95,7 @@ export const goalsJson = JSON.parse(readFileSync(new URL("../../data/goals.json"
 
 /** Runs these sections, E2E_JOBS at a time, and ends the process: 0 if all went well. */
 export async function runSections(picked) {
-  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS", "/db/": here + "dist-build/db", "/stats/": here + "dist-build/stats", "/viewer/": here + "dist-build/viewer", "/viewerTS/": here + "dist-build/viewerTS" } });
+  const server = await startServer({ dir, port: 0, quiet: true, mounts: { "/web/": here + "dist", "/webTS/": here + "dist-webts", "/build/": here + "dist-build/build", "/buildTS/": here + "dist-build/buildTS", "/admin/": here + "dist-build/admin", "/adminTS/": here + "dist-build/adminTS", "/db/": here + "dist-build/db", "/stats/": here + "dist-build/stats", "/viewer/": here + "dist-build/viewer", "/viewerTS/": here + "dist-build/viewerTS" } });
   url = `http://localhost:${server.address().port}/index.html`;
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,

@@ -23,6 +23,8 @@ await buildPage("build.html", "build", "web", "dist/");
 await buildPage("build.html", "buildTS", "webTS", "dist-webts/");
 await buildPage("db.html", "db", "web", "dist/");
 await buildPage("stats.html", "stats", "web", "dist/");
+await buildAdmin("admin", "web", "dist/");
+await buildAdmin("adminTS", "webTS", "dist-webts/");
 await buildPage("viewer.html", "viewer", "web", "dist/");
 await buildPage("viewer.html", "viewerTS", "webTS", "dist-webts/");
 
@@ -39,6 +41,21 @@ async function buildPage(page, name, game, from) {
   await mkdir(here + "dist-build/" + name, { recursive: true });
   await writeFile(here + "dist-build/" + name + "/index.html", html);
   console.log(`Built dist-build/${name}/ on /${game} (version ${v})`);
+}
+
+/**
+ * The admin version, /admin and /adminTS: the game's own page as built in `from`, that says it is the admin's (data-admin,
+ * app/settings.ts); <base> makes everything it asks by a relative address, also from the scripts, come from /<game>.
+ */
+async function buildAdmin(name, game, from) {
+  const html = await readFile(here + from + "index.html", "utf8"), admin = html
+    .replace(/<html ([^>]*)>/, "<html $1 data-admin>")
+    .replace(/<meta charset="utf-8">/i, `$&\n  <base href="../${game}/">`)
+    .replace(/(<title[^>]*>)[^<]*/, "$1Kuedro — admin");
+  if (!/ data-admin>/.test(admin) || !admin.includes("<base ")) throw new Error("index.html has changed: buildAdmin does not find its places");
+  await mkdir(here + "dist-build/" + name, { recursive: true });
+  await writeFile(here + "dist-build/" + name + "/index.html", admin);
+  console.log(`Built dist-build/${name}/ on /${game}`);
 }
 
 /** One copy of the game in `dir`; canvas = true: the version without WebGL. */

@@ -24,7 +24,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
     await ctx.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body: GOOGLE }));
     await ctx.route("https://connect.facebook.net/**", (r) => r.fulfill({ contentType: "text/javascript", headers: { "Access-Control-Allow-Origin": "*" }, body: FACEBOOK }));
     const page = await ctx.newPage();
-    trackErrors(page, /403|ERR_FAILED/); // refused, and off, on purpose
+    trackErrors(page, /403|ERR_FAILED|Questa pagina è in/); // refused, off, and sent to another address, on purpose
     return { ctx, page };
   };
   const shut = (page) => page.waitForSelector("#gate", { timeout: 10000 }).then(() => true, () => false);
@@ -32,7 +32,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   const gone = (page) => page.waitForSelector("#gate", { state: "detached", timeout: 10000 }).then(() => true, () => false);
 
   let { ctx, page } = await context();
-  for (const [name, at] of [["/build", WEBTS ? "buildTS/" : "build/"], ["/db", "db/"], ["/stats", "stats/"], ["?admin=1", "index.html?admin=1"]]) {
+  for (const [name, at] of [["/build", WEBTS ? "buildTS/" : "build/"], ["/db", "db/"], ["/stats", "stats/"], ["?admin=1", "index.html?admin=1"], ["/admin", WEBTS ? "adminTS/" : "admin/"]]) {
     await page.goto(site + at);
     check((await shut(page)) && (await says(page, "riservata")), `login: ${name} is shut`);
   }
@@ -62,6 +62,19 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   await page.evaluate(() => document.getElementById("adPublish").click());
   await page.waitForFunction(() => /nel database: vale per tutti/.test(document.getElementById("adStatus").textContent));
   check(wrote.join() === "Bearer t.1", "login: what is saved tells the server who it is: " + wrote);
+
+  // the admin's own page, where the old address goes; the profile to open is asked as in the game
+  table.scuola = { name: "scuola", settings: { hints: 0 }, color: "multi", controls: "gesti", panel: ["color"] };
+  const admin = WEBTS ? "adminTS/" : "admin/", editing = (name) => page.waitForFunction((n) => document.getElementById("adEditing").textContent.includes(n), name, { timeout: 15000 }).then(() => true, () => false);
+  await page.goto(site + (WEBTS ? "webTS/" : "web/") + "?admin=1&profile=scuola&goal=Cube4x4x4");
+  await page.waitForURL((u) => u.pathname.endsWith("/" + admin));
+  check(new URL(page.url()).search === "?profile=scuola&goal=Cube4x4x4" && (await editing("scuola")) && (await page.isVisible(".account--game")), "admin: ?admin=1 goes to /admin, with that profile open: " + page.url());
+  check(await page.evaluate(() => document.querySelectorAll("#tray .card").length === 13 && [...document.images].every((i) => !i.complete || i.naturalWidth > 0)), "admin: the pieces and the pictures are there");
+  await page.evaluate(() => document.getElementById("adLink").click());
+  const link = new URL(await page.getAttribute("#adStatus", "data-link"));
+  check(link.pathname === (WEBTS ? "/webTS/" : "/web/") && link.search === "?profile=scuola", "admin: «Copia link» is for the game: " + link.href);
+  await page.goto(site + admin);
+  check(await editing("semplice"), "admin: with no profile asked, the simple game's");
 
   await page.goto(site + "stats/");
   server.down = true;

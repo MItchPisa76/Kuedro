@@ -10,7 +10,7 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
     const asked = [];
     const ctx = await browser.newContext({ viewport: { width: 1000, height: 720 } });
     const page = await ctx.newPage();
-    trackErrors(page, /^Il viewer è in /); // the old address, left
+    trackErrors(page, /^Questa pagina è in /); // the old address, left
     await page.route(DB, fakeDb([{ ...pyr, stored: [pyr.solution, pyr.solution, pyr.solution] }], { log: asked }));
     const viewer = url.replace(/index\.html$/, "viewer.html");
     await page.goto(viewer + "?goal=Pyramid2&id=2");

@@ -9,12 +9,13 @@ import { FixedOptions } from "../level-options.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
 import { state } from "./state.js";
 
-// The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
+// The admin version (/admin) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
 // With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
 const yes = (k: string) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k) ?? "");
-export const ADMIN = yes("admin");
+/** The page /admin (data-admin, scripts/build.mjs); ?admin=1 where there is no such page (a local server, web_test/). */
+export const ADMIN = "admin" in document.documentElement.dataset || yes("admin");
 if (ADMIN) await requireLogin();
 const ADVANCED = yes("advanced");
 export const OWN_KEYS = ["kuedro.settings", "kuedro.color.", "kuedro.controls"]; // the player's own choices
