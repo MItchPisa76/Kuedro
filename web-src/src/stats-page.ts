@@ -7,9 +7,11 @@ import { DB_URL } from "./db.js";
 import { $ } from "./dom.js";
 import { drawDoubles, showDoubles } from "./doubles.js";
 import { requireLogin } from "./gate.js";
-import { createFigureBox, type Shape } from "./figure-box.js";
+import { createFigureBox } from "./figure-box.js";
+import type { Shape } from "./figure-view.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf, type Originals } from "./original-solutions.js";
+import { createJollyBox } from "./jolly-box.js";
+import { compareText, loadMade, loadOriginals, originalOf, searchOf, type MadeFigures, type Originals } from "./original-solutions.js";
 import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches, type Measure, type Range, type SearchInfo, type Station, type Stretch } from "./search-stats.js";
 import { reallyDifferent } from "./solution-tally.js";
 import { duration } from "./solutions-search.js";
@@ -45,9 +47,9 @@ const goalSelect = $<HTMLSelectElement>("goal"), measureSelect = $<HTMLSelectEle
 const pathChart = createChart($("path")), growChart = createChart($("grow")), yieldChart = createChart($("yield"));
 let searches: SearchInfo[] = [], search: SearchInfo | null = null, ranges: Range[] = [];
 /** The solutions of the original database; before the answer, and when there is none, why. */
-const figure = createFigureBox();
-/** The code of each figure of goalsNT by its name. */
-let codes: Map<string, string> | "waiting" | "failed" = "waiting";
+const figure = createFigureBox(), jolly = createJollyBox();
+/** The figures of goalsNT. */
+let made: MadeFigures | "waiting" | "failed" = "waiting";
 let originals: Originals | "waiting" | "failed" = "waiting";
 let asked = 0; // the last request: the answers to older ones are dropped
 {
@@ -164,8 +166,9 @@ function showYield(): void {
 
 function showFigure(): void {
   if (!search) return;
-  const code = typeof codes === "string" ? null : codes.get(search.goal), shape: Shape = code ? { code } : typeof codes === "string" ? codes : "absent";
+  const shape: Shape = typeof made === "string" ? made : made.get(search.goal) ?? "absent";
   figure.open(nameOf(search.goal), shape, search.version);
+  jolly.open(search.goal, shape, search.finished);
 }
 
 function show(): void {
@@ -184,16 +187,16 @@ function show(): void {
 
 /** The shapes of the figures; the ones of before stay until the answer, and if there is none. */
 async function readShapes(): Promise<void> {
-  if (codes === "failed") codes = "waiting";
+  if (made === "failed") made = "waiting";
   showFigure();
-  const answer = await loadMadeCodes().catch(() => "failed" as const);
-  if (answer !== "failed" || typeof codes === "string") codes = answer;
+  const answer = await loadMade().catch(() => "failed" as const);
+  if (answer !== "failed" || typeof made === "string") made = answer;
   showFigure();
 }
 
 /** Apart from the rest: the count is slow, and the charts do not wait for it. */
-async function readOriginals(made: Map<string, string>): Promise<void> {
-  originals = await loadOriginals(made).catch(() => "failed" as const);
+async function readOriginals(): Promise<void> {
+  originals = await loadOriginals(typeof made === "string" ? new Map() : made).catch(() => "failed" as const);
   showOriginals();
   if (search) showTiles(search, stations(ranges));
 }
@@ -251,15 +254,16 @@ function keepAddress(): void {
   history.replaceState(null, "", url);
 }
 
-goalSelect.onchange = () => void open(goalSelect.value);
+goalSelect.onchange = () => void open(goalSelect.value).then(() => jolly.count());
 measureSelect.onchange = () => { show(); if (search) keepAddress(); };
-/** The slow count comes last: a server busy with it would keep the figure and the charts waiting. */
+/** The slow counts come last: a server busy with them would keep the figure and the charts waiting. */
 async function readAll(): Promise<void> {
   if (DB_URL === "off") return read();
   originals = "waiting";
   showOriginals();
   await Promise.all([read(), readShapes()]);
-  await readOriginals(typeof codes === "string" ? new Map() : codes);
+  if (search) await jolly.count();
+  await readOriginals();
 }
 $("again").onclick = () => void readAll();
 drawDoubles();

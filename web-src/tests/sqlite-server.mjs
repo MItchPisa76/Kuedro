@@ -33,6 +33,13 @@ export function searchDatabase() {
     INSERT INTO goalsNT VALUES ('Città', '${square(20)}', 9), ('Onda', '[[[1,2,3]]]', 10);
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO solutions SELECT 'Square8x8' FROM n;
     INSERT INTO solutions VALUES ('Triangle');`);
+  // solutions of the square by the shape of the jolly: L three times (one, its double, one turned), P once, then one with a shape it has not and one without a name
+  const pieces = [..."XTUWZVNFYLPOJ"], hashOf = (text, p) => [...text].flatMap((n, i) => (n === p ? [String(20 + i)] : [])).join("").padEnd(10, "0");
+  db.exec(`CREATE TABLE solutionsNT (id INTEGER, goal TEXT, ${pieces.map((p) => `hash_${p} TEXT`).join(", ")}, jollyId TEXT)`);
+  const one = "JJXFFTTTJXXXFFTNJUXUFWTNJUUUWWNNVVVWWYNLVZZYYYYLVZOOPPPLZZOOPPLL", swap = (a, b) => [...one].map((n) => (n === a ? b : n === b ? a : n)).join("");
+  const save = db.prepare(`INSERT INTO solutionsNT VALUES (${Array(pieces.length + 3).fill("?").join()})`);
+  [[one, "ML"], [swap("J", "P"), "MP"], [swap("J", "L"), "ML"], [swap("J", "F"), "MF"], [[...one].reverse().join(""), "ML"], [one, ""]]
+    .forEach(([text, shape], i) => save.run(i + 1, "Città", ...pieces.map((p) => hashOf(text, p)), shape));
   const add = db.prepare("INSERT INTO goalsNT_part VALUES ('Città', ?, ?, 1, 1, ?, 1, 50, ?, 90000)");
   for (let i = 0; i < 100; i++) add.run(i, String(i), ["aaaa1", "bbbb2", "cccc3"][i % 3], i < 40 ? 100 : 0);
   return db;

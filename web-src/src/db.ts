@@ -43,6 +43,9 @@ async function ask(sql: string, timeout: number): Promise<DbRow[]> {
  */
 export const textOfHex = (hex: unknown): string =>
   new TextDecoder().decode(Uint8Array.from(String(hex ?? "").match(/../g) ?? [], (b) => parseInt(b, 16)));
+/** A text in a question, as hexadecimal digits. */
+export const sqlText = (text: string): string =>
+  `CAST(X'${[...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("")}' AS TEXT)`;
 /** The number in the first row of an answer (COUNT(*) AS n, or the server's own column name). */
 export const firstNumber = (rows: unknown): number => {
   const r = Array.isArray(rows) && rows[0];

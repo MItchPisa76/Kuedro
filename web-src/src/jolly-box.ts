@@ -1,0 +1,150 @@
+// «Le soluzioni per forma del jolly» of the page /stats: a bar for each shape the jolly has in the solutions of a figure and, for the
+// one chosen, its solutions in 3D one after the other. The numbers and the solutions come from jolly-solutions.ts.
+import { $ } from "./dom.js";
+import { createFigureView, whyMissing, type Shape } from "./figure-view.js";
+import type { Cell } from "./game.js";
+import { loadCounts, loadSolutions, type JollyCounts, type JollySolution } from "./jolly-solutions.js";
+import { LEVEL } from "./level-data.js";
+import { pieceCss } from "./placed-pieces.js";
+import { TWINS } from "./solution-tally.js";
+
+const number = (n: number): string => n.toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions);
+const percent = (share: number): string => (share < 0.001 ? "< 0,1%" : (share * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%");
+const some = (n: number): string => `${number(n)} ${n === 1 ? "soluzione" : "soluzioni"}`;
+/** As in /build: the flat ones by the letter of the piece they look like. */
+export const shapeName = (name: string): string => name.replace(/^M/, "");
+
+/** Cubes seen from above a corner, as an SVG picture. */
+function drawShape(cells: Cell[]): string {
+  const W = 0.87, at = ([x, y, z]: Cell) => [(x - z) * W, (x + z) / 2 - y];
+  const face = (tone: number, x: number, y: number, ...corners: number[][]) =>
+    `<path style="fill:color-mix(in srgb, ${pieceCss("J")} ${tone}%, #3a3226)" d="M${corners.map(([a, b]) => `${(x + a).toFixed(2)} ${(y + b).toFixed(2)}`).join("L")}z"/>`;
+  const cubes = [...cells].sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]).map((c) => { // the nearest last
+    const [x, y] = at(c);
+    return face(100, x, y, [0, -1], [W, -0.5], [0, 0], [-W, -0.5]) + face(82, x, y, [-W, -0.5], [0, 0], [0, 1], [-W, 0.5]) + face(64, x, y, [W, -0.5], [0, 0], [0, 1], [W, 0.5]);
+  });
+  const xs = cells.map((c) => at(c)[0]), ys = cells.map((c) => at(c)[1]), left = Math.min(...xs) - W, top = Math.min(...ys) - 1;
+  return `<svg viewBox="${left - 0.1} ${top - 0.1} ${Math.max(...xs) + W - left + 0.2} ${Math.max(...ys) + 1 - top + 0.2}" aria-hidden="true">${cubes.join("")}</svg>`;
+}
+const pictures = new Map((LEVEL.jollyForms ?? []).map((f) => [f.name, drawShape(f.cells)]));
+
+/** What the bars do not say. finished: whether the search is. */
+export function countsText({ shapes, never, total, others, unnamed }: JollyCounts, finished: boolean): string {
+  const twins = shapes.map((s) => shapeName(s.name)).filter((name) => TWINS.includes(name)).sort();
+  return [
+    total ? `Il jolly prende ${shapes.length === 1 ? "1 forma" : `${shapes.length} forme`} in ${some(total)}${finished ? "" : " trovate finora"}.` : finished ? "Nessuna soluzione con una forma del jolly." : "Ancora nessuna soluzione.",
+    total && never.length ? `${finished ? "Mai usate" : "Non ancora viste"}: ${never.map(shapeName).join(", ")}.` : "",
+    twins.length ? `Con ${twins.join(", ")} il jolly è uguale a un altro pezzo: qui sono contati anche i doppioni.` : "",
+    others ? `Non contate: ${some(others)} in cui i 5 cubi del jolly hanno una forma che lui non ha.` : "",
+    unnamed ? `Senza forma scritta, da una versione vecchia della ricerca: ${some(unnamed)}.` : "",
+  ].filter(Boolean).join(" ");
+}
+
+export function createJollyBox() {
+  const note = $("jollyNote"), list = $("jollyShapes"), caption = $("jollyCaption"), steps = $("jollySteps");
+  const before = $<HTMLButtonElement>("jollyBefore"), after = $<HTMLButtonElement>("jollyAfter");
+  const view = createFigureView($<HTMLCanvasElement>("jollyView"), $("jollyMissing"));
+  let goal = "", shape: Shape = "waiting", finished = false, counts: JollyCounts | null = null;
+  let chosen = "", nth = 0, solutions: JollySolution[] = [], state: "asking" | "failed" | "" = "";
+  let turn = 0; // changes with the figure and with the shape chosen: the answers to questions of before are dropped
+
+  function say(head: string, text: string): void {
+    const b = document.createElement("b");
+    b.textContent = head;
+    caption.replaceChildren(b, text);
+  }
+  const countOf = (name: string): number => counts?.shapes.find((s) => s.name === name)?.count ?? 0;
+
+  function drawList(): void {
+    const most = counts?.shapes[0]?.count ?? 1;
+    list.replaceChildren(...(counts?.shapes ?? []).map(({ name, count }) => {
+      const row = document.createElement("button"), bar = document.createElement("i"), title = document.createElement("b"), value = document.createElement("span"), track = document.createElement("span");
+      row.dataset.shape = name;
+      row.innerHTML = pictures.get(name)!;
+      title.textContent = shapeName(name);
+      bar.style.width = `${count / most * 100}%`;
+      track.append(bar);
+      value.textContent = `${number(count)} · ${percent(count / counts!.total)}`;
+      row.append(title, track, value);
+      row.onclick = () => choose(name === chosen ? "" : name);
+      return row;
+    }));
+    markChosen();
+  }
+  function markChosen(): void {
+    for (const row of list.querySelectorAll<HTMLElement>("button")) row.setAttribute("aria-pressed", String(row.dataset.shape === chosen));
+  }
+
+  function draw(): void {
+    steps.hidden = !chosen;
+    if (!chosen) {
+      if (typeof shape !== "string") view.show(null);
+      say(counts?.shapes.length ? "Scegli una forma" : "", counts?.shapes.length ? "Qui si vedono le soluzioni che la usano." : "");
+      return;
+    }
+    const total = countOf(chosen), solution = solutions[nth];
+    // while the next one is asked the one before stays
+    const pieces = (solution ?? solutions[nth - 1])?.pieces ?? null;
+    if (typeof shape !== "string") view.show(pieces, 1);
+    before.disabled = !nth;
+    after.disabled = !solution || nth + 1 >= total;
+    say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza.`
+      : state === "asking" ? "Chiedo le soluzioni al server…" : state === "failed" ? "Il server non ha dato le soluzioni: scegli di nuovo la forma per riprovare."
+      : typeof shape === "string" ? "" : "Queste soluzioni non sono più nel database: premi «Aggiorna».");
+  }
+
+  /** Asks the solutions after the ones known, when the one to show is not there. */
+  async function fill(): Promise<void> {
+    if (!chosen || solutions[nth] || state === "asking" || typeof shape === "string") return draw();
+    const mine = turn;
+    state = "asking";
+    draw();
+    const more = await loadSolutions(goal, chosen, solutions.at(-1)?.id ?? 0, shape).catch(() => null);
+    if (mine !== turn) return;
+    state = more ? "" : "failed";
+    solutions.push(...more ?? []);
+    draw();
+  }
+  function choose(name: string): void {
+    turn++;
+    chosen = name;
+    nth = 0;
+    solutions = [];
+    state = "";
+    markChosen();
+    void fill();
+  }
+  before.onclick = () => { nth--; draw(); };
+  after.onclick = () => { nth++; void fill(); };
+  $("jollyWhole").onclick = () => choose("");
+
+  return {
+    /** The figure of a search; its solutions are counted by `count`. */
+    open(name: string, itsShape: Shape, isFinished: boolean): void {
+      const same = name === goal;
+      finished = isFinished;
+      if (!same) {
+        goal = name;
+        counts = null;
+        note.textContent = "Conto le soluzioni di ogni forma: può volerci un po'…";
+        drawList();
+      }
+      const known = typeof shape === "string" ? "" : shape.code;
+      shape = itsShape;
+      view.tell(whyMissing(shape));
+      if (typeof shape !== "string" && shape.code !== known) view.open(shape.cells);
+      if (same) void fill(); else choose("");
+    },
+    /** Counts them, again if they were. */
+    async count(): Promise<void> {
+      const mine = goal;
+      const answer = await loadCounts(goal).catch(() => null);
+      if (mine !== goal) return;
+      if (!answer) { note.textContent = "Il server non ha contato le soluzioni per forma. Riprova con «Aggiorna»."; return; }
+      counts = answer;
+      note.textContent = countsText(answer, finished);
+      drawList();
+      if (chosen && !countOf(chosen)) choose(""); else draw();
+    },
+  };
+}

@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 globalThis.location ??= { search: "?db=off" };
-const { compareText, originalOf, readMadeCodes, readOriginals, searchOf } = await import("../js/original-solutions.js");
+const { compareText, originalOf, readMade, readOriginals, searchOf } = await import("../js/original-solutions.js");
 
 const hex = (text) => Buffer.from(text).toString("hex");
 const originals = {
   figures: readOriginals([{ name: "Square8x8", hashSeeds: "[[[1,2],[3,4]]]", level: "0" }, { name: "Triangle", hashSeeds: "[[[1,2],[3,0]]]", level: "1" }], new Map([["Square8x8", 10]])),
-  madeCodes: readMadeCodes([{ name: hex("Città"), hashSeeds: "[[[9,8],[7,6]]]", level: "9" }, { name: hex("Città (2)"), hashSeeds: "[[[1,2],[3,4]]]", level: "10" }, { name: hex("Onda"), hashSeeds: "[[[1,2,3]]]", level: "11" }]),
+  made: readMade([{ name: hex("Città"), hashSeeds: "[[[9,8],[7,6]]]", level: "9" }, { name: hex("Città (2)"), hashSeeds: "[[[1,2],[3,4]]]", level: "10" }, { name: hex("Onda"), hashSeeds: "[[[1,2,3]]]", level: "11" }]),
 };
 const search = (goal, found, finished) => ({ goal, found, finished });
 
