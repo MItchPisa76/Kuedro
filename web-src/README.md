@@ -45,7 +45,7 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
 - **Jolly:** tocca la carta JOLLY, poi scegli una delle 16 forme. Il pulsante *Forma* riapre la scelta.
 - **Vassoio / Fatto** rimettono via o deselezionano il pezzo; per deselezionare basta anche un clic (o un tocco) fuori dai pezzi. **Aiuto** mostra dove può andare un pezzo (una sagoma trasparente). Per ricominciare: a figura finita «Risolto!» chiede come (con gli stessi pezzi già messi all'inizio, con N in meno scelti con − e +, o da vuoto; se si era partiti da vuoto c'è solo «Gioca ancora»), o un'altra figura dal menu.
 - **Camera:** trascina con un dito per girare attorno al cubo, pizzica o usa la rotella per lo zoom.
-- **Comandi «Gesti»** (di base, anche sul telefono; si sceglie nelle Impostazioni ⚙, «Muovere i pezzi: Bottoni / Gesti», oppure con `?controls=gesti` o `?controls=bottoni`): i bottoni MUOVI e RUOTA spariscono e i pezzi si muovono con il mouse.
+- **Comandi «Gesti»** (di base, anche sul telefono; si sceglie nelle Impostazioni ⚙, «Muovere i pezzi: Bottoni / Gesti / SketchUp», oppure con `?controls=gesti` o `?controls=bottoni`): i bottoni MUOVI e RUOTA spariscono e i pezzi si muovono con il mouse.
   - **Centro o bordo**: un pezzo preso vicino al centro (meno del 45% del suo raggio sullo schermo) si sposta; preso sul bordo ruota. Il cursore lo dice: frecce in croce al centro, freccia curva sul bordo.
   - **Le zone si vedono**: passando sopra un pezzo compaiono il cerchio azzurro «sposta» (il centro) e l'anello giallo tratteggiato «ruota» intorno; quella sotto il puntatore si accende. Mentre si trascina, un punto segna dove il pezzo è tenuto e lo segue, con una linea tratteggiata fino al puntatore.
   - **Solo gesti ben distinti**: per ognuno dei 3 assi della griglia si calcola la direzione che dà sullo schermo (il passo di una casella per lo spostamento, il percorso del punto preso per un quarto di giro). Se da questa vista uno si vede appena (meno del 35% del più lungo) o va quasi come un altro (meno di 25° di differenza), resta solo quello che si vede meglio. Il trascinamento segue quello più vicino.
@@ -58,6 +58,11 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
   - **Lontano dalla scatola**: un pezzo appena fuori resta sul tavolo (segnato «fuori»); torna nel vassoio quando, già fuori, viene allontanato di almeno altri 3 passi, oppure portato fuori dalla visuale (con i gesti: quando lo si lascia; con i bottoni: subito).
   - Trascinare fuori dai pezzi ruota la vista, la rotella fa lo zoom; la tastiera funziona sempre.
   - Anche sul telefono si parte con i gesti (un dito trascina, due dita ruotano); i bottoni si scelgono nelle Impostazioni o con `?controls=bottoni`. Una scelta fatta prima resta salvata.
+- **Comandi «SketchUp»** (`?controls=sketchup`): come i gesti, ma il pezzo si sposta lungo **una direzione alla volta**.
+  - **Con il mouse**: un clic prende il pezzo, che poi segue il mouse senza tenere premuto, lungo la linea colorata (rosso e verde: gli assi del piano; blu: su e giù; un'etichetta dice la direzione). **Ogni clic**, ovunque sulla scena, passa alla direzione dopo: destra e sinistra, avanti e indietro, su e giù, e da capo. **Clic destro**, Esc o «Fatto» lasciano il pezzo.
+  - **Con il dito**: trascinando il pezzo si va lungo la linea, un tocco passa alla direzione dopo, «Fatto» lascia il pezzo.
+  - Una direzione vista quasi di punta si segue muovendo il mouse in su (lontano, o in alto). Il pezzo che segue il mouse non si allontana mai tanto da tornare nel vassoio.
+  - Per ruotare: dal bordo, tasto destro in cerchio, due dita o tastiera, come con i gesti. ↶ annulla tutta la strada fatta tra due clic.
 - **Tastiera:** frecce, PagSu e PagGiù per muovere; Q/E, R/F, A/D per ruotare; Esc per Fatto, Backspace per Vassoio, H per Aiuto.
 
 Un pezzo fuori dal cubo o sovrapposto a un altro diventa semitrasparente con il bordo rosso.
@@ -108,7 +113,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Sfondo | `bg` | Colore dello sfondo: selettore o campioni (beige, sabbia, crema, bianco, grigio verde, azzurro, scuro); `bg=ffffff`. «Predefinito»: beige `#ece0c8` |
 | Luce: intensità | `light` | 20–200% (100 di base): tutte le luci insieme, sulla scatola e sulle carte del vassoio |
 | Luce: colore | `lightColor` | Il colore della luce, per esempio `lightColor=ffd9a0` (calda); «Bianca» torna alla luce di base |
-| Muovere i pezzi | `controls` | Bottoni o Gesti |
+| Muovere i pezzi | `controls` | Bottoni, Gesti o SketchUp |
 | Istruzioni dei gesti sul pezzo | `help` | Le righe di aiuto sui gesti nel pannello del pezzo selezionato |
 | Zone sposta / ruota | `zones` | Mostra il centro (sposta) e l'anello (ruota) sotto il mouse |
 | Frecce dei gesti | `arrows` | Frecce e archi dei movimenti possibili durante il trascinamento |

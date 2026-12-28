@@ -1,6 +1,7 @@
 // The gestures: which way a piece may move or turn, as seen on the screen.
 import * as THREE from "../../vendor/three.module.min.js";
 import type { Cell, Piece } from "../game.js";
+import { S } from "./current-game.js";
 import { cellToWorld, toScreen } from "./scene.js";
 import type { Swing } from "./piece-view.js";
 import { viewOf } from "./views.js";
@@ -30,10 +31,12 @@ export interface GestureOption { axis: Cell; v: Pt; len: number; arcs?: TurnArc[
 interface TurnArc { sign: number; quarters: number; pts: Pt[] }
 /** An option and its way (+1 / -1). */
 export interface Chosen { o: GestureOption; sign: number; cos?: number }
-/** What every drag keeps: the pointer, the piece, where it is held, another piece clicked inside its circle, or no piece at all (off). */
-interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: number; py?: number; other?: Piece | null; off?: boolean; sx?: number; sy?: number; done?: boolean }
-/** Moving: where the pointer was at the last step (ax, ay) and since (lx, ly); lock: the move taken. */
-export interface MoveDrag extends DragBase { kind: "move"; depth: boolean; ax: number; ay: number; lx: number; ly: number; lock: GestureOption | null; lockSign?: number }
+/** What every drag keeps: the pointer, the piece, where it is held, another piece clicked inside its circle, or no piece at all (off); taken: this press took it in hand. */
+interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: number; py?: number; other?: Piece | null; off?: boolean; sx?: number; sy?: number; done?: boolean; taken?: boolean }
+/**
+ * Moving: where the pointer was at the last step (ax, ay) and since (lx, ly); lock: the only axis left, lockSign: the
+ * way of the last step (none yet: undefined). offer: the moves to choose from; near: never out of the box as far as the tray. */
+export interface MoveDrag extends DragBase { kind: "move"; offer: "all" | "depth" | "axis"; near?: boolean; ax: number; ay: number; lx: number; ly: number; lock: GestureOption | null; lockSign?: number }
 /**
  * Taken by the edge: the piece turns with the pointer along one of the arcs on offer. Pressed at x0, y0;
  * centre: the piece's circle, still while it turns.
@@ -65,6 +68,16 @@ function distinct(options: GestureOption[]) {
 /** The moves this view offers: grid axes with their screen step, distinct from each other. */
 export function moveOptions(piece: Piece) {
   return distinct(AXES3.map((a) => { const v = screenStep(piece, a); return { axis: a, v, len: len2(v) }; }));
+}
+/** A move along this axis alone. Looking straight along it the piece barely moves on the screen: then up means away (or up). */
+export function axisOption(piece: Piece, axis: Cell): GestureOption {
+  const v = screenStep(piece, axis), { r, f } = camAxes();
+  // a cell seen from the front, in pixels
+  const c = centreOf(piece), at = toScreen(c), side = toScreen(c.add(r.multiplyScalar(S)));
+  const cell = Math.max(24, Math.hypot(side.x - at.x, side.y - at.y)), len = Math.max(len2(v), 0.4 * cell);
+  if (len2(v) > 0.4 * cell) return { axis, v, len };
+  const away = axis[1] ? axis[1] : Math.sign(axis[0] * f.x + axis[2] * f.z) || 1;
+  return { axis, v: { x: 0, y: -cell * away }, len };
 }
 /** The middle of a piece in the world. */
 export function centreOf(piece: Piece) {

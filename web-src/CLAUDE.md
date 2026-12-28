@@ -105,7 +105,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `figure-print` | Serigrafia sulle facce: quale vale (`printCode`), `applyFacePrint` |
 | `party` | Festa a figura finita: `startParty`/`stopParty`, `partyTime` |
 | `thumbs` | Miniature delle carte, `trayPose` (dove un pezzo 3D coincide con la sua carta: partenza e arrivo dei voli) |
-| `controls`, `colors` | Bottoni/Gesti; colore dei pezzi |
+| `controls`, `colors` | Bottoni/Gesti/SketchUp (`gestures()`, `axisByAxis()`); colore dei pezzi |
 | `selection` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), carte del vassoio, forme del jolly |
 | `goal-menu` | Menu figure (`setGoalPanel`), tag e tabelle, numeri di soluzioni (`counts`), `syncLogo` |
 | `restart` | Ricominciare: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi`, `placeLayout` |
@@ -126,6 +126,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `timer` | Il cronometro della sfida (`#timer`): va solo a sfida in corso, senza menu aperti (`menuOpen`) e con la pagina in vista; il conto è in `src/stopwatch.ts` |
 | `keyboard`, `canvas-pointer` | Tastiera, chiusura menu; tocco e mouse sulla scena (vista, zoom, tocchi) |
 | `gesture-options`, `arrows`, `zones`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
+| `axis-moves` | «SketchUp»: l'asse in mano (`axisInHand`, `nextAxis` a ogni clic), il pezzo che segue il mouse senza premere (`follow`), le linee colorate (`#axisLines`) |
 | `visitor-places` | Dove si mette il gatto: accanto a un pezzo, a portata di zampa e in vista (`reachOne`), o in un angolo a riposare (`nook`) |
 | `visitor` | Il gatto (o un altro di `VISITORS`): l'attesa senza mosse, che cosa trova nella figura (`look`), i colpi (`strike`), scacciarlo (`shoo`: prima del colpo un tocco ovunque, poi un tocco sul gatto) e la figura com'era (`putBack`) |
 | `frame` | `resize`, `frame`, miniature |
@@ -163,7 +164,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | serigrafia sulle facce sì/no (con lei il logo sul pezzo 2×2 non si vede) | `setFacePrint` (`facePrint`) |
 | | che cosa stampare sulle facce, per le figure senza una serigrafia loro | `setPrintSides`, `setPrintWhat`, `setPrintText`, `setPrintOwn` (`print`) |
 | | luce: intensità, colore, «Bianca» | `setLight`, `lightPick`, `lightDefault` (`applyLight`); nei viewer `lightRange`, `lightPick` |
-| | Bottoni / Gesti | `ctlButtons`, `ctlGestures` |
+| | Bottoni / Gesti / SketchUp | `ctlButtons`, `ctlGestures`, `ctlSketchup` (`app/controls.ts`; `app/axis-moves.ts`) |
 | | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app/moves.ts`, `usefulTurns` in `game.ts`) |
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo in `/admin`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
 | | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo in `/admin`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
@@ -219,6 +220,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `telefono-gesti`, `telefono` | apertura su telefono, Bottoni, pezzo fuori, Aiuto, risolvi | ~40 s |
 | `quadrato` | scelta figura, dialogo sfida, conteggi database/locale | ~45 s |
 | `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
+| `assi` | desktop e telefono: «SketchUp», un asse alla volta | ~30 s |
 | `jolly` | la scelta della forma non copre la figura (telefono, girato, desktop) | ~15 s |
 | `annulla` | bottone ↶ e Ctrl+Z | ~10 s |
 | `volo` | pezzi che volano dalla carta del vassoio al posto e ritorno | ~5 s |

@@ -115,6 +115,7 @@ export const saveSettings = () => {
   store.set("kuedro.settings", JSON.stringify(out));
 };
 
-// controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
-// ?controls=gesti|bottoni; the last choice is kept; the default is gesti (on a phone too).
-export const CONTROLS = ["bottoni", "gesti"];
+// controls: "bottoni" (pads), "gesti" (mouse: drag to move, right-drag to rotate) or "sketchup" (as "gesti", but the
+// piece in hand follows the mouse along one axis and a click passes to the next one: axis-moves.ts).
+// ?controls=gesti|bottoni|sketchup; the last choice is kept; the default is gesti (on a phone too).
+export const CONTROLS = ["bottoni", "gesti", "sketchup"];

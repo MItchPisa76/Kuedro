@@ -6,7 +6,7 @@ import { camera, canvas } from "./scene.js";
 import { orbit } from "./camera.js";
 import { PieceView } from "./piece-view.js";
 import { views } from "./views.js";
-import { gestures } from "./controls.js";
+import { axisByAxis, gestures } from "./controls.js";
 import { select } from "./selection.js";
 import { zoomGestureUsed } from "./screen-options.js";
 import { closeMenus, menuOpen } from "./keyboard.js";
@@ -78,6 +78,8 @@ export function hitPiece(x: number, y: number) {
   return raycaster.intersectObjects(meshes, false)[0] || null;
 }
 function pick(x: number, y: number) {
+  // axis by axis, with a piece in hand every click is for the next axis
+  if (axisByAxis() && state.selected?.onBoard) { later.nextAxis(); return; }
   const hit = hitPiece(x, y);
   if (hit) select(pieceOfHit(hit));
   else letGo();

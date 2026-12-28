@@ -19,6 +19,7 @@ import type * as putDown from "./put-down.js";
 import type * as undo from "./undo.js";
 import type * as keyboard from "./keyboard.js";
 import type * as drag from "./drag.js";
+import type * as axisMoves from "./axis-moves.js";
 
 type Later =
     Pick<typeof views, "views">
@@ -38,7 +39,8 @@ type Later =
   & Pick<typeof putDown, "checkPutDown">
   & Pick<typeof undo, "forgetMoves" | "history">
   & Pick<typeof keyboard, "menuOpen">
-  & Pick<typeof drag, "endDrag" | "endSpin" | "grabZone" | "moveOne" | "startGesture" | "turnBy">;
+  & Pick<typeof drag, "endDrag" | "endSpin" | "grabZone" | "moveOne" | "startGesture" | "turnBy">
+  & Pick<typeof axisMoves, "axisInHand" | "nextAxis">;
 
 export const later = {} as Later;
 export const provide = (part: Partial<Later>) => { Object.assign(later, part); };
