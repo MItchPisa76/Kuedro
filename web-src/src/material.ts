@@ -328,12 +328,17 @@ export function setLogoColor(v: string) {
     m.metalness = color === LOGO_GOLD ? 0.75 : 0;
   }
 }
-/** The logo's look and colour for another picture (print-decals.ts); dispose when it is no longer used. */
-export function inkMaterial(map: THREE.Texture): { material: THREE.MeshStandardMaterial; dispose: () => void } {
+/** The logo's look and colour for another picture (print-decals.ts), or only the look, with the colours of the picture; dispose when it is no longer used. */
+export function inkMaterial(map: THREE.Texture, ownColors = false): { material: THREE.MeshStandardMaterial; dispose: () => void } {
   const material = logoMaterial().clone();
   material.map = map;
+  if (ownColors) {
+    material.color.set("#ffffff");
+    material.emissive.set("#000000");
+    material.metalness = 0;
+  }
   addShine(material, LOGO_SHINE); // a clone does not take the shader with it
-  inks.add(material);
+  if (!ownColors) inks.add(material);
   return { material, dispose: () => { inks.delete(material); material.dispose(); } };
 }
 

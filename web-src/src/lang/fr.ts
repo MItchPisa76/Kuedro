@@ -319,6 +319,7 @@ export default {
   "Che cosa si stampa sulle facce": "Ce qui est imprimé sur les faces",
   "Logo Kuedro": "Logo Kuedro",
   "Testo": "Texte",
+  "Disegni vari": "Dessins variés",
   "Testo da stampare": "Texte à imprimer",
   "Testo da stampare sulle facce": "Texte à imprimer sur les faces",
   "Questa figura ha già il suo.": "Cette figure a déjà le sien.",

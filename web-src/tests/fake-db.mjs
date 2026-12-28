@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { decodeFigure, shapeCode } from "../js/figures.js";
 import { serverAnswer } from "./sqlite-server.mjs";
@@ -53,6 +54,16 @@ export function fakeFigures(list = [], down = {}, solutions = {}, searches = {},
     const r = route.request(), page = new URL(r.url()).pathname;
     if (down.now) return route.abort();
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (page === "/figures/images") { // kept in down.images (id -> data: address)
+      const images = down.images ??= {};
+      if (r.method() === "POST") {
+        const { data } = r.postDataJSON(), id = createHash("sha256").update(Buffer.from(data.split(",")[1], "base64")).digest("hex").slice(0, 16);
+        images[id] = data;
+        return route.fulfill({ headers, json: { id } });
+      }
+      const image = images[new URL(r.url()).searchParams.get("id")];
+      return image ? route.fulfill({ headers, contentType: image.slice(5, image.indexOf(";")), body: Buffer.from(image.split(",")[1], "base64") }) : route.fulfill({ status: 404, headers, json: {} });
+    }
     if (page === "/figures/goal") { // kept with the figure
       const { code = new URL(r.url()).searchParams.get("code"), ...change } = r.postDataJSON() ?? {}, f = list.find((x) => x.code === code);
       if (f) {

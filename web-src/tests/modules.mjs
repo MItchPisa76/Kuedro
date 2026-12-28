@@ -70,7 +70,8 @@ export const MODULES = [
     sections: ["quadrato", "sfida", "profili", "fonti", "opzioni-figura", "tag", "costruisci", "seleziona", "viewer", "grafici"] },
   { name: "figure del giocatore", files: src("figures", "shared-figures"), sections: ["costruisci", "seleziona", "tag", "fonti", "serigrafia", "opzioni-figura", "sfida", "viewer", "grafici"] },
   { name: "tag", files: src("tags", "build-tags"), sections: ["tag", "costruisci", "seleziona"] },
-  { name: "serigrafia", files: [...app("figure-print"), ...src("face-print", "print-decals", "print-box", "print-pads", "print-picture", "viewer-print")],
+  { name: "disegni e immagini", files: src("face-print", "print-images"), sections: ["serigrafia", "costruisci", "seleziona", "impostazioni", "viewer", "grafici"] },
+  { name: "serigrafia", files: [...app("figure-print"), ...src("print-decals", "print-box", "print-editor", "print-picture", "viewer-print")],
     sections: ["serigrafia", "costruisci", "seleziona", "impostazioni", "viewer"] },
 
   // ---- the other pages

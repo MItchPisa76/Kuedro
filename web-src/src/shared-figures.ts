@@ -2,6 +2,7 @@
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
 import { jsonHeaders } from "./auth.js";
+import { sendPrintImages } from "./print-images.js";
 import { DB_URL } from "./db.js";
 import type { Found } from "./search-worker.js";
 import type { Tally } from "./solution-tally.js";
@@ -75,6 +76,7 @@ export async function changeGoal(code: string, change: Partial<Pick<GoalInfo, "l
 
 /** Sends the print of a figure that is on the server ("" takes it off), for everyone; false if it did not take it: no answer, or not updated. */
 export async function sendPrint(code: string, print: string): Promise<boolean> {
+  if (!(await sendPrintImages(print))) return false;
   const { opts } = (await changeGoal(code, { opts: { print: print || null } })) ?? {}, taken = !!opts && (opts.print ?? "") === print;
   if (taken) markPrintSent(code, print);
   return taken;

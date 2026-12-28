@@ -6,7 +6,8 @@ section("serigrafia", "un disegno sulle facce della figura: scelto in build.html
   const onServer = [];
   await ctx.route(DB, fakeDb(allGoals, { made: { list: onServer } }));
   await ctx.route("**/data/profiles.json", (r) => r.fulfill({ json: PROFILES }));
-  await ctx.route(FIGURES, fakeFigures(onServer));
+  const sent = {}; // what else the server has
+  await ctx.route(FIGURES, fakeFigures(onServer, sent));
   const page = await ctx.newPage();
   trackErrors(page);
   await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/") + "?advanced=1");
@@ -18,11 +19,13 @@ section("serigrafia", "un disegno sulle facce della figura: scelto in build.html
   const one = await printed();
   await page.click('#printSides [data-side="top"]');
   check(one === 16 && (await printed()) === 28, `print: the cubes of the sides chosen carry it (${one}, ${await printed()})`);
-  await page.selectOption("#printWhat", "text");
-  await page.fill("#printText", "CIAO");
+  for (const side of ["front", "top"]) {
+    await page.selectOption(`.pad[data-side="${side}"] select`, "text");
+    await page.fill(`.pad[data-side="${side}"] input[type="text"]`, "CIAO");
+  }
   await page.reload();
   await page.waitForFunction(() => window.kuedroBuild?.printed() === 28, null, { timeout: 15000 });
-  check((await page.inputValue("#printText")) === "CIAO", "print: still there after a reload");
+  check((await page.inputValue('.pad[data-side="front"] input[type="text"]')) === "CIAO", "print: still there after a reload");
   // the picture moved and resized on one side, in its flat view
   check((await page.$$eval("#printPads .pad", (l) => l.map((e) => e.dataset.side).join())) === "front,top", "print: a flat view for each side chosen");
   const draft = () => page.evaluate(() => JSON.parse(localStorage.getItem("kuedro.build.draft")).print), pad = page.locator('.pad[data-side="front"] canvas');
@@ -49,9 +52,33 @@ section("serigrafia", "un disegno sulle facce della figura: scelto in build.html
   await page.reload();
   await page.waitForFunction(() => window.kuedroBuild?.printed() === 28, null, { timeout: 15000 });
   check((await page.textContent('.pad[data-side="top"] output')) === "50% 60°", "print: place, size and turn still there after a reload");
+  // up to three pictures on a side, one an uploaded image, sent to the server at once
+  const front = (what) => page.locator(`.pad[data-side="front"] ${what}`);
+  await front('[data-act="add"]').click();
+  await front('input[type="file"]').setInputFiles({ name: "nota.txt", mimeType: "text/plain", buffer: Buffer.from("ciao") });
+  await front("small").waitFor({ timeout: 5000 }).catch(() => {});
+  check(/non si apre/.test(await front("small").textContent()) && !Object.keys(sent.images ?? {}).length, "print: a file that is not an image is told");
+  const large = Buffer.from((await page.evaluate(() => {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = 1600; c.height = 800;
+    g.fillStyle = "#00f"; g.fillRect(0, 0, 800, 800);
+    return c.toDataURL("image/png");
+  })).split(",")[1], "base64");
+  await front('input[type="file"]').setInputFiles({ name: "blu.png", mimeType: "image/png", buffer: large });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("kuedro.build.draft")).print.includes("*"), null, { timeout: 5000 }).catch(() => {});
+  const image = /\*([0-9a-f]{16})/.exec(await draft())?.[1];
+  for (let i = 0; i < 50 && !sent.images?.[image]; i++) await page.waitForTimeout(100);
+  check(!!sent.images?.[image], `print: the image goes to the server (${await draft()})`);
+  const size = await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, sent.images[image]);
+  check(size.join() === "512,256", `print: made smaller (${size})`);
+  await front('[data-act="add"]').click();
+  check(!(await front('[data-act="add"]').isVisible()) && (await draft()).split("|").length === 3, `print: no more than three on a side (${await draft()})`);
+  await front('[data-act="remove"]').click();
+  const both = `front.top(2,0,50,60)~CIAO|front(25,-25,45)*${image}`;
+  check((await draft()) === both, `print: one taken off (${await draft()})`);
   await page.click("#play");
   await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
-  check(new URL(page.url()).searchParams.get("print") === "front.top(2,0,50,60)~CIAO", `print: in the address of the game (${page.url()})`);
+  check(new URL(page.url()).searchParams.get("print") === both, `print: in the address of the game (${page.url()})`);
   const inGame = () => page.evaluate(() => ({ printed: window.kuedroTest.printed(), logo: window.kuedroTest.logoShown() }));
   const empty = await inGame();
   check(!empty.printed.length && !empty.logo, "print: the pieces in the tray are plain, the square one too");
@@ -60,6 +87,12 @@ section("serigrafia", "un disegno sulle facce della figura: scelto in build.html
   const wanted = Object.keys(solution).filter((n) => solution[n].some((c) => c[2] === 3 || c[1] === 3)).sort().join();
   const all = await page.waitForFunction((w) => window.kuedroTest.printed().sort().join() === w, wanted, { timeout: 15000 }).then(() => true, () => false);
   check(all, `print: in place, the pieces on the two sides carry it (${wanted}; ${(await inGame()).printed})`);
+  // another browser, without the image: from the server
+  await page.evaluate((id) => localStorage.removeItem("kuedro.image." + id), image);
+  const asked = page.waitForResponse((a) => a.url().endsWith("/figures/images?id=" + image), { timeout: 15000 }).then((a) => a.status(), () => 0);
+  await page.reload();
+  check((await asked) === 200, "print: the image is read from the server where it is not kept");
+  await page.waitForFunction(() => window.kuedroTest, null, { timeout: 15000 });
   await page.evaluate(() => document.getElementById("setFacePrint").click());
   await page.waitForFunction(() => !window.kuedroTest.printed().length, null, { timeout: 5000 });
   check((await inGame()).logo, "print: turned off in ⚙, the logo on the square piece is back");
