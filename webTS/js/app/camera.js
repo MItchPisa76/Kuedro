@@ -1,11 +1,11 @@
 // The camera: the view that turns round the figure, framed in the free part of the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=31086bd4c3";
-import { $, find } from "../dom.js?v=31086bd4c3";
-import { LOOK } from "./looks.js?v=31086bd4c3";
-import { game } from "./current-game.js?v=31086bd4c3";
-import { ui } from "./ui.js?v=31086bd4c3";
-import { boardSize, camera } from "./scene.js?v=31086bd4c3";
-import { state } from "./state.js?v=31086bd4c3";
+import * as THREE from "../../vendor/three.module.min.js?v=667968f873";
+import { $, find } from "../dom.js?v=667968f873";
+import { LOOK } from "./looks.js?v=667968f873";
+import { game } from "./current-game.js?v=667968f873";
+import { ui } from "./ui.js?v=667968f873";
+import { boardSize, camera } from "./scene.js?v=667968f873";
+import { state } from "./state.js?v=667968f873";
 const flat = game.dims[1] === 1;
 export const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
 export const orbitHome = { theta: orbit.theta, phi: orbit.phi };

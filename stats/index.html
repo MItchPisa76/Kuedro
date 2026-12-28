@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=da04ce25d4">
-  <link rel="stylesheet" href="../web/css/stats.css?v=da04ce25d4">
-  <link rel="stylesheet" href="../web/css/auth.css?v=da04ce25d4">
+  <link rel="stylesheet" href="../web/css/db.css?v=2adfb589dd">
+  <link rel="stylesheet" href="../web/css/stats.css?v=2adfb589dd">
+  <link rel="stylesheet" href="../web/css/auth.css?v=2adfb589dd">
 </head>
 <body>
   <header>
@@ -39,12 +39,16 @@
       <div class="way">
         <div>
           <div id="path" class="chart"></div>
-          <p class="key">Passa sul grafico per vedere i pezzi della combinazione in quel punto; un clic la tiene ferma.</p>
+          <p class="key">Passa sul grafico per vedere la combinazione in quel punto e una sua soluzione; un clic la tiene ferma, e si possono scorrere le altre.</p>
         </div>
         <figure id="figure" class="figure">
           <canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas>
           <figcaption id="figureNote" role="status"></figcaption>
-          <button id="wholeFigure" hidden>Figura intera</button>
+          <div id="figureSteps" hidden>
+            <button id="solutionBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
+            <button id="solutionAfter" title="Soluzione successiva" aria-label="Soluzione successiva">›</button>
+            <button id="wholeFigure">Figura intera</button>
+          </div>
         </figure>
       </div>
       <p id="pathKey" class="key"><i class="done"></i> sotto le colonne: più la striscia è scura, più quel tratto è già esplorato</p>
@@ -102,6 +106,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../web/js/stats-page.js?v=da04ce25d4"></script>
+  <script type="module" src="../web/js/stats-page.js?v=2adfb589dd"></script>
 </body>
 </html>

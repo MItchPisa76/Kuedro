@@ -230,6 +230,7 @@ export class CoverSearch {
     /** Goes on with a part until it is finished or pause says so. */
     run({ prefix, at, onSolution, pause }) {
         const path = [];
+        let deepest = [];
         let nodes = 0, resuming = !!at?.length, halt = false, stopped = null;
         const tries = () => (this.scout ??= new CoverSearch(this.problem)).tries(path);
         const rec = () => {
@@ -244,6 +245,8 @@ export class CoverSearch {
                 nodes++;
                 if (!this.fits())
                     return;
+                if (depth > deepest.length)
+                    deepest = path.slice();
                 if (this.placed) {
                     halt = onSolution(path.slice()) === true;
                     return;
@@ -264,13 +267,13 @@ export class CoverSearch {
         };
         rec();
         if (!stopped)
-            return { at: null, share: 1, nodes };
+            return { at: null, share: 1, nodes, deepest };
         let share = 0, width = 1;
         for (const { nth, of } of this.tries(stopped).slice(prefix.length)) {
             width /= of;
             share += (nth - 1) * width;
         }
-        return { at: stopped, share, nodes };
+        return { at: stopped, share, nodes, deepest };
     }
     /**
      * Cuts what is left of a part stopped at `at`: the branch it is in, and the ones after it. Null when they are fewer than
