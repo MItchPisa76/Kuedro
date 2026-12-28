@@ -1,7 +1,7 @@
 // The figure of a search in 3D, for the page /stats: whole, or with the pieces of one combination of the search in their
 // places and the rest see-through. The page says when; which pieces they are comes from figure-search.ts.
-import { createPlacedPieces } from "./placed-pieces.js?v=b84c3e92df";
-import { RED, S, createStage } from "./view3d.js?v=b84c3e92df";
+import { createPlacedPieces } from "./placed-pieces.js?v=4067d4087b";
+import { RED, S, createStage } from "./view3d.js?v=4067d4087b";
 /** onLost: as in createStage. */
 export function createFigureView(canvas, onLost) {
     const stage = createStage(canvas, { inPage: true, onLost }), { THREE } = stage;

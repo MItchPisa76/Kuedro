@@ -1,9 +1,9 @@
 // What is inside a range of a search, for the page /stats: its solutions one after the other, and where there are none the try that
 // got furthest. Nothing is asked to the server: the same search is run again here, by the worker of «Trova le soluzioni», a
 // short go at a time, so that the range wanted can change at any moment. What was found is kept.
-import { decodeFigure, solutionOf } from "./figures.js?v=3c3cc98bf4";
-import { isJollys } from "./jolly-shapes.js?v=3c3cc98bf4";
-import { openWorker } from "./solutions-search.js?v=3c3cc98bf4";
+import { decodeFigure, solutionOf } from "./figures.js?v=e50662af2b";
+import { isJollys } from "./jolly-shapes.js?v=e50662af2b";
+import { openWorker } from "./solutions-search.js?v=e50662af2b";
 /** Milliseconds: a go of the worker, and how long to look for one more solution before giving up. */
 const GO = 60, PATIENCE = 8000;
 /** changed: something new is known of the range wanted. */

@@ -1,5 +1,5 @@
-import { key } from "./game.js?v=b84c3e92df";
-import { msg } from "./i18n.js?v=b84c3e92df";
+import { key } from "./game.js?v=4067d4087b";
+import { msg } from "./i18n.js?v=4067d4087b";
 export const VISITOR = {
     /** limits of the wait before it comes, seconds */
     after: { min: 30, max: 600 },
