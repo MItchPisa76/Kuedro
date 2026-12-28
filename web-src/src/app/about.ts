@@ -1,4 +1,4 @@
-// The About window: what the game is and who made it. The two logos at the top left open it, and «About» in ⚙.
+// The About window: what the game is and who made it. The Kuedro logo at the top left opens it, and «About» in ⚙.
 // It is a modal <dialog>: what was open under it (a menu, the game) stays as it was. To change what it says: `CONTENT`.
 import { $ } from "../dom.js";
 import { msg, t } from "./language.js";

@@ -1,13 +1,14 @@
 import { check, devices, open, section } from "./harness.mjs";
 
-section("about", "I due loghi e la finestra About", async () => {
-  // simple game on a phone (there the figure menu covers the logos until it is closed)
+section("about", "Il logo e la finestra About", async () => {
+  // simple game on a phone (there the figure menu covers the logo until it is closed)
   let { ctx, page } = await open({ ...devices["Pixel 5"] }, "simple");
-  const loaded = await page.$$eval("#aboutBtn img", (is) => Promise.all(is.map((i) => i.decode().then(() => i.naturalWidth > 0, () => false))));
-  check(loaded.length === 2 && loaded.every(Boolean), "about: the Kuedro and MItch logos are drawn");
+  check((await page.$$("img[src*=mitch_logo]")).length === (await page.$$("#about img[src*=mitch_logo]")).length, "about: the MItch logo is not on the stage");
   await page.tap("#goalClose");
   await page.tap("#aboutBtn");
-  check(await page.isVisible("#about") && (await page.textContent("#aboutText")).includes("Giorgio Giorgi"), "about: the logos open it");
+  check(await page.isVisible("#about") && (await page.textContent("#aboutText")).includes("Giorgio Giorgi"), "about: the logo opens it");
+  const loaded = await page.$$eval("#about img", (is) => Promise.all(is.map((i) => i.decode().then(() => i.naturalWidth > 0, () => false))));
+  check(loaded.length === 2 && loaded.every(Boolean), "about: the Kuedro and MItch logos are drawn in it");
   check((await page.textContent("#aboutVersion")) === (await page.textContent("#version")), "about: it says the version");
   const box = await page.locator("#about").boundingBox(), size = page.viewportSize();
   check(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, "about: it fits on a phone");
