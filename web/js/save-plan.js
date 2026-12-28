@@ -2,7 +2,7 @@
 // being changed: saved by its own name it stays itself, even with other cubes; by another name it is a new figure and the one
 // chosen stays as it is. The figures of the game never change: a copy is made. Two figures may have the same shape (clones,
 // figures.ts shapeCode): it is allowed, and told. Only rules, no page (tests/save-plan.test.mjs).
-import { cleanTitle, freeTitle, shapeCode, uniqueTitle } from "./figures.js?v=3c3cc98bf4";
+import { cleanTitle, freeTitle, shapeCode, uniqueTitle } from "./figures.js?v=e50662af2b";
 const withShape = (figures, shape) => figures.filter((f) => shapeCode(f.code) === shape);
 /** The first code of this shape no figure has. */
 function freeCode(figures, shape) {
