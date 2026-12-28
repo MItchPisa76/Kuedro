@@ -35,6 +35,21 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       const own = await page.evaluate(() => window.kuedroViewer.loaded), said = await page.textContent("#status");
       check(own.where === "saved" && own.cells === 64 && !asked.slice(n).some((q) => /FROM solutions/.test(q)) && /161 di 162/.test(said) && !/database/.test(said), `viewer: the rock horns' last solution, without the database (${said})`);
     }
+    // a server that takes its time: the figure is there meanwhile, here and in the preview of «Incorpora»
+    {
+      let answer = () => {};
+      const slow = new Promise((ok) => { answer = ok; });
+      await page.route(DB, async (r) => { await slow; await r.fallback(); });
+      await page.goto(viewer + "?goal=Pyramid2&id=1");
+      const cubes = (where) => where.waitForFunction(() => window.kuedroViewer?.cubes() === 64, null, { timeout: 15000 }).then(() => true, () => false);
+      check((await cubes(page)) && /^Cerco/.test(await page.textContent("#status")), "viewer: the figure alone while the database does not answer");
+      await page.click("#embedBtn");
+      const inside = await (await page.waitForSelector("#embPrevFrame[src]")).contentFrame();
+      check(await cubes(inside), "viewer: and in the preview of «Incorpora»");
+      answer();
+      await page.waitForFunction(() => window.kuedroViewer.loaded, null, { timeout: 15000 });
+      check((await page.evaluate(() => window.kuedroViewer.cubes())) === 0 && (await page.$$("#pieces .chip")).length === 13, "viewer: then its solution");
+    }
     // every option in the address, kept there, and the embed panel's link, iframe and script with them
     await page.goto(viewer + "?goal=Pyramid2&id=0&db=off&explode=30&hide=X,T&yaw=40&pitch=20&zoom=1.3&color=2050c0");
     await page.waitForFunction(() => window.kuedroViewer?.loaded, null, { timeout: 15000 });
