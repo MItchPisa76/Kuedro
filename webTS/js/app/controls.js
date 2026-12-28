@@ -1,9 +1,9 @@
 // Buttons or gestures («Bottoni», «Gesti»).
-import { $ } from "../dom.js?v=a4d9031952";
-import { t } from "./language.js?v=a4d9031952";
-import { CONTROLS, profile, store } from "./settings.js?v=a4d9031952";
-import { toast } from "./ui.js?v=a4d9031952";
-import { state } from "./state.js?v=a4d9031952";
+import { $ } from "../dom.js?v=3665cda79c";
+import { t } from "./language.js?v=3665cda79c";
+import { CONTROLS, profile, store } from "./settings.js?v=3665cda79c";
+import { toast } from "./ui.js?v=3665cda79c";
+import { state } from "./state.js?v=3665cda79c";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
 export const gestures = () => state.controlsMode === "gesti";

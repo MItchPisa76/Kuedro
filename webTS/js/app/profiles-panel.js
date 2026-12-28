@@ -1,18 +1,19 @@
 // The profiles: the panel with fewer rows, the admin version.
-import { $, find } from "../dom.js?v=a4d9031952";
-import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=a4d9031952";
-import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=a4d9031952";
-import { parseColor } from "../material.js?v=a4d9031952";
-import { t } from "./language.js?v=a4d9031952";
-import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=a4d9031952";
-import { views } from "./views.js?v=a4d9031952";
-import { applyControls } from "./controls.js?v=a4d9031952";
-import { buildPreview } from "./challenge.js?v=a4d9031952";
-import { applyColors } from "./colors.js?v=a4d9031952";
-import { applyShadows, showSettings } from "./settings-panel.js?v=a4d9031952";
-import { state } from "./state.js?v=a4d9031952";
-import { later } from "./links.js?v=a4d9031952";
-// profiles: the reduced panel (?profile=) and the admin version (?admin=1), see js/profiles.js
+import { $, find } from "../dom.js?v=3665cda79c";
+import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=3665cda79c";
+import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=3665cda79c";
+import { gameHome } from "../old-address.js?v=3665cda79c";
+import { parseColor } from "../material.js?v=3665cda79c";
+import { t } from "./language.js?v=3665cda79c";
+import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=3665cda79c";
+import { views } from "./views.js?v=3665cda79c";
+import { applyControls } from "./controls.js?v=3665cda79c";
+import { buildPreview } from "./challenge.js?v=3665cda79c";
+import { applyColors } from "./colors.js?v=3665cda79c";
+import { applyShadows, showSettings } from "./settings-panel.js?v=3665cda79c";
+import { state } from "./state.js?v=3665cda79c";
+import { later } from "./links.js?v=3665cda79c";
+// profiles: the reduced panel (?profile=) and the admin version (/admin), see js/profiles.js
 export const setRows = [...document.querySelectorAll("#settingsPanel .setrow[data-set]")];
 /** Hides the section titles with no row left under them («Ripristina» alone does not keep one). */
 function tidySections() {
@@ -211,7 +212,7 @@ if (ADMIN) {
         const p = currentProfile(editing);
         // the name when everyone has this very profile, otherwise the profile itself in the link
         const same = shared[editing] && JSON.stringify(shared[editing]) === JSON.stringify(p);
-        const url = new URL(location.pathname, location.href);
+        const url = new URL(gameHome());
         url.search = "?profile=" + (same ? encodeURIComponent(editing) : encodeProfile(p)); // base64url: nothing to escape
         // the link shows at once; the copy may be refused or wait for a permission
         status(url.href);

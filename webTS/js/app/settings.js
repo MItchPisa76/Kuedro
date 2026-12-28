@@ -1,19 +1,20 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { requireLogin } from "../gate.js?v=a4d9031952";
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=a4d9031952";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=a4d9031952";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=a4d9031952";
-import { VISITOR, modeChoices } from "../visitor.js?v=a4d9031952";
-import { VISITORS } from "../visitors/index.js?v=a4d9031952";
-import { FixedOptions } from "../level-options.js?v=a4d9031952";
-import { LOOK, LOOK_NAME } from "./looks.js?v=a4d9031952";
-import { state } from "./state.js?v=a4d9031952";
-// The admin version (?admin=1) edits a profile of base settings, the simple game's unless ?profile= names another:
+import { requireLogin } from "../gate.js?v=3665cda79c";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=3665cda79c";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=3665cda79c";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=3665cda79c";
+import { VISITOR, modeChoices } from "../visitor.js?v=3665cda79c";
+import { VISITORS } from "../visitors/index.js?v=3665cda79c";
+import { FixedOptions } from "../level-options.js?v=3665cda79c";
+import { LOOK, LOOK_NAME } from "./looks.js?v=3665cda79c";
+import { state } from "./state.js?v=3665cda79c";
+// The admin version (/admin) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
 // With neither, the game is the simple one (profile DEFAULT_PROFILE); ?advanced=1 is the full game, every setting.
 const yes = (k) => ["1", "yes", "true"].includes(new URLSearchParams(location.search).get(k) ?? "");
-export const ADMIN = yes("admin");
+/** The page /admin (data-admin, scripts/build.mjs); ?admin=1 where there is no such page (a local server, web_test/). */
+export const ADMIN = "admin" in document.documentElement.dataset || yes("admin");
 if (ADMIN)
     await requireLogin();
 const ADVANCED = yes("advanced");
