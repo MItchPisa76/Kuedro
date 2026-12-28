@@ -1,8 +1,9 @@
-// The door of the pages that change or show what is on the server: /build, /db, /stats and ?admin=1. `await requireLogin()` before the
+// The door of the pages that change or show what is on the server: /build, /db, /stats and /admin. `await requireLogin()` before the
 // rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
 // server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
 // The elements with data-account say who is in, with «Esci».
 import { checkAccess, enter, leave, type Access, type Problem, type Provider } from "./auth.js";
+import { gameHome } from "./old-address.js";
 import { facebookButton, googleButton } from "./login-buttons.js";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", ...content: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -88,8 +89,8 @@ function ask(first: Access): Promise<Access> {
   });
 }
 
-/** The game with no parameters: the link the page has, or this page itself (?admin=1). */
-const gameUrl = (): string => document.querySelector<HTMLAnchorElement>('header a[href$="/web/"], a#toGame, header a[href="index.html"]')?.href ?? location.pathname;
+/** The game with no parameters: the link the page has, or the game this page is made of (/admin). */
+const gameUrl = (): string => document.querySelector<HTMLAnchorElement>('header a[href$="/web/"], a#toGame, header a[href="index.html"]')?.href ?? gameHome();
 
 function showAccount(access: Access): void {
   for (const at of document.querySelectorAll<HTMLElement>("[data-account]")) {

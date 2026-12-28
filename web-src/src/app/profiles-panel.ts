@@ -2,6 +2,7 @@
 import { $, find } from "../dom.js";
 import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile, type Profile, type ProfileMap, type SettingValue } from "../profiles.js";
 import { removeProfile, sendProfile, tableProfiles, type Refusal } from "../profiles-db.js";
+import { gameHome } from "../old-address.js";
 import { parseColor } from "../material.js";
 import { t } from "./language.js";
 import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings, type Settings } from "./settings.js";
@@ -13,7 +14,7 @@ import { applyShadows, showSettings } from "./settings-panel.js";
 import { state } from "./state.js";
 import { later } from "./links.js";
 
-// profiles: the reduced panel (?profile=) and the admin version (?admin=1), see js/profiles.js
+// profiles: the reduced panel (?profile=) and the admin version (/admin), see js/profiles.js
 export const setRows = [...document.querySelectorAll<HTMLElement>("#settingsPanel .setrow[data-set]")];
 /** Hides the section titles with no row left under them («Ripristina» alone does not keep one). */
 function tidySections() {
@@ -168,7 +169,7 @@ if (ADMIN) {
     const p = currentProfile(editing);
     // the name when everyone has this very profile, otherwise the profile itself in the link
     const same = shared[editing] && JSON.stringify(shared[editing]) === JSON.stringify(p);
-    const url = new URL(location.pathname, location.href);
+    const url = new URL(gameHome());
     url.search = "?profile=" + (same ? encodeURIComponent(editing) : encodeProfile(p)); // base64url: nothing to escape
     // the link shows at once; the copy may be refused or wait for a permission
     status(url.href);
