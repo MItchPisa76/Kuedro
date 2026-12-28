@@ -1,9 +1,9 @@
 // «Schermo»: zoom buttons, «0 / 13», empty places.
-import * as THREE from "../../vendor/three.module.min.js?v=70316070fa";
-import { settings, store } from "./settings.js?v=70316070fa";
-import { S, game } from "./current-game.js?v=70316070fa";
-import { cellToWorld, scene } from "./scene.js?v=70316070fa";
-import { provide } from "./links.js?v=70316070fa";
+import * as THREE from "../../vendor/three.module.min.js?v=fa0f1a607e";
+import { settings, store } from "./settings.js?v=fa0f1a607e";
+import { S, game } from "./current-game.js?v=fa0f1a607e";
+import { cellToWorld, scene } from "./scene.js?v=fa0f1a607e";
+import { provide } from "./links.js?v=fa0f1a607e";
 // Zoom buttons: shown, hidden, or «Intelligente» (hidden once the wheel or two fingers have zoomed,
 // remembered); the «0 / 13» chip can go; the empty cells of the figure are drawn as only
 // the outline, as before (outline, see-through figure, floor grid) or as every cube still missing.
