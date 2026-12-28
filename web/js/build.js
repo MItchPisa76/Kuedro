@@ -1,30 +1,32 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=fa6683778c"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=fa6683778c";
-import { createStage, GAP, RED, S } from "./view3d.js?v=fa6683778c";
-import { $ } from "./dom.js?v=fa6683778c";
-import { inDatabase, key } from "./game.js?v=fa6683778c";
-import { GOAL_NAMES } from "./goal-names.js?v=fa6683778c";
-import { findSolution } from "./solver.js?v=fa6683778c";
-import { CUBES, MAX_SIDE, cleanTitle, codeOf, codeOfName, decodeFigure, deleteFigure, encodeFigure, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, shapeCode, shapeCodeOf, sides, solutionOf, } from "./figures.js?v=fa6683778c";
-import { createdGoals, forgetNewGoals } from "./goal-sources.js?v=fa6683778c";
-import { planSave, planText } from "./save-plan.js?v=fa6683778c";
-import { loadSearches, stateText, tableStates, unityCount } from "./search-coverage.js?v=fa6683778c";
-import { SolutionCounts } from "./solution-counts.js?v=fa6683778c";
-import { createSolutionsDb } from "./solutions-db.js?v=fa6683778c";
-import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=fa6683778c";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=fa6683778c";
-import { createGoalBoxes } from "./build-goal.js?v=fa6683778c";
-import { createPrintBox } from "./print-box.js?v=fa6683778c";
-import { createPrintPads } from "./print-pads.js?v=fa6683778c";
-import { createTagsPanel } from "./build-tags.js?v=fa6683778c";
-import { decodePrint } from "./face-print.js?v=fa6683778c";
-import { printDecals } from "./print-decals.js?v=fa6683778c";
-import { createSearchView } from "./search-view.js?v=fa6683778c";
-import { requireLogin } from "./gate.js?v=fa6683778c";
+import "./webgl-check.js?v=fa0f1a607e"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=fa0f1a607e";
+import { createStage, GAP, RED, S } from "./view3d.js?v=fa0f1a607e";
+import { $ } from "./dom.js?v=fa0f1a607e";
+import { inDatabase, key } from "./game.js?v=fa0f1a607e";
+import { GOAL_NAMES } from "./goal-names.js?v=fa0f1a607e";
+import { findSolution } from "./solver.js?v=fa0f1a607e";
+import { CUBES, MAX_SIDE, cleanTitle, codeOf, codeOfName, decodeFigure, deleteFigure, encodeFigure, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, shapeCode, shapeCodeOf, sides, solutionOf, } from "./figures.js?v=fa0f1a607e";
+import { createdGoals, forgetNewGoals } from "./goal-sources.js?v=fa0f1a607e";
+import { planSave, planText } from "./save-plan.js?v=fa0f1a607e";
+import { loadSearches, stateText, tableStates, unityCount } from "./search-coverage.js?v=fa0f1a607e";
+import { SolutionCounts } from "./solution-counts.js?v=fa0f1a607e";
+import { createSolutionsDb } from "./solutions-db.js?v=fa0f1a607e";
+import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=fa0f1a607e";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=fa0f1a607e";
+import { createGoalBoxes } from "./build-goal.js?v=fa0f1a607e";
+import { panelTabs } from "./panel-tabs.js?v=fa0f1a607e";
+import { createPrintBox } from "./print-box.js?v=fa0f1a607e";
+import { createPrintPads } from "./print-pads.js?v=fa0f1a607e";
+import { createTagsPanel } from "./build-tags.js?v=fa0f1a607e";
+import { decodePrint } from "./face-print.js?v=fa0f1a607e";
+import { printDecals } from "./print-decals.js?v=fa0f1a607e";
+import { createSearchView } from "./search-view.js?v=fa0f1a607e";
+import { requireLogin } from "./gate.js?v=fa0f1a607e";
 await requireLogin();
+panelTabs($("panelTabs")); // where the page is narrow (css/build.css); elsewhere both panels are there
 const stage = createStage($("view"));
 const { THREE } = stage;
 const cubes = new Map();
@@ -149,7 +151,7 @@ function frameFigure(again = false) {
     if (radius === framed.radius && height === framed.height)
         return;
     Object.assign(framed, { radius, height });
-    stage.frame(radius * 1.1, height - radius * 0.2); // a little above the middle: the lower panel is the taller one
+    stage.frame(radius * 1.1, height);
 }
 /** The squares of the floor, and an unseen plane over them to find the one touched. */
 const floorPlane = new THREE.Mesh(new THREE.PlaneGeometry(MAX_SIDE * S, MAX_SIDE * S).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
@@ -479,6 +481,7 @@ function showSearch() {
     else
         view.close();
     document.body.classList.toggle("watching", !!next);
+    $("figurePanel").inert = !!next; // the figure cannot be changed meanwhile
     cubesGroup.visible = !next;
     showGhost(null);
     stage.render();
@@ -836,7 +839,7 @@ let opensWith = "";
     showState();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=fa6683778c", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=fa0f1a607e", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);

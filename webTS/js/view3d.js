@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=30a8ee3560";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=30a8ee3560";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=30a8ee3560";
+import * as THREE from "../vendor/three.module.min.js?v=a7966e9ff0";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=a7966e9ff0";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=a7966e9ff0";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -302,7 +302,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
         placeCamera();
         renderer.render(scene, camera);
     }
-    window.addEventListener("resize", render);
+    new ResizeObserver(render).observe(canvas); // the window, or what is beside the canvas, has changed size
     /** Where a point of the canvas (client coordinates) first meets one of these objects, or null. */
     const ray = new THREE.Raycaster();
     function hit(x, y, objects) {

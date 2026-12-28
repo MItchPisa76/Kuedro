@@ -1,16 +1,16 @@
 // Starting again, and pieces laid all at once.
-import { fewerPieces } from "../game.js?v=fa6683778c";
-import { $ } from "../dom.js?v=fa6683778c";
-import { solutionsWord } from "../solution-counts.js?v=fa6683778c";
-import { t } from "./language.js?v=fa6683778c";
-import { store } from "./settings.js?v=fa6683778c";
-import { game, goal, goalLabel, lockedPieces } from "./current-game.js?v=fa6683778c";
-import { toast, ui } from "./ui.js?v=fa6683778c";
-import { viewOf } from "./views.js?v=fa6683778c";
-import { select } from "./selection.js?v=fa6683778c";
-import { counts } from "./goal-menu.js?v=fa6683778c";
-import { state } from "./state.js?v=fa6683778c";
-import { later, provide } from "./links.js?v=fa6683778c";
+import { fewerPieces } from "../game.js?v=fa0f1a607e";
+import { $ } from "../dom.js?v=fa0f1a607e";
+import { solutionsWord } from "../solution-counts.js?v=fa0f1a607e";
+import { t } from "./language.js?v=fa0f1a607e";
+import { store } from "./settings.js?v=fa0f1a607e";
+import { game, goal, goalLabel, lockedPieces } from "./current-game.js?v=fa0f1a607e";
+import { toast, ui } from "./ui.js?v=fa0f1a607e";
+import { viewOf } from "./views.js?v=fa0f1a607e";
+import { select } from "./selection.js?v=fa0f1a607e";
+import { counts } from "./goal-menu.js?v=fa0f1a607e";
+import { state } from "./state.js?v=fa0f1a607e";
+import { later, provide } from "./links.js?v=fa0f1a607e";
 // start again: the figure finished, the same game with the pieces laid at its start, with some fewer,
 // or from the empty figure («Risolto!» asks which)
 /** The pieces already laid when this game started (by the challenge or from the photos); none in a free game. */

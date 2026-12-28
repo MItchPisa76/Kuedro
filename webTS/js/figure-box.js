@@ -1,12 +1,12 @@
 // The box beside the first chart of /stats: the chosen figure in 3D and, for a point of the way of the search, the pieces of its
 // combination. A combination is a range: the first pieces, already in their places, that all its solutions have in common.
-import { SEARCH_VERSION } from "./cover-search.js?v=30a8ee3560";
-import { $ } from "./dom.js?v=30a8ee3560";
-import { piecesOf, searchOf } from "./figure-search.js?v=30a8ee3560";
-import { createFigureView } from "./figure-view.js?v=30a8ee3560";
-import { decodeFigure } from "./figures.js?v=30a8ee3560";
-import { pieceCss } from "./placed-pieces.js?v=30a8ee3560";
-import { hasWebGL } from "./webgl.js?v=30a8ee3560";
+import { SEARCH_VERSION } from "./cover-search.js?v=a7966e9ff0";
+import { $ } from "./dom.js?v=a7966e9ff0";
+import { piecesOf, searchOf } from "./figure-search.js?v=a7966e9ff0";
+import { createFigureView } from "./figure-view.js?v=a7966e9ff0";
+import { decodeFigure } from "./figures.js?v=a7966e9ff0";
+import { pieceCss } from "./placed-pieces.js?v=a7966e9ff0";
+import { hasWebGL } from "./webgl.js?v=a7966e9ff0";
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 /** What a range gave, in words. */
 export function rangeText({ ordered, at }) {

@@ -1,17 +1,17 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave, how many the original database has (original-solutions.ts). What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import { createChart } from "./charts.js?v=fa6683778c";
-import { DB_URL } from "./db.js?v=fa6683778c";
-import { $ } from "./dom.js?v=fa6683778c";
-import { drawDoubles, showDoubles } from "./doubles.js?v=fa6683778c";
-import { requireLogin } from "./gate.js?v=fa6683778c";
-import { createFigureBox } from "./figure-box.js?v=fa6683778c";
-import { GOAL_NAMES } from "./goal-names.js?v=fa6683778c";
-import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=fa6683778c";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=fa6683778c";
-import { reallyDifferent } from "./solution-tally.js?v=fa6683778c";
-import { duration } from "./solutions-search.js?v=fa6683778c";
+import { createChart } from "./charts.js?v=fa0f1a607e";
+import { DB_URL } from "./db.js?v=fa0f1a607e";
+import { $ } from "./dom.js?v=fa0f1a607e";
+import { drawDoubles, showDoubles } from "./doubles.js?v=fa0f1a607e";
+import { requireLogin } from "./gate.js?v=fa0f1a607e";
+import { createFigureBox } from "./figure-box.js?v=fa0f1a607e";
+import { GOAL_NAMES } from "./goal-names.js?v=fa0f1a607e";
+import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=fa0f1a607e";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=fa0f1a607e";
+import { reallyDifferent } from "./solution-tally.js?v=fa0f1a607e";
+import { duration } from "./solutions-search.js?v=fa0f1a607e";
 await requireLogin();
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;

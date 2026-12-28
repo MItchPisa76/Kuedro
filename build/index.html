@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/viewer.css?v=fa6683778c">
-  <link rel="stylesheet" href="../web/css/auth.css?v=fa6683778c">
+  <link rel="stylesheet" href="../web/css/viewer.css?v=fa0f1a607e">
+  <link rel="stylesheet" href="../web/css/build.css?v=fa0f1a607e">
+  <link rel="stylesheet" href="../web/css/auth.css?v=fa0f1a607e">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -21,7 +22,8 @@
     <div id="status" role="status"></div>
   </div>
 
-  <div id="side" class="panel">
+  <section id="figurePanel" class="panel side" aria-label="Figura">
+    <h2>Figura</h2>
     <div class="row">
       <button id="modeAdd" title="Un tocco su una faccia o sul piano aggiunge un cubo">＋ Aggiungi</button>
       <button id="modeRemove" title="Un tocco su un cubo lo toglie (col mouse anche il tasto destro)">－ Togli</button>
@@ -40,7 +42,27 @@
       <label>Livello <input id="level" type="number" min="0" max="9999" step="1" inputmode="numeric" title="Il posto della figura tra i livelli, uguale per tutti" disabled></label>
       <label>Autore <input id="author" type="text" maxlength="30" title="Chi ha fatto la figura: lo vedono tutti" autocomplete="off" disabled></label>
     </div>
-    <div class="row search">
+    <div class="group"><b title="Un disegno che copre una o più facce della figura: nel gioco ogni pezzo ne porta la sua parte, quando è al suo posto">SERIGRAFIA</b>
+      <span id="printSides"></span>
+      <select id="printWhat" aria-label="Che cosa si stampa">
+        <option value="logo">Logo Kuedro</option>
+        <option value="text">Testo</option>
+      </select>
+      <input id="printText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare" autocomplete="off" hidden>
+      <div id="printPads" hidden></div>
+    </div>
+    <div class="group"><b>TAG</b>
+      <span id="tags"></span>
+      <input id="tagName" type="text" placeholder="Nuovo tag" aria-label="Nome del nuovo tag" autocomplete="off">
+      <button id="tagAdd" title="Crea il tag, per tutti, e lo dà a questa figura">Crea tag</button>
+      <span id="tagsOff" hidden>Il server non risponde: i tag non si possono cambiare.</span>
+    </div>
+    <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
+  </section>
+
+  <section id="solutionsPanel" class="panel side" aria-label="Soluzioni" hidden>
+    <h2>Soluzioni</h2>
+    <div class="row">
       <button id="solve" title="Salva la figura, ne cerca le soluzioni e le mette sul server. Si può fermare e riprendere, anche da un altro computer o da più computer insieme">Trova le soluzioni</button>
       <button id="solveOne" title="Si ferma alla prima soluzione che sul server non c'è ancora, la salva e la mostra. Premuto di nuovo va avanti da lì e cerca la successiva">Trova una soluzione</button>
       <button id="clear" title="Toglie dal server, per tutti, le soluzioni trovate di questa figura e la sua ricerca, che si può rifare da capo" hidden>Azzera soluzioni</button>
@@ -68,24 +90,13 @@
         <p><b>Doppioni</b>: un pezzo simmetrico non ne crea, perché ogni gruppo di caselle si prova una volta sola per pezzo. Ne crea il jolly quando ha la forma di L, N, P, U, V, W o Z: scambiato con quel pezzo dà la stessa costruzione. Se la figura è simmetrica, anche la stessa soluzione girata conta come un'altra.</p>
       </details>
     </div>
-    <div class="group"><b title="Un disegno che copre una o più facce della figura: nel gioco ogni pezzo ne porta la sua parte, quando è al suo posto">SERIGRAFIA</b>
-      <span id="printSides"></span>
-      <select id="printWhat" aria-label="Che cosa si stampa">
-        <option value="logo">Logo Kuedro</option>
-        <option value="text">Testo</option>
-      </select>
-      <input id="printText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare" autocomplete="off" hidden>
-      <div id="printPads" hidden></div>
-    </div>
-    <div class="group"><b>TAG</b>
-      <span id="tags"></span>
-      <input id="tagName" type="text" placeholder="Nuovo tag" aria-label="Nome del nuovo tag" autocomplete="off">
-      <button id="tagAdd" title="Crea il tag, per tutti, e lo dà a questa figura">Crea tag</button>
-      <span id="tagsOff" hidden>Il server non risponde: i tag non si possono cambiare.</span>
-    </div>
-    <div class="group" id="mine" hidden><b>LE MIE FIGURE</b></div>
+  </section>
+
+  <div id="panelTabs">
+    <button data-tab="figurePanel" aria-controls="figurePanel" title="Un altro tocco lo chiude">Figura</button>
+    <button data-tab="solutionsPanel" aria-controls="solutionsPanel" title="Un altro tocco lo chiude">Soluzioni</button>
   </div>
 
-  <script type="module" src="../web/js/build.js?v=fa6683778c"></script>
+  <script type="module" src="../web/js/build.js?v=fa0f1a607e"></script>
 </body>
 </html>
