@@ -10,7 +10,7 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   });
   const page = await ctx.newPage();
   trackErrors(page);
-  await page.goto(url.replace(/index\.html$/, "stats/") + "?goal=" + encodeURIComponent("Città"));
+  await page.goto(url.replace(/index\.html$/, WEBTS ? "statsTS/" : "stats/") + "?goal=" + encodeURIComponent("Città"));
   await page.waitForSelector("#path .bar", { timeout: 10000 });
   check((await page.textContent("#stationsTitle")) === "Ci hanno lavorato 3 postazioni" && (await page.$$("#stations .station")).length === 3, "charts: how many stations worked on the search, a bar each");
   check((await page.$$("#path .bar")).length === 20 && /30 tratti esplorati non ne hanno/.test(await page.textContent("#pathNote")) && (await page.isHidden("#pathKey")), "charts: the solutions are in the first 40% of the way: " + (await page.textContent("#pathNote")));
@@ -24,7 +24,7 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   check(rows.length === 2 && /^Quadrato 8×8\|1\.000\|4\.000\|/.test(rows[0]) && rows[1] === "Triangolo|1|–|ricerca mai fatta", "charts: every figure of the original database: " + rows.join(" / "));
   const beside = () => page.textContent("#figureNote");
   await page.waitForFunction(() => document.getElementById("figureNote").textContent === "Città");
-  check((await page.isHidden("#view")) === WEBTS, "charts: the figure is drawn, but where there is no WebGL");
+  check(await page.isHidden("#figureMissing"), "charts: the figure is drawn, also without WebGL");
   const picture = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(document.getElementById("view").toDataURL())))));
   const whole = await picture();
   await page.locator("#path").scrollIntoViewIfNeeded();
@@ -32,14 +32,15 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   await page.mouse.move(...over(0.105));
   await page.waitForFunction(() => /soluzione 1 di 100/.test(document.getElementById("figureNote").textContent));
   check(/^Al 10,\d% del percorsoPezzi fissi: [A-Z]Range 11 di 100: 100 soluzioni/.test(await beside()), "charts: the pointer on the chart shows the pieces of the combination there: " + (await beside()));
-  check(WEBTS || (await picture()) !== whole, "charts: and draws them in the figure");
+  check((await picture()) !== whole, "charts: and draws them in the figure");
   await page.mouse.click(...over(0.105));
   await page.mouse.move(5, 5);
   const first = await picture();
   await page.click("#solutionAfter");
   await page.waitForFunction(() => /soluzione 2 di 100/.test(document.getElementById("figureNote").textContent));
-  check((WEBTS || (await picture()) !== first) && (await page.isEnabled("#solutionBefore")), "charts: the other solutions of the range, one after the other");
+  check((await picture()) !== first && (await page.isEnabled("#solutionBefore")), "charts: the other solutions of the range, one after the other");
   await page.click("#solutionBefore");
+  // without WebGL the pieces are drawn in another order: a few points of the edges change
   check(/soluzione 1 di 100/.test(await beside()) && (WEBTS || (await picture()) === first) && (await page.isDisabled("#solutionBefore")), "charts: and back");
   await page.mouse.click(...over(0.505));
   await page.mouse.move(5, 5);
@@ -60,5 +61,46 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   check(/non ha questa figura/.test(await original()), "charts: a figure the original database has not");
   check((await counted()) === "5 circa − 2 circa 3" && /stima/.test(await page.textContent("#doublesNote")), "charts: before the end the doubles are a guess, and the page says so");
   check((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && asked.every((q) => /^SELECT /.test(q)), "charts: they fit a phone, and the page only reads");
+  await ctx.close();
+});
+
+section("grafici", "stats.html: perché la figura non si vede, quando non si può", async () => {
+  const db = searchDatabase(), ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  let shapes = "slow", free = () => {};
+  const order = [];
+  await ctx.route(DB, async (r) => {
+    const sql = Buffer.from(r.request().postDataJSON().query, "base64").toString();
+    order.push(sql);
+    if (/hashSeeds.* FROM goalsNT/.test(sql)) {
+      if (shapes === "slow") await new Promise((ok) => { free = ok; });
+      if (shapes === "fail") return r.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, body: "SQLITE_ERROR" });
+    }
+    return r.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: serverAnswer(db, sql) });
+  });
+  const page = await ctx.newPage(), site = url.replace(/index\.html$/, WEBTS ? "statsTS/" : "stats/");
+  trackErrors(page);
+  const missing = () => page.textContent("#figureMissing"), says = (text) => page.waitForFunction((t) => document.getElementById("figureMissing").textContent.includes(t), text, { timeout: 15000 }).then(() => true, () => false);
+  await page.goto(site);
+  await page.waitForSelector("#path .bar", { timeout: 10000 });
+  check((await says("Chiedo la forma")) && !order.some((q) => /FROM solutions/.test(q)), "charts: while the shape is waited for it is told, and the slow count has not begun");
+  shapes = "";
+  free();
+  await page.waitForFunction(() => !document.getElementById("figureMissing").textContent);
+  await page.waitForSelector("#originalsTable tbody tr");
+  check(true, "charts: then the figure is there");
+  if (!WEBTS) {
+    const lose = (how) => page.evaluate((h) => { const gl = document.getElementById("view").getContext("webgl2"); (window.loss ??= gl.getExtension("WEBGL_lose_context"))[h](); }, how);
+    await lose("loseContext");
+    check(await says("ricarica la pagina"), "charts: the browser took the 3D away: " + (await missing()));
+    await lose("restoreContext");
+    check(await says(""), "charts: and gave it back");
+  }
+  shapes = "fail";
+  await page.reload();
+  check(await says("riprova con «Aggiorna»"), "charts: the server does not give the shape: " + (await missing()));
+  shapes = "";
+  db.exec("DELETE FROM goalsNT WHERE name = 'Città'");
+  await page.click("#again");
+  check(await says("forse ha cambiato nome"), "charts: a figure that is no longer there: " + (await missing()));
   await ctx.close();
 });

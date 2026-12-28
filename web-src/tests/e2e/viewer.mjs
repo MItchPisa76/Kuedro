@@ -287,6 +287,10 @@ section("viewer", "viewer.html, embed.js e pezzi.html", async () => {
       await page.goto(url.replace(/index\.html$/, "viewer/?goal=Pyramid2"));
       await page.waitForURL("**/viewerTS/**", { timeout: 5000 }).catch(() => {});
       check(new URL(page.url()).pathname === "/viewerTS/" && page.url().endsWith("?goal=Pyramid2"), `no WebGL: /viewer goes to /viewerTS with its parameters (${page.url()})`);
+      await ctx.route("**/statsTS/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>statsTS</title>" }));
+      await page.goto(url.replace(/index\.html$/, "stats/?goal=Onda"));
+      await page.waitForURL("**/statsTS/**", { timeout: 5000 }).catch(() => {});
+      check(new URL(page.url()).pathname === "/statsTS/" && page.url().endsWith("?goal=Onda"), `no WebGL: /stats goes to /statsTS with its parameters (${page.url()})`);
     }
     await ctx.close();
   }

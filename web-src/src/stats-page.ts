@@ -1,12 +1,13 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave, how many the original database has (original-solutions.ts). What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
+import "./webgl-check.js"; // first: without WebGL the page is /statsTS
 import { createChart } from "./charts.js";
 import { DB_URL } from "./db.js";
 import { $ } from "./dom.js";
 import { drawDoubles, showDoubles } from "./doubles.js";
 import { requireLogin } from "./gate.js";
-import { createFigureBox } from "./figure-box.js";
+import { createFigureBox, type Shape } from "./figure-box.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf, type Originals } from "./original-solutions.js";
 import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches, type Measure, type Range, type SearchInfo, type Station, type Stretch } from "./search-stats.js";
@@ -45,8 +46,8 @@ const pathChart = createChart($("path")), growChart = createChart($("grow")), yi
 let searches: SearchInfo[] = [], search: SearchInfo | null = null, ranges: Range[] = [];
 /** The solutions of the original database; before the answer, and when there is none, why. */
 const figure = createFigureBox();
-/** The code of each figure of goalsNT by its name; null until the server answers. */
-let codes: Map<string, string> | null = null;
+/** The code of each figure of goalsNT by its name. */
+let codes: Map<string, string> | "waiting" | "failed" = "waiting";
 let originals: Originals | "waiting" | "failed" = "waiting";
 let asked = 0; // the last request: the answers to older ones are dropped
 {
@@ -162,7 +163,9 @@ function showYield(): void {
 }
 
 function showFigure(): void {
-  if (search) figure.open(nameOf(search.goal), codes?.get(search.goal) ?? null, codes !== null, search.version);
+  if (!search) return;
+  const code = typeof codes === "string" ? null : codes.get(search.goal), shape: Shape = code ? { code } : typeof codes === "string" ? codes : "absent";
+  figure.open(nameOf(search.goal), shape, search.version);
 }
 
 function show(): void {
@@ -179,12 +182,17 @@ function show(): void {
 
 // ---- reading
 
+/** The shapes of the figures; the ones of before stay until the answer, and if there is none. */
+async function readShapes(): Promise<void> {
+  if (codes === "failed") codes = "waiting";
+  showFigure();
+  const answer = await loadMadeCodes().catch(() => "failed" as const);
+  if (answer !== "failed" || typeof codes === "string") codes = answer;
+  showFigure();
+}
+
 /** Apart from the rest: the count is slow, and the charts do not wait for it. */
-async function readOriginals(): Promise<void> {
-  originals = "waiting";
-  showOriginals();
-  const made = loadMadeCodes();
-  void made.then((answer) => { codes = answer; showFigure(); });
+async function readOriginals(made: Map<string, string>): Promise<void> {
   originals = await loadOriginals(made).catch(() => "failed" as const);
   showOriginals();
   if (search) showTiles(search, stations(ranges));
@@ -245,7 +253,14 @@ function keepAddress(): void {
 
 goalSelect.onchange = () => void open(goalSelect.value);
 measureSelect.onchange = () => { show(); if (search) keepAddress(); };
-const readAll = (): void => { void read(); void readOriginals(); };
-$("again").onclick = readAll;
+/** The slow count comes last: a server busy with it would keep the figure and the charts waiting. */
+async function readAll(): Promise<void> {
+  if (DB_URL === "off") return read();
+  originals = "waiting";
+  showOriginals();
+  await Promise.all([read(), readShapes()]);
+  await readOriginals(typeof codes === "string" ? new Map() : codes);
+}
+$("again").onclick = () => void readAll();
 drawDoubles();
-readAll();
+void readAll();

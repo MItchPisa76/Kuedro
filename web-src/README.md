@@ -194,7 +194,7 @@ La pagina è `db.html` nel sorgente e si apre a https://mitchpisa76.github.io/Ku
 
 ## I grafici della ricerca (`/stats`)
 
-La pagina è `stats.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/stats/ (solo da `main`). Legge `goalsNT_stats` e `goalsNT_part` (e, per il confronto, `goals`, `solutions` e `goalsNT`), anche mentre una ricerca è in corso, e non scrive niente.
+La pagina è `stats.html` nel sorgente e si apre a https://mitchpisa76.github.io/Kuedro/stats/ (solo da `main`); un browser senza WebGL va da solo a `/statsTS`, che disegna la figura con il canvas 2D. Se la figura non si può mostrare, al suo posto c'è scritto perché. Legge `goalsNT_stats` e `goalsNT_part` (e, per il confronto, `goals`, `solutions` e `goalsNT`), anche mentre una ricerca è in corso, e non scrive niente.
 
 - **Percorso**: i range nell'ordine in cui la ricerca li incontra, dalla prima all'ultima combinazione, in 50 tratti uguali. Si misura in combinazioni (quanto è grande ogni range, una stima che si conosce dall'inizio) o in prove fatte. Le soluzioni di un range più lungo di un tratto si dividono in parti uguali tra i tratti che occupa.
 - **Figura**: accanto al primo grafico c'è la figura in 3D. Passando sul grafico (o con le frecce) mostra i pezzi fissi del range in quel punto, cioè quelli con cui comincia quel gruppo di combinazioni; in trasparenza c'è una soluzione di quel range, cercata al momento nel browser senza chiedere niente al server; dove non ce ne sono, il tentativo che arriva più avanti. Un clic la tiene ferma, ‹ e › scorrono le altre soluzioni, «Figura intera» torna indietro. Le ricerche fatte con una versione vecchia non si possono ricostruire.

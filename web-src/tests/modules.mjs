@@ -33,7 +33,7 @@ const src = (...names) => names.map((n) => `src/${n}.ts`);
 
 export const MODULES = [
   // ---- used by everything
-  { name: "comune", files: [...src("game", "level-data", "dom", "db", "webgl", "webgl-check"), "data/goals.json", "vendor/", "tsconfig.json", "package.json", "package-lock.json",
+  { name: "comune", files: [...src("game", "level-data", "dom", "db", "webgl-check"), "data/goals.json", "vendor/", "tsconfig.json", "package.json", "package-lock.json",
     "scripts/compile.mjs", "scripts/build.mjs", "scripts/serve.mjs", "tests/e2e.mjs", "tests/e2e/harness.mjs", "tests/fake-db.mjs"], sections: ALL, everything: true },
   { name: "legno e luce", files: src("material", "light"), sections: ALL },
 
