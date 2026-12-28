@@ -2,7 +2,7 @@
 // the 2D canvas, built from webts/), with the same parameters. Imported first by app.js, viewer.js and
 // pezzi.js: the error thrown here stops the rest of the page. ?nowebgl=1 does it on purpose (to try it).
 // showWebGLError() is the message for a page that cannot go there (kept for other uses).
-import { hasWebGL } from "./webgl.js?v=fa0f1a607e";
+import { hasWebGL } from "./webgl.js?v=da04ce25d4";
 export const WEBGL_MESSAGE = "Questo browser non supporta WebGL, che serve per mostrare Kuedro in 3D.";
 export const WEBGL_HELP = "Prova con un browser aggiornato (Chrome, Firefox, Safari, Edge) "
     + "e controlla che l'accelerazione hardware sia attiva nelle sue impostazioni.";

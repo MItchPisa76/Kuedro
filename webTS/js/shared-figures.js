@@ -1,9 +1,10 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): POST /figures (they are read from goalsNT, goal-sources.ts), and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { jsonHeaders } from "./auth.js?v=a7966e9ff0";
-import { DB_URL } from "./db.js?v=a7966e9ff0";
-import { loadFigures, markPrintSent, markSent } from "./figures.js?v=a7966e9ff0";
+import { jsonHeaders } from "./auth.js?v=31086bd4c3";
+import { sendPrintImages } from "./print-images.js?v=31086bd4c3";
+import { DB_URL } from "./db.js?v=31086bd4c3";
+import { loadFigures, markPrintSent, markSent } from "./figures.js?v=31086bd4c3";
 const URL_FIGURES = DB_URL + "/figures";
 /**
  * Sends a figure to the server, for everyone; null if it did not go. One already there keeps its name, unless rename.
@@ -74,6 +75,8 @@ export async function changeGoal(code, change) {
 }
 /** Sends the print of a figure that is on the server ("" takes it off), for everyone; false if it did not take it: no answer, or not updated. */
 export async function sendPrint(code, print) {
+    if (!(await sendPrintImages(print)))
+        return false;
     const { opts } = (await changeGoal(code, { opts: { print: print || null } })) ?? {}, taken = !!opts && (opts.print ?? "") === print;
     if (taken)
         markPrintSent(code, print);

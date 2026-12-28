@@ -316,6 +316,7 @@ export default {
     "Che cosa si stampa sulle facce": "면에 인쇄할 것",
     "Logo Kuedro": "Kuedro 로고",
     "Testo": "글자",
+    "Disegni vari": "여러 그림",
     "Testo da stampare": "인쇄할 글자",
     "Testo da stampare sulle facce": "면에 인쇄할 글자",
     "Questa figura ha già il suo.": "이 도형에는 이미 자체 그림이 있습니다.",
