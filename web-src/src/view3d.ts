@@ -16,9 +16,10 @@ export const RED: RGB = [0.88, 0.11, 0.16]; // the red of the real set
 
 /**
  * The stage on a canvas. Returns { THREE, scene, view, render, frame, piece, resetView }.
+ * inPage: a small box in a page that scrolls: the wheel, the keys and a finger up or down stay the page's.
  * extraZoom(): a factor on the camera distance (the solution viewer's explosion makes the figure larger).
  */
-export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, onViewChange = () => {} }: { extraZoom?: () => number; onViewChange?: () => void } = {}) {
+export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, onViewChange = () => {}, inPage = false }: { extraZoom?: () => number; onViewChange?: () => void; inPage?: boolean } = {}) {
   const q = new URLSearchParams(location.search);
   const num = (k: string, d: number) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
   // ?ui=0: only the 3D view, no panels (for a page put inside another one)
@@ -152,7 +153,7 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
   let inertia = Math.max(0, num("inertia", 1));
   const fling = { yaw: 0, pitch: 0, t: 0, on: false }; // speed in radians per millisecond
   const stopFling = () => { fling.on = false; fling.yaw = fling.pitch = 0; };
-  canvas.style.touchAction = "none";
+  canvas.style.touchAction = inPage ? "pan-y" : "none";
   canvas.addEventListener("pointerdown", (e) => {
     if (fling.on) { stopFling(); changed(); }
     fling.t = performance.now();
@@ -195,9 +196,9 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
   };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
-  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+  if (!inPage) canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
   function zoom(f: number) { if (zr.lock) return; view.dist = clampDist(view.dist * f); render(); changed(); }
-  window.addEventListener("keydown", (e) => {
+  if (!inPage) window.addEventListener("keydown", (e) => {
     if ((e.target as Element | null)?.closest?.("input, select, textarea")) return;
     const step = 0.12;
     if (e.key === "ArrowLeft") view.yaw += step;

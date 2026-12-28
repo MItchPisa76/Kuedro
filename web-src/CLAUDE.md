@@ -37,7 +37,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `/admin` | La versione admin: è `index.html` con `data-admin` e `<base href="../web/">` (`buildAdmin` in `scripts/build.mjs`; `ADMIN` in `app/settings.ts`), con `?profile=nome` come nel gioco. `src/old-address.ts` ci porta chi apre `/web/?admin=1`; in locale e in `web_test/` vale `?admin=1`. Un link al gioco si fa con `gameHome()` |
 | `src/auth.ts`, `src/gate.ts`, `src/login-buttons.ts` + `css/auth.css` | **Il login con Google e Facebook** davanti a `/build`, `/db`, `/stats` e `/admin`: `requireLogin()` (gate.ts) ferma la pagina finché non si è entrati; per proteggerne un'altra basta `await requireLogin()` all'inizio del suo script e il link a `css/auth.css`; un elemento `data-account` dice chi è entrato, con «Esci». `auth.ts` parla con il server (`/auth`, `auth.js` in SQLServer) e tiene il token: ogni richiesta che scrive usa `jsonHeaders()`. Chi può scrivere lo decide solo il server (`access.js`), e senza `data/auth.json` lì tutto resta aperto. Testata in `tests/auth.test.mjs` |
 | `src/db.ts` | Database Unity: `dbQuery(sql)` (POST /query, base64), `DB_URL`, `?db=off` |
-| `src/webgl-check.ts` | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`, `build.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
+| `src/webgl-check.ts` (`src/webgl.ts`: solo la domanda `hasWebGL`, per `/stats` che funziona anche senza) | Importato per primo da `app.ts`, `viewer.ts`, `pezzi.ts`, `build.ts`: senza WebGL va alla stessa pagina di `/webTS` con gli stessi parametri (`webTSUrl`) e ferma lo script; `?nowebgl=1` lo fa apposta |
 | `webts/` | **Versione senza WebGL** (`/webTS`): `canvas-renderer.ts` (stesse chiamate di `WebGLRenderer`, disegna su canvas 2D: facce piatte ordinate dal fondo, ombre sul pavimento, logo), `prepare.ts` (facce tagliate a misura di cella), `depth.ts` (profondità per le linee), `raster.ts`, `three.ts` (three.js con il renderer canvas al posto di `WebGLRenderer`), `webgl-check.ts`. `npm run compile` le compila in `webts-js/`, `npm run build` le mette in `dist-webts/`: il resto del gioco è lo stesso codice di `src/` |
 | `src/count-worker.ts` | Worker per conteggi e aiuti (`countCovers` fuori dalla pagina) |
 | `src/view3d.ts` | Palco 3D condiviso dai viewer: `createStage`, `colorChoice`, `lookOptions`, `syncUrl`, `embedPanel` |
@@ -52,6 +52,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/search-stats.ts` | Da `goalsNT_stats` e `goalsNT_part` ai numeri dei grafici, senza pagina: i range nell'ordine della ricerca (`inOrder`, anche quelli divisi), i tratti (`stretches`), le postazioni; testata in `tests/search-stats.test.mjs` |
 | `src/doubles.ts` | «Quali soluzioni sono doppie, e perché» in `/stats`: il conto (`showDoubles`) e l'esempio disegnato (`EXAMPLE`); le regole sono in `solution-tally.ts` |
 | `src/original-solutions.ts` | Le **soluzioni del database originale** (`goals`, `solutions`) in `/stats`: quante, abbinate per forma alle ricerche di `goalsNT`, e il confronto (`compareText`); riquadro `originalTile` e tabella `showOriginals` in `stats-page.ts`. Testata in `tests/original-solutions.test.mjs` |
+| `src/figure-box.ts`, `src/figure-view.ts` | La **figura accanto al primo grafico** di `/stats` (`#figure`): intera, oppure, passando sul grafico, i pezzi fissi del range in quel punto (`rangeAt` in `search-stats.ts`, `piecesOf` in `figure-search.ts`); un clic la ferma, `wholeFigure` torna intera. Solo per le ricerche fatte con la `SEARCH_VERSION` di adesso |
 | `src/charts.ts` | I grafici SVG di `/stats`: `createChart(box).show(...)`, colonne o linea, valori al passaggio e con le frecce |
 | `src/column-filters.ts` | I filtri sotto le colonne di `/db`: da quello che si scrive alla condizione SQL (`conditions`; nelle colonne `hash_` i numeri sono caselle) |
 | `src/db-tables.ts` | Le domande di `/db` al server, senza pagina: solo `SELECT` con `/query` (`rowsSql`, `readRows`), più `GET /version` (`server-info.js` in SQLServer) in `checkServer`; testata su un SQLite vero in `tests/db-tables.test.mjs` (`tests/sqlite-server.mjs`) |
@@ -66,6 +67,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/jolly-shapes.ts` | Le forme di 5 cubi: quelle del jolly (`LEVEL.jollyForms`) e quelle che non ha (`OTHERS`), con il nome scritto in `solutionsNT.jollyId`; le soluzioni con una di queste si contano a parte e il gioco non le legge (`JOLLYS_SQL`). **Per dare al jolly una forma nuova**: spostarla da `OTHERS` a `LEVEL.jollyForms` con lo stesso nome; le sue soluzioni ci sono già |
 | `src/solution-tally.ts` | Statistiche delle soluzioni: doppioni col jolly uguale a un altro pezzo o con la figura girata (`tests/solution-tally.test.mjs`) |
 | `src/search-view.ts` | «Mostra la ricerca»: i pezzi che la ricerca sta provando, al posto dei cubi |
+| `src/placed-pieces.ts` | I pezzi messi e le caselle vuote trasparenti su un palco 3D: usato da `search-view.ts` e `figure-view.ts` |
 | `src/shared-figures.ts` | Le figure sul server (`POST /figures`, `figures.js` in SQLServer): `sendFigure`, `sendUnsent`, `sendSolutions`, `resetSolutions`, `exchangeWork`; nel menu del gioco le aggiunge `addSharedGoals` |
 | `src/tags.ts` | I **tag** delle figure: di partenza `Origin` (figure del database Unity) e `Custom` (tutte le altre), gli altri dal server (`/figures/tags`, `figure-tags.js` in SQLServer; ultima risposta in `localStorage`, `kuedro.tags`); quali figure e quali tab mostra il menu (`shownTags`, `tagMenu`); testata in `tests/tags.test.mjs` |
 | `src/build-goal.ts` | «Livello» e «Autore» di build.html: quelli della figura sul server (`GET` e `PUT /figures/goal`, tabella `goalsNT`) |
@@ -238,7 +240,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `opzioni-figura` | le opzioni fisse di una figura (`goalsNT.opts`) e 📌 in admin | ~8 s |
 | `fonti` | ⚙ «Leggi figure e soluzioni da»: `goals`, `goalsNT`, `figures` | ~5 s |
 | `tag` | tag delle figure: build.html, ⚙ e menu, tab | ~10 s |
-| `grafici` | stats.html: postazioni, percorso, altra figura, database originale | ~2 s |
+| `grafici` | stats.html: postazioni, percorso, figura e combinazioni, altra figura, database originale | ~2 s |
 | `database` | db.html: stato del server, tabelle, righe a pagine | ~2 s |
 | `viewer` | viewer.html, embed.js, pezzi.html | ~6 s |
 

@@ -20,6 +20,10 @@ interface Common {
   x: { at: number; text: string }[];
   xName: string;
   tip: (i: number) => Tip;
+  /** The point of the horizontal axis (0 to 1) the pointer or the arrow keys are at; null when they leave. */
+  onPoint?: (share: number | null) => void;
+  /** The one clicked, or chosen with Enter. */
+  onPick?: (share: number) => void;
 }
 /** done: how much of a column's place was looked at, 0 to 1: a strip under the axis, darker where it is more. */
 export interface Columns extends Common { kind: "columns"; values: number[]; done?: number[]; gap?: number; labels?: string[] }
@@ -88,8 +92,9 @@ export function createChart(box: HTMLElement) {
     const cross = svg("line", { class: "cross", y1: TOP, y2: floor }), dot = svg("circle", { class: "dot", r: 5 });
 
     /** Points at a place: its values in the tip, the place marked. */
-    function point(i: number, tipY?: number): void {
+    function point(i: number, tipY?: number, share = (i + 0.5) / n): void {
       chosen = i;
+      d.onPoint?.(i < 0 ? null : share);
       root.querySelector(".bar.on")?.classList.remove("on");
       if (i < 0) { cross.remove(); dot.remove(); showTip(null); return; }
       const x = d.kind === "line" ? px((i + 1) / n) : px((i + 0.5) / n), y = py(d.values[i]), at = root.getBoundingClientRect();
@@ -101,13 +106,21 @@ export function createChart(box: HTMLElement) {
       } else root.querySelector(`.bar[data-i="${i}"]`)?.classList.add("on");
       showTip(d.tip(i), at.left + x, tipY ?? at.top + y);
     }
-    root.addEventListener("pointermove", (e) => {
+    /** Where a pointer is on the axis; null out of it. */
+    function shareAt(e: MouseEvent): number | null {
       const share = (e.clientX - root.getBoundingClientRect().left - LEFT) / inner;
-      point(share < -0.02 || share > 1.02 ? -1 : Math.max(0, Math.min(n - 1, d.kind === "line" ? Math.round(share * n) - 1 : Math.floor(share * n))), e.clientY);
+      return share < -0.02 || share > 1.02 ? null : Math.max(0, Math.min(1, share));
+    }
+    const indexAt = (share: number) => Math.max(0, Math.min(n - 1, d.kind === "line" ? Math.round(share * n) - 1 : Math.floor(share * n)));
+    root.addEventListener("pointermove", (e) => {
+      const share = shareAt(e);
+      if (share === null) point(-1); else point(indexAt(share), e.clientY, share);
     });
+    root.addEventListener("click", (e) => { const share = shareAt(e); if (share !== null) d.onPick?.(share); });
     root.addEventListener("pointerleave", () => point(-1));
     root.addEventListener("blur", () => point(-1));
     root.addEventListener("keydown", (e) => {
+      if ((e as KeyboardEvent).key === "Enter" && chosen >= 0) d.onPick?.((chosen + 0.5) / n);
       const step = { ArrowRight: 1, ArrowLeft: -1 }[(e as KeyboardEvent).key];
       if (!step) return;
       e.preventDefault();
