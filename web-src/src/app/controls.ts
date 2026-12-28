@@ -1,5 +1,6 @@
 // Buttons or gestures («Bottoni», «Gesti»).
 import { $ } from "../dom.js";
+import { t } from "./language.js";
 import { CONTROLS, profile, store } from "./settings.js";
 import { toast } from "./ui.js";
 import { state } from "./state.js";
@@ -17,7 +18,7 @@ for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
     state.controlsMode = m;
     store.set("kuedro.controls", m);
     applyControls();
-    toast(!gestures() ? "Comandi: bottoni." : hasMouse ? "Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare."
-      : "Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita.");
+    toast(!gestures() ? t("Comandi: bottoni.") : hasMouse ? t("Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare.")
+      : t("Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita."));
   });
 applyControls();

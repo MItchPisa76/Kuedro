@@ -2,6 +2,8 @@
 // chosen at random (what the 3D pieces do is up to the page, see app/party.ts) and a message.
 // No three.js here: only a 2D canvas, so the page and the tests are not slowed when nothing happens.
 
+import { msg } from "./i18n.js";
+
 /** What may happen to the pieces (app/piece-view.ts) — one at random each time. */
 export const SURPRISES = ["rainbow", "hop", "spin"] as const;
 /** A surprise of the pieces, or none (reduced motion). */
@@ -15,8 +17,8 @@ interface Spark { x: number; y: number; vx: number; vy: number; life: number; ag
 interface Confetto { x: number; y: number; vy: number; sway: number; spin: number; a: number; w: number; h: number; color: string }
 
 const MESSAGES = [
-  "Fantastico!", "Che maestro!", "Incastro perfetto!", "Bravissimo!", "Da campione!",
-  "Ogni pezzo al suo posto!", "Geniale!", "Che spettacolo!",
+  msg("Fantastico!"), msg("Che maestro!"), msg("Incastro perfetto!"), msg("Bravissimo!"), msg("Da campione!"),
+  msg("Ogni pezzo al suo posto!"), msg("Geniale!"), msg("Che spettacolo!"),
 ];
 
 const COLORS = ["#ff4d6d", "#ffd75a", "#4dd9ff", "#7cff6b", "#c77dff", "#ff9f43", "#ffffff"];

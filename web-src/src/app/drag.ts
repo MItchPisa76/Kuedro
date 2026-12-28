@@ -1,6 +1,7 @@
 // A piece that follows the pointer.
 import * as THREE from "../../vendor/three.module.min.js";
 import type { Cell, Piece } from "../game.js";
+import { t } from "./language.js";
 import { settings } from "./settings.js";
 import { D, S, game, isLocked, pieceLabel } from "./current-game.js";
 import { toast } from "./ui.js";
@@ -30,7 +31,7 @@ function farOut(piece: Piece) {
 function backToTray(piece: Piece) {
   game.toTray(piece);
   if (state.selected === piece) select(null);
-  toast(`${pieceLabel(piece)}: lontano dalla scatola, torna nel vassoio.`);
+  toast(t("{piece}: lontano dalla scatola, torna nel vassoio.", { piece: pieceLabel(piece) }));
 }
 /** Buttons: one cell along an axis; a piece pushed out of the box altogether goes back to the tray. */
 export function moveOne(piece: Piece, axis: Cell) {

@@ -5,6 +5,7 @@ import { GOAL_NAMES } from "../goal-names.js";
 import { readSources } from "../goal-sources.js";
 import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js";
 import { parseColor } from "../material.js";
+import { t } from "./language.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
 import { keptTags, shownTags } from "../tags.js";
 import { profile, settings, store } from "./settings.js";
@@ -47,7 +48,7 @@ async function loadGoals(): Promise<Goal[]> {
   }
 }
 
-export const goalLabel = (g: Goal | null) => (g ? g.title || GOAL_NAMES[g.name] || g.name : "Cubo");
+export const goalLabel = (g: Goal | null) => (g ? g.title || t(GOAL_NAMES[g.name] || g.name) : t("Cubo"));
 const DEFAULT_GOAL = "Cube4x4x4";
 
 export const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
@@ -86,4 +87,6 @@ export const boardKey = (except: Piece | null) =>
   game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
     .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
 
-export const pieceLabel = (p: Piece) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
+export const pieceLabel = (p: Piece) => (p.isJolly ? t("Jolly") : t("Pezzo {name}", { name: p.pretty }));
+/** For a list of pieces: "X", "Jolly". */
+export const shortLabel = (p: Piece) => (p.isJolly ? t("Jolly") : p.pretty);

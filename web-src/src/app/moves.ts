@@ -2,6 +2,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import { usefulTurns, type Cell, type Piece } from "../game.js";
 import { $ } from "../dom.js";
+import { t } from "./language.js";
 import { settings } from "./settings.js";
 import { game, pieceLabel } from "./current-game.js";
 import { toast, ui } from "./ui.js";
@@ -74,7 +75,7 @@ export function turnPiece(piece: Piece, axis: Cell, quarters: number) {
   if (quarters) {
     viewOf(piece).swing(axis, (quarters * Math.PI) / 2);
     game.rotate(piece, axis, quarters);
-  } else toast(`${pieceLabel(piece)}: girato così resta uguale o non entra nella figura.`);
+  } else toast(t("{piece}: girato così resta uguale o non entra nella figura.", { piece: pieceLabel(piece) }));
 }
 
 /** Press-and-hold repeat for move keys. */

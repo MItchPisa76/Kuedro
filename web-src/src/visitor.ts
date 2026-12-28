@@ -3,6 +3,7 @@
 // and their modes: visitors/ (one plugin each). No page here (tests/visitor.test.mjs): app/visitor.ts puts them in the scene.
 import type { Object3D } from "../vendor/three.module.min.js";
 import { key, type Cell, type Game, type Piece, type Placement } from "./game.js";
+import { msg } from "./i18n.js";
 import type { ReactionKind } from "./reactions.js";
 
 export const VISITOR = {
@@ -92,7 +93,7 @@ export interface VisitorPlugin {
   says: { hit: string; hitForGood: string; putBack: string };
 }
 /** The mode that takes one of the others at random at each visit. */
-export const ANY_MODE = { id: "caso", label: "A caso", title: "Ogni volta una modalità diversa" };
+export const ANY_MODE = { id: "caso", label: msg("A caso"), title: msg("Ogni volta una modalità diversa") };
 /** What the setting of the mode can be, for ⚙. */
 export const modeChoices = (p: VisitorPlugin) => [ANY_MODE, ...p.modes];
 export const modeOf = (p: VisitorPlugin, id: string, rng: () => number = Math.random): VisitorMode =>

@@ -1,6 +1,7 @@
 // The zones of a piece: where it moves from (the middle) and turns from (the ring round it), and the point it is
 // held by while dragging, joined to the pointer. With a piece selected they are only that one's (see activePiece).
 import type { Piece } from "../game.js";
+import { t } from "./language.js";
 import { settings } from "./settings.js";
 import { canvas, toScreen } from "./scene.js";
 import { viewOf } from "./views.js";
@@ -12,7 +13,7 @@ import { later } from "./links.js";
 
 export const zones = document.createElementNS(SVGNS, "svg");
 zones.id = "gestureZones";
-zones.innerHTML = `<path class="zone-turn"/><circle class="zone-move"/><text class="zone-label zl-move">sposta</text><text class="zone-label zl-turn">ruota</text><line class="grab-line"/><circle class="grab-dot" r="7"/>`;
+zones.innerHTML = `<path class="zone-turn"/><circle class="zone-move"/><text class="zone-label zl-move">${t("sposta")}</text><text class="zone-label zl-turn">${t("ruota")}</text><line class="grab-line"/><circle class="grab-dot" r="7"/>`;
 document.body.appendChild(zones);
 canvas.addEventListener("pointerleave", () => { if (!state.drag) { state.hoverPiece = null; state.hoverZone = ""; } });
 const ring2 = (cx: number, cy: number, r: number) => `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`;

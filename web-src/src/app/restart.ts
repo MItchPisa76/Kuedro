@@ -2,6 +2,7 @@
 import { fewerPieces, type Step } from "../game.js";
 import { $ } from "../dom.js";
 import { solutionsWord } from "../solution-counts.js";
+import { t } from "./language.js";
 import { store } from "./settings.js";
 import { game, goal, goalLabel, lockedPieces } from "./current-game.js";
 import { toast, ui } from "./ui.js";
@@ -36,7 +37,8 @@ function restartWith(steps: Step[]) {
   flyAll(steps);
   state.countKey = "";
   const n = steps.length, missing = game.pieces.length - n;
-  toast(`Si ricomincia con ${n === 1 ? "1 pezzo già messo" : n + " pezzi già messi"}: ${missing === 1 ? "ne manca 1" : "ne mancano " + missing}.`);
+  const laid = n === 1 ? t("1 pezzo già messo") : t("{n} pezzi già messi", { n });
+  toast(t("Si ricomincia con {laid}: {missing}.", { laid, missing: missing === 1 ? t("ne manca 1") : t("ne mancano {n}", { n: missing }) }));
 }
 /** From the empty figure: every piece back to the tray, the challenge over. */
 export function restart() {
@@ -50,12 +52,12 @@ export function againUi() {
   const same = n > 0 && n < game.pieces.length; // with every piece laid it would be finished at once
   $("againAsk").classList.toggle("hidden", !n);
   $("againSame").classList.toggle("hidden", !same);
-  $("againSame").textContent = n === 1 ? "Con lo stesso pezzo" : `Con gli stessi ${n} pezzi`;
+  $("againSame").textContent = n === 1 ? t("Con lo stesso pezzo") : t("Con gli stessi {n} pezzi", { n });
   $("againFewerRow").classList.toggle("hidden", !k);
-  $("againFewer").textContent = k === 1 ? "Con 1 pezzo in meno" : `Con ${k} pezzi in meno`;
+  $("againFewer").textContent = k === 1 ? t("Con 1 pezzo in meno") : t("Con {n} pezzi in meno", { n: k });
   $<HTMLButtonElement>("againLess").disabled = k <= 1;
   $<HTMLButtonElement>("againMore").disabled = k >= n - 1;
-  $("again").textContent = n ? "Da vuoto" : "Gioca ancora";
+  $("again").textContent = n ? t("Da vuoto") : t("Gioca ancora");
   $("again").classList.toggle("btn--accent", !n);
 }
 $("againSame").addEventListener("click", () => restartWith(start.steps));
@@ -83,7 +85,7 @@ export function placeLayout(list: Step[]) {
 
 export function solvedInfoUi() {
   const known = goal && counts.known(goal);
-  ui.solvedInfo.textContent = known?.total ? `${goalLabel(goal)} · ${solutionsWord(known.total)}${known.origin === "file" ? "" : " nel database"}` : "";
+  ui.solvedInfo.textContent = known?.total ? `${goalLabel(goal)} · ${known.origin === "file" ? solutionsWord(known.total) : t("{solutions} nel database", { solutions: solutionsWord(known.total) })}` : "";
 }
 solvedInfoUi();
 

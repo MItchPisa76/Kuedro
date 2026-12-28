@@ -1,5 +1,6 @@
 // The piece just put down: is there still a solution with it there?
 import { countCovers, coverProblem, type Piece } from "../game.js";
+import { t } from "./language.js";
 import { settings } from "./settings.js";
 import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js";
 import { toast } from "./ui.js";
@@ -32,7 +33,7 @@ export function checkPutDown(p: Piece, quiet = false) {
     if (settings.reactions) viewOf(p).react(count > 0 ? "good" : "bad");
     if (count === 0) {
       state.deadPiece = p; state.deadKey = key;
-      toast(`${pieceLabel(p)}: messo così non c'è più nessuna soluzione.`, 4000);
+      toast(t("{piece}: messo così non c'è più nessuna soluzione.", { piece: pieceLabel(p) }), 4000);
     }
   };
   try {

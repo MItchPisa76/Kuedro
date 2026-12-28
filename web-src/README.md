@@ -121,6 +121,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Lasciato sopra altri pezzi: va nel posto libero più vicino | `freeOnDrop` | Deselezionando un pezzo sovrapposto, si sposta senza girarsi nel posto libero più vicino, nella figura o fuori dalla scatola (sì di base) |
 | Sensibilità: gesti sui pezzi | `sens` | 0,5–2: più alto, meno strada col mouse per un passo o un quarto di giro |
 | Sensibilità: rotazione della vista | `viewSpeed` | 0,5–2: velocità con cui si gira la scatola |
+| Lingua del gioco (menu con la bandiera) | `lang` | `it`, `en`, `fr`, `de`, `es`, `zh`, `ko`; senza, quella scelta l'ultima volta o quella del browser |
 | Aiuti: livello | `hints` | 0 Nessuno (sparisce «Aiuto»), 1 Pezzo (dice quale pezzo provare), 2 Posizione (la sagoma, di base), 3 Metti (il pezzo va a posto da solo), 4 Mista (nella versione semplice: la sagoma di dove va il pezzo selezionato; senza selezione, se c'è un pezzo fuori dal vassoio e fuori posto, la sagoma di dove va; altrimenti il primo tocco dice quale pezzo prendere, il secondo mostra dove va) |
 | Soluzioni possibili | `solCount` | Mostra o nasconde il conteggio |
 | Il gatto scombussola i pezzi, dopo quanti secondi | `cat`, `catAfter` | Se il giocatore non fa nessuna mossa per `catAfter` secondi (30–600, 120 di base) arriva un gatto 3D che sposta i pezzi messi, mai quelli fissi o quello in mano. «Annulla» li rimette a posto. `cat=0` lo spegne |

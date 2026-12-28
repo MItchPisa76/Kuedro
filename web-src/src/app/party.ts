@@ -1,5 +1,6 @@
 // The party when the figure is finished.
 import { celebrate, type Surprise } from "../celebrate.js";
+import { t } from "./language.js";
 import { ui } from "./ui.js";
 
 // celebration: the figure finished (js/celebrate.js draws the fireworks, the pieces do the surprise)
@@ -16,7 +17,7 @@ export function partyTime() {
 export function startParty() {
   const c = celebrate(document.body, 6);
   party = { surprise: c.surprise, start: performance.now(), seconds: c.seconds, stop: c.stop };
-  ui.solvedCheer.textContent = c.message;
+  ui.solvedCheer.textContent = t(c.message);
 }
 export function stopParty() {
   if (party) party.stop();

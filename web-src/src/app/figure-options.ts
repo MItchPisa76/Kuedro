@@ -5,6 +5,7 @@ import { newGoals } from "../goal-sources.js";
 import type { SettingValue } from "../profiles.js";
 import { changeGoal } from "../shared-figures.js";
 import { canBeFixed, readOpts } from "../level-options.js";
+import { t } from "./language.js";
 import { ADMIN, fixed } from "./settings.js";
 import { goal, goalLabel, sourcesOn } from "./current-game.js";
 import { applyFacePrint } from "./figure-print.js";
@@ -21,7 +22,7 @@ function showFixed() {
     const on = fixed.has(r.dataset.set ?? "");
     r.classList.toggle("setrow--fixed", on);
     r.inert = on && !ADMIN;
-    r.title = on ? "Fissa per questa figura" : "";
+    r.title = on ? t("Fissa per questa figura") : "";
     const pin = r.querySelector(".admin__pin");
     pin?.setAttribute("aria-pressed", String(on));
     pin?.classList.toggle("btn--on", on);

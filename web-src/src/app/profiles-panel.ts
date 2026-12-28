@@ -3,6 +3,7 @@ import { $, find } from "../dom.js";
 import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile, type Profile, type ProfileMap, type SettingValue } from "../profiles.js";
 import { removeProfile, sendProfile, tableProfiles, type Refusal } from "../profiles-db.js";
 import { parseColor } from "../material.js";
+import { t } from "./language.js";
 import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings, type Settings } from "./settings.js";
 import { views } from "./views.js";
 import { applyControls } from "./controls.js";
@@ -28,7 +29,7 @@ if (reduced && profile) {
   const keep = new Set([...profile.panel, "reset"]);
   for (const r of setRows) r.classList.toggle("hidden", !keep.has(r.dataset.set ?? ""));
   tidySections();
-  $("profileBar").textContent = `Profilo «${profile.name}»`;
+  $("profileBar").textContent = t("Profilo «{name}»", { name: profile.name });
   $("profileBar").classList.remove("hidden");
 }
 /** Everything the settings change, in the game and in the panel: many changed at once. */
