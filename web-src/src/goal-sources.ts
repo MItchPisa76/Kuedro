@@ -4,11 +4,12 @@ import { dbQuery, textOfHex } from "./db.js";
 import { codeOf, encodeFigure, toGoal } from "./figures.js";
 import { goalsFromUnity, inDatabase, type Goal } from "./game.js";
 import { readOpts, type LevelOptions } from "./level-options.js";
+import { msg } from "./i18n.js";
 
 /** Each table of figures, with that of its solutions. */
 export const SOURCES = {
-  goals: "Le figure del gioco; le loro soluzioni sono nella tabella solutions",
-  goalsNT: "Le figure create con «Crea una figura»; le loro soluzioni sono nella tabella solutionsNT",
+  goals: msg("Le figure del gioco; le loro soluzioni sono nella tabella solutions"),
+  goalsNT: msg("Le figure create con «Crea una figura»; le loro soluzioni sono nella tabella solutionsNT"),
 } as const;
 export type Source = keyof typeof SOURCES;
 export const SOURCE_NAMES = Object.keys(SOURCES) as Source[];
@@ -75,10 +76,10 @@ export function shownGoals(goals: Goal[], on: Source[]): boolean[] {
 /** Where the menu says a figure comes from: its table; "file": it only comes with the game; "browser": only kept in this one. */
 export type Origin = Source | "file" | "browser";
 export const ORIGINS: Record<Origin, string> = {
-  goals: "Dalla tabella goals; le soluzioni sono in solutions",
-  goalsNT: "Dalla tabella goalsNT; le soluzioni sono in solutionsNT",
-  file: "Dal file del gioco: non è in nessuna delle tabelle lette",
-  browser: "Solo in questo browser: non è in nessuna delle tabelle lette",
+  goals: msg("Dalla tabella goals; le soluzioni sono in solutions"),
+  goalsNT: msg("Dalla tabella goalsNT; le soluzioni sono in solutionsNT"),
+  file: msg("Dal file del gioco: non è in nessuna delle tabelle lette"),
+  browser: msg("Solo in questo browser: non è in nessuna delle tabelle lette"),
 };
 /** The origin of each figure. One of the game's file or of the player that a table has too (hidden, as a second one) comes from that table. */
 export function originsOf(goals: Goal[], on: Source[]): Origin[] {

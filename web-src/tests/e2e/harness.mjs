@@ -106,8 +106,8 @@ export async function runSections(picked) {
   {
     // every page of every test: no figures or profiles of other players (never the real server), and for webts no WebGL
     const newContext = browser.newContext.bind(browser);
-    browser.newContext = async (...a) => {
-      const ctx = await newContext(...a);
+    browser.newContext = async (options) => {
+      const ctx = await newContext({ locale: "it-IT", ...options }); // the game follows the browser's language
       await ctx.route(FIGURES, fakeFigures());
       await ctx.route(SHARED, fakeProfiles());
       await ctx.route(AUTH, fakeAuth()); // no login set up

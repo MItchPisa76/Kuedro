@@ -2,6 +2,7 @@
 // that data/goals.json has too; its last answer, kept in the browser (cache), stands in when it does not answer;
 // the file comes last. No page and no network here: app.ts gives both (tests/solution-counts.test.mjs).
 import type { Goal, Solution } from "./game.js";
+import { locale, t } from "./i18n.js";
 
 export type Origin = "database" | "cache" | "file";
 export interface Known {
@@ -87,13 +88,12 @@ function readEntries(text: string | null): Record<string, Entry> {
   } catch { return {}; }
 }
 
-const number = (n: number) => n.toLocaleString("it-IT");
-export const solutionsWord = (n: number): string => `${number(n)} ${n === 1 ? "soluzione" : "soluzioni"}`;
-const ORIGIN: Record<Origin, string> = { database: "database", cache: "cache", file: "file del gioco" };
+const number = (n: number) => n.toLocaleString(locale());
+export const solutionsWord = (n: number): string => (n === 1 ? t("1 soluzione") : t("{n} soluzioni", { n: number(n) }));
 
 /** The line of «Soluzione da giocare»: how many solutions there are and where the number comes from. */
 export function countText({ total, origin, at }: Known): string {
-  if (!total) return "Soluzioni esistenti: numero non ancora noto";
-  const read = origin === "cache" && at ? ` (letta dal database il ${new Date(at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })})` : "";
-  return `Soluzioni esistenti: ${number(total)} · origine dati: ${ORIGIN[origin]}${read}`;
+  if (!total) return t("Soluzioni esistenti: numero non ancora noto");
+  const read = origin === "cache" && at ? " " + t("(letta dal database il {when})", { when: new Date(at).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }) }) : "";
+  return t("Soluzioni esistenti: {n} · origine dati: {origin}", { n: number(total), origin: { database: t("database"), cache: t("cache"), file: t("file del gioco") }[origin] }) + read;
 }

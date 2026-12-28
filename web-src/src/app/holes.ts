@@ -2,6 +2,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import { hiddenEmpty } from "../game.js";
 import { pieceEdges } from "../material.js";
+import { t } from "./language.js";
 import { S, game } from "./current-game.js";
 import { ui } from "./ui.js";
 import { cellToWorld, scene } from "./scene.js";
@@ -29,7 +30,7 @@ function showHoles() {
   holeEdges.geometry?.dispose();
   if (cells.length) { holeMesh.geometry = pieceGeometry(cells, [0, 0, 0], S * 0.12); holeEdges.geometry = pieceEdges(cells, [0, 0, 0], S, S * 0.12); }
   const n = cells.length;
-  ui.holes.textContent = n === 1 ? "⚠ 1 posto vuoto nascosto dentro la figura" : `⚠ ${n} posti vuoti nascosti dentro la figura`;
+  ui.holes.textContent = n === 1 ? t("⚠ 1 posto vuoto nascosto dentro la figura") : t("⚠ {n} posti vuoti nascosti dentro la figura", { n });
   ui.holes.classList.toggle("hidden", !n);
   ui.holes.dataset.cells = k;
 }

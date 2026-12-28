@@ -1,6 +1,7 @@
 // «Annulla mossa».
 import { History, applySnapshot } from "../history.js";
 import { $ } from "../dom.js";
+import { t } from "./language.js";
 import { game, isLocked } from "./current-game.js";
 import { toast } from "./ui.js";
 import { views } from "./views.js";
@@ -24,7 +25,7 @@ for (const ev of ["pointerup", "pointercancel"] as const) window.addEventListene
 export function undo() {
   if (state.drag || later.menuOpen()) return;
   const step = history.undo();
-  if (!step) { toast("Niente da annullare."); return; }
+  if (!step) { toast(t("Niente da annullare.")); return; }
   for (const i of applySnapshot(game, step.board)) views[i].rebuild();
   clearHint();
   // the piece that went back stays in hand. Not through select(): it would lay down the one held now

@@ -4,6 +4,7 @@ import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintP
 import { placesInDatabase, type DbPlaces } from "../hint-places.js";
 import { pieceEdges } from "../material.js";
 import { $ } from "../dom.js";
+import { t } from "./language.js";
 import { rgb } from "./looks.js";
 import { HINT, settings } from "./settings.js";
 import { S, boardKey, game, pieceLabel, sourcesOn } from "./current-game.js";
@@ -102,6 +103,9 @@ function hintPiece(): Piece | null {
   return game.pieces.find((p) => !(p.onBoard && p.state === "ok")) || null;
 }
 
+/** «Jolly come L3D1»: the piece, with the form the jolly takes there. */
+const withForm = (p: Piece, c: Candidate) =>
+  p.forms && c.formIndex != null ? t("{piece} come {form}", { piece: pieceLabel(p), form: p.forms[c.formIndex].name }) : pieceLabel(p);
 /** Level «Pezzo»: only which piece to try, not where. */
 function namePiece(p: Piece, c: Candidate, more = "") {
   hintSeq++;
@@ -109,7 +113,8 @@ function namePiece(p: Piece, c: Candidate, more = "") {
   const card = trayCards.find((t) => t.piece === p);
   if (p.onBoard) { if (state.selected !== p) select(p); }
   else if (card) { card.el.classList.add("card--hint"); setTimeout(() => card.el.classList.remove("card--hint"), 3000); card.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }
-  toast(`Prova con ${pieceLabel(p)}${p.forms && c.formIndex != null ? " come " + p.forms[c.formIndex].name : ""}${p.onBoard ? ": spostalo" : ""}.${more}`, more ? 4000 : undefined);
+  const piece = withForm(p, c);
+  toast((p.onBoard ? t("Prova con {piece}: spostalo.", { piece }) : t("Prova con {piece}.", { piece })) + (more && " " + more), more ? 4000 : undefined);
 }
 
 const liesOn = (p: Piece, c: Candidate) => p.onBoard && p.worldCells().map((x) => x.join()).sort().join("|") === c.k;
@@ -144,12 +149,12 @@ async function nextHint() {
   if (same?.busy) return; // for a board changed meanwhile, a new one
   const h = same && same.local === missingWith(p) < settings.hintLocal ? same : startHint(p, key);
   hint = h;
-  if (!h.cands.length) { toast(`${pieceLabel(p)}: non entra più nella figura, prova a togliere un pezzo.`); return; }
+  if (!h.cands.length) { toast(t("{piece}: non entra più nella figura, prova a togliere un pezzo.", { piece: pieceLabel(p) })); return; }
   // named by the tap before: now the place found then
   if (settings.hints === HINT.mixed && h.named) { h.named = false; h.shown++; showPlace(h, false); return; }
   h.busy = true;
   h.already = false;
-  toast("Cerco una posizione…", 4000);
+  toast(t("Cerco una posizione…"), 4000);
   // the next place after the one shown that leads to a solution (once round the list)
   let found: number | null = null;
   for (let n = 1; n <= h.cands.length && found === null; n++) {
@@ -169,8 +174,10 @@ async function nextHint() {
   h.busy = false;
   if (found === null) {
     clearHint();
-    toast(h.local ? `${pieceLabel(p)}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.`
-      : `${pieceLabel(p)}: ${h.answered ? "con i pezzi messi così non ci sono soluzioni nel database, prova a toglierne uno" : "il database non risponde, riprova tra poco"}. (Mancano ${h.missing} pezzi: sul dispositivo cerco solo sotto i ${settings.hintLocal}.)`, h.local ? undefined : 6000);
+    const piece = pieceLabel(p);
+    if (h.local) toast(t("{piece}: con i pezzi messi così non c'è soluzione, prova a toglierne uno.", { piece }));
+    else toast((h.answered ? t("{piece}: con i pezzi messi così non ci sono soluzioni nel database, prova a toglierne uno.", { piece }) : t("{piece}: il database non risponde, riprova tra poco.", { piece }))
+      + " " + t("(Mancano {n} pezzi: sul dispositivo cerco solo sotto i {max}.)", { n: h.missing, max: settings.hintLocal }), 6000);
     return;
   }
   const lap = found <= h.at;
@@ -181,13 +188,13 @@ async function nextHint() {
     h.shown++;
     hintGroup.visible = false; // the shape of the place told before
     hintSeq++;
-    toast(`${pieceLabel(p)}: è già in un posto giusto. ${h.cands.length > 1 && !lap ? "Tocca ancora «Aiuto» per vederne un altro." : "Non ci sono altri posti."}`, 4000);
+    toast(t("{piece}: è già in un posto giusto.", { piece: pieceLabel(p) }) + " " + (h.cands.length > 1 && !lap ? t("Tocca ancora «Aiuto» per vederne un altro.") : t("Non ci sono altri posti.")), 4000);
     return;
   }
   if (settings.hints === HINT.piece) { namePiece(p, c); return; }
   if (settings.hints === HINT.mixed && !p.onBoard && !h.shown) {
     h.named = true;
-    namePiece(p, c, " Tocca ancora «Aiuto» per vedere dove va.");
+    namePiece(p, c, t("Tocca ancora «Aiuto» per vedere dove va."));
     return;
   }
   h.shown++;
@@ -209,13 +216,14 @@ function showPlace(h: NonNullable<typeof hint>, lap: boolean) {
     if (state.selected !== p) select(p);
     game.emit();
     later.history.end();
-    toast(`${pieceLabel(p)}: messo al suo posto.`);
+    toast(t("{piece}: messo al suo posto.", { piece: pieceLabel(p) }));
     return;
   }
   later.history.end();
   markHintCard();
-  const form = p.forms && c.formIndex != null ? ` come ${p.forms[c.formIndex].name}` : "";
-  toast(lap && h.shown > 1 ? `${pieceLabel(p)}${form}: non ci sono altre posizioni, ricomincio` : `${pieceLabel(p)}${form}: posizione ${h.shown}. ${p.onBoard ? "Portalo" : "Prendilo dal vassoio e portalo"} dove vedi la sagoma.`);
+  const piece = withForm(p, c);
+  toast(lap && h.shown > 1 ? t("{piece}: non ci sono altre posizioni, ricomincio", { piece })
+    : p.onBoard ? t("{piece}: posizione {n}. Portalo dove vedi la sagoma.", { piece, n: h.shown }) : t("{piece}: posizione {n}. Prendilo dal vassoio e portalo dove vedi la sagoma.", { piece, n: h.shown }));
 }
 
 // the hint goes away when its piece reaches it or the other pieces change
@@ -231,7 +239,7 @@ game.onChange(() => {
     markHintCard();
     // put where the hint said: let go, so the next «Aiuto» is for the next piece
     if (state.selected === p) setTimeout(() => { if (state.selected === p) select(null); }, 0);
-    toast(`${pieceLabel(p)}: giusto!`);
+    toast(t("{piece}: giusto!", { piece: pieceLabel(p) }));
   }
 });
 

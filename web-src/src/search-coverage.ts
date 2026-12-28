@@ -6,6 +6,7 @@ import { dbQuery, textOfHex, type DbRow } from "./db.js";
 import { shapeCode, shapeCodeOf } from "./figures.js";
 import type { Goal } from "./game.js";
 import { SOURCE_NAMES, newGoals, type Origin, type Source } from "./goal-sources.js";
+import { locale, t } from "./i18n.js";
 import type { Known } from "./solution-counts.js";
 import { newTotals } from "./solutions-db.js";
 
@@ -47,20 +48,20 @@ export async function loadSearches(): Promise<Searches> {
   return { goalsNT: await newSearches().catch(() => null) };
 }
 
-const NO_ANSWER: Coverage = { is: "error", brief: "errore", why: "errore: il database non risponde o la tabella non si legge" };
-const NEVER: Coverage = { is: "open", brief: "incompleto?", why: "ricerca delle soluzioni mai avviata, non si sa se sono tutte" };
-const number = (n: number) => n.toLocaleString("it-IT");
+const noAnswer = (): Coverage => ({ is: "error", brief: t("errore"), why: t("errore: il database non risponde o la tabella non si legge") });
+const never = (): Coverage => ({ is: "open", brief: t("incompleto?"), why: t("ricerca delle soluzioni mai avviata, non si sa se sono tutte") });
+const number = (n: number) => n.toLocaleString(locale());
 /** "37%": never 100% before the end. */
-export const percent = (share: number): string => `${Math.min(99.9, Math.floor(share * 1000) / 10).toLocaleString("it-IT")}%`;
+export const percent = (share: number): string => `${Math.min(99.9, Math.floor(share * 1000) / 10).toLocaleString(locale())}%`;
 
 function ofSearch(s: Search | undefined, version: number): Coverage {
-  if (!s || (!s.version && !s.share)) return NEVER;
-  if (s.version < version) return { is: "open", brief: "da rifare", why: "ricerca da rifare con il metodo nuovo" };
+  if (!s || (!s.version && !s.share)) return never();
+  if (s.version < version) return { is: "open", brief: t("da rifare"), why: t("ricerca da rifare con il metodo nuovo") };
   switch (s.state) {
-    case "done": return { is: "done", share: 1, brief: "", why: "ricerca delle soluzioni completata" };
-    case "checking": return { is: "checking", share: 1, brief: "in riflessione", why: "ricerca finita, il server sta facendo il controllo finale" };
-    case "redo": return { is: "error", brief: "da rifare", why: "il controllo finale ha trovato soluzioni mancanti o sbagliate: ricerca da rifare" };
-    default: return { is: "open", share: s.share, brief: percent(s.share), why: `ricerca delle soluzioni non completata, esplorato ${percent(s.share)}` };
+    case "done": return { is: "done", share: 1, brief: "", why: t("ricerca delle soluzioni completata") };
+    case "checking": return { is: "checking", share: 1, brief: t("in riflessione"), why: t("ricerca finita, il server sta facendo il controllo finale") };
+    case "redo": return { is: "error", brief: t("da rifare"), why: t("il controllo finale ha trovato soluzioni mancanti o sbagliate: ricerca da rifare") };
+    default: return { is: "open", share: s.share, brief: percent(s.share), why: t("ricerca delle soluzioni non completata, esplorato {share}", { share: percent(s.share) }) };
   }
 }
 
@@ -75,14 +76,14 @@ export function coverageOf(goal: Goal, origin: Origin, { total, answered }: Unit
   if (!searches) return { is: "waiting", brief: "", why: "" };
   if (origin !== "goals") {
     const list = searches[origin];
-    return list ? ofSearch(list.get(shapeCodeOf(goal)), origin === "goalsNT" ? SEARCH_VERSION : 0) : NO_ANSWER;
+    return list ? ofSearch(list.get(shapeCodeOf(goal)), origin === "goalsNT" ? SEARCH_VERSION : 0) : noAnswer();
   }
   // `goals`: its table (solutions) says nothing of a search. The one done from build.html on the same shape knows how many there are
-  if (!answered && (!total || !searches.goalsNT)) return NO_ANSWER;
+  if (!answered && (!total || !searches.goalsNT)) return noAnswer();
   const s = searches.goalsNT?.get(shapeCodeOf(goal));
-  if (s?.state !== "done" || s.version < SEARCH_VERSION || !s.found) return { is: "open", brief: "incompleto?", why: "non si sa se le soluzioni sono tutte: la ricerca di «Crea una figura» non è completata" };
-  return total >= s.found ? { is: "done", share: 1, brief: "", why: "le soluzioni ci sono tutte" }
-    : { is: "open", share: total / s.found, brief: percent(total / s.found), why: `ci sono ${number(total)} soluzioni su ${number(s.found)}, il ${percent(total / s.found)}` };
+  if (s?.state !== "done" || s.version < SEARCH_VERSION || !s.found) return { is: "open", brief: t("incompleto?"), why: t("non si sa se le soluzioni sono tutte: la ricerca di «Crea una figura» non è completata") };
+  return total >= s.found ? { is: "done", share: 1, brief: "", why: t("le soluzioni ci sono tutte") }
+    : { is: "open", share: total / s.found, brief: percent(total / s.found), why: t("ci sono {n} soluzioni su {all}, il {share}", { n: number(total), all: number(s.found), share: percent(total / s.found) }) };
 }
 
 /** The solutions of a figure in one table; total: null when it is not known. */

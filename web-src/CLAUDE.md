@@ -30,6 +30,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/reactions.ts` | La risposta del pezzo appena lasciato e controllato (`checkPutDown` in `app/put-down.ts`): `good` (saltello, ✓) se c'è ancora una soluzione, `bad` (scossa, ✗) se non ce n'è più; movimenti, durata e colori in `REACTIONS`, la esegue `PieceView.react`/`playReaction`, segno in `.reaction` (`css/style.css`); testata in `tests/reactions.test.mjs` |
 | `src/visitor.ts` | **I visitatori** (oggi il gatto): animali che arrivano se il giocatore non fa mosse. Qui quello che hanno in comune, senza pagina (testata in `tests/visitor.test.mjs`): `Visitor` (come si muove e che cosa sa fare: `swipe` va fino al pezzo, lo annusa, lo raspa e lo colpisce, `groom`, `rest`, `pause`, `play`, `down`; dopo la modalità `stay` o `leave`), i pezzi spostati e rimessi (`scatter`, `push`, `repair`), la forma di un plugin (`VisitorPlugin`) e di una modalità (`VisitorMode`). Nel gioco: `app/visitor.ts` |
 | `src/visitors/` | **Un plugin per animale**, una cartella ciascuno, elencati in `VISITORS` (`index.ts`, dice come aggiungerne; la sezione in ⚙ e i profili vengono da soli). `cat/`: `index.ts` (impostazioni, frasi, elenco delle modalità), `model.ts` (il corpo in 3D), `modes/` (**una modalità per file**). **Per dare al gatto una modalità nuova**: un file in `modes/` e il suo nome in `modes` di `cat/index.ts`; bottone in ⚙, `?catMode=id`, «A caso», profili e test vengono da soli |
+| `src/i18n.ts`, `src/languages.ts`, `src/lang/` | **Le lingue del gioco** (italiano, inglese, francese, tedesco, spagnolo, cinese semplificato, coreano). Il testo italiano è la chiave e resta dov'è: nel codice `t("Testo con {n}", { n })` (frasi intere, mai pezzi incollati; nelle tabelle fatte prima di sapere la lingua `msg("…")`, e `t` quando si mostra), in `index.html` si traduce da solo (tranne dentro `translate="no"`). **Testo nuovo o cambiato**: la sua riga in ogni file di `src/lang/`; `npm test` (`tests/i18n.test.mjs`) dice quali mancano e quali avanzano. **Lingua nuova**: copia di `lang/en.ts` tradotta, bandiera in `textures/flags/`, riga in `LANGUAGES`; toglierne una: la sua riga. Scelta: `?lang=`, poi il menu (`kuedro.lang` in `localStorage`), poi il browser, altrimenti inglese. Le altre pagine e la parte admin restano in italiano |
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/profiles-db.ts` | I profili per tutti sul server (tabella `watermarksNT`, `/profiles`, `watermarks-nt.js` in SQLServer): `tableProfiles` (con l'ultima risposta in `localStorage`, `kuedro.profiles.db`), `sendProfile` («Pubblica per tutti»), `removeProfile` |
@@ -90,6 +91,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 
 | Modulo | Cosa c'è |
 |---|---|
+| `language` | La lingua e il suo menu (`#lang`); i moduli con dei testi prendono `t` da qui, così aspettano le parole |
 | `looks` | I valori dell'aspetto: `LOOKS`, `LOOK` |
 | `settings` | Profilo in uso (`ADMIN`, `reduced`), `store`, impostazioni (`SETTINGS`, `settings`, `saveSettings`), `HINT`, `CONTROLS` |
 | `current-game` | Livello, figure (`loadGoals` più `customGoals`), `goal`, `game`, pezzi fissi (`isLocked`), `pieceLabel` |
@@ -137,6 +139,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | «0 / 13» pezzi messi | `progress` |
 | | cronometro della sfida, «⏸» con un menu aperto | `timer` |
 | | ↶ annulla, «Aiuto», ⚙ | `undo`, `hint`, `settingsBtn` |
+| | bandiera della lingua in alto a destra, elenco delle lingue | `langBtn`, `langList` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
 | Fine partita | «Risolto!», frase a sorpresa, info, «Come vuoi ricominciare?»: «Con gli stessi N pezzi», − «Con N pezzi in meno» +, «Da vuoto» (`restart()`; «Gioca ancora» se si era partiti da vuoto), Chiudi | `solved`, `solvedCheer`, `solvedInfo`, `againAsk`, `againSame`, `againLess`, `againFewer`, `againMore`, `again`, `solvedClose`; fuochi: canvas `.party` |
@@ -204,7 +207,7 @@ E2E_TIME=1 npm run test:e2e -- mouse       # con i tempi di ogni controllo
 E2E_TARGET=webts npm run test:e2e         # gli stessi test su dist-webts/ (/webTS), con WebGL spento
 ```
 
-In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con `?advanced=1` (il gioco completo): `open(opzioni, "simple")` apre quello senza parametri. Tutte le sezioni girano 3 alla volta (`E2E_JOBS`).
+In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con `?advanced=1` (il gioco completo): `open(opzioni, "simple")` apre quello senza parametri. Il browser dei test è in italiano (`locale` in `harness.mjs`). Tutte le sezioni girano 3 alla volta (`E2E_JOBS`).
 
 | Sezione e2e | Cosa copre | Tempo (da sola) |
 |---|---|---|
@@ -224,6 +227,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione, saltello o scossa del pezzo lasciato | ~10 s |
 | `gatto`, `gatto-resta` | il gatto: le modalità, ↶, scacciarlo, danni permanenti, ⚙; resta nei paraggi, i pezzi fissi, i profili | ~50 s l'una |
 | `about` | i due loghi, la finestra About | ~5 s |
+| `lingue` | menu con la bandiera, lingua del browser, i pezzi restano, `?lang=` | ~15 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |
 | `seleziona` | build.html: cambiare la figura scelta, cloni, copie di quelle del gioco (`src/save-plan.ts`) | ~5 s |

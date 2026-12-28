@@ -2,6 +2,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import type { Cell, Piece } from "../game.js";
 import { find } from "../dom.js";
+import { t } from "./language.js";
 import { settings } from "./settings.js";
 import { S, game, isLocked, pieceLabel } from "./current-game.js";
 import { onTap, toast, ui } from "./ui.js";
@@ -17,8 +18,12 @@ import { later, provide } from "./links.js";
  */
 function canSelect(p: Piece | null) {
   if (!p || p === state.selected) return true;
-  if (isLocked(p)) { toast(`${pieceLabel(p)}: fisso, fa parte della soluzione di partenza.`); return false; }
-  if (state.selected && p.onBoard) { toast(`Prima lascia ${pieceLabel(state.selected)} ${settings.clickOut ? "con un clic fuori o «Fatto»" : "con «Fatto»"}, poi prendi ${pieceLabel(p)}.`, 3200); return false; }
+  if (isLocked(p)) { toast(t("{piece}: fisso, fa parte della soluzione di partenza.", { piece: pieceLabel(p) })); return false; }
+  if (state.selected && p.onBoard) { 
+    const pieces = { held: pieceLabel(state.selected), piece: pieceLabel(p) };
+    toast(settings.clickOut ? t("Prima lascia {held} con un clic fuori o «Fatto», poi prendi {piece}.", pieces) : t("Prima lascia {held} con «Fatto», poi prendi {piece}.", pieces), 3200);
+    return false;
+  }
   return true;
 }
 /**
@@ -39,9 +44,9 @@ function offOthers(p: Piece) {
   if (!settings.freeOnDrop || !p.onBoard || isLocked(p)) return;
   const under = overlapped(p);
   if (!under.length) return;
-  const pos = game.freePosition(p), was = `${pieceLabel(p)} era sopra ${under.map(pieceLabel).join(", ")}`;
-  if (pos) { p.pos = pos; game.emit(); toast(`${was}: spostato nel posto libero più vicino.`, 3200); }
-  else { game.toTray(p); toast(`${was}: torna nel vassoio.`, 3200); }
+  const pos = game.freePosition(p), pieces = { piece: pieceLabel(p), under: under.map(pieceLabel).join(", ") };
+  if (pos) { p.pos = pos; game.emit(); toast(t("{piece} era sopra {under}: spostato nel posto libero più vicino.", pieces), 3200); }
+  else { game.toTray(p); toast(t("{piece} era sopra {under}: torna nel vassoio.", pieces), 3200); }
 }
 /** The other pieces p is on top of. */
 export const overlapped = (p: Piece) => [...new Set(game.sharedCells().filter((s) => s.pieces.includes(p)).flatMap((s) => s.pieces))].filter((q) => q !== p);
@@ -65,7 +70,7 @@ export const trayCards = game.pieces.map((p) => {
   const el = document.createElement("div");
   el.className = "card" + (p.isJolly ? " card--jolly" : "");
   el.innerHTML = `<span class="card__badge"></span><span class="card__label"></span>`;
-  find(el, ".card__label").textContent = p.isJolly ? "JOLLY" : p.pretty;
+  find(el, ".card__label").textContent = p.isJolly ? t("JOLLY") : p.pretty;
   el.addEventListener("pointerdown", (e) => { if (gestures() && !p.onBoard) state.pendingCard = { id: e.pointerId, piece: p, y: e.clientY }; });
   onTap(el, () => {
     if (p.isJolly) { if (select(p)) setJollyPanel(true); return; }
@@ -85,7 +90,7 @@ export const formCards = game.jollyChoice.map((i) => {
   find(el, ".card__label").textContent = jolly.forms![i].name;
   onTap(el, () => {
     if (!canSelect(jolly)) return;
-    if (!jolly.formIndices().includes(i)) { toast("Questa forma del jolly non è nella soluzione della sfida."); return; }
+    if (!jolly.formIndices().includes(i)) { toast(t("Questa forma del jolly non è nella soluzione della sfida.")); return; }
     game.setJollyForm(i);
     viewOf(jolly).rebuild();
     if (!jolly.onBoard) game.placeFromTray(jolly, parkScore);

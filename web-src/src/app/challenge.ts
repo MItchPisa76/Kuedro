@@ -7,9 +7,10 @@ import { ownSolutions, searchStatus, statusText, type SearchStatus } from "../so
 import { encodeFigure } from "../figures.js";
 import { pieceEdges } from "../material.js";
 import { findSolution } from "../solver.js";
+import { t } from "./language.js";
 import { LOOK } from "./looks.js";
 import { ADMIN, settings, store } from "./settings.js";
-import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel } from "./current-game.js";
+import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js";
 import { toast } from "./ui.js";
 import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js";
 import { facePrint } from "./figure-print.js";
@@ -71,7 +72,10 @@ shuffleOrder();
 export const laidSet = () => new Set(preview.order.slice(0, challenge.placed));
 export function challengeUi() {
   const known = goal && counts.known(goal);
-  $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${known?.total ? fmt(known.total) + " " : ""}soluzioni${ownGoal ? "" : " del database"}, già avviata, con dei pezzi da trovare`;
+  const n = known?.total ? fmt(known.total) : "";
+  $("chInfo").textContent = goal?.custom ? t("Sfida: una soluzione già avviata, con dei pezzi da trovare")
+    : ownGoal ? (n ? t("Sfida: una delle {n} soluzioni, già avviata, con dei pezzi da trovare", { n }) : t("Sfida: una delle soluzioni, già avviata, con dei pezzi da trovare"))
+    : n ? t("Sfida: una delle {n} soluzioni del database, già avviata, con dei pezzi da trovare", { n }) : t("Sfida: una delle soluzioni del database, già avviata, con dei pezzi da trovare");
   $("pvCount").textContent = String(challenge.placed);
   $<HTMLButtonElement>("pvLess").disabled = challenge.placed <= 0;
   $<HTMLButtonElement>("pvMore").disabled = challenge.placed >= game.pieces.length;
@@ -83,15 +87,16 @@ export function challengeUi() {
   $<HTMLInputElement>("pvIndex").disabled = preview.busy || preview.total < 2;
   if (document.activeElement !== $<HTMLInputElement>("pvIndex")) $<HTMLInputElement>("pvIndex").value = preview.index >= 0 ? String(preview.index + 1) : "";
   $<HTMLInputElement>("pvIndex").max = String(Math.max(1, preview.total));
-  $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (ownGoal ? "" : " salvate") : " nel database") : "";
+  const of = { n: fmt(preview.total) };
+  $("pvTotal").textContent = !preview.total ? "" : preview.source !== "saved" ? t("di {n} nel database", of) : ownGoal ? t("di {n}", of) : t("di {n} salvate", of);
   const missing = game.pieces.filter((_, i) => !laidSet().has(i));
-  $("pvSource").textContent = !known ? "" : preview.busy && !known.answered ? "Soluzioni esistenti: chiedo al database…" : countText(known);
+  $("pvSource").textContent = !known ? "" : preview.busy && !known.answered ? t("Soluzioni esistenti: chiedo al database…") : countText(known);
   $("pvSearch").textContent = searchDoneText();
-  $("pvInfo").textContent = preview.busy ? (ownGoal ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
-    || (preview.source === "saved" && !ownGoal ? `${known?.answered ? "Non è nel database" : "Database non raggiungibile"}: una delle soluzioni salvate con il gioco. ` : "")
-    + (missing.length === game.pieces.length ? "Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione."
-      : !missing.length ? "Tutti i 13 pezzi già messi: la figura completa, da guardare."
-      : `Da trovare (in trasparenza): ${missing.map((p) => (p.isJolly ? "Jolly" : p.pretty)).join(", ")}.`);
+  $("pvInfo").textContent = preview.busy ? (ownGoal ? t("Cerco una soluzione…") : t("Chiedo al database…")) : preview.error
+    || (preview.source === "saved" && !ownGoal ? (known?.answered ? t("Non è nel database: una delle soluzioni salvate con il gioco.") : t("Database non raggiungibile: una delle soluzioni salvate con il gioco.")) + " " : "")
+    + (missing.length === game.pieces.length ? t("Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione.")
+      : !missing.length ? t("Tutti i 13 pezzi già messi: la figura completa, da guardare.")
+      : t("Da trovare (in trasparenza): {pieces}.", { pieces: missing.map(shortLabel).join(", ") }));
   $("pvGoal").textContent = goalLabel(goal);
   // the jolly of this solution: its form, by name and as a picture
   const jolly = game.jolly;
@@ -99,8 +104,8 @@ export function challengeUi() {
   $("pvJollyRow").classList.toggle("hidden", !jf);
   if (jf && jolly?.forms && preview.jollyForm != null) {
     find($("pvJollyCard"), ".card__label").textContent = jf.name;
-    const laid = laidSet().has(jolly.index);
-    $("pvJollyInfo").textContent = `Jolly usato: forma ${jf.name} (${game.jollyChoice.indexOf(preview.jollyForm) + 1} di ${game.jollyChoice.length}), ${laid ? "già messo, in giallo" : "da trovare"}.`;
+    const values = { form: jf.name, i: game.jollyChoice.indexOf(preview.jollyForm) + 1, n: game.jollyChoice.length };
+    $("pvJollyInfo").textContent = laidSet().has(jolly.index) ? t("Jolly usato: forma {form} ({i} di {n}), già messo, in giallo.", values) : t("Jolly usato: forma {form} ({i} di {n}), da trovare.", values);
   }
 }
 // whether every solution of the figure was looked for: a setting for the players, always shown in the admin version
@@ -108,11 +113,11 @@ const showsSearchDone = () => ADMIN || settings.searchDone;
 let searchDone: SearchStatus | null = null; // null: not asked yet
 function searchDoneText(): string {
   if (!goal || !showsSearchDone()) return "";
-  if (!searchDone) return "Ricerca: chiedo al server…";
+  if (!searchDone) return t("Ricerca: chiedo al server…");
   // the file holds every solution of the game's own figures
   if (goal.layouts && counts.known(goal).origin === "file") return statusText({ is: "done" });
   // the search of build.html has its own solutions, apart from the Unity game's table: its number is told too
-  const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(ownSolutions(searchDone.server))} trovate da «Crea una figura»` : "";
+  const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? " · " + t("{solutions} trovate da «Crea una figura»", { solutions: solutionsWord(ownSolutions(searchDone.server)) }) : "";
   return statusText(searchDone) + found;
 }
 /** Asked each time the dialog opens: the search may go on elsewhere. */
@@ -224,8 +229,8 @@ async function loadPreview(i: number | null = null) {
   preview.busy = false;
   const c = sol && challengeFrom(game, sol, 0);
   Object.assign(preview, { sol: c ? sol : null, index, total, source, steps: c ? c.placed : null, jollyForm: c ? c.jollyForm : null });
-  if (!total) preview.error = goal.custom ? "Non ho trovato una soluzione di questa figura: si può giocare libera." : "Il database non risponde e non ci sono soluzioni salvate di questa figura.";
-  else if (!c) preview.error = "Questa soluzione del database non si adatta ai pezzi.";
+  if (!total) preview.error = goal.custom ? t("Non ho trovato una soluzione di questa figura: si può giocare libera.") : t("Il database non risponde e non ci sono soluzioni salvate di questa figura.");
+  else if (!c) preview.error = t("Questa soluzione del database non si adatta ai pezzi.");
   buildPreview();
   showTotals();
 }
@@ -270,10 +275,11 @@ function startChallenge() {
   const laid = laidSet();
   const placed = preview.steps.filter((s) => laid.has(s.piece.index));
   const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
-  const where = preview.source === "db" ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)} del database`
-    : goal.custom ? "una soluzione della tua figura"
-    : ownGoal ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)}`
-    : "database non raggiungibile: soluzione salvata" + (preview.total > 1 ? ` ${preview.index + 1} di ${preview.total}` : "");
+  const which = { i: fmt(preview.index + 1), n: fmt(preview.total) };
+  const where = preview.source === "db" ? t("soluzione n. {i} di {n} del database", which)
+    : goal.custom ? t("una soluzione della tua figura")
+    : ownGoal ? t("soluzione n. {i} di {n}", which)
+    : preview.total > 1 ? t("database non raggiungibile: soluzione salvata {i} di {n}", which) : t("database non raggiungibile: soluzione salvata");
   endChallenge();
   game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution
   challenge.on = true;
@@ -293,7 +299,8 @@ function startChallenge() {
   // the tray at the first piece to find
   const card = trayCards.find((t) => t.piece === missing[0]);
   if (card) setTimeout(() => card.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 300);
-  toast(`Sfida (${where}): ${n === 0 ? "tutti i pezzi messi" : n === 1 ? "manca 1 pezzo" : "mancano " + n + " pezzi"}${n < game.pieces.length ? ` (${missing.map(pieceLabel).join(", ")})` : ""}.`, 5000);
+  const left = n === 0 ? t("tutti i pezzi messi") : n === 1 ? t("manca 1 pezzo") : t("mancano {n} pezzi", { n });
+  toast(t("Sfida ({where}): {left}.", { where, left: left + (n && n < game.pieces.length ? ` (${missing.map(pieceLabel).join(", ")})` : "") }), 5000);
 }
 $<HTMLButtonElement>("pvPlay").addEventListener("click", () => startChallenge());
 challengeUi();

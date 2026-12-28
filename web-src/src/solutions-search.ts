@@ -9,6 +9,7 @@ import { SEARCH_VERSION, STRATEGY } from "./cover-search.js";
 import { isJollys } from "./jolly-shapes.js";
 import type { Found, Look, Looks, SearchAnswer, SearchRequest } from "./search-worker.js";
 import { decodeFigure } from "./figures.js";
+import { locale, t } from "./i18n.js";
 import { solutionsWord } from "./solution-counts.js";
 import { addTally, noTally, reallyDifferent, type Tally } from "./solution-tally.js";
 import { exchangeWork, freeWork, sendSolutions, type PartReport, type PartSplit, type SearchState, type WorkPart } from "./shared-figures.js";
@@ -399,11 +400,11 @@ export async function searchStatus(code: string): Promise<SearchStatus> {
 }
 
 // ---------------------------------------------------------------- in words
-const number = (n: number) => n.toLocaleString("it-IT");
+const number = (n: number) => n.toLocaleString(locale());
 /** "37%", "0,002%": never 100% before the end. */
 function percent(share: number): string {
   const p = Math.min(share * 100, 99.9);
-  return p.toLocaleString("it-IT", p < 1 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }) + "%";
+  return p.toLocaleString(locale(), p < 1 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }) + "%";
 }
 
 /** How many solutions have a shape the jolly has: the ones that can be played. */
@@ -452,14 +453,14 @@ export function solutionsText(state: SolutionsState): string {
 /** Whether the search is complete, in a few words («Soluzione da giocare» and build.html). */
 export function statusText(status: SearchStatus): string {
   switch (status.is) {
-    case "done": return status.server?.check ? "✓ Pronto: ricerca completata, soluzioni controllate" : "✓ Ricerca completata";
-    case "checking": return `◔ In riflessione: il server ricontrolla le soluzioni (${percent(status.server.checked ?? 0)})`;
-    case "failed": return "Ricerca da rifare: al controllo finale mancano delle soluzioni";
-    case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
-    case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
-    case "again": return "Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano";
-    case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
-    case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
+    case "done": return status.server?.check ? t("✓ Pronto: ricerca completata, soluzioni controllate") : t("✓ Ricerca completata");
+    case "checking": return t("◔ In riflessione: il server ricontrolla le soluzioni ({share})", { share: percent(status.server.checked ?? 0) });
+    case "failed": return t("Ricerca da rifare: al controllo finale mancano delle soluzioni");
+    case "open": return t("Ricerca non completata (esplorato {share})", { share: percent(status.server.share) });
+    case "full": return t("Ricerca non completata (per andare oltre il server va aggiornato)");
+    case "again": return t("Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano");
+    case "never": return t("Ricerca mai avviata: non si sa se le soluzioni sono tutte");
+    case "unknown": return t("Ricerca: non si sa se è completata, il server non risponde");
   }
 }
 

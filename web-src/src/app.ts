@@ -2,6 +2,7 @@
 // and each may import only the ones before it. A call to one that comes later goes through app/links.ts, what
 // several of them change is in app/state.ts. Which browser tests go with each: tests/modules.mjs.
 import "./webgl-check.js"; // first: stops here with a message if there is no WebGL
+import "./app/language.js"; // the texts of the page and of the modules below
 import "./app/looks.js";
 import "./app/settings.js";
 import "./app/current-game.js";

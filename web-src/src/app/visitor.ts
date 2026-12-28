@@ -4,6 +4,7 @@ import * as THREE from "../../vendor/three.module.min.js";
 import { Visitor, VISITOR, modeOf, preyOf, push, repair, scatter, type Damage, type VisitorBody, type VisitorPlugin, type VisitorWorld } from "../visitor.js";
 import { VISITORS } from "../visitors/index.js";
 import { applySnapshot } from "../history.js";
+import { t } from "./language.js";
 import type { Piece } from "../game.js";
 import { byName, settings } from "./settings.js";
 import { S, game, isLocked } from "./current-game.js";
@@ -114,7 +115,7 @@ function strike(v: Visit, n: number, piece: Piece, stand: Piece | null) {
   const hit = act(v, () => scatter(game, all.map((p) => ({ p, d: far(p) })).sort((a, b) => a.d - b.d).map(({ p }) => p), n, parkScore, Math.random, n === 1 ? VISITOR.take : 0));
   if (!hit.length) return;
   for (const { piece } of hit) if (piece.onBoard) viewOf(piece).toss(v.plugin.reactions.hit);
-  if (first) toast(setting(v.plugin, "permanent") ? v.plugin.says.hitForGood : v.plugin.says.hit, 5000);
+  if (first) toast(t(setting(v.plugin, "permanent") ? v.plugin.says.hitForGood : v.plugin.says.hit), 5000);
 }
 /** The figure as it was before the visit; what the player has done meanwhile stays. */
 function putBack(v: Visit) {
@@ -127,7 +128,7 @@ function putBack(v: Visit) {
   } else byVisitor(() => { back = repair(game, v.damage, spared) > 0; });
   v.damage = [];
   clearHint();
-  if (back) toast(v.plugin.says.putBack, 3200);
+  if (back) toast(t(v.plugin.says.putBack), 3200);
 }
 /** Sent away, before or after it has done something. */
 function shoo(v: Visit) {

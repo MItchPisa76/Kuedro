@@ -7,6 +7,7 @@ import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag 
 import { loadSearches, stateText, tableStates, unityCount, type Searches } from "../search-coverage.js";
 import { shapeCodeOf } from "../figures.js";
 import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource, type Origin, type Source } from "../goal-sources.js";
+import { locale, t } from "./language.js";
 import { ADMIN, saveSettings, settings, store } from "./settings.js";
 import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js";
 import { onTap, ui } from "./ui.js";
@@ -15,14 +16,14 @@ import { select } from "./selection.js";
 import { later, provide } from "./links.js";
 
 // target figure picker: a new figure reloads the page with ?goal=
-export const fmt = (n: number) => n.toLocaleString("it-IT");
+export const fmt = (n: number) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
 /** The number on the card of a figure, or who made it. */
 function showCardCount(el: HTMLElement, gl: Goal) {
   const { total, origin } = counts.known(gl);
   find(el, ".card__info b").textContent = total ? fmt(total) : "";
-  find(el, ".card__info small").textContent = total ? (origin === "database" ? "nel database" : total === 1 ? "soluzione" : "soluzioni")
-    : gl.custom ? (gl.shared ? "dei giocatori" : "creata da te") : "";
+  find(el, ".card__info small").textContent = total ? (origin === "database" ? t("nel database") : total === 1 ? t("soluzione") : t("soluzioni"))
+    : gl.custom ? (gl.shared ? t("dei giocatori") : t("creata da te")) : "";
 }
 const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
@@ -71,7 +72,7 @@ function showTables() {
       tag.dataset.coverage = state.is;
       tag.style.setProperty("--share", `${Math.round((state.share ?? 0) * 100)}%`);
       tag.textContent = stateText(state);
-      tag.title = ORIGINS[state.table] + (state.why && ` · ${state.why}`);
+      tag.title = t(ORIGINS[state.table]) + (state.why && ` · ${state.why}`);
       return tag;
     }));
     find(el, ".card__info").classList.toggle("hidden", states.some(({ total }) => total)); // the same number, said better
@@ -126,7 +127,7 @@ export function showSourceSetting() {
     const b = document.createElement("button");
     b.className = "btn btn--small" + (on.includes(source) ? " btn--on" : "");
     b.textContent = source;
-    b.title = SOURCES[source];
+    b.title = t(SOURCES[source]);
     b.setAttribute("aria-pressed", String(on.includes(source)));
     b.addEventListener("click", () => { settings.sources = toggleSource(settings.sources, source); saveSettings(); later.showSettings(); addSharedGoals(); });
     return b;

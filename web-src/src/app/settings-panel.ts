@@ -4,6 +4,7 @@ import { $, find, kids } from "../dom.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js";
 import { WHITE, lightColor } from "../light.js";
 import { createPrintBox } from "../print-box.js";
+import { locale, t } from "./language.js";
 import { LOOK, rgb } from "./looks.js";
 import { BASE_SETTINGS, HINT, fixed, saveSettings, settings, type SettingKey, type Settings } from "./settings.js";
 import { toast } from "./ui.js";
@@ -62,12 +63,12 @@ function applyHints() {
 export function showSettings() {
   document.body.classList.toggle("nohelp", !settings.help);
   for (const [id, k] of TOGGLES) {
-    $(id).textContent = settings[k] ? "Sì" : "No";
+    $(id).textContent = settings[k] ? t("Sì") : t("No");
     $(id).classList.toggle("btn--on", settings[k]);
   }
   for (const [id, k] of SPEED_SLIDERS) {
     $<HTMLInputElement>(id).value = String(settings[k]);
-    $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
+    $(id + "Out").textContent = Number(settings[k]).toLocaleString(locale()) + "×";
   }
   for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = settings[k] + "%"; }
   for (const [id, k] of COUNT_SLIDERS) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = String(settings[k]); }
@@ -135,7 +136,7 @@ $<HTMLButtonElement>("setReset").addEventListener("click", () => {
   applyShadows();
   later.countSolutions();
   showSettings();
-  toast("Impostazioni ripristinate.");
+  toast(t("Impostazioni ripristinate."));
 });
 
 provide({ printBox, showSettings });

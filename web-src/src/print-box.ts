@@ -1,6 +1,7 @@
 // The controls to choose a print (face-print.ts): the sides of the figure, and the logo or a text. Used by build.html and by ⚙.
 import { $ } from "./dom.js";
 import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint, type FacePrint } from "./face-print.js";
+import { t } from "./i18n.js";
 
 /** The ids of the elements, and the classes of a side's button and of a chosen one. */
 export interface PrintBoxParts { sides: string; what: string; text: string; button: string; on: string }
@@ -13,7 +14,7 @@ export function createPrintBox(parts: PrintBoxParts, changed: () => void) {
     const b = document.createElement("button");
     b.className = parts.button;
     b.dataset.side = side;
-    b.textContent = SIDES[side].label;
+    b.textContent = t(SIDES[side].label);
     b.addEventListener("click", () => {
       print.sides = print.sides.includes(side) ? print.sides.filter((s) => s !== side) : [...print.sides, side];
       show();
