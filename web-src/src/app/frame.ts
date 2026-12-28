@@ -23,6 +23,7 @@ import { tmpV } from "./moves.js";
 import { hintGroup, hintMat } from "./hints.js";
 import { forgetMoves } from "./undo.js";
 import { drawZones } from "./zones.js";
+import { axisFrame } from "./axis-moves.js";
 import { timerFrame } from "./timer.js";
 import { visitorFrame } from "./visitor.js";
 import { state } from "./state.js";
@@ -92,6 +93,7 @@ export function frame(now: number) {
   if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);
   if (holeMesh.visible) holeMat.opacity = 0.5 + 0.25 * Math.sin(now / 200);
   drawZones();
+  axisFrame();
   if (state.selected && state.selected.onBoard) {
     const v = viewOf(state.selected);
     v.group.getWorldPosition(tmpV);

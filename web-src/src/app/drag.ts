@@ -7,15 +7,15 @@ import { D, S, game, isLocked, pieceLabel } from "./current-game.js";
 import { toast } from "./ui.js";
 import { camera, canvas, toScreen } from "./scene.js";
 import { viewOf } from "./views.js";
-import { gestures } from "./controls.js";
+import { axisByAxis, gestures } from "./controls.js";
 import { select } from "./selection.js";
 import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js";
 import { menuOpen } from "./keyboard.js";
 import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js";
-import { AXES3, MIDDLE, TURN_AT, centreOf, closest, len2, moveOptions, screenStep, turnOptions, zoneRadius, type Chosen, type EdgeDrag, type GestureOption, type MoveDrag, type Spin } from "./gesture-options.js";
+import { AXES3, MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius, type Chosen, type EdgeDrag, type GestureOption, type MoveDrag, type Spin } from "./gesture-options.js";
 import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js";
 import { state } from "./state.js";
-import { provide } from "./links.js";
+import { later, provide } from "./links.js";
 
 const insideBox = (piece: Piece) => piece.worldCells().some((c) => c.every((v, i) => v >= 0 && v < D[i]));
 /** How many steps the piece is out of the box: 0 if any cell is in it, 1 right next to it, and so on. */
@@ -28,6 +28,14 @@ function farOut(piece: Piece) {
   const c = toScreen(centreOf(piece));
   return c.x < 0 || c.y < 0 || c.x > window.innerWidth || c.y > window.innerHeight;
 }
+/** Would this step take it so far out of the box that it goes back to the tray? */
+function tooFar(piece: Piece, axis: Cell) {
+  const now = outBy(piece), at = piece.pos;
+  piece.pos = at.map((v, i) => v + axis[i]);
+  const then = outBy(piece);
+  piece.pos = at;
+  return then >= FAR_OUT && then > now;
+}
 function backToTray(piece: Piece) {
   game.toTray(piece);
   if (state.selected === piece) select(null);
@@ -39,35 +47,43 @@ export function moveOne(piece: Piece, axis: Cell) {
   if (settings.outToTray && farOut(piece)) { backToTray(piece); return false; }
   return true;
 }
-function beginMove(id: number, piece: Piece, x: number, y: number, depth: boolean): MoveDrag {
-  const d: MoveDrag = { id, piece, kind: "move", depth, ax: x, ay: y, lx: x, ly: y, lock: null };
+/** The moves of a press now: Shift, only away / near; axis by axis, only the axis in hand. */
+const offerOf = (e: PointerEvent): MoveDrag["offer"] => (axisByAxis() ? "axis" : e.shiftKey ? "depth" : "all");
+/** A piece about to follow the pointer from (x, y). */
+export function newMove(id: number, piece: Piece, x: number, y: number, offer: MoveDrag["offer"]): MoveDrag {
+  const d: MoveDrag = { id, piece, kind: "move", offer, ax: x, ay: y, lx: x, ly: y, lock: null };
+  if (offer === "axis") d.lock = dragMoves(d)[0];
+  return d;
+}
+function beginMove(id: number, piece: Piece, x: number, y: number, offer: MoveDrag["offer"]): MoveDrag {
+  const d = newMove(id, piece, x, y, offer);
   state.drag = d;
-  drawMoveGuide(piece, dragMoves(d));
+  showMoves(d, dragMoves(d));
   document.body.classList.add("dragging");
   return d;
 }
-/** The moves on offer now (Shift: only away / near). */
+/** The moves on offer now. */
 function dragMoves(d: MoveDrag): GestureOption[] {
-  if (!d.depth) return moveOptions(d.piece);
-  const f = gridAxes().fwd, v = screenStep(d.piece, f), up = { x: 0, y: -Math.max(24, len2(screenStep(d.piece, gridAxes().right))) };
-  // looking straight along the axis it barely moves on the screen: then up on the screen means away
-  return [{ axis: f, v: len2(v) > 0.4 * len2(up) ? v : up, len: Math.max(len2(v), 0.4 * len2(up)) }];
+  if (d.offer === "all") return moveOptions(d.piece);
+  return [axisOption(d.piece, d.offer === "axis" ? later.axisInHand(d.piece) : gridAxes().fwd)];
+}
+/** Their arrows; the axis in hand has its own lines (axis-moves.ts). */
+function showMoves(d: MoveDrag, options: GestureOption[], chosen: Chosen | null = null) {
+  if (d.offer !== "axis") drawMoveGuide(d.piece, options, chosen);
 }
 /**
  * Follows the pointer cell by cell. The way the pointer heads since the last step picks the move (the
  * closest one on offer; a short wiggle keeps the move already taken), and how far it went along that
  * move's screen direction from where the piece stands says when to take the next cell.
  */
-function dragTo(x: number, y: number) {
-  for (let n = 0; n < 24 && state.drag && state.drag.kind === "move"; n++) {
-    const d = state.drag;
+export function dragTo(d: MoveDrag, x: number, y: number) {
+  for (let n = 0; n < 24; n++) {
     let opts = dragMoves(d);
     // one gesture per press: once a move is taken only its axis stays on offer, forward and back
     const lock = d.lock;
     if (lock) {
       const same = opts.find((o) => o.axis.join() === lock.axis.join());
-      const v = same ? same.v : screenStep(d.piece, lock.axis);
-      opts = [{ axis: lock.axis, v, len: Math.max(len2(v), 1) }];
+      opts = [same ?? axisOption(d.piece, lock.axis)];
     }
     const fx = x - d.lx, fy = y - d.ly;
     let best: Chosen | null = null;
@@ -85,16 +101,17 @@ function dragTo(x: number, y: number) {
     const cells = (ux * (x - d.ax) + uy * (y - d.ay)) / step;
     // between two cells the piece follows the pointer
     viewOf(d.piece).slide.set(b.o.axis[0], b.o.axis[1], b.o.axis[2]).multiplyScalar(b.sign * S * THREE.MathUtils.clamp(cells, 0, 0.6));
-    if (cells < 0.6) { drawMoveGuide(d.piece, opts, lock ? b : null); break; }
-    const piece = d.piece;
-    if (!game.move(piece, b.o.axis.map((v) => v * b.sign))) break;
+    if (cells < 0.6) { showMoves(d, opts, lock ? b : null); break; }
+    const piece = d.piece, way = b.o.axis.map((v) => v * b.sign);
+    if (d.near && tooFar(piece, way)) { viewOf(piece).slide.set(0, 0, 0); break; }
+    if (!game.move(piece, way)) break;
     // the piece stands one step further on the screen; the next step waits for the pointer to go on
     d.ax += ux * step;
     d.ay += uy * step;
     d.lx = x; d.ly = y;
     d.lock = b.o;
     d.lockSign = b.sign;
-    drawMoveGuide(piece, [b.o], b);
+    showMoves(d, [b.o], b);
   }
 }
 
@@ -191,11 +208,13 @@ function letTurn(d: EdgeDrag) {
 }
 export function startGesture(e: PointerEvent) {
   const hit = hitPiece(e.clientX, e.clientY);
+  const held = state.selected;
   if (e.button === 2) {
-    if (hit && !select(pieceOfHit(hit))) return false;
+    // axis by axis the right button is for the piece in hand, wherever the pointer went
+    if (hit && !(held && axisByAxis()) && !select(pieceOfHit(hit))) return false;
     if (!state.selected || !state.selected.onBoard) return false;
     const c = screenOf(state.selected);
-    state.drag = { id: e.pointerId, piece: state.selected, kind: "rot", cx: c.x, cy: c.y, ang: Math.atan2(e.clientY - c.y, e.clientX - c.x), acc: 0 };
+    state.drag = { id: e.pointerId, piece: state.selected, kind: "rot", cx: c.x, cy: c.y, ang: Math.atan2(e.clientY - c.y, e.clientX - c.x), acc: 0, sx: e.clientX, sy: e.clientY, taken: state.selected !== held };
     showRing(c.x, c.y, zoneRadius());
     return true;
   }
@@ -216,11 +235,12 @@ export function startGesture(e: PointerEvent) {
     d = state.drag = { id: e.pointerId, piece, kind: "edge", x0: e.clientX, y0: e.clientY, centre: z.c, done: false, options, grabLocal, px: e.clientX, py: e.clientY };
     drawTurnGuide(options);
   } else {
-    d = beginMove(e.pointerId, piece, e.clientX, e.clientY, e.shiftKey);
+    d = beginMove(e.pointerId, piece, e.clientX, e.clientY, offerOf(e));
     d.grabLocal = grabLocal;
   }
   d.other = other;
   d.off = !hit;
+  d.taken = piece !== held;
   d.sx = e.clientX; d.sy = e.clientY;
   return true;
 }
@@ -238,6 +258,7 @@ function inCircle(piece: Piece | null, x: number, y: number): piece is Piece {
  * (setting zonesOne): no zones, no hand on them.
  */
 function activePiece(x: number, y: number, hit: THREE.Intersection | null): Piece | null {
+  if (axisByAxis() && !state.selected) return hit ? pieceOfHit(hit) : null; // a click takes what is under it
   if (inCircle(state.selected, x, y)) return state.selected;
   if (state.selected && settings.zonesOne) return hit && pieceOfHit(hit) === state.selected ? state.selected : null;
   if (inCircle(state.hoverPiece, x, y)) return state.hoverPiece;
@@ -279,8 +300,7 @@ window.addEventListener("pointermove", (e) => {
       select(p);
       // start the drag from where the piece is on the screen, so it walks to the pointer
       const c = screenOf(p);
-      beginMove(e.pointerId, p, c.x, c.y, false);
-      dragTo(e.clientX, e.clientY);
+      dragTo(beginMove(e.pointerId, p, c.x, c.y, "all"), e.clientX, e.clientY);
     }
     return;
   }
@@ -288,8 +308,11 @@ window.addEventListener("pointermove", (e) => {
   state.drag.px = e.clientX; state.drag.py = e.clientY;
   if (state.drag.kind === "move") {
     // Shift pressed or released mid-drag: go on from here with the other moves
-    if (e.shiftKey !== state.drag.depth && !state.drag.lock) { const g = state.drag.grabLocal; beginMove(state.drag.id, state.drag.piece, e.clientX, e.clientY, e.shiftKey).grabLocal = g; }
-    dragTo(e.clientX, e.clientY);
+    if (state.drag.offer !== "axis" && e.shiftKey !== (state.drag.offer === "depth") && !state.drag.lock) {
+      const { id, piece, grabLocal } = state.drag;
+      beginMove(id, piece, e.clientX, e.clientY, e.shiftKey ? "depth" : "all").grabLocal = grabLocal;
+    }
+    dragTo(state.drag, e.clientX, e.clientY);
   } else if (state.drag.kind === "edge") {
     turnTo(state.drag, e.clientX, e.clientY);
   } else {
@@ -314,17 +337,24 @@ window.addEventListener("pointerup", (e) => {
   const out = settings.outToTray && state.drag && state.drag.kind === "move" && farOut(state.drag.piece) ? state.drag.piece : null;
   // a click (no move, no turn) inside the active piece's circle: on another piece selects that one, off
   // the pieces lets the active one go
-  const click = state.drag && !(state.drag.kind === "move" && state.drag.lock) && !state.drag.done && Math.hypot(e.clientX - (state.drag.sx ?? NaN), e.clientY - (state.drag.sy ?? NaN)) < 10;
+  const drag = state.drag, turned = drag?.kind === "rot" && (!!drag.live || Math.abs(drag.acc) > 0.1);
+  const click = state.drag && !(state.drag.kind === "move" && state.drag.lockSign) && !state.drag.done && !turned && Math.hypot(e.clientX - (state.drag.sx ?? NaN), e.clientY - (state.drag.sy ?? NaN)) < 10;
   const other = click ? state.drag?.other : null, off = click && !!state.drag?.off;
   endDrag();
   if (out) backToTray(out);
+  if (axisByAxis()) {
+    // a click: the right button lets the piece go, the left one passes to the next axis; not the one that took it
+    if (click && drag && !drag.taken) { if (drag.kind === "rot") select(null); else later.nextAxis(); }
+    return;
+  }
+  if (drag?.kind === "rot") return;
   if (other) select(other);
   if (off) letGo();
 });
 window.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("contextmenu", (e) => { if (gestures()) e.preventDefault(); });
 canvas.addEventListener("dblclick", (e) => {
-  if (!gestures()) return;
+  if (!gestures() || axisByAxis()) return; // there two clicks are two axes on
   const hit = hitPiece(e.clientX, e.clientY);
   if (hit) { if (state.selected !== pieceOfHit(hit) && !select(pieceOfHit(hit))) return; doRotate(e.shiftKey ? "spinL" : "spinR"); }
 });

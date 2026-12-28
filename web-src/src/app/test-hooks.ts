@@ -21,10 +21,11 @@ import { emptyCubes } from "./screen-options.js";
 import { gridAxes } from "./moves.js";
 import { hint, hintGroup, hintSeq } from "./hints.js";
 import { hitPiece, pieceOfHit } from "./canvas-pointer.js";
-import { len2, moveOptions, turnOptions, type GestureOption } from "./gesture-options.js";
+import { axisOption, len2, moveOptions, turnOptions, type GestureOption } from "./gesture-options.js";
 import { guideG } from "./arrows.js";
 import { zones } from "./zones.js";
 import { grabZone, outBy, screenOf } from "./drag.js";
+import { axisInHand, axisShown } from "./axis-moves.js";
 import { sendAway, visitorMiddle, visitorNow, visitorSeen, waited } from "./visitor.js";
 import { restFrames } from "./frame.js";
 import { state } from "./state.js";
@@ -49,6 +50,12 @@ const kuedroTest = {
   /** The grid axes the view gives: right, up and away. */
   viewAxes: () => gridAxes(),
   controls: () => state.controlsMode,
+  /** «SketchUp»: the axis in hand, its way on the screen and what its line says (null: no line shown). */
+  axis: () => {
+    if (!state.selected) return null;
+    const { axis, v, len } = axisOption(state.selected, axisInHand(state.selected));
+    return { axis, x: v.x / len2(v), y: v.y / len2(v), len, says: axisShown() };
+  },
   zone: (name: string, x: number, y: number) => grabZone(pieceNamed(name), x, y),
   /** The turns and moves offered for a piece grabbed at (x, y): their screen directions. */
   options: (name: string, x: number, y: number) => {

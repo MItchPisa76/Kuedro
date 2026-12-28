@@ -44,6 +44,7 @@ import "./app/gesture-options.js";
 import "./app/arrows.js";
 import "./app/zones.js";
 import "./app/drag.js";
+import "./app/axis-moves.js";
 import "./app/visitor-places.js";
 import "./app/visitor.js";
 import "./app/frame.js";
