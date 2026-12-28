@@ -1,8 +1,8 @@
-import { msg } from "../../i18n.js?v=5c4cf69cd5";
-import { createCat } from "./model.js?v=5c4cf69cd5";
-import { oneSwipe } from "./modes/one-swipe.js?v=5c4cf69cd5";
-import { oneByOne } from "./modes/one-by-one.js?v=5c4cf69cd5";
-import { allOut } from "./modes/all-out.js?v=5c4cf69cd5";
+import { msg } from "../../i18n.js?v=5ca6865bd9";
+import { createCat } from "./model.js?v=5ca6865bd9";
+import { oneSwipe } from "./modes/one-swipe.js?v=5ca6865bd9";
+import { oneByOne } from "./modes/one-by-one.js?v=5ca6865bd9";
+import { allOut } from "./modes/all-out.js?v=5ca6865bd9";
 export const cat = {
     id: "gatto",
     name: msg("Gatto"), icon: "🐈",

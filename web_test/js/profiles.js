@@ -1,14 +1,14 @@
-// Profiles: base settings for the game, made in the admin version (?admin=1) and used with ?profile=.
+// Profiles: base settings for the game, made in the admin version (/admin) and used with ?profile=.
 // A profile is { name, settings: {key: value}, color, controls, panel: [row keys of ⚙ the player may change] }.
 // Where they live:
 // - this browser (localStorage "kuedro.profiles"): the admin's own, saved at every change; they win over the shared ones;
 // - the server's table watermarksNT (profiles-db.ts): shared by everyone, written by the admin («Pubblica per tutti»);
 // - data/profiles.json: shared by everyone ({ "name": profile, ... }), for the profiles the table does not have;
 // - the address itself: ?profile=~<base64url of the JSON>, a link that works anywhere without either.
-import { tableProfiles } from "./profiles-db.js?v=5c4cf69cd5";
+import { tableProfiles } from "./profiles-db.js?v=5ca6865bd9";
 const LOCAL = "kuedro.profiles";
 export const SHARED_URL = "data/profiles.json";
-/** The profile of the game opened with no ?profile= or ?advanced=1 (the simple game), and the one ?admin=1 edits. */
+/** The profile of the game opened with no ?profile= or ?advanced=1 (the simple game), and the one /admin edits. */
 export const DEFAULT_PROFILE = "semplice";
 /** The rows of ⚙ a player keeps when a profile names none. */
 export const DEFAULT_PANEL = ["color", "bg", "controls", "help", "hints"];
