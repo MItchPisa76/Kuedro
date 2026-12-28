@@ -98,7 +98,7 @@ section("fonti", "⚙ «Leggi figure e soluzioni da»: le tabelle goals e goalsN
     check((await loaded()).goal === "Città 🤘" && (await loaded()).id === 1, "sources: viewer.html opens it again from the address");
     await page.selectOption("#goal", { label: "Mattone d'oro" });
     await page.waitForFunction(() => document.getElementById("status").classList.contains("err"), null, { timeout: 15000 });
-    check(/nessuna soluzione/.test(await page.textContent("#status")) && !(await page.$("#pieces .chip")), "sources: viewer.html, a figure without solutions is told, no pieces of another");
+    check(/nessuna soluzione/.test(await page.textContent("#status")) && !(await page.$("#pieces .chip")) && (await page.evaluate(() => window.kuedroViewer.cubes())) === 64, "sources: viewer.html, a figure without solutions is told and shown alone, no pieces of another");
     // a search is filling solutionsNT: the server refuses while it writes, and the solutions come while the page is open
     let refused = 0;
     await ctx.route(DB, (r) => (refused++ < 2 ? r.fulfill({ status: 500, headers: { "Access-Control-Allow-Origin": "*" }, body: "SQLITE_BUSY: database is locked" }) : r.fallback()));

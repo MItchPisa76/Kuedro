@@ -10,7 +10,7 @@ import { LEVEL, JOLLY_COLOR } from "./level-data.js";
 import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js";
 import { GOAL_NAMES } from "./goal-names.js";
 import { dbQuery, firstNumber } from "./db.js";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, S } from "./view3d.js";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, RED, S } from "./view3d.js";
 import { newGoals, type NewGoal } from "./goal-sources.js";
 import { newRow, newTotal } from "./solutions-db.js";
 import { PieceColors } from "./piece-colors.js";
@@ -36,6 +36,7 @@ declare global {
       logos: () => string[];
       colors: () => Record<string, string>;
       printed: () => string[];
+      cubes: () => number;
       flinging: () => boolean;
       explode: (v: number) => void;
     };
@@ -107,10 +108,13 @@ async function fetchSolution(choice: Choice, id: number): Promise<Fetched> {
   }
   let failure: string;
   try {
+    // together: on the slow server counting takes long too
+    const asked = TABLES[table].row(goal, id);
+    asked.catch(() => {}); // told below, if it is waited for
     const total = await dbCount(choice, id);
     if (!total) return { error: "Di questa forma non c'è ancora nessuna soluzione nel database: si cercano con «Trova le soluzioni» in «Crea una figura».", total };
     if (id >= total) return { error: `Il database ha ${fmt(total)} soluzioni di questa forma: ID da 0 a ${fmt(Math.max(0, total - 1))}.`, total };
-    const row = await TABLES[table].row(goal, id), sol = row && solutionFromRow(goal, row);
+    const row = await asked, sol = row && solutionFromRow(goal, row);
     if (sol) return { sol, total, where: "database", row };
     return { error: "Il database ha risposto, ma questa riga non si legge.", total };
   } catch (err) {
@@ -144,20 +148,43 @@ let shown: Shown[] = [];
 const print = createViewerPrint(stage, params, () => sync()); // the print on the sides of the figure
 
 function clearFigure() {
-  stage.dispose(shown.map((p) => p.group));
+  stage.dispose(figure.children);
   figure.clear();
   shown = [];
 }
 
-let lastSol: Solution | null = null; // the solution shown, to build it again (with or without the groove)
-function showSolution(sol: Solution) {
-  lastSol = sol;
-  clearFigure();
-  const all = Object.values(sol).flat();
+let redraw = () => {}; // builds again what is shown (with or without the groove)
+/** The print on what is shown: the figure's own, or the one chosen. */
+const drawPrint = (list: { group: Group; cells: Cell[] }[]) => print.show(shownKey, String(choices.get(shownKey)?.goal.opts?.print ?? ""), list);
+/** Where these cells go on the stage. mid: their centre, in cells; home: what puts it on the origin, standing on the floor (y = 0). */
+function placeOf(all: Cell[]) {
   const lo = [0, 1, 2].map((i) => Math.min(...all.map((c) => c[i])));
   const hi = [0, 1, 2].map((i) => Math.max(...all.map((c) => c[i])));
   const mid = lo.map((l, i) => (l + hi[i]) / 2);
-  const radius = Math.hypot(...hi.map((h, i) => (h - lo[i] + 1) * S)) / 2;
+  return {
+    mid, home: new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S),
+    frame: () => stage.frame(Math.hypot(...hi.map((h, i) => (h - lo[i] + 1) * S)) / 2, (hi[1] - lo[1] + 1) * S / 2),
+  };
+}
+/** The figure alone, cube by cube: while its solution is looked for, and when there is none. */
+function showShape(goal: Goal) {
+  const { cells } = goal;
+  redraw = () => showShape(goal);
+  clearFigure();
+  const { home, frame } = placeOf(cells);
+  drawPrint(cells.map((c) => {
+    const { group } = stage.piece([c], RED, c[0] * 7 + c[1] * 31 + c[2] * 13 + 1); // other veins for each cube
+    group.position.copy(home);
+    figure.add(group);
+    return { group, cells: [c] };
+  }));
+  pieceChips();
+  frame();
+}
+function showSolution(sol: Solution) {
+  redraw = () => showSolution(sol);
+  clearFigure();
+  const { mid, home: place, frame } = placeOf(Object.values(sol).flat());
   const order = [...pieceInfo.keys()];
   const names = Object.keys(sol).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   names.forEach((name, i) => {
@@ -167,8 +194,7 @@ function showSolution(sol: Solution) {
     const color = jf ? jf.color : info.color;
     const label = jf ? `Jolly ${jf.name}` : info.pretty ?? name;
     const { group, mat } = stage.piece(cells, colorOf({ name, color }), i + 1, name === "O"); // the logo, as on the real set
-    // cells -> world: the figure centred on the origin, standing on the floor (y = 0)
-    const home = new THREE.Vector3(-mid[0] * S, (-lo[1] + 0.5) * S, -mid[2] * S);
+    const home = place.clone();
     const c = [0, 1, 2].map((k) => cells.reduce((s, q) => s + q[k], 0) / cells.length - mid[k]);
     const dir = new THREE.Vector3(c[0], c[1], c[2]).multiplyScalar(S); // from the figure's centre to the piece's
     group.position.copy(home);
@@ -178,10 +204,10 @@ function showSolution(sol: Solution) {
     group.visible = visible;
     shown.push({ name, cells, label, color, mat, group, home, dir, visible });
   });
-  print.show(shownKey, String(choices.get(shownKey)?.goal.opts?.print ?? ""), shown);
+  drawPrint(shown);
   applyExplode();
   pieceChips();
-  stage.frame(radius, (hi[1] - lo[1] + 1) * S / 2);
+  frame();
 }
 
 function applyExplode() {
@@ -239,7 +265,7 @@ function pieceChips() {
 const status = (text: string, err = false) => { $("status").textContent = text; $("status").classList.toggle("err", err); };
 const readId = () => Math.max(0, Math.floor(Number(solId().value) || 0));
 let seq = 0;
-let shownKey = ""; // the figure whose solution is shown
+let shownKey = ""; // the figure shown, with a solution or alone
 
 async function load() {
   const choice = chosenFigure();
@@ -248,16 +274,16 @@ async function load() {
   solId().value = String(id);
   const mine = ++seq;
   status(`Cerco la soluzione ${fmt(id)} di ${label}…`);
+  // never an empty view, nor the pieces of another figure, for as long as the server takes to answer
+  if (shownKey !== choice.key) { shownKey = choice.key; showShape(goal); }
   sync();
   const got = await fetchSolution(choice, id);
   if (mine !== seq) return; // a newer request came meanwhile
   if (got.total != null) solId().max = String(Math.max(0, got.total - 1));
   if (got.error || !got.sol) {
-    if (shownKey !== choice.key) { clearFigure(); lastSol = null; pieceChips(); render(); } // not the pieces of another figure
     status(got.error ?? "", true);
     return;
   }
-  shownKey = choice.key;
   const sol = got.sol;
   showSolution(sol);
   status(got.where === "database"
@@ -293,7 +319,7 @@ $("spin").addEventListener("click", () => { stage.setSpin(!view.spin); $("spin")
 $("spin").classList.toggle("on", view.spin);
 $("inertiaBtn").addEventListener("click", () => { stage.setInertia(!stage.hasInertia()); $("inertiaBtn").classList.toggle("on", stage.hasInertia()); });
 $("inertiaBtn").classList.toggle("on", stage.hasInertia());
-lookOptions(stage, { picker: $<HTMLInputElement>("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $<HTMLInputElement>("gapRange"), bevel: $<HTMLInputElement>("bevelRange"), round: $("roundBtn"), light: $<HTMLInputElement>("lightRange"), lightPick: $<HTMLInputElement>("lightPick"), rebuild: () => { if (lastSol) showSolution(lastSol); } });
+lookOptions(stage, { picker: $<HTMLInputElement>("bgPick"), clear: $("clearBtn"), shadows: $("shadowsBtn"), gap: $<HTMLInputElement>("gapRange"), bevel: $<HTMLInputElement>("bevelRange"), round: $("roundBtn"), light: $<HTMLInputElement>("lightRange"), lightPick: $<HTMLInputElement>("lightPick"), rebuild: () => redraw() });
 $("reset").addEventListener("click", stage.resetView);
 const monoNow = colorChoice($("colors"), $<HTMLInputElement>("colorPick"), (one) => {
   mono = one;
@@ -313,7 +339,7 @@ const options = () => ({
 const embed = embedPanel($("embedBtn"), () => syncUrl(options(), stage, monoNow), stage);
 function sync() { if (!goalSelect().value) return; syncUrl(options(), stage, monoNow); embed.refresh(); }
 
-window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), printed: print.printed, colors: () => Object.fromEntries(shown.map((p) => [p.name, "#" + p.mat.color.getHexString()])), flinging: stage.isFlinging, explode: (v: number) => { explodeRange().value = String(v); applyExplode(); } };
+window.kuedroViewer = { loaded: null, view, logos: () => figure.children.filter((g) => g.getObjectByName("logo")).map((g) => g.userData.piece), printed: print.printed, cubes: () => (shown.length ? 0 : figure.children.length), colors: () => Object.fromEntries(shown.map((p) => [p.name, "#" + p.mat.color.getHexString()])), flinging: stage.isFlinging, explode: (v: number) => { explodeRange().value = String(v); applyExplode(); } };
 
 // The figures of the game at once, those of goalsNT when the server answers: only an address that asks for one waits.
 const wantedName = params.get("goal") ?? "", wantsCreated = params.get("table") === "goalsNT";
