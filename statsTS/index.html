@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../webTS/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../webTS/css/db.css?v=a4d830c097">
-  <link rel="stylesheet" href="../webTS/css/stats.css?v=a4d830c097">
-  <link rel="stylesheet" href="../webTS/css/auth.css?v=a4d830c097">
+  <link rel="stylesheet" href="../webTS/css/db.css?v=666435aff5">
+  <link rel="stylesheet" href="../webTS/css/stats.css?v=666435aff5">
+  <link rel="stylesheet" href="../webTS/css/auth.css?v=666435aff5">
 </head>
 <body>
   <header>
@@ -42,9 +42,9 @@
           <p class="key">Passa sul grafico per vedere la combinazione in quel punto e una sua soluzione; un clic la tiene ferma, e si possono scorrere le altre.</p>
         </div>
         <figure id="figure" class="figure">
-          <div><canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas><p id="figureMissing" role="status"></p></div>
+          <div><canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas><p id="figureMissing" class="missing" role="status"></p></div>
           <figcaption id="figureNote" role="status"></figcaption>
-          <div id="figureSteps" hidden>
+          <div id="figureSteps" class="steps" hidden>
             <button id="solutionBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
             <button id="solutionAfter" title="Soluzione successiva" aria-label="Soluzione successiva">›</button>
             <button id="wholeFigure">Figura intera</button>
@@ -53,6 +53,23 @@
       </div>
       <p id="pathKey" class="key"><i class="done"></i> sotto le colonne: più la striscia è scura, più quel tratto è già esplorato</p>
       <details><summary>I numeri in tabella</summary><div class="scroll"><table id="pathTable"></table></div></details>
+    </section>
+
+    <section class="card" id="jolly">
+      <h2>Le soluzioni per forma del jolly</h2>
+      <p id="jollyNote" role="status"></p>
+      <div class="way">
+        <div id="jollyShapes"></div>
+        <figure class="figure">
+          <div><canvas id="jollyView" aria-label="Una soluzione in 3D: si gira trascinando"></canvas><p id="jollyMissing" class="missing" role="status"></p></div>
+          <figcaption id="jollyCaption" role="status"></figcaption>
+          <div id="jollySteps" class="steps" hidden>
+            <button id="jollyBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
+            <button id="jollyAfter" title="Soluzione successiva" aria-label="Soluzione successiva">›</button>
+            <button id="jollyWhole">Figura intera</button>
+          </div>
+        </figure>
+      </div>
     </section>
 
     <section class="card">
@@ -106,6 +123,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../webTS/js/stats-page.js?v=a4d830c097"></script>
+  <script type="module" src="../webTS/js/stats-page.js?v=666435aff5"></script>
 </body>
 </html>

@@ -52,6 +52,8 @@ async function ask(sql, timeout) {
  * in a question, an accent finds nothing. Texts written by people go through here, and rows are asked by id.
  */
 export const textOfHex = (hex) => new TextDecoder().decode(Uint8Array.from(String(hex ?? "").match(/../g) ?? [], (b) => parseInt(b, 16)));
+/** A text in a question, as hexadecimal digits. */
+export const sqlText = (text) => `CAST(X'${[...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("")}' AS TEXT)`;
 /** The number in the first row of an answer (COUNT(*) AS n, or the server's own column name). */
 export const firstNumber = (rows) => {
     const r = Array.isArray(rows) && rows[0];

@@ -1,18 +1,19 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave, how many the original database has (original-solutions.ts). What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import "./webgl-check.js?v=a4d830c097"; // first: without WebGL the page is /statsTS
-import { createChart } from "./charts.js?v=a4d830c097";
-import { DB_URL } from "./db.js?v=a4d830c097";
-import { $ } from "./dom.js?v=a4d830c097";
-import { drawDoubles, showDoubles } from "./doubles.js?v=a4d830c097";
-import { requireLogin } from "./gate.js?v=a4d830c097";
-import { createFigureBox } from "./figure-box.js?v=a4d830c097";
-import { GOAL_NAMES } from "./goal-names.js?v=a4d830c097";
-import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=a4d830c097";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=a4d830c097";
-import { reallyDifferent } from "./solution-tally.js?v=a4d830c097";
-import { duration } from "./solutions-search.js?v=a4d830c097";
+import "./webgl-check.js?v=666435aff5"; // first: without WebGL the page is /statsTS
+import { createChart } from "./charts.js?v=666435aff5";
+import { DB_URL } from "./db.js?v=666435aff5";
+import { $ } from "./dom.js?v=666435aff5";
+import { drawDoubles, showDoubles } from "./doubles.js?v=666435aff5";
+import { requireLogin } from "./gate.js?v=666435aff5";
+import { createFigureBox } from "./figure-box.js?v=666435aff5";
+import { GOAL_NAMES } from "./goal-names.js?v=666435aff5";
+import { createJollyBox } from "./jolly-box.js?v=666435aff5";
+import { compareText, loadMade, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=666435aff5";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=666435aff5";
+import { reallyDifferent } from "./solution-tally.js?v=666435aff5";
+import { duration } from "./solutions-search.js?v=666435aff5";
 await requireLogin();
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;
@@ -39,9 +40,9 @@ const goalSelect = $("goal"), measureSelect = $("measure");
 const pathChart = createChart($("path")), growChart = createChart($("grow")), yieldChart = createChart($("yield"));
 let searches = [], search = null, ranges = [];
 /** The solutions of the original database; before the answer, and when there is none, why. */
-const figure = createFigureBox();
-/** The code of each figure of goalsNT by its name. */
-let codes = "waiting";
+const figure = createFigureBox(), jolly = createJollyBox();
+/** The figures of goalsNT. */
+let made = "waiting";
 let originals = "waiting";
 let asked = 0; // the last request: the answers to older ones are dropped
 {
@@ -151,8 +152,9 @@ function showYield() {
 function showFigure() {
     if (!search)
         return;
-    const code = typeof codes === "string" ? null : codes.get(search.goal), shape = code ? { code } : typeof codes === "string" ? codes : "absent";
+    const shape = typeof made === "string" ? made : made.get(search.goal) ?? "absent";
     figure.open(nameOf(search.goal), shape, search.version);
+    jolly.open(search.goal, shape, search.finished);
 }
 function show() {
     if (!search)
@@ -169,17 +171,17 @@ function show() {
 // ---- reading
 /** The shapes of the figures; the ones of before stay until the answer, and if there is none. */
 async function readShapes() {
-    if (codes === "failed")
-        codes = "waiting";
+    if (made === "failed")
+        made = "waiting";
     showFigure();
-    const answer = await loadMadeCodes().catch(() => "failed");
-    if (answer !== "failed" || typeof codes === "string")
-        codes = answer;
+    const answer = await loadMade().catch(() => "failed");
+    if (answer !== "failed" || typeof made === "string")
+        made = answer;
     showFigure();
 }
 /** Apart from the rest: the count is slow, and the charts do not wait for it. */
-async function readOriginals(made) {
-    originals = await loadOriginals(made).catch(() => "failed");
+async function readOriginals() {
+    originals = await loadOriginals(typeof made === "string" ? new Map() : made).catch(() => "failed");
     showOriginals();
     if (search)
         showTiles(search, stations(ranges));
@@ -246,17 +248,19 @@ function keepAddress() {
         url.searchParams.delete("by");
     history.replaceState(null, "", url);
 }
-goalSelect.onchange = () => void open(goalSelect.value);
+goalSelect.onchange = () => void open(goalSelect.value).then(() => jolly.count());
 measureSelect.onchange = () => { show(); if (search)
     keepAddress(); };
-/** The slow count comes last: a server busy with it would keep the figure and the charts waiting. */
+/** The slow counts come last: a server busy with them would keep the figure and the charts waiting. */
 async function readAll() {
     if (DB_URL === "off")
         return read();
     originals = "waiting";
     showOriginals();
     await Promise.all([read(), readShapes()]);
-    await readOriginals(typeof codes === "string" ? new Map() : codes);
+    if (search)
+        await jolly.count();
+    await readOriginals();
 }
 $("again").onclick = () => void readAll();
 drawDoubles();

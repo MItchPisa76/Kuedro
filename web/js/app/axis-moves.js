@@ -4,22 +4,22 @@
 // A click of the right button, Esc or «Fatto» let it go. With a finger: a drag on the piece moves or turns it, a tap is
 // a click. The presses are of drag.ts and canvas-pointer.ts; here are the axis in hand, the piece that follows the free
 // mouse, and the lines.
-import * as THREE from "../../vendor/three.module.min.js?v=92aef690ae";
-import { find } from "../dom.js?v=92aef690ae";
-import { t } from "./language.js?v=92aef690ae";
-import { game, isLocked } from "./current-game.js?v=92aef690ae";
-import { canvas, toScreen } from "./scene.js?v=92aef690ae";
-import { viewOf } from "./views.js?v=92aef690ae";
-import { axisByAxis } from "./controls.js?v=92aef690ae";
-import { select } from "./selection.js?v=92aef690ae";
-import { camAxes } from "./moves.js?v=92aef690ae";
-import { menuOpen } from "./keyboard.js?v=92aef690ae";
-import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js?v=92aef690ae";
-import { AXES3, axisOption, centreOf, len2, zoneRadius } from "./gesture-options.js?v=92aef690ae";
-import { SVGNS } from "./arrows.js?v=92aef690ae";
-import { dragTo, endSpin, grabZone, newMove, turnAlong } from "./drag.js?v=92aef690ae";
-import { state } from "./state.js?v=92aef690ae";
-import { later, provide } from "./links.js?v=92aef690ae";
+import * as THREE from "../../vendor/three.module.min.js?v=895e148ea4";
+import { find } from "../dom.js?v=895e148ea4";
+import { t } from "./language.js?v=895e148ea4";
+import { game, isLocked } from "./current-game.js?v=895e148ea4";
+import { canvas, toScreen } from "./scene.js?v=895e148ea4";
+import { viewOf } from "./views.js?v=895e148ea4";
+import { axisByAxis } from "./controls.js?v=895e148ea4";
+import { select } from "./selection.js?v=895e148ea4";
+import { camAxes } from "./moves.js?v=895e148ea4";
+import { menuOpen } from "./keyboard.js?v=895e148ea4";
+import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js?v=895e148ea4";
+import { AXES3, axisOption, centreOf, len2, zoneRadius } from "./gesture-options.js?v=895e148ea4";
+import { SVGNS } from "./arrows.js?v=895e148ea4";
+import { dragTo, endSpin, grabZone, newMove, turnAlong } from "./drag.js?v=895e148ea4";
+import { state } from "./state.js?v=895e148ea4";
+import { later, provide } from "./links.js?v=895e148ea4";
 const [X, UP, Z] = AXES3;
 /** The two axes of the floor, first the one that goes across the screen. */
 function floorAxes() {

@@ -1,0 +1,36 @@
+// The solutions found by «Trova le soluzioni» by the shape the jolly has in them (column jollyId of solutionsNT), for the page
+// /stats: the questions to the server and what the answers mean, without the page (tests/jolly-solutions.test.mjs).
+import { dbQuery, sqlText } from "./db.js?v=895e148ea4";
+import { solutionFromRow } from "./game.js?v=895e148ea4";
+import { isJollys } from "./jolly-shapes.js?v=895e148ea4";
+import { LEVEL } from "./level-data.js?v=895e148ea4";
+const TIMEOUT = 120000; // counting is slow on the server
+/** How many solutions are asked at a time. */
+const BATCH = 20;
+const HASHES = [...LEVEL.pieces.map((p) => p.name), "J"].map((n) => "hash_" + n).join(", ");
+export const FORMS = (LEVEL.jollyForms ?? []).map((f) => f.name);
+export const countsSql = (goal) => `SELECT COALESCE(jollyId, '') AS shape, COUNT(*) AS n FROM solutionsNT WHERE goal = ${sqlText(goal)} GROUP BY 1`;
+/** Those after the solution with this id, in the order they were found. */
+export const solutionsSql = (goal, shape, after) => `SELECT id, ${HASHES} FROM solutionsNT WHERE goal = ${sqlText(goal)} AND jollyId = '${shape}' AND id > ${after} ORDER BY id LIMIT ${BATCH}`;
+export function readCounts(rows) {
+    const of = new Map(rows.map((r) => [String(r.shape ?? ""), Number(r.n)]));
+    const sum = (names) => names.reduce((s, name) => s + (of.get(name) ?? 0), 0);
+    const shapes = FORMS.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
+    return { shapes, never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: sum([...of.keys()].filter((name) => !isJollys(name))), unnamed: of.get("") ?? 0 };
+}
+/** figure: with the ids of its cells in goalsNT. */
+export const readSolutions = (rows, figure) => rows.flatMap((row) => {
+    const solution = solutionFromRow(figure, row);
+    if (!solution)
+        return [];
+    const pieces = Object.entries(solution).map(([name, cells]) => ({ name, cells }));
+    return [{ id: Number(row.id), pieces: pieces.sort((a, b) => Number(b.name === "J") - Number(a.name === "J")) }];
+});
+async function ask(sql) {
+    const rows = await dbQuery(sql, { timeout: TIMEOUT });
+    if (!Array.isArray(rows))
+        throw new Error("bad answer");
+    return rows;
+}
+export const loadCounts = async (goal) => readCounts(await ask(countsSql(goal)));
+export const loadSolutions = async (goal, shape, after, figure) => readSolutions(await ask(solutionsSql(goal, shape, after)), figure);
