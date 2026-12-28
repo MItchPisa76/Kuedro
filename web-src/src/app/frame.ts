@@ -23,6 +23,7 @@ import { tmpV } from "./moves.js";
 import { hintGroup, hintMat } from "./hints.js";
 import { forgetMoves } from "./undo.js";
 import { drawZones } from "./zones.js";
+import { timerFrame } from "./timer.js";
 import { visitorFrame } from "./visitor.js";
 import { state } from "./state.js";
 
@@ -85,6 +86,7 @@ export function frame(now: number) {
   updateCamera(dt);
 
   visitorFrame(now);
+  timerFrame(now);
   for (const v of views) v.update(dt, v.piece === state.selected, game.solved);
   if (overlapGroup.visible) overlapMat.opacity = 0.55 + 0.2 * Math.sin(now / 200);
   if (hintGroup.visible) hintMat.opacity = 0.32 + 0.16 * Math.sin(now / 260);

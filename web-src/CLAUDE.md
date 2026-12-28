@@ -117,6 +117,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `put-down` | Il pezzo appena lasciato: c'è ancora una soluzione? (`checkPutDown`) |
 | `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
 | `about` | La finestra About (`#about`): i testi sono in `CONTENT` |
+| `timer` | Il cronometro della sfida (`#timer`): va solo a sfida in corso, senza menu aperti (`menuOpen`) e con la pagina in vista; il conto è in `src/stopwatch.ts` |
 | `keyboard`, `canvas-pointer` | Tastiera, chiusura menu; tocco e mouse sulla scena (vista, zoom, tocchi) |
 | `gesture-options`, `arrows`, `zones`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
 | `visitor-places` | Dove si mette il gatto: accanto a un pezzo, a portata di zampa e in vista (`reachOne`), o in un angolo a riposare (`nook`) |
@@ -134,6 +135,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | etichetta gialla «🚧 Build · Test · Grow» accanto al logo (si nasconde sotto i pannelli come il logo: `syncLogo`; stile `.wip`) | `wip` |
 | | nome figura (apre il menu figure) | `goalBtn`, `goalName` |
 | | «0 / 13» pezzi messi | `progress` |
+| | cronometro della sfida, «⏸» con un menu aperto | `timer` |
 | | ↶ annulla, «Aiuto», ⚙ | `undo`, `hint`, `settingsBtn` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
@@ -216,6 +218,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `aiuto-misto` | livello «Mista» dell'Aiuto | ~10 s |
 | `aiuto-ricerca` | quando l'Aiuto cerca sul dispositivo (`hintLocal`) | ~5 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
+| `cronometro` | il cronometro della sfida: parte, si ferma con un menu aperto, riprende, ricarica, ricomincia | ~20 s |
 | `accesso` | il login: pagine chiuse, chi entra e chi no, «Esci», server spento o senza login | ~5 s |
 | `profili` | Schermo (zoom, 0 / 13, caselle vuote), figure al centro, admin, `profile=` | ~20 s |
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione, saltello o scossa del pezzo lasciato | ~10 s |
