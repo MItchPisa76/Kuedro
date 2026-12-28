@@ -6,9 +6,10 @@ import { DB_URL } from "./db.js";
 import { $ } from "./dom.js";
 import { drawDoubles, showDoubles } from "./doubles.js";
 import { requireLogin } from "./gate.js";
+import { createFigureBox } from "./figure-box.js";
 import { GOAL_NAMES } from "./goal-names.js";
-import { compareText, loadOriginals, originalOf, searchOf, type Originals } from "./original-solutions.js";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches, type Measure, type Range, type SearchInfo, type Station, type Stretch } from "./search-stats.js";
+import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf, type Originals } from "./original-solutions.js";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches, type Measure, type Range, type SearchInfo, type Station, type Stretch } from "./search-stats.js";
 import { reallyDifferent } from "./solution-tally.js";
 import { duration } from "./solutions-search.js";
 
@@ -43,6 +44,9 @@ const goalSelect = $<HTMLSelectElement>("goal"), measureSelect = $<HTMLSelectEle
 const pathChart = createChart($("path")), growChart = createChart($("grow")), yieldChart = createChart($("yield"));
 let searches: SearchInfo[] = [], search: SearchInfo | null = null, ranges: Range[] = [];
 /** The solutions of the original database; before the answer, and when there is none, why. */
+const figure = createFigureBox();
+/** The code of each figure of goalsNT by its name; null until the server answers. */
+let codes: Map<string, string> | null = null;
 let originals: Originals | "waiting" | "failed" = "waiting";
 let asked = 0; // the last request: the answers to older ones are dropped
 {
@@ -102,13 +106,15 @@ function showOriginals(): void {
 const PATH_MARKS = [0, 0.25, 0.5, 0.75, 1].map((at) => ({ at, text: percent(at) }));
 const whereText = (s: Stretch): string => `dal ${percent(s.from)} al ${percent(s.to)} del percorso`;
 
-function showPath(way: Stretch[], measure: Measure): void {
+function showPath(way: Stretch[], measure: Measure, ordered: Range[]): void {
+  const combinationAt = (share: number) => ({ ordered, at: rangeAt(ordered, measure, share), where: percent(share, 1) });
   const xName = measure === "tries" ? "percorso, in prove fatte" : "percorso, in combinazioni", total = way.reduce((s, w) => s + w.found, 0);
   const left = measure === "combinations" && way.some((s) => s.explored < 0.999);
   pathChart.show({
     kind: "columns", label: "Soluzioni in ogni tratto del percorso", values: way.map((s) => s.found), done: left ? way.map((s) => s.explored) : undefined,
     y: { max: Math.max(...way.map((s) => s.found)), text: short, name: "soluzioni" }, x: PATH_MARKS, xName,
     tip: (i) => ({ value: `${about(way[i].found)} soluzioni`, lines: [whereText(way[i]), `${short(way[i].nodes)} prove`, ...(left ? [`esplorato: ${percent(way[i].explored)}`] : [])] }),
+    onPoint: (share) => figure.point(share === null ? null : combinationAt(share)), onPick: (share) => figure.pin(combinationAt(share)),
   });
   $("pathKey").hidden = !left;
   const empty = way.filter((s) => s.explored > 0.999 && !s.found).length;
@@ -155,13 +161,18 @@ function showYield(): void {
   $("yieldNote").textContent = done ? `Un range è un gruppo di combinazioni che cominciano con gli stessi pezzi. Su ${number(done)} finiti, ${number(none)} (${percent(none / done)}) non hanno nessuna soluzione.` : "Nessun range finito.";
 }
 
+function showFigure(): void {
+  if (search) figure.open(nameOf(search.goal), codes?.get(search.goal) ?? null, codes !== null, search.version);
+}
+
 function show(): void {
   if (!search) return;
-  const measure = measureSelect.value as Measure, team = stations(ranges);
+  const measure = measureSelect.value as Measure, team = stations(ranges), ordered = inOrder(ranges);
   $("charts").hidden = false;
   showTiles(search, team);
   showDoubles(search);
-  showPath(stretches(inOrder(ranges), measure, STRETCHES), measure);
+  showFigure();
+  showPath(stretches(ordered, measure, STRETCHES), measure, ordered);
   showStations(team);
   showYield();
 }
@@ -172,7 +183,9 @@ function show(): void {
 async function readOriginals(): Promise<void> {
   originals = "waiting";
   showOriginals();
-  originals = await loadOriginals().catch(() => "failed" as const);
+  const made = loadMadeCodes();
+  void made.then((answer) => { codes = answer; showFigure(); });
+  originals = await loadOriginals(made).catch(() => "failed" as const);
   showOriginals();
   if (search) showTiles(search, stations(ranges));
 }

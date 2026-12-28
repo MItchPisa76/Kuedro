@@ -33,7 +33,7 @@ const src = (...names) => names.map((n) => `src/${n}.ts`);
 
 export const MODULES = [
   // ---- used by everything
-  { name: "comune", files: [...src("game", "level-data", "dom", "db", "webgl-check"), "data/goals.json", "vendor/", "tsconfig.json", "package.json", "package-lock.json",
+  { name: "comune", files: [...src("game", "level-data", "dom", "db", "webgl", "webgl-check"), "data/goals.json", "vendor/", "tsconfig.json", "package.json", "package-lock.json",
     "scripts/compile.mjs", "scripts/build.mjs", "scripts/serve.mjs", "tests/e2e.mjs", "tests/e2e/harness.mjs", "tests/fake-db.mjs"], sections: ALL, everything: true },
   { name: "legno e luce", files: src("material", "light"), sections: ALL },
 
@@ -75,13 +75,13 @@ export const MODULES = [
 
   // ---- the other pages
   { name: "crea una figura", files: ["build.html", ...src("build", "build-goal", "save-plan")], sections: ["costruisci", "seleziona", "tag", "fonti", "serigrafia"] },
-  { name: "ricerca delle soluzioni", files: src("solutions-search", "cover-search", "figure-search", "search-worker", "search-view", "solution-tally", "jolly-shapes"),
+  { name: "ricerca delle soluzioni", files: src("solutions-search", "cover-search", "figure-search", "search-worker", "search-view", "placed-pieces", "solution-tally", "jolly-shapes"),
     sections: ["costruisci", "seleziona", "sfida", "grafici", "viewer"] },
-  { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "costruisci", "seleziona"] },
+  { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "grafici", "costruisci", "seleziona"] },
   { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors")], sections: ["viewer"] },
   { name: "indirizzi di prima", files: src("old-address"), sections: ["accesso", "viewer", "profili"] },
   { name: "database", files: ["db.html", ...src("db-page", "db-tables", "column-filters")], sections: ["database"] },
-  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions")], sections: ["grafici"] },
+  { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions", "figure-box", "figure-view")], sections: ["grafici"] },
   { name: "stile di database e grafici", files: ["css/db.css", "tests/sqlite-server.mjs"], sections: ["database", "grafici"] },
 
   // ---- looks, tools
