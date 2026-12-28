@@ -6,6 +6,7 @@ import { placeLayout, start } from "./restart.js";
 import { challenge, challengeUi, setPreview } from "./challenge.js";
 import { refresh } from "./progress.js";
 import { forgetMoves } from "./undo.js";
+import { challengeTime, resumeTime } from "./timer.js";
 import { frame } from "./frame.js";
 import { state } from "./state.js";
 
@@ -25,7 +26,7 @@ function saveSession() {
     pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
     locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
     start: { steps: start.steps.map(packStep), locked: start.locked },
-    challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm } : null,
+    challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm, time: challengeTime() } : null,
   };
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch { /* not kept */ }
 }
@@ -35,7 +36,7 @@ interface SessionData {
   pieces?: SavedStep[];
   locked?: number[];
   start?: { steps: SavedStep[]; locked: boolean };
-  challenge?: { sol: Solution | null; where: string; last: number; jollyForm: number | null } | null;
+  challenge?: { sol: Solution | null; where: string; last: number; jollyForm: number | null; time?: number } | null;
 }
 function restoreSession() {
   let data: SessionData | null = null;
@@ -53,6 +54,7 @@ function restoreSession() {
   if (data?.start) Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
   placeLayout(list);
   forgetMoves();
+  resumeTime(c?.time ?? 0);
   for (const i of data?.locked || []) if (game.pieces[i]) lockedPieces.add(game.pieces[i]);
   restoring = false;
   state.countKey = "";
@@ -63,6 +65,7 @@ function restoreSession() {
 const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
 state.partyReady = true;
 game.onChange(saveSession);
+window.addEventListener("pagehide", () => { if (challenge.on) saveSession(); }); // the time since the last move
 
 let menuAgain = false;
 try { menuAgain = sessionStorage.getItem("kuedro.menu") === "1"; sessionStorage.removeItem("kuedro.menu"); } catch {}

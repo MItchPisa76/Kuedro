@@ -443,6 +443,8 @@ body.gestures.dragging canvas { cursor: grabbing; }
 /* ---------- screen options (Settings «Schermo») ---------- */
 .nozoom #zoomIn, .nozoom #zoomOut { display: none; }
 .noprogress #progress { display: none; }
+.timer { font-weight: 700; font-variant-numeric: tabular-nums; } /* the challenge's time (app/timer.ts) */
+@media (max-width: 380px) { .timer { margin-left: 0; padding: 3px 6px; font-size: 12px; } } /* room for an hour beside the buttons */
 /* the solutions still possible: at the top, in the middle */
 .solcount { left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis; }
 

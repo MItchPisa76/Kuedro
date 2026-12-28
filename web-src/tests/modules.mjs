@@ -14,7 +14,7 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "tag", "gatto", "gatto-resta", "about", "accesso"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "tag", "gatto", "gatto-resta", "about", "accesso"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
@@ -55,6 +55,7 @@ export const MODULES = [
   { name: "schermo", files: app("screen-options", "holes", "overlap"), sections: ["profili", "vuoti", "impostazioni", "mouse", "annulla"] },
   { name: "soluzione da giocare", files: app("challenge", "restart"), panels: ["previewPanel"],
     sections: ["quadrato", "sfida", "profili", "telefono", "annulla", "volo", "vuoti", "foto", "foto-angoli"] },
+  { name: "cronometro", files: [...app("timer"), ...src("stopwatch")], sections: ["cronometro"] },
   { name: "impostazioni", files: app("settings-panel", "colors"), panels: ["settingsPanel"],
     sections: ["impostazioni", "profili", "opzioni-figura", "quadrato", "vuoti", "serigrafia", "tag", "fonti"] },
   { name: "profili", files: [...app("profiles-panel"), ...src("profiles", "profiles-db"), "data/profiles.json"], sections: ["profili", "opzioni-figura", "impostazioni"] },
