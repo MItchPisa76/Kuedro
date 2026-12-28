@@ -1,23 +1,34 @@
-// Buttons or gestures («Bottoni», «Gesti»).
-import { $ } from "../dom.js?v=e50662af2b";
-import { t } from "./language.js?v=e50662af2b";
-import { CONTROLS, profile, store } from "./settings.js?v=e50662af2b";
-import { toast } from "./ui.js?v=e50662af2b";
-import { state } from "./state.js?v=e50662af2b";
+// How the pieces are moved: buttons, gestures, or along one axis at a time as in SketchUp («Bottoni», «Gesti», «SketchUp»).
+import { $ } from "../dom.js?v=b906f6912f";
+import { t } from "./language.js?v=b906f6912f";
+import { CONTROLS, profile, store } from "./settings.js?v=b906f6912f";
+import { toast } from "./ui.js?v=b906f6912f";
+import { state } from "./state.js?v=b906f6912f";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
-export const gestures = () => state.controlsMode === "gesti";
+/** The pieces taken with the pointer, not moved by the buttons: «Gesti» and «SketchUp». */
+export const gestures = () => state.controlsMode !== "bottoni";
+/** «SketchUp»: gestures too, but the moves go along one axis at a time (axis-moves.ts). */
+export const axisByAxis = () => state.controlsMode === "sketchup";
+/** The button of each choice in ⚙ and what it says when chosen. */
+const CHOICES = [
+    { mode: "bottoni", id: "ctlButtons", says: () => t("Comandi: bottoni.") },
+    { mode: "gesti", id: "ctlGestures", says: () => hasMouse ? t("Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare.")
+            : t("Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita.") },
+    { mode: "sketchup", id: "ctlSketchup", says: () => hasMouse ? t("Comandi: SketchUp. Il pezzo preso segue il mouse, ogni clic cambia direzione, clic destro per lasciarlo.")
+            : t("Comandi: SketchUp. Trascina il pezzo lungo la linea colorata, un tocco cambia direzione, «Fatto» per lasciarlo.") },
+];
 export function applyControls() {
     document.body.classList.toggle("gestures", gestures());
-    $("ctlButtons").classList.toggle("btn--on", !gestures());
-    $("ctlGestures").classList.toggle("btn--on", gestures());
+    document.body.classList.toggle("axisbyaxis", axisByAxis());
+    for (const { mode, id } of CHOICES)
+        $(id).classList.toggle("btn--on", state.controlsMode === mode);
 }
-for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
+for (const { mode, id, says } of CHOICES)
     $(id).addEventListener("click", () => {
-        state.controlsMode = m;
-        store.set("kuedro.controls", m);
+        state.controlsMode = mode;
+        store.set("kuedro.controls", mode);
         applyControls();
-        toast(!gestures() ? t("Comandi: bottoni.") : hasMouse ? t("Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare.")
-            : t("Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita."));
+        toast(says(), mode === "sketchup" ? 5000 : undefined);
     });
 applyControls();

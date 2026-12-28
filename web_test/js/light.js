@@ -1,7 +1,7 @@
 // The light of a scene: one intensity and one colour for all its lamps together, so the balance between
 // them (and so the shadows and the wood) stays the one each scene was made with. Used by the game and the viewers.
-import * as THREE from "../vendor/three.module.min.js?v=e50662af2b";
-import { parseColor, colorHex } from "./material.js?v=e50662af2b";
+import * as THREE from "../vendor/three.module.min.js?v=b906f6912f";
+import { parseColor, colorHex } from "./material.js?v=b906f6912f";
 /** The intensity, in % of the scene's own light. */
 export const LIGHT = { min: 20, max: 200, normal: 100 };
 /** The colour that leaves the light as it is. */
