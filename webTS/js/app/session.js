@@ -1,11 +1,12 @@
-import { game, goal, goals, lockedPieces } from "./current-game.js?v=2cc658e371";
-import { setGoalPanel } from "./goal-menu.js?v=2cc658e371";
-import { placeLayout, start } from "./restart.js?v=2cc658e371";
-import { challenge, challengeUi, setPreview } from "./challenge.js?v=2cc658e371";
-import { refresh } from "./progress.js?v=2cc658e371";
-import { forgetMoves } from "./undo.js?v=2cc658e371";
-import { frame } from "./frame.js?v=2cc658e371";
-import { state } from "./state.js?v=2cc658e371";
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=49b58f8f5d";
+import { setGoalPanel } from "./goal-menu.js?v=49b58f8f5d";
+import { placeLayout, start } from "./restart.js?v=49b58f8f5d";
+import { challenge, challengeUi, setPreview } from "./challenge.js?v=49b58f8f5d";
+import { refresh } from "./progress.js?v=49b58f8f5d";
+import { forgetMoves } from "./undo.js?v=49b58f8f5d";
+import { challengeTime, resumeTime } from "./timer.js?v=49b58f8f5d";
+import { frame } from "./frame.js?v=49b58f8f5d";
+import { state } from "./state.js?v=49b58f8f5d";
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
@@ -20,7 +21,7 @@ function saveSession() {
         pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
         locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
         start: { steps: start.steps.map(packStep), locked: start.locked },
-        challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm } : null,
+        challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm, time: challengeTime() } : null,
     };
     try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
@@ -49,6 +50,7 @@ function restoreSession() {
         Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
     placeLayout(list);
     forgetMoves();
+    resumeTime(c?.time ?? 0);
     for (const i of data?.locked || [])
         if (game.pieces[i])
             lockedPieces.add(game.pieces[i]);
@@ -61,6 +63,8 @@ function restoreSession() {
 const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
 state.partyReady = true;
 game.onChange(saveSession);
+window.addEventListener("pagehide", () => { if (challenge.on)
+    saveSession(); }); // the time since the last move
 let menuAgain = false;
 try {
     menuAgain = sessionStorage.getItem("kuedro.menu") === "1";

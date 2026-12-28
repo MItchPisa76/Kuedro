@@ -1,12 +1,12 @@
-import { find } from "../dom.js?v=2cc658e371";
-import { game, isLocked } from "./current-game.js?v=2cc658e371";
-import { ui } from "./ui.js?v=2cc658e371";
-import { startParty, stopParty } from "./party.js?v=2cc658e371";
-import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js?v=2cc658e371";
-import { againUi } from "./restart.js?v=2cc658e371";
-import { countSolutions } from "./solution-count.js?v=2cc658e371";
-import { state } from "./state.js?v=2cc658e371";
-import { provide } from "./links.js?v=2cc658e371";
+import { find } from "../dom.js?v=49b58f8f5d";
+import { game, isLocked } from "./current-game.js?v=49b58f8f5d";
+import { ui } from "./ui.js?v=49b58f8f5d";
+import { startParty, stopParty } from "./party.js?v=49b58f8f5d";
+import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js?v=49b58f8f5d";
+import { againUi } from "./restart.js?v=49b58f8f5d";
+import { countSolutions } from "./solution-count.js?v=49b58f8f5d";
+import { state } from "./state.js?v=49b58f8f5d";
+import { provide } from "./links.js?v=49b58f8f5d";
 const STATE_TEXT = { ok: ["al suo posto", "chip--good"], outside: ["fuori", "chip--bad"], overlap: ["sovrapposto", "chip--bad"], tray: ["nel vassoio", ""] };
 let wasSolved = false; // solved at the last refresh: the party starts when the figure is just finished
 export function refresh() {

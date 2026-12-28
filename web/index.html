@@ -7,8 +7,8 @@
   <title>Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=6077faeef8">
-  <link rel="stylesheet" href="css/auth.css?v=6077faeef8">
+  <link rel="stylesheet" href="css/style.css?v=10eb379768">
+  <link rel="stylesheet" href="css/auth.css?v=10eb379768">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -17,7 +17,7 @@
     <header class="topbar">
       <!-- the Kuedro and MItch logos (they open About), with the figure button under them -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__marks" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"><img class="logo__mitch" src="textures/mitch_logo.svg" alt="MItch"></button><small id="version">v0.2.0 · 2026-12-27</small></div>
+        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__marks" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"><img class="logo__mitch" src="textures/mitch_logo.svg" alt="MItch"></button><small id="version">v0.2.0 · 2026-12-28</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
         <!-- "work in progress" sticker beside the logo (style: .wip) -->
         <div id="wip" class="wip"><b>🚧 Build · Test · Grow</b><span>Se qualcosa crolla, è un test!</span></div>
@@ -25,6 +25,7 @@
         <div data-account class="account--game"></div>
       </div>
       <div id="progress" class="chip">0 / 13</div>
+      <div id="timer" class="chip timer hidden" role="timer" title="Tempo della sfida: si ferma quando apri un menu"></div>
       <div class="grow"></div>
       <button id="undo" class="btn btn--small btn--icon" title="Annulla l'ultima mossa (Ctrl+Z)" aria-label="Annulla l'ultima mossa" disabled>↶</button>
       <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
@@ -353,6 +354,6 @@
   </dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=6077faeef8"></script>
+  <script type="module" src="js/app.js?v=10eb379768"></script>
 </body>
 </html>
