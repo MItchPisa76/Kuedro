@@ -159,6 +159,10 @@ section("assi", "«SketchUp»: il pezzo segue il mouse lungo un asse, ogni clic 
   for (let k = 1; k <= 8; k++) await touch("touchMove", at.x + 11 * k, at.y);
   await touch("touchEnd");
   check(mt === "turn" && (await T("piece", name)).rot !== before, `axes, phone: still, a tap on the ring, then a drag turns it (${mt})`);
+  // right after a drag (within a few ms, no finger is that quick) the browser takes a tap as the end of the drag's
+  // fling, and gives no click
+  await settle(page);
+  await page.waitForTimeout(150);
   await page.tap("#done");
   check(!(await held()), "axes, phone: «Fatto» lets it go");
   await ctx.close();
