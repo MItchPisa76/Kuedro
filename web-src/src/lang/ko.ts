@@ -132,7 +132,6 @@ export default {
   "{piece}: giusto!": "{piece}: 맞았어요!",
   "⚠ 1 posto vuoto nascosto dentro la figura": "⚠ 도형 안에 숨은 빈자리 1개",
   "⚠ {n} posti vuoti nascosti dentro la figura": "⚠ 도형 안에 숨은 빈자리 {n}개",
-  "{piece}: girato così resta uguale o non entra nella figura.": "{piece}: 그렇게 돌리면 그대로이거나 도형에 들어가지 않습니다.",
   "Cerco gli angoli…": "모서리를 찾는 중…",
   "Angoli trovati da soli: controllali (trascina i pallini numerati).": "모서리를 자동으로 찾았습니다. 확인하세요(번호가 붙은 점을 끌어 옮기세요).",
   "Non riesco ad aprire la foto.": "사진을 열 수 없습니다.",

@@ -9,10 +9,10 @@ import { camera, canvas, toScreen } from "./scene.js";
 import { viewOf } from "./views.js";
 import { axisByAxis, gestures } from "./controls.js";
 import { select } from "./selection.js";
-import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js";
+import { doRotate, gridAxes, turnsOf } from "./moves.js";
 import { menuOpen } from "./keyboard.js";
 import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js";
-import { AXES3, MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius, type Chosen, type EdgeDrag, type GestureOption, type MoveDrag, type Spin } from "./gesture-options.js";
+import { MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius, type Chosen, type EdgeDrag, type GestureOption, type MoveDrag, type Spin } from "./gesture-options.js";
 import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
@@ -156,12 +156,7 @@ function spin(t: Spin, piece: Piece, angle: number) {
   const { axis, swing } = t.live, turns = (sign: number) => turnsOf(piece)(axis.map((v) => v * sign));
   while (Math.abs(t.acc) >= TURN_AT) {
     const sign = Math.sign(t.acc), quarters = turns(sign);
-    if (quarters) game.rotate(piece, axis.map((v) => v * sign), quarters);
-    else {
-      if (!t.told) turnPiece(piece, axis, 0); // says why not
-      // on a rail it waits there: going back is felt at once
-      if (t.rail) { t.told = true; t.acc = sign * TURN_AT * 0.99; break; }
-    }
+    game.rotate(piece, axis.map((v) => v * sign), quarters);
     t.live.made += (sign * quarters * Math.PI) / 2;
     t.acc -= sign * (Math.PI / 2);
   }
@@ -185,14 +180,7 @@ function turnTo(d: EdgeDrag, x: number, y: number) {
   if (!d.live) {
     if (far < TURN_START) return;
     const best = closest(d.options, dx, dy);
-    if (!best) {
-      // not along any of the paths shown: when it goes along one left out as of no use, says so (once)
-      if (!d.told && far >= TURN_PX * TURN_ON && closest(turnOptions(d.piece, d.x0, d.y0, true), dx, dy)?.o.arcs?.every((t) => !t.quarters)) {
-        d.told = true;
-        turnPiece(d.piece, AXES3[0], 0);
-      }
-      return;
-    }
+    if (!best) return;
     d.live = { o: best.o, swing: viewOf(d.piece).swing(best.o.axis, 0, true), state: 0 };
     d.done = true;
     drawTurnGuide([best.o], best);

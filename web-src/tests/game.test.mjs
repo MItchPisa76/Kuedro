@@ -689,14 +689,14 @@ test("usefulTurns: only the orientations the figure has a use for, and none out 
     assert.equal(height(L), 1);
     L.rot = was;
   }
-  // the cross lying flat looks the same whatever the turn: nothing to do
+  // the cross lying flat looks the same whatever the turn: half way round, never no turn
   const X = piece(flat, "X");
   X.rot = ROTATIONS.findIndex((_, r) => height({ worldCells: () => X.worldCells([0, 0, 0], r) }) === 1);
-  assert.deepEqual(axes.map(usefulTurns(flat, X)), [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(axes.map(usefulTurns(flat, X)), [2, 2, 2, 2, 2, 2]);
   // the cube takes every orientation of the L
   assert.deepEqual(axes.map(usefulTurns(cube, piece(cube, "L"))), [1, 1, 1, 1, 1, 1]);
-  // no turn is refused because of the pieces already there: only when all it leads to looks the same or
-  // fits nowhere in the empty figure
+  // the pieces already there do not count, and every piece turns round every axis; what a turn passes over looks the
+  // same or fits nowhere in the empty figure
   const look = (p, r) => { const c = p.worldCells([0, 0, 0], r), mn = [0, 1, 2].map((i) => Math.min(...c.map((x) => x[i]))); return c.map((x) => x.map((v, i) => v - mn[i]).join()).sort().join("|"); };
   for (const goal of GOALS) {
     const g = new Game(LEVEL, goal);
@@ -708,8 +708,9 @@ test("usefulTurns: only the orientations the figure has a use for, and none out 
         p.rot = r;
         const turns = usefulTurns(g, p);
         for (const a of axes) {
-          if (turns(a)) continue;
-          for (let q = rotateIndex(r, a); q !== r; q = rotateIndex(q, a))
+          const n = turns(a);
+          assert.ok(n >= 1 && n <= 3);
+          for (let k = 1, q = rotateIndex(r, a); k < n; k++, q = rotateIndex(q, a))
             assert.ok(look(p, q) === look(p, r) || !g.targetCells.some((pos) => g.fits(p, pos, q, new Map())), `${goal.name} ${p.name} ${r} ${a}`);
         }
       }

@@ -126,6 +126,31 @@ section("assi", "«SketchUp»: il pezzo segue il mouse lungo un asse, ogni clic 
   check(moved(left, await pos()) === "" && (await T("axis")) === null, "axes: let go, it no longer follows");
   await ctx.close();
 
+  // always three axes and then still, each with its turn, also where a turn is of no use: a symmetric piece, a flat figure
+  for (const [goal, piece] of [["Cube4x4x4", "X"], ["Cube4x4x4", "O"], ["Square8x8", "X"]]) {
+    ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }, `?goal=${goal}&controls=sketchup`));
+    if (await page.isVisible("#goalClose")) await page.click("#goalClose");
+    await T("inFigure", piece);
+    await settle(page);
+    const c = await T("screen", piece);
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.press("Space");
+    const says = [];
+    let turned = 0;
+    for (let k = 0; k < 5 && (await T("axisMode")) === "turn"; k++) {
+      says.push((await line())?.says);
+      const from = (await T("piece", piece)).rot;
+      await page.mouse.move(c.x + 90, c.y, { steps: 8 });
+      await page.mouse.move(c.x + 90, c.y + 90, { steps: 8 });
+      if ((await T("piece", piece)).rot !== from) turned++;
+      await page.mouse.click(c.x + 90, c.y + 90);
+      await page.mouse.move(c.x, c.y);
+      await nextFrame();
+    }
+    check(says.join() === "volta,inclina,gira" && turned === 3 && (await T("axisMode")) === "still", `axes: ${piece} in ${goal}, three turns and then still (${says}, ${turned} turned)`);
+    await ctx.close();
+  }
+
   // on a phone: a drag moves along the line, a tap changes it
   ({ ctx, page } = await open({ ...devices["Pixel 7"] }, "?goal=Cube4x4x4&controls=sketchup"));
   if (await page.isVisible("#goalClose")) await page.tap("#goalClose");

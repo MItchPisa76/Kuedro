@@ -62,7 +62,7 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
   - **Con il mouse**: un clic prende il pezzo, che poi segue il mouse senza tenere premuto, lungo la linea colorata (rosso e verde: gli assi del piano; blu: su e giù; un'etichetta dice la direzione). **Ogni clic**, ovunque sulla scena, passa alla direzione dopo: destra e sinistra, avanti e indietro, su e giù; il clic dopo toglie il movimento e il pezzo resta **fermo** dov'è. Da fermo: un clic al centro lo fa muovere di nuovo, sull'anello lo fa ruotare, fuori lo lascia. **Clic destro**, Esc o «Fatto» lasciano il pezzo.
   - **Con il dito**: trascinando il pezzo si va lungo la linea, un tocco vale come un clic, «Fatto» lascia il pezzo.
   - Una direzione vista quasi di punta si segue muovendo il mouse in su (lontano, o in alto). Il pezzo che segue il mouse non si allontana mai tanto da tornare nel vassoio.
-  - **Rotazioni**, con lo stesso giro: dall'anello del pezzo fermo (o con la barra spaziatrice, in ogni momento) il pezzo gira con il mouse attorno a un asse, segnato da un cerchio colorato; ogni clic passa all'asse dopo (volta, inclina, gira; saltati quelli inutili) e l'ultimo lo ferma.
+  - **Rotazioni**, con lo stesso giro: dall'anello del pezzo fermo (o con la barra spaziatrice, in ogni momento) il pezzo gira con il mouse attorno a un asse, segnato da un cerchio colorato; ogni clic passa all'asse dopo (volta, inclina, gira: sempre tutti e tre) e il quarto lo ferma.
   - Si ruota anche dal bordo, con il tasto destro in cerchio, due dita o tastiera, come con i gesti. ↶ annulla tutta la strada fatta tra due clic.
 - **Tastiera:** frecce, PagSu e PagGiù per muovere; Q/E, R/F, A/D per ruotare; Esc per Fatto, Backspace per Vassoio, H per Aiuto.
 
@@ -119,7 +119,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Zone sposta / ruota | `zones` | Mostra il centro (sposta) e l'anello (ruota) sotto il mouse |
 | Frecce dei gesti | `arrows` | Frecce e archi dei movimenti possibili durante il trascinamento |
 | Lontano dalla scatola torna nel vassoio | `outToTray` | 3 passi oltre la scatola o fuori vista: nel vassoio. Se no, il pezzo resta fuori (segnato «fuori») |
-| Salta le rotazioni inutili | `skipTurns` | Girando un pezzo si passa oltre le posizioni uguali a quella di adesso e quelle che non entrano nella figura vuota (sì di base); i pezzi già messi non contano |
+| Salta le rotazioni inutili | `skipTurns` | Girando un pezzo si passa oltre le posizioni uguali a quella di adesso e quelle che non entrano nella figura vuota (sì di base); ogni asse però ruota sempre: se attorno a lui sono tutte inutili, di 180°; i pezzi già messi non contano |
 | Clic fuori dai pezzi: deseleziona | `clickOut` | Un clic o un tocco fuori dai pezzi vale come «Fatto» (sì di base); girare la vista no |
 | Zone solo sul pezzo selezionato | `zonesOne` | Con un pezzo selezionato gli altri non mostrano le zone finché non lo si lascia (sì di base) |
 | Cornice blu sul pezzo selezionato | `selFrame` | Il pezzo selezionato ha una cornice blu spessa (sì di base) |

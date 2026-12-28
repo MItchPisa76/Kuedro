@@ -13,7 +13,7 @@ import { canvas, toScreen } from "./scene.js";
 import { viewOf } from "./views.js";
 import { axisByAxis } from "./controls.js";
 import { select } from "./selection.js";
-import { camAxes, turnsOf } from "./moves.js";
+import { camAxes } from "./moves.js";
 import { menuOpen } from "./keyboard.js";
 import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js";
 import { AXES3, axisOption, centreOf, len2, zoneRadius, type MoveDrag, type Pt, type Spin } from "./gesture-options.js";
@@ -35,13 +35,7 @@ function floorAxes() {
  * the one now. After the last one (at = how many they are) the piece is still.
  */
 let hand: { piece: Piece; what: "move" | "turn"; axes: Cell[]; at: number } | null = null;
-const begin = (piece: Piece, what: "move" | "turn") => (hand = { piece, what, axes: what === "move" ? [...floorAxes(), UP] : turnAxes(piece), at: 0 });
-/** Round the upright axis, the one across, the one away: only those with a turn of some use, if there are any. */
-function turnAxes(piece: Piece) {
-  const axes = [UP, ...floorAxes()], turns = turnsOf(piece);
-  const useful = axes.filter((a) => turns(a) || turns(a.map((v) => -v)));
-  return useful.length ? useful : axes;
-}
+const begin = (piece: Piece, what: "move" | "turn") => (hand = { piece, what, axes: what === "move" ? [...floorAxes(), UP] : [UP, ...floorAxes()], at: 0 });
 const handOf = (piece: Piece) => (hand?.piece === piece ? hand : begin(piece, "move"));
 export const axisInHand = (piece: Piece): Cell | null => { const h = handOf(piece); return h.axes[h.at] ?? null; };
 /** What the free mouse does to the piece in hand; null out of «SketchUp» or with no piece. */

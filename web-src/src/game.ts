@@ -479,7 +479,7 @@ const TURN_AXES: Cell[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 
 /**
  * The turns worth making for this puzzle («Salta le rotazioni inutili»). Returns how many quarter turns
  * around an axis bring the piece to its next useful orientation: 1, more when the first ones are of no
- * use, 0 when all of them are. An orientation is of no use when the piece looks the same as now or fits
+ * use. No axis is of no use, only orientations are: when all of them round it are, the piece turns half way round (2). An orientation is of no use when the piece looks the same as now or fits
  * nowhere in the empty figure. The pieces already there do not count, not even the fixed ones: near the
  * end hardly any orientation fits what is left, and turns would look forbidden for no reason.
  * A piece is never left stuck: if skipping would put some useful orientation out of reach, every turn counts.
@@ -510,7 +510,7 @@ export function usefulTurns(game: Game, piece: Piece): (axis: Cell) => number {
   const reached = new Set([...seen].map((r) => looks[r]));
   if (!fitting.size || [...fitting].some((l) => !reached.has(l))) return () => 1;
   const from = piece.rot;
-  return (axis) => next(from, axis)?.quarters ?? 0;
+  return (axis) => next(from, axis)?.quarters ?? 2;
 }
 
 /**
