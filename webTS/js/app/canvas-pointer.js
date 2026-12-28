@@ -1,16 +1,16 @@
 // Touch and mouse on the scene: view, zoom, taps.
-import * as THREE from "../../vendor/three.module.min.js?v=06405a352e";
-import { settings } from "./settings.js?v=06405a352e";
-import { isLocked } from "./current-game.js?v=06405a352e";
-import { camera, canvas } from "./scene.js?v=06405a352e";
-import { orbit } from "./camera.js?v=06405a352e";
-import { views } from "./views.js?v=06405a352e";
-import { axisByAxis, gestures } from "./controls.js?v=06405a352e";
-import { select } from "./selection.js?v=06405a352e";
-import { zoomGestureUsed } from "./screen-options.js?v=06405a352e";
-import { closeMenus, menuOpen } from "./keyboard.js?v=06405a352e";
-import { state } from "./state.js?v=06405a352e";
-import { later } from "./links.js?v=06405a352e";
+import * as THREE from "../../vendor/three.module.min.js?v=57453f2d0b";
+import { settings } from "./settings.js?v=57453f2d0b";
+import { isLocked } from "./current-game.js?v=57453f2d0b";
+import { camera, canvas } from "./scene.js?v=57453f2d0b";
+import { orbit } from "./camera.js?v=57453f2d0b";
+import { views } from "./views.js?v=57453f2d0b";
+import { axisByAxis, gestures } from "./controls.js?v=57453f2d0b";
+import { select } from "./selection.js?v=57453f2d0b";
+import { zoomGestureUsed } from "./screen-options.js?v=57453f2d0b";
+import { closeMenus, menuOpen } from "./keyboard.js?v=57453f2d0b";
+import { state } from "./state.js?v=57453f2d0b";
+import { later } from "./links.js?v=57453f2d0b";
 const pointers = new Map();
 let gesture = null;
 export const raycaster = new THREE.Raycaster();
@@ -93,9 +93,9 @@ export function hitPiece(x, y) {
     return raycaster.intersectObjects(meshes, false)[0] || null;
 }
 function pick(x, y) {
-    // axis by axis, with a piece in hand every click is for the next axis
+    // axis by axis, with a piece in hand every click is for its axes
     if (axisByAxis() && state.selected?.onBoard) {
-        later.nextAxis();
+        later.axisClick(x, y);
         return;
     }
     const hit = hitPiece(x, y);

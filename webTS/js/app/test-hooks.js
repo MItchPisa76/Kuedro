@@ -1,34 +1,34 @@
 // What the browser tests use (tests/e2e).
-import * as THREE from "../../vendor/three.module.min.js?v=06405a352e";
-import { outline, overlap, pieceMask } from "../photo.js?v=06405a352e";
-import { find } from "../dom.js?v=06405a352e";
-import { ROTATIONS, challengeFrom } from "../game.js?v=06405a352e";
-import { logoMaterial } from "../material.js?v=06405a352e";
-import { ADMIN, profile, reduced, settings } from "./settings.js?v=06405a352e";
-import { S, game, lockedPieces } from "./current-game.js?v=06405a352e";
-import { ui } from "./ui.js?v=06405a352e";
-import { camera, canvas, cellToWorld, key, renderer, scene, spot, toScreen } from "./scene.js?v=06405a352e";
-import { freeArea, orbit, orbitHome, updateCamera } from "./camera.js?v=06405a352e";
-import { rotQuat } from "./piece-view.js?v=06405a352e";
-import { viewOf, views } from "./views.js?v=06405a352e";
-import { THUMB_LABEL, thumbKey } from "./thumbs.js?v=06405a352e";
-import { trayCards } from "./selection.js?v=06405a352e";
-import { placeLayout, restart, start } from "./restart.js?v=06405a352e";
-import { challenge, laidSet, preview, previewOpen } from "./challenge.js?v=06405a352e";
-import { BASE, BX, BY, BZ, addView, blankLayer, checkPhoto, cubeAt, cubeCorners, cubes, detectPhoto, drawLayers, drawPhoto, lay, layers, loadPhoto, pc, photo, photoChanged, rebuildFromViews, view, viewCamera } from "./photo-import.js?v=06405a352e";
-import { overlapGroup } from "./overlap.js?v=06405a352e";
-import { emptyCubes } from "./screen-options.js?v=06405a352e";
-import { gridAxes } from "./moves.js?v=06405a352e";
-import { hint, hintGroup, hintSeq } from "./hints.js?v=06405a352e";
-import { hitPiece, pieceOfHit } from "./canvas-pointer.js?v=06405a352e";
-import { axisOption, len2, moveOptions, turnOptions } from "./gesture-options.js?v=06405a352e";
-import { guideG } from "./arrows.js?v=06405a352e";
-import { zones } from "./zones.js?v=06405a352e";
-import { grabZone, outBy, screenOf } from "./drag.js?v=06405a352e";
-import { axisInHand, axisShown } from "./axis-moves.js?v=06405a352e";
-import { sendAway, visitorMiddle, visitorNow, visitorSeen, waited } from "./visitor.js?v=06405a352e";
-import { restFrames } from "./frame.js?v=06405a352e";
-import { state } from "./state.js?v=06405a352e";
+import * as THREE from "../../vendor/three.module.min.js?v=57453f2d0b";
+import { outline, overlap, pieceMask } from "../photo.js?v=57453f2d0b";
+import { find } from "../dom.js?v=57453f2d0b";
+import { ROTATIONS, challengeFrom } from "../game.js?v=57453f2d0b";
+import { logoMaterial } from "../material.js?v=57453f2d0b";
+import { ADMIN, profile, reduced, settings } from "./settings.js?v=57453f2d0b";
+import { S, game, lockedPieces } from "./current-game.js?v=57453f2d0b";
+import { ui } from "./ui.js?v=57453f2d0b";
+import { camera, canvas, cellToWorld, key, renderer, scene, spot, toScreen } from "./scene.js?v=57453f2d0b";
+import { freeArea, orbit, orbitHome, updateCamera } from "./camera.js?v=57453f2d0b";
+import { rotQuat } from "./piece-view.js?v=57453f2d0b";
+import { viewOf, views } from "./views.js?v=57453f2d0b";
+import { THUMB_LABEL, thumbKey } from "./thumbs.js?v=57453f2d0b";
+import { trayCards } from "./selection.js?v=57453f2d0b";
+import { placeLayout, restart, start } from "./restart.js?v=57453f2d0b";
+import { challenge, laidSet, preview, previewOpen } from "./challenge.js?v=57453f2d0b";
+import { BASE, BX, BY, BZ, addView, blankLayer, checkPhoto, cubeAt, cubeCorners, cubes, detectPhoto, drawLayers, drawPhoto, lay, layers, loadPhoto, pc, photo, photoChanged, rebuildFromViews, view, viewCamera } from "./photo-import.js?v=57453f2d0b";
+import { overlapGroup } from "./overlap.js?v=57453f2d0b";
+import { emptyCubes } from "./screen-options.js?v=57453f2d0b";
+import { gridAxes } from "./moves.js?v=57453f2d0b";
+import { hint, hintGroup, hintSeq } from "./hints.js?v=57453f2d0b";
+import { hitPiece, pieceOfHit } from "./canvas-pointer.js?v=57453f2d0b";
+import { axisOption, len2, moveOptions, turnOptions } from "./gesture-options.js?v=57453f2d0b";
+import { guideG } from "./arrows.js?v=57453f2d0b";
+import { zones } from "./zones.js?v=57453f2d0b";
+import { grabZone, outBy, screenOf } from "./drag.js?v=57453f2d0b";
+import { axisInHand, axisMode, axisShown } from "./axis-moves.js?v=57453f2d0b";
+import { sendAway, visitorMiddle, visitorNow, visitorSeen, waited } from "./visitor.js?v=57453f2d0b";
+import { restFrames } from "./frame.js?v=57453f2d0b";
+import { state } from "./state.js?v=57453f2d0b";
 // for the browser test: put the shown piece where the hint says
 /** A piece by name (the tests name them). */
 const pieceNamed = (name) => game.pieces.find((q) => q.name === name);
@@ -49,11 +49,14 @@ const kuedroTest = {
     /** The grid axes the view gives: right, up and away. */
     viewAxes: () => gridAxes(),
     controls: () => state.controlsMode,
-    /** «SketchUp»: the axis in hand, its way on the screen and what its line says (null: no line shown). */
+    /** «SketchUp»: moving, turning or still. */
+    axisMode: () => axisMode(),
+    /** The axis in hand, its way on the screen for a move and what its line says (null: no line shown). */
     axis: () => {
-        if (!state.selected)
+        const now = state.selected && axisInHand(state.selected);
+        if (!state.selected || !now)
             return null;
-        const { axis, v, len } = axisOption(state.selected, axisInHand(state.selected));
+        const { axis, v, len } = axisOption(state.selected, now);
         return { axis, x: v.x / len2(v), y: v.y / len2(v), len, says: axisShown() };
     },
     zone: (name, x, y) => grabZone(pieceNamed(name), x, y),

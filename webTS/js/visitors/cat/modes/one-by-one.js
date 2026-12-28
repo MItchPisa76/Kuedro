@@ -1,4 +1,4 @@
-import { msg } from "../../../i18n.js?v=06405a352e";
+import { msg } from "../../../i18n.js?v=57453f2d0b";
 export const oneByOne = {
     id: "uno",
     label: msg("Un pezzo alla volta"),

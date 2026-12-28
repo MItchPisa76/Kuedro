@@ -1,5 +1,5 @@
-import { LOGO_IMAGE } from "./material.js?v=06405a352e";
-import { loadPrintImage } from "./print-images.js?v=06405a352e";
+import { LOGO_IMAGE } from "./material.js?v=57453f2d0b";
+import { loadPrintImage } from "./print-images.js?v=57453f2d0b";
 const PIXELS = 1024; // the longer side of a picture
 const MARGIN = 0.06; // left blank round the picture, as a share of the shorter side
 let logoImage = null;
