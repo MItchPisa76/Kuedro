@@ -1,7 +1,7 @@
 // What the page /stats (stats-page.ts) knows of a search, without the page: the questions to the server (only SELECTs, on
 // goalsNT_stats and goalsNT_part, written by SQLServer figure-search.js) and what the charts are made of: the ranges in the
 // order the search meets them, where the solutions are on that way, and who worked on them. Tested in tests/search-stats.test.mjs.
-import { dbQuery, textOfHex } from "./db.js?v=2adfb589dd";
+import { dbQuery, textOfHex } from "./db.js?v=6cef7da58e";
 // ---- the questions
 export const SEARCHES_SQL = "SELECT hex(goal) AS goal, version, parts, nodes, finished, found, twins, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
 const hexOf = (text) => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
