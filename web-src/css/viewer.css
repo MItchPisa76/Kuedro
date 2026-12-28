@@ -57,60 +57,9 @@ body.bare .panel { display: none !important; }
 #embed input[type=number] { width: 5.5em; }
 #embPrev { resize: both; overflow: hidden; border: 1px dashed #b9a888; border-radius: 6px; max-width: 100%; min-width: 120px; min-height: 100px; background: repeating-conic-gradient(#f4ecdc 0 25%, #fffaf0 0 50%) 0 0 / 16px 16px; }
 #embPrev iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: auto; }
-
-/* build.html: a new figure, cube by cube */
-.build #view { cursor: pointer; }
-.build #count { font-size: 17px; font-variant-numeric: tabular-nums; }
-.build .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 100%; }
-.build #title { font: inherit; color: inherit; flex: 1 1 9em; min-width: 0; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 6px 9px; }
-.build #saveNote { font-size: 13px; flex: 1 1 100%; }
-.build #saveNote:empty { display: none; }
-.build #level, .build #author { font: inherit; color: inherit; width: 4.5em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 5px 7px; }
-.build #author { width: 11em; }
-.build #level:disabled, .build #author:disabled { opacity: 0.45; }
-.build button:disabled { opacity: 0.45; cursor: default; }
-.build #solutions { font-size: 13px; flex: 1 1 14em; }
-.build #looking { font-size: 13px; flex: 1 1 100%; font-variant-numeric: tabular-nums; }
-.build #looking[hidden] { display: none; }
-/* «Mostra la ricerca»: room for the picture, the figure cannot be changed meanwhile */
-.build.watching #side > :not(.search), .build.watching #searchDone, .build.watching details { display: none; }
-.build details { font-size: 13px; flex: 1 1 100%; }
-.build summary { cursor: pointer; }
-.build details p, .build details ul { margin: 4px 0; line-height: 1.4; }
-.build details ul { padding-left: 18px; }
-.build .tries { min-height: 4.8em; margin-top: 4px; }
-.build .tries div { display: flex; flex-wrap: wrap; gap: 3px 9px; margin-bottom: 3px; }
-.build #watchEvery, .build #collect { font: inherit; color: inherit; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 3px 5px; }
-.build #collect { width: 5em; }
-.build .tries span { white-space: nowrap; }
-.build .tries i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; border: 1px solid rgba(0, 0, 0, 0.25); }
-.build label { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; cursor: pointer; }
-.build #mine { max-height: 5.5em; overflow-y: auto; }
-.build #mine[hidden] { display: none; }
-.build #mine .chip { padding: 4px 10px; }
-.build #tags, #printSides { display: contents; }
+/* the print on the sides (js/print-box.js), in viewer.html and build.html */
+#printSides { display: contents; }
 #printSides .chip { padding: 4px 10px; }
 #printWhat { padding: 4px 8px; }
 #printText { font: inherit; color: inherit; width: 11em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
 #printText[hidden] { display: none; }
-/* where the picture is on each side (js/print-pads.js) */
-#printPads { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 100%; }
-#printPads[hidden] { display: none; }
-.pad { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 132px; font-size: 13px; }
-.pad > div { display: flex; justify-content: space-between; width: 100%; font-variant-numeric: tabular-nums; }
-.pad canvas { cursor: move; touch-action: none; border-radius: 4px; margin: auto; }
-.pad label { width: 100%; justify-content: space-between; }
-.pad input { width: 88px; margin: 0; }
-.pad button { padding: 3px 8px; font-size: 13px; }
-.build .tag { display: inline-flex; }
-.build .tag .chip { padding: 4px 10px; }
-.build .tag:has(.tag__away) .chip:first-child { border-radius: 999px 0 0 999px; }
-.build .tag .tag__away { border-radius: 0 999px 999px 0; border-left: 0; padding: 4px 8px; }
-.build #tagName { font: inherit; color: inherit; width: 8em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
-.build #tagAdd { padding: 4px 9px; }
-.build #tagsOff { font-size: 13px; }
-.build #status { overflow-wrap: anywhere; }
-@media (max-width: 480px) {
-  .build button, .build select, .build #title { padding: 6px 7px; font-size: 14px; }
-  .build #controls h1 { display: none; }
-}

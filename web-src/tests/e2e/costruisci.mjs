@@ -390,3 +390,37 @@ section("seleziona", "build.html: la figura scelta si cambia, con un altro nome 
   check(names.includes("Copia della copia") && names.includes("Cubo 4×4×4 (2)"), `seleziona: both are in the menu (${names})`);
   await ctx.close();
 });
+
+section("pannelli", "build.html: «Figura» e «Soluzioni» ai lati della figura senza coprirla, uno alla volta sul telefono", async () => {
+  const cube = allGoals.find((g) => g.name === "Cube4x4x4");
+  for (const [name, width, height, phone] of [["desktop", 1280, 720, false], ["phone sideways", 844, 390, false], ["phone", 390, 844, true]]) {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    await ctx.route(DB, fakeDb(allGoals));
+    const page = await ctx.newPage();
+    trackErrors(page);
+    await page.goto(url.replace(/index\.html$/, WEBTS ? "buildTS/" : "build/"));
+    await page.waitForFunction(() => window.kuedroBuild, null, { timeout: 15000 });
+    await page.evaluate((l) => window.kuedroBuild.load(l), cube.cells);
+    // the panels in sight, those over the picture, and the corners of the figure out of it
+    const look = () => page.evaluate(() => {
+      const view = document.getElementById("view").getBoundingClientRect();
+      const boxes = [...document.querySelectorAll(".panel")].filter((e) => e.offsetParent).map((e) => ({ id: e.id, r: e.getBoundingClientRect() }));
+      const over = boxes.filter(({ r }) => r.left < view.right - 1 && r.right > view.left + 1 && r.top < view.bottom - 1 && r.bottom > view.top + 1);
+      const b = window.kuedroBuild, all = b.cells(), ends = [0, 1, 2].map((i) => [Math.min(...all.map((c) => c[i])), Math.max(...all.map((c) => c[i]))]);
+      const out = all.filter((c) => c.every((v, i) => ends[i].includes(v))).map((c) => b.faceAt(c, [0, 1, 0])).filter((p) => p.x < view.left || p.x > view.right || p.y < view.top || p.y > view.bottom);
+      return { panels: boxes.map((p) => p.id).join(), over: over.map((p) => p.id).join(), out: out.length, height: Math.round(view.height), wide: document.documentElement.scrollWidth <= innerWidth };
+    });
+    const first = await look(), clear = (l) => !l.over && !l.out && l.wide;
+    check(clear(first) && first.panels === (phone ? "controls,figurePanel" : "controls,figurePanel,solutionsPanel"), `panels, ${name}: none over the figure (${JSON.stringify(first)})`);
+    check((await page.isVisible("#panelTabs")) === phone, `panels, ${name}: the two buttons only where the page is narrow`);
+    if (phone) {
+      await page.click('[data-tab="solutionsPanel"]');
+      const other = await look();
+      check(clear(other) && other.panels === "controls,solutionsPanel" && await page.isVisible("#solve"), `panels, ${name}: «Soluzioni» in the place of «Figura» (${JSON.stringify(other)})`);
+      await page.click('[data-tab="solutionsPanel"]');
+      const none = await look();
+      check(clear(none) && none.panels === "controls" && none.height > first.height, `panels, ${name}: a second tap leaves the page to the figure (${JSON.stringify(none)})`);
+    }
+    await ctx.close();
+  }
+});
