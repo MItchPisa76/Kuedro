@@ -4,22 +4,22 @@
 // A click of the right button, Esc or «Fatto» let it go. With a finger: a drag on the piece moves or turns it, a tap is
 // a click. The presses are of drag.ts and canvas-pointer.ts; here are the axis in hand, the piece that follows the free
 // mouse, and the lines.
-import * as THREE from "../../vendor/three.module.min.js?v=57453f2d0b";
-import { find } from "../dom.js?v=57453f2d0b";
-import { t } from "./language.js?v=57453f2d0b";
-import { game, isLocked } from "./current-game.js?v=57453f2d0b";
-import { canvas, toScreen } from "./scene.js?v=57453f2d0b";
-import { viewOf } from "./views.js?v=57453f2d0b";
-import { axisByAxis } from "./controls.js?v=57453f2d0b";
-import { select } from "./selection.js?v=57453f2d0b";
-import { camAxes, turnsOf } from "./moves.js?v=57453f2d0b";
-import { menuOpen } from "./keyboard.js?v=57453f2d0b";
-import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js?v=57453f2d0b";
-import { AXES3, axisOption, centreOf, len2, zoneRadius } from "./gesture-options.js?v=57453f2d0b";
-import { SVGNS } from "./arrows.js?v=57453f2d0b";
-import { dragTo, endSpin, grabZone, newMove, turnAlong } from "./drag.js?v=57453f2d0b";
-import { state } from "./state.js?v=57453f2d0b";
-import { later, provide } from "./links.js?v=57453f2d0b";
+import * as THREE from "../../vendor/three.module.min.js?v=a4d830c097";
+import { find } from "../dom.js?v=a4d830c097";
+import { t } from "./language.js?v=a4d830c097";
+import { game, isLocked } from "./current-game.js?v=a4d830c097";
+import { canvas, toScreen } from "./scene.js?v=a4d830c097";
+import { viewOf } from "./views.js?v=a4d830c097";
+import { axisByAxis } from "./controls.js?v=a4d830c097";
+import { select } from "./selection.js?v=a4d830c097";
+import { camAxes } from "./moves.js?v=a4d830c097";
+import { menuOpen } from "./keyboard.js?v=a4d830c097";
+import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js?v=a4d830c097";
+import { AXES3, axisOption, centreOf, len2, zoneRadius } from "./gesture-options.js?v=a4d830c097";
+import { SVGNS } from "./arrows.js?v=a4d830c097";
+import { dragTo, endSpin, grabZone, newMove, turnAlong } from "./drag.js?v=a4d830c097";
+import { state } from "./state.js?v=a4d830c097";
+import { later, provide } from "./links.js?v=a4d830c097";
 const [X, UP, Z] = AXES3;
 /** The two axes of the floor, first the one that goes across the screen. */
 function floorAxes() {
@@ -32,13 +32,7 @@ function floorAxes() {
  * the one now. After the last one (at = how many they are) the piece is still.
  */
 let hand = null;
-const begin = (piece, what) => (hand = { piece, what, axes: what === "move" ? [...floorAxes(), UP] : turnAxes(piece), at: 0 });
-/** Round the upright axis, the one across, the one away: only those with a turn of some use, if there are any. */
-function turnAxes(piece) {
-    const axes = [UP, ...floorAxes()], turns = turnsOf(piece);
-    const useful = axes.filter((a) => turns(a) || turns(a.map((v) => -v)));
-    return useful.length ? useful : axes;
-}
+const begin = (piece, what) => (hand = { piece, what, axes: what === "move" ? [...floorAxes(), UP] : [UP, ...floorAxes()], at: 0 });
 const handOf = (piece) => (hand?.piece === piece ? hand : begin(piece, "move"));
 export const axisInHand = (piece) => { const h = handOf(piece); return h.axes[h.at] ?? null; };
 /** What the free mouse does to the piece in hand; null out of «SketchUp» or with no piece. */

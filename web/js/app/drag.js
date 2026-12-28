@@ -1,20 +1,20 @@
 // A piece that follows the pointer.
-import * as THREE from "../../vendor/three.module.min.js?v=1df1652d15";
-import { t } from "./language.js?v=1df1652d15";
-import { settings } from "./settings.js?v=1df1652d15";
-import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=1df1652d15";
-import { toast } from "./ui.js?v=1df1652d15";
-import { camera, canvas, toScreen } from "./scene.js?v=1df1652d15";
-import { viewOf } from "./views.js?v=1df1652d15";
-import { axisByAxis, gestures } from "./controls.js?v=1df1652d15";
-import { select } from "./selection.js?v=1df1652d15";
-import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js?v=1df1652d15";
-import { menuOpen } from "./keyboard.js?v=1df1652d15";
-import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=1df1652d15";
-import { AXES3, MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius } from "./gesture-options.js?v=1df1652d15";
-import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=1df1652d15";
-import { state } from "./state.js?v=1df1652d15";
-import { later, provide } from "./links.js?v=1df1652d15";
+import * as THREE from "../../vendor/three.module.min.js?v=92aef690ae";
+import { t } from "./language.js?v=92aef690ae";
+import { settings } from "./settings.js?v=92aef690ae";
+import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=92aef690ae";
+import { toast } from "./ui.js?v=92aef690ae";
+import { camera, canvas, toScreen } from "./scene.js?v=92aef690ae";
+import { viewOf } from "./views.js?v=92aef690ae";
+import { axisByAxis, gestures } from "./controls.js?v=92aef690ae";
+import { select } from "./selection.js?v=92aef690ae";
+import { doRotate, gridAxes, turnsOf } from "./moves.js?v=92aef690ae";
+import { menuOpen } from "./keyboard.js?v=92aef690ae";
+import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=92aef690ae";
+import { MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius } from "./gesture-options.js?v=92aef690ae";
+import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=92aef690ae";
+import { state } from "./state.js?v=92aef690ae";
+import { later, provide } from "./links.js?v=92aef690ae";
 const insideBox = (piece) => piece.worldCells().some((c) => c.every((v, i) => v >= 0 && v < D[i]));
 /** How many steps the piece is out of the box: 0 if any cell is in it, 1 right next to it, and so on. */
 export const outBy = (piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));
@@ -180,18 +180,7 @@ function spin(t, piece, angle) {
     const { axis, swing } = t.live, turns = (sign) => turnsOf(piece)(axis.map((v) => v * sign));
     while (Math.abs(t.acc) >= TURN_AT) {
         const sign = Math.sign(t.acc), quarters = turns(sign);
-        if (quarters)
-            game.rotate(piece, axis.map((v) => v * sign), quarters);
-        else {
-            if (!t.told)
-                turnPiece(piece, axis, 0); // says why not
-            // on a rail it waits there: going back is felt at once
-            if (t.rail) {
-                t.told = true;
-                t.acc = sign * TURN_AT * 0.99;
-                break;
-            }
-        }
+        game.rotate(piece, axis.map((v) => v * sign), quarters);
         t.live.made += (sign * quarters * Math.PI) / 2;
         t.acc -= sign * (Math.PI / 2);
     }
@@ -217,14 +206,8 @@ function turnTo(d, x, y) {
         if (far < TURN_START)
             return;
         const best = closest(d.options, dx, dy);
-        if (!best) {
-            // not along any of the paths shown: when it goes along one left out as of no use, says so (once)
-            if (!d.told && far >= TURN_PX * TURN_ON && closest(turnOptions(d.piece, d.x0, d.y0, true), dx, dy)?.o.arcs?.every((t) => !t.quarters)) {
-                d.told = true;
-                turnPiece(d.piece, AXES3[0], 0);
-            }
+        if (!best)
             return;
-        }
         d.live = { o: best.o, swing: viewOf(d.piece).swing(best.o.axis, 0, true), state: 0 };
         d.done = true;
         drawTurnGuide([best.o], best);
