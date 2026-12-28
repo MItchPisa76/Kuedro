@@ -132,7 +132,6 @@ export default {
   "{piece}: giusto!": "{piece}: richtig!",
   "⚠ 1 posto vuoto nascosto dentro la figura": "⚠ 1 leerer Platz in der Figur versteckt",
   "⚠ {n} posti vuoti nascosti dentro la figura": "⚠ {n} leere Plätze in der Figur versteckt",
-  "{piece}: girato così resta uguale o non entra nella figura.": "{piece}: So gedreht bleibt es gleich oder passt nicht in die Figur.",
   "Cerco gli angoli…": "Ich suche die Ecken…",
   "Angoli trovati da soli: controllali (trascina i pallini numerati).": "Ecken automatisch gefunden: Prüfe sie (ziehe die nummerierten Punkte).",
   "Non riesco ad aprire la foto.": "Ich kann das Foto nicht öffnen.",

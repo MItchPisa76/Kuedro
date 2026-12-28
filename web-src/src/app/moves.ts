@@ -2,10 +2,9 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import { usefulTurns, type Cell, type Piece } from "../game.js";
 import { $ } from "../dom.js";
-import { t } from "./language.js";
 import { settings } from "./settings.js";
-import { game, pieceLabel } from "./current-game.js";
-import { toast, ui } from "./ui.js";
+import { game } from "./current-game.js";
+import { ui } from "./ui.js";
 import { camera } from "./scene.js";
 import { orbit, orbitHome } from "./camera.js";
 import { stopParty } from "./party.js";
@@ -64,18 +63,16 @@ export function doRotate(kind: RotKind) {
   turnPiece(state.selected, map[kind], turnsOf(state.selected)(map[kind]));
 }
 /**
- * How many quarter turns a turn of the piece makes around each axis (0: of no use). Always 1, unless
+ * How many quarter turns a turn of the piece makes around each axis, never none. Always 1, unless
  * «Salta le rotazioni inutili» is on: then the orientations the puzzle has no use for are skipped.
  */
 export function turnsOf(piece: Piece): (axis: Cell) => number {
   return settings.skipTurns ? usefulTurns(game, piece) : () => 1;
 }
-/** Turns the piece, or says why it does not. */
+/** Turns the piece. */
 export function turnPiece(piece: Piece, axis: Cell, quarters: number) {
-  if (quarters) {
-    viewOf(piece).swing(axis, (quarters * Math.PI) / 2);
-    game.rotate(piece, axis, quarters);
-  } else toast(t("{piece}: girato così resta uguale o non entra nella figura.", { piece: pieceLabel(piece) }));
+  viewOf(piece).swing(axis, (quarters * Math.PI) / 2);
+  game.rotate(piece, axis, quarters);
 }
 
 /** Press-and-hold repeat for move keys. */

@@ -25,7 +25,7 @@ export const AXES3: Cell[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 export interface Pt { x: number; y: number }
 /**
  * A move or turn on offer: the grid axis, its direction on the screen (v) and how long it shows; turns also the arcs, one for each
- * way that is of use, and the quarter turns each makes. */
+ * way, and the quarter turns each makes. */
 export interface GestureOption { axis: Cell; v: Pt; len: number; arcs?: TurnArc[] }
 /** A turn one way (+1 / -1): the path the grabbed point follows and how many quarter turns it makes. */
 interface TurnArc { sign: number; quarters: number; pts: Pt[] }
@@ -41,7 +41,7 @@ export interface MoveDrag extends DragBase { kind: "move"; offer: "all" | "depth
  * Taken by the edge: the piece turns with the pointer along one of the arcs on offer. Pressed at x0, y0;
  * centre: the piece's circle, still while it turns.
  */
-export interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; centre: Pt; options: GestureOption[]; live?: LiveTurn; told?: boolean }
+export interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; centre: Pt; options: GestureOption[]; live?: LiveTurn }
 /** The turn in hand: its option, what the screen shows, and how the piece stands in the game (one turn on, back, or 0). */
 interface LiveTurn { o: GestureOption; swing: Swing; state: number }
 /** The right button drawn in a circle round the piece. */
@@ -49,7 +49,7 @@ export interface RotDrag extends DragBase, Spin { kind: "rot"; cx: number; cy: n
 /** Turning along a line of the screen: round this grid axis, a positive turn as the pointer goes along v (from x, y). */
 export interface Rail { axis: Cell; v: Pt; x: number; y: number }
 /** Turning, round the view axis unless on a rail: the pointer's angle, how far it went since the last turn made, the turn on the screen. */
-export interface Spin { ang: number; acc: number; rail?: Rail; told?: boolean; live?: { piece: Piece; axis: Cell; swing: Swing; made: number } }
+export interface Spin { ang: number; acc: number; rail?: Rail; live?: { piece: Piece; axis: Cell; swing: Swing; made: number } }
 export const len2 = (v: Pt) => Math.hypot(v.x, v.y);
 /** Screen pixels of one cell along a grid axis, from where the piece is. */
 export function screenStep(piece: Piece, axis: Cell): Pt {
@@ -91,9 +91,8 @@ export function centreOf(piece: Piece) {
  * The turns this view offers to a piece grabbed at (x, y): per axis, the arcs the point would follow.
  * The point is taken on a ball round the piece, a little larger than its circle, and not on the piece
  * itself: so the arcs are as long, and as easy to tell apart, for any piece, zoom and grabbed point.
- * all: the turns of no use too, to say why they are not on offer.
  */
-export function turnOptions(piece: Piece, x: number, y: number, all = false) {
+export function turnOptions(piece: Piece, x: number, y: number) {
   const c = centreOf(piece), at = toScreen(c), { r: right, u: up, f } = camAxes();
   const edge = toScreen(c.clone().add(right));
   const px = Math.hypot(edge.x - at.x, edge.y - at.y); // pixels of one world unit, where the piece is
@@ -117,8 +116,7 @@ export function turnOptions(piece: Piece, x: number, y: number, all = false) {
     for (let i = 1; i < plus.length; i++) len += Math.hypot(plus[i].x - plus[i - 1].x, plus[i].y - plus[i - 1].y);
     // the way the point starts off: what the drag is compared with
     const v = { x: plus[2].x - plus[0].x, y: plus[2].y - plus[0].y };
-    const useful = all ? arcs : arcs.filter((t) => t.quarters > 0);
-    if (useful.length && len2(v) > 1e-6) opts.push({ axis, v, len, arcs: useful });
+    if (len2(v) > 1e-6) opts.push({ axis, v, len, arcs });
   }
   return distinct(opts);
 }
