@@ -1,7 +1,7 @@
 // What the page /stats (stats-page.ts) knows of a search, without the page: the questions to the server (only SELECTs, on
 // goalsNT_stats and goalsNT_part, written by SQLServer figure-search.js) and what the charts are made of: the ranges in the
 // order the search meets them, where the solutions are on that way, and who worked on them. Tested in tests/search-stats.test.mjs.
-import { dbQuery, textOfHex, type DbRow } from "./db.js";
+import { dbQuery, sqlText, textOfHex, type DbRow } from "./db.js";
 
 /** The search of a figure (a row of goalsNT_stats). null: a page not updated took part, and did not say. */
 export interface SearchInfo {
@@ -19,10 +19,8 @@ export interface Range {
 // ---- the questions
 
 export const SEARCHES_SQL = "SELECT hex(goal) AS goal, version, parts, nodes, finished, found, twins, different, shapes, ms, started, updated FROM goalsNT_stats ORDER BY updated DESC";
-const hexOf = (text: string): string => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
-/** The name goes as hexadecimal digits: /query would spoil an accent. */
 export const rangesSql = (goal: string): string =>
-  `SELECT part, prefix, share, done, worker, weight, nodes, found, ms FROM goalsNT_part WHERE goal = CAST(X'${hexOf(goal)}' AS TEXT) ORDER BY part`;
+  `SELECT part, prefix, share, done, worker, weight, nodes, found, ms FROM goalsNT_part WHERE goal = ${sqlText(goal)} ORDER BY part`;
 
 const orNull = (v: unknown): number | null => (v == null ? null : Number(v));
 /** 1: ready; 2: all searched too, the server is making its last check. */

@@ -4,7 +4,7 @@
 import { SEARCH_VERSION } from "./cover-search.js";
 import { $ } from "./dom.js";
 import { piecesOf, searchOf, type FigureSearch, type Piece } from "./figure-search.js";
-import { createFigureView, type FigureView } from "./figure-view.js";
+import { createFigureView, whyMissing, type Shape } from "./figure-view.js";
 import { decodeFigure } from "./figures.js";
 import type { Cell } from "./game.js";
 import { pieceCss } from "./placed-pieces.js";
@@ -23,15 +23,6 @@ export function rangeText({ ordered, at }: Combination): string {
     + (done ? found ? solutions : "nessuna soluzione" : `${share || found ? `${solutions} finora` : "ancora da esplorare"}`);
 }
 
-/** What is known of the shape of the figure: its code (figures.ts), or why there is none. */
-export type Shape = { code: string } | "waiting" | "failed" | "absent";
-const NO_SHAPE = {
-  waiting: "Chiedo la forma della figura al server…",
-  failed: "Il server non ha dato la forma della figura: riprova con «Aggiorna».",
-  absent: "Questa figura non è più nella tabella goalsNT: forse ha cambiato nome.",
-};
-const LOST = "Il browser ha smesso di disegnare in 3D: ricarica la pagina.";
-
 /** Whether the search found nothing there: what it left to look at is only how far one gets. */
 const isEmpty = ({ done, found }: Range): boolean => done && !found;
 /** What is shown after the pieces of the range, in words. fixed: how many these are; nth: the solution, from 0. */
@@ -49,11 +40,9 @@ export function insideText(range: Range, inside: Explored | undefined, fixed: nu
 export function createFigureBox() {
   const note = $("figureNote"), steps = $("figureSteps"), before = $<HTMLButtonElement>("solutionBefore"), after = $<HTMLButtonElement>("solutionAfter");
   let explorer: Explorer | null = null, now: Combination | null = null, nth = 0; // what is shown, and which of its solutions
-  let lost = false, cells: Cell[] | null = null, search: FigureSearch | null = null;
+  let cells: Cell[] | null = null, search: FigureSearch | null = null;
   let title = "", missing = "", readable = false, opened = "", pinned: Combination | null = null;
-  const view: FigureView = createFigureView($<HTMLCanvasElement>("view"), (now) => { lost = now; tellMissing(); });
-  /** Over the picture, why there is none: never an empty box. */
-  function tellMissing(): void { $("figureMissing").textContent = missing || (lost ? LOST : ""); }
+  const view = createFigureView($<HTMLCanvasElement>("view"), $("figureMissing"));
 
   function say(head: string, ...lines: (Node | string)[]): void {
     const b = document.createElement("b");
@@ -120,8 +109,8 @@ export function createFigureBox() {
         explorer = null;
         if (cells) view.open(cells);
       }
-      missing = cells ? "" : NO_SHAPE[typeof shape === "string" ? shape : "failed"];
-      tellMissing();
+      missing = whyMissing(shape);
+      view.tell(missing);
       show(null);
     },
     /** A point of the way while the pointer is there; null: it has left. */
