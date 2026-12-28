@@ -1,16 +1,16 @@
 // The options fixed for a figure.
-import { $ } from "../dom.js?v=1df1652d15";
-import { codeOf } from "../figures.js?v=1df1652d15";
-import { newGoals } from "../goal-sources.js?v=1df1652d15";
-import { changeGoal } from "../shared-figures.js?v=1df1652d15";
-import { canBeFixed, readOpts } from "../level-options.js?v=1df1652d15";
-import { t } from "./language.js?v=1df1652d15";
-import { ADMIN, fixed } from "./settings.js?v=1df1652d15";
-import { goal, goalLabel, sourcesOn } from "./current-game.js?v=1df1652d15";
-import { applyFacePrint } from "./figure-print.js?v=1df1652d15";
-import { setRows, showAllSettings } from "./profiles-panel.js?v=1df1652d15";
-import { state } from "./state.js?v=1df1652d15";
-import { provide } from "./links.js?v=1df1652d15";
+import { $ } from "../dom.js?v=92aef690ae";
+import { codeOf } from "../figures.js?v=92aef690ae";
+import { newGoals } from "../goal-sources.js?v=92aef690ae";
+import { changeGoal } from "../shared-figures.js?v=92aef690ae";
+import { canBeFixed, readOpts } from "../level-options.js?v=92aef690ae";
+import { t } from "./language.js?v=92aef690ae";
+import { ADMIN, fixed } from "./settings.js?v=92aef690ae";
+import { goal, goalLabel, sourcesOn } from "./current-game.js?v=92aef690ae";
+import { applyFacePrint } from "./figure-print.js?v=92aef690ae";
+import { setRows, showAllSettings } from "./profiles-panel.js?v=92aef690ae";
+import { state } from "./state.js?v=92aef690ae";
+import { provide } from "./links.js?v=92aef690ae";
 // the figure's own options: fixed for it in the admin version, for everyone, on the server (the column opts of
 // goalsNT, js/level-options.js). They hold over the settings of the player and of the profile while it is played.
 const rowsOf = (k) => setRows.filter((r) => r.dataset.set === k);

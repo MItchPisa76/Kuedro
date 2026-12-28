@@ -1,9 +1,9 @@
 // The gestures: which way a piece may move or turn, as seen on the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=1df1652d15";
-import { S } from "./current-game.js?v=1df1652d15";
-import { cellToWorld, toScreen } from "./scene.js?v=1df1652d15";
-import { viewOf } from "./views.js?v=1df1652d15";
-import { camAxes, turnsOf } from "./moves.js?v=1df1652d15";
+import * as THREE from "../../vendor/three.module.min.js?v=92aef690ae";
+import { S } from "./current-game.js?v=92aef690ae";
+import { cellToWorld, toScreen } from "./scene.js?v=92aef690ae";
+import { viewOf } from "./views.js?v=92aef690ae";
+import { camAxes, turnsOf } from "./moves.js?v=92aef690ae";
 // A piece taken near its middle moves, taken by its edge it turns (one turn per drag); it follows the
 // pointer all along, and settles in the nearest cell or orientation when let go.
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
@@ -62,9 +62,8 @@ export function centreOf(piece) {
  * The turns this view offers to a piece grabbed at (x, y): per axis, the arcs the point would follow.
  * The point is taken on a ball round the piece, a little larger than its circle, and not on the piece
  * itself: so the arcs are as long, and as easy to tell apart, for any piece, zoom and grabbed point.
- * all: the turns of no use too, to say why they are not on offer.
  */
-export function turnOptions(piece, x, y, all = false) {
+export function turnOptions(piece, x, y) {
     const c = centreOf(piece), at = toScreen(c), { r: right, u: up, f } = camAxes();
     const edge = toScreen(c.clone().add(right));
     const px = Math.hypot(edge.x - at.x, edge.y - at.y); // pixels of one world unit, where the piece is
@@ -89,9 +88,8 @@ export function turnOptions(piece, x, y, all = false) {
             len += Math.hypot(plus[i].x - plus[i - 1].x, plus[i].y - plus[i - 1].y);
         // the way the point starts off: what the drag is compared with
         const v = { x: plus[2].x - plus[0].x, y: plus[2].y - plus[0].y };
-        const useful = all ? arcs : arcs.filter((t) => t.quarters > 0);
-        if (useful.length && len2(v) > 1e-6)
-            opts.push({ axis, v, len, arcs: useful });
+        if (len2(v) > 1e-6)
+            opts.push({ axis, v, len, arcs });
     }
     return distinct(opts);
 }

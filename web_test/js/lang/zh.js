@@ -129,7 +129,6 @@ export default {
     "{piece}: giusto!": "{piece}：正确！",
     "⚠ 1 posto vuoto nascosto dentro la figura": "⚠ 图形内部有 1 个隐藏的空位",
     "⚠ {n} posti vuoti nascosti dentro la figura": "⚠ 图形内部有 {n} 个隐藏的空位",
-    "{piece}: girato così resta uguale o non entra nella figura.": "{piece}：这样转动后不变，或放不进图形。",
     "Cerco gli angoli…": "正在寻找角点…",
     "Angoli trovati da soli: controllali (trascina i pallini numerati).": "已自动找到角点：请检查（拖动带编号的圆点）。",
     "Non riesco ad aprire la foto.": "无法打开照片。",

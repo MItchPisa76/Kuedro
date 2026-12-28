@@ -129,7 +129,6 @@ export default {
     "{piece}: giusto!": "{piece}: right!",
     "⚠ 1 posto vuoto nascosto dentro la figura": "⚠ 1 empty place hidden inside the figure",
     "⚠ {n} posti vuoti nascosti dentro la figura": "⚠ {n} empty places hidden inside the figure",
-    "{piece}: girato così resta uguale o non entra nella figura.": "{piece}: turned that way it stays the same or does not fit in the figure.",
     "Cerco gli angoli…": "Looking for the corners…",
     "Angoli trovati da soli: controllali (trascina i pallini numerati).": "Corners found automatically: check them (drag the numbered dots).",
     "Non riesco ad aprire la foto.": "I cannot open the photo.",
