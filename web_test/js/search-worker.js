@@ -1,9 +1,9 @@
 // The worker of «Trova le soluzioni» (solutions-search.ts): it runs one part of the search at a time, for a while.
-import { decodeFigure } from "./figures.js?v=da04ce25d4";
-import { pathOf, pathText } from "./cover-search.js?v=da04ce25d4";
-import { searchOf } from "./figure-search.js?v=da04ce25d4";
-import { isJollys, jollyNamer } from "./jolly-shapes.js?v=da04ce25d4";
-import { createCounter, noTally } from "./solution-tally.js?v=da04ce25d4";
+import { decodeFigure } from "./figures.js?v=2adfb589dd";
+import { pathOf, pathText } from "./cover-search.js?v=2adfb589dd";
+import { searchOf } from "./figure-search.js?v=2adfb589dd";
+import { isJollys, jollyNamer } from "./jolly-shapes.js?v=2adfb589dd";
+import { createCounter, noTally } from "./solution-tally.js?v=2adfb589dd";
 const worker = self;
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
@@ -55,5 +55,5 @@ worker.onmessage = ({ data }) => {
     for (const s of solutions)
         if (isJollys(s.jolly))
             count(s.text, tally);
-    worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions, tally });
+    worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions, tally, deepest: end.deepest.map(piece) });
 };

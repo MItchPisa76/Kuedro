@@ -5,12 +5,12 @@
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
 // While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=da04ce25d4";
-import { isJollys } from "./jolly-shapes.js?v=da04ce25d4";
-import { locale, t } from "./i18n.js?v=da04ce25d4";
-import { solutionsWord } from "./solution-counts.js?v=da04ce25d4";
-import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=da04ce25d4";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=da04ce25d4";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=2adfb589dd";
+import { isJollys } from "./jolly-shapes.js?v=2adfb589dd";
+import { locale, t } from "./i18n.js?v=2adfb589dd";
+import { solutionsWord } from "./solution-counts.js?v=2adfb589dd";
+import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=2adfb589dd";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=2adfb589dd";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -53,9 +53,9 @@ function keepAwake() {
     document.addEventListener("visibilitychange", ask); // it is lost when the page is not in sight
     return { end() { ended = true; document.removeEventListener("visibilitychange", ask); void lock?.release().catch(() => { }); } };
 }
-/** A worker, with an answer to wait for. */
-function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=da04ce25d4", import.meta.url), { type: "module" });
+/** A worker, with an answer to wait for; also for range-explorer.ts. */
+export function openWorker(code, onLook) {
+    const w = new Worker(new URL("./search-worker.js?v=2adfb589dd", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -68,7 +68,7 @@ function openWorker(code, onLook) {
     });
     return {
         plan: ask({ type: "open", code }, "plan").then((a) => a.plan),
-        run: (part, most, one, looks) => ask({ type: "run", prefix: part.prefix, at: part.at, ms: SLICE, most, one, looks }, "end"),
+        run: (part, most, one, looks, ms = SLICE) => ask({ type: "run", prefix: part.prefix, at: part.at, ms, most, one, looks }, "end"),
         split: (part) => ask({ type: "split", prefix: part.prefix, at: part.at }, "split").then((a) => a.split),
         close: () => w.terminate(),
     };
