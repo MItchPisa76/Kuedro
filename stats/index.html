@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=5ca6865bd9">
-  <link rel="stylesheet" href="../web/css/stats.css?v=5ca6865bd9">
-  <link rel="stylesheet" href="../web/css/auth.css?v=5ca6865bd9">
+  <link rel="stylesheet" href="../web/css/db.css?v=fa6683778c">
+  <link rel="stylesheet" href="../web/css/stats.css?v=fa6683778c">
+  <link rel="stylesheet" href="../web/css/auth.css?v=fa6683778c">
 </head>
 <body>
   <header>
@@ -36,7 +36,17 @@
     <section class="card">
       <h2>Dove sono le soluzioni lungo il percorso</h2>
       <p id="pathNote"></p>
-      <div id="path" class="chart"></div>
+      <div class="way">
+        <div>
+          <div id="path" class="chart"></div>
+          <p class="key">Passa sul grafico per vedere i pezzi della combinazione in quel punto; un clic la tiene ferma.</p>
+        </div>
+        <figure id="figure" class="figure">
+          <canvas id="view" aria-label="La figura in 3D: si gira trascinando"></canvas>
+          <figcaption id="figureNote" role="status"></figcaption>
+          <button id="wholeFigure" hidden>Figura intera</button>
+        </figure>
+      </div>
       <p id="pathKey" class="key"><i class="done"></i> sotto le colonne: più la striscia è scura, più quel tratto è già esplorato</p>
       <details><summary>I numeri in tabella</summary><div class="scroll"><table id="pathTable"></table></div></details>
     </section>
@@ -92,6 +102,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../web/js/stats-page.js?v=5ca6865bd9"></script>
+  <script type="module" src="../web/js/stats-page.js?v=fa6683778c"></script>
 </body>
 </html>

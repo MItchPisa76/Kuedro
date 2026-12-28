@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=5ca6865bd9";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=5ca6865bd9";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=5ca6865bd9";
+import * as THREE from "../vendor/three.module.min.js?v=fa6683778c";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=fa6683778c";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=fa6683778c";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game
@@ -11,9 +11,10 @@ export const S = 3, GAP = 0.03 * S; // cell size and groove, as in the game ("le
 export const RED = [0.88, 0.11, 0.16]; // the red of the real set
 /**
  * The stage on a canvas. Returns { THREE, scene, view, render, frame, piece, resetView }.
+ * inPage: a small box in a page that scrolls: the wheel, the keys and a finger up or down stay the page's.
  * extraZoom(): a factor on the camera distance (the solution viewer's explosion makes the figure larger).
  */
-export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => { } } = {}) {
+export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => { }, inPage = false } = {}) {
     const q = new URLSearchParams(location.search);
     const num = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
     // ?ui=0: only the 3D view, no panels (for a page put inside another one)
@@ -154,7 +155,7 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     let inertia = Math.max(0, num("inertia", 1));
     const fling = { yaw: 0, pitch: 0, t: 0, on: false }; // speed in radians per millisecond
     const stopFling = () => { fling.on = false; fling.yaw = fling.pitch = 0; };
-    canvas.style.touchAction = "none";
+    canvas.style.touchAction = inPage ? "pan-y" : "none";
     canvas.addEventListener("pointerdown", (e) => {
         if (fling.on) {
             stopFling();
@@ -222,30 +223,32 @@ export function createStage(canvas, { extraZoom = () => 1, onViewChange = () => 
     };
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
-    canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+    if (!inPage)
+        canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
     function zoom(f) { if (zr.lock)
         return; view.dist = clampDist(view.dist * f); render(); changed(); }
-    window.addEventListener("keydown", (e) => {
-        if (e.target?.closest?.("input, select, textarea"))
-            return;
-        const step = 0.12;
-        if (e.key === "ArrowLeft")
-            view.yaw += step;
-        else if (e.key === "ArrowRight")
-            view.yaw -= step;
-        else if (e.key === "ArrowUp")
-            view.pitch = Math.min(1.5, view.pitch + step);
-        else if (e.key === "ArrowDown")
-            view.pitch = Math.max(-1.5, view.pitch - step);
-        else if (e.key === "+" || e.key === "=")
-            zoom(0.9);
-        else if (e.key === "-")
-            zoom(1.1);
-        else
-            return;
-        render();
-        changed();
-    });
+    if (!inPage)
+        window.addEventListener("keydown", (e) => {
+            if (e.target?.closest?.("input, select, textarea"))
+                return;
+            const step = 0.12;
+            if (e.key === "ArrowLeft")
+                view.yaw += step;
+            else if (e.key === "ArrowRight")
+                view.yaw -= step;
+            else if (e.key === "ArrowUp")
+                view.pitch = Math.min(1.5, view.pitch + step);
+            else if (e.key === "ArrowDown")
+                view.pitch = Math.max(-1.5, view.pitch - step);
+            else if (e.key === "+" || e.key === "=")
+                zoom(0.9);
+            else if (e.key === "-")
+                zoom(1.1);
+            else
+                return;
+            render();
+            changed();
+        });
     function placeCamera() {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         camera.aspect = w / h;
