@@ -504,9 +504,8 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .brandwrap { display: flex; flex-direction: column; align-items: center; }
 .logo { position: static; transform: none; width: auto; height: auto; display: flex; flex-direction: column; align-items: center; }
 .logo img { width: var(--logo, 58px); height: var(--logo, 58px); }
-/* the two logos, side by side: one button, it opens About (app/about.ts) */
-.logo__marks { display: flex; align-items: flex-end; gap: 5px; padding: 0; border: 0; background: none; cursor: pointer; }
-.logo .logo__mitch { width: calc(var(--logo, 58px) * .7); height: calc(var(--logo, 58px) * .7); border-radius: 22%; }
+/* the logo is a button: it opens About (app/about.ts) */
+.logo__open { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
 .logo small { position: static; transform: none; margin-top: 2px; }
 .brandwrap .brand { margin-top: 3px; }
 .solcount { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 104px); }
