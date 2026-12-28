@@ -1,4 +1,5 @@
-import { key } from "./game.js?v=49b58f8f5d";
+import { key } from "./game.js?v=a4d9031952";
+import { msg } from "./i18n.js?v=a4d9031952";
 export const VISITOR = {
     /** limits of the wait before it comes, seconds */
     after: { min: 30, max: 600 },
@@ -17,7 +18,7 @@ export const VISITOR = {
     quiet: 12, reach: 4,
 };
 /** The mode that takes one of the others at random at each visit. */
-export const ANY_MODE = { id: "caso", label: "A caso", title: "Ogni volta una modalità diversa" };
+export const ANY_MODE = { id: "caso", label: msg("A caso"), title: msg("Ogni volta una modalità diversa") };
 /** What the setting of the mode can be, for ⚙. */
 export const modeChoices = (p) => [ANY_MODE, ...p.modes];
 export const modeOf = (p, id, rng = Math.random) => p.modes.find((m) => m.id === id) ?? p.modes[Math.floor(rng() * p.modes.length)];

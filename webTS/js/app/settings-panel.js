@@ -1,21 +1,22 @@
-import { $, find, kids } from "../dom.js?v=49b58f8f5d";
-import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=49b58f8f5d";
-import { WHITE, lightColor } from "../light.js?v=49b58f8f5d";
-import { createPrintBox } from "../print-box.js?v=49b58f8f5d";
-import { LOOK, rgb } from "./looks.js?v=49b58f8f5d";
-import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=49b58f8f5d";
-import { toast } from "./ui.js?v=49b58f8f5d";
-import { key, renderer, scene, selLight, spot } from "./scene.js?v=49b58f8f5d";
-import { applyBevel } from "./piece-look.js?v=49b58f8f5d";
-import { applyFacePrint } from "./figure-print.js?v=49b58f8f5d";
-import { views } from "./views.js?v=49b58f8f5d";
-import { setLight } from "./thumbs.js?v=49b58f8f5d";
-import { setJollyPanel } from "./selection.js?v=49b58f8f5d";
-import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=49b58f8f5d";
-import { buildPreview, updateSearchDone } from "./challenge.js?v=49b58f8f5d";
-import { showPlugins } from "./plugins-panel.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
-import { later, provide } from "./links.js?v=49b58f8f5d";
+import { $, find, kids } from "../dom.js?v=a4d9031952";
+import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=a4d9031952";
+import { WHITE, lightColor } from "../light.js?v=a4d9031952";
+import { createPrintBox } from "../print-box.js?v=a4d9031952";
+import { locale, t } from "./language.js?v=a4d9031952";
+import { LOOK, rgb } from "./looks.js?v=a4d9031952";
+import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=a4d9031952";
+import { toast } from "./ui.js?v=a4d9031952";
+import { key, renderer, scene, selLight, spot } from "./scene.js?v=a4d9031952";
+import { applyBevel } from "./piece-look.js?v=a4d9031952";
+import { applyFacePrint } from "./figure-print.js?v=a4d9031952";
+import { views } from "./views.js?v=a4d9031952";
+import { setLight } from "./thumbs.js?v=a4d9031952";
+import { setJollyPanel } from "./selection.js?v=a4d9031952";
+import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=a4d9031952";
+import { buildPreview, updateSearchDone } from "./challenge.js?v=a4d9031952";
+import { showPlugins } from "./plugins-panel.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
+import { later, provide } from "./links.js?v=a4d9031952";
 export function setSettingsPanel(open) {
     if (open) {
         setGoalPanel(false);
@@ -71,12 +72,12 @@ function applyHints() {
 export function showSettings() {
     document.body.classList.toggle("nohelp", !settings.help);
     for (const [id, k] of TOGGLES) {
-        $(id).textContent = settings[k] ? "Sì" : "No";
+        $(id).textContent = settings[k] ? t("Sì") : t("No");
         $(id).classList.toggle("btn--on", settings[k]);
     }
     for (const [id, k] of SPEED_SLIDERS) {
         $(id).value = String(settings[k]);
-        $(id + "Out").textContent = Number(settings[k]).toLocaleString("it-IT") + "×";
+        $(id + "Out").textContent = Number(settings[k]).toLocaleString(locale()) + "×";
     }
     for (const [id, k] of [...GAP_SLIDERS, ...BEVEL_SLIDERS, ...LIGHT_SLIDERS]) {
         $(id).value = String(settings[k]);
@@ -166,6 +167,6 @@ $("setReset").addEventListener("click", () => {
     applyShadows();
     later.countSolutions();
     showSettings();
-    toast("Impostazioni ripristinate.");
+    toast(t("Impostazioni ripristinate."));
 });
 provide({ printBox, showSettings });

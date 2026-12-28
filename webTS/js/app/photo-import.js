@@ -1,13 +1,14 @@
 // «Da una foto».
-import { analyse, cameraFromBase, detectCells, findCorners, fitOrbit, homography, outline, overlap, pieceMask, poseCamera, project, refineFit } from "../photo.js?v=49b58f8f5d";
-import { countCovers, coverProblem, findLayouts, partialProblem } from "../game.js?v=49b58f8f5d";
-import { $, find } from "../dom.js?v=49b58f8f5d";
-import { game, goal, goalLabel } from "./current-game.js?v=49b58f8f5d";
-import { toast } from "./ui.js?v=49b58f8f5d";
-import { select, setJollyPanel } from "./selection.js?v=49b58f8f5d";
-import { setGoalPanel } from "./goal-menu.js?v=49b58f8f5d";
-import { layStart, placeLayout, start } from "./restart.js?v=49b58f8f5d";
-import { provide } from "./links.js?v=49b58f8f5d";
+import { analyse, cameraFromBase, detectCells, findCorners, fitOrbit, homography, outline, overlap, pieceMask, poseCamera, project, refineFit } from "../photo.js?v=a4d9031952";
+import { countCovers, coverProblem, findLayouts, partialProblem } from "../game.js?v=a4d9031952";
+import { $, find } from "../dom.js?v=a4d9031952";
+import { msg, t } from "./language.js?v=a4d9031952";
+import { game, goal, goalLabel } from "./current-game.js?v=a4d9031952";
+import { toast } from "./ui.js?v=a4d9031952";
+import { select, setJollyPanel } from "./selection.js?v=a4d9031952";
+import { setGoalPanel } from "./goal-menu.js?v=a4d9031952";
+import { layStart, placeLayout, start } from "./restart.js?v=a4d9031952";
+import { provide } from "./links.js?v=a4d9031952";
 // photos of a real board: the cells that hold a piece, then whether a whole solution keeps them
 // One photo from above per layer of the figure (a flat figure has one); a layer without a photo is a
 // plain grid whose cells are marked by hand. The answer comes from one search over the whole figure:
@@ -92,18 +93,18 @@ export function addView(url) {
             photo.mode = "view";
             drawLayers();
             drawPhoto();
-            $("photoStatus").textContent = "Cerco gli angoli…";
+            $("photoStatus").textContent = t("Cerco gli angoli…");
             setTimeout(() => {
                 photo.auto = autoView(view());
                 if (photo.auto) {
                     matchTurn(view());
-                    toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
+                    toast(t("Angoli trovati da soli: controllali (trascina i pallini numerati)."), 4500);
                 }
                 rebuildFromViews();
                 resolve(true);
             }, 30);
         };
-        img.onerror = () => { toast("Non riesco ad aprire la foto."); resolve(false); };
+        img.onerror = () => { toast(t("Non riesco ad aprire la foto.")); resolve(false); };
         img.src = url;
     });
 }
@@ -216,8 +217,8 @@ export function setPhotoPanel(open) {
     }
 }
 if (multi) {
-    $("photoHelp").textContent = "Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Tocca un pallino per correggere il suo cubetto (vuoto → con un pezzo → nascosto). Poi «Controlla» e «▶ Gioca con questi pezzi».";
-    $("photoPick").textContent = "Aggiungi foto 3/4";
+    $("photoHelp").textContent = t("Figura su più livelli: fotografala di tre quarti, da 2 o 3 angoli diversi. In ogni foto porta i 4 pallini sugli angoli della base della figura, sul tavolo, in senso orario visti dall'alto: il riquadro giallo deve coincidere con la figura («Prospettiva» lo regola), i pallini verdi sono i cubetti con un pezzo. Tocca un pallino per correggere il suo cubetto (vuoto → con un pezzo → nascosto). Poi «Controlla» e «▶ Gioca con questi pezzi».");
+    $("photoPick").textContent = t("Aggiungi foto 3/4");
 }
 $("photoGoal").textContent = goalLabel(goal);
 $("photoBtn").addEventListener("click", () => setPhotoPanel(true));
@@ -238,7 +239,7 @@ export function drawLayers() {
     photo.views.forEach((v, i) => {
         const b = document.createElement("button");
         b.className = "btn btn--small" + (photo.mode === "view" && i === photo.vi ? " btn--on" : "");
-        b.textContent = `📷 Foto ${i + 1}`;
+        b.textContent = t("📷 Foto {n}", { n: i + 1 });
         b.addEventListener("click", () => { photo.mode = "view"; photo.vi = i; drawLayers(); drawPhoto(); });
         vbox.appendChild(b);
     });
@@ -247,7 +248,7 @@ export function drawLayers() {
     for (const id of ["photoTurn", "photoDetect", "photoReset"])
         $(id).classList.toggle("hidden", none);
     $("photoFocalRow").classList.toggle("hidden", !(multi && view()));
-    $("photoReset").textContent = multi ? "Togli foto" : "Pulisci";
+    $("photoReset").textContent = multi ? t("Togli foto") : t("Pulisci");
     $("photoLayers").classList.add("hidden");
 }
 /** A figure on more levels with no photo yet: what to do. */
@@ -261,8 +262,8 @@ function drawNoView() {
     pctx.fillStyle = "#6b5a44";
     pctx.font = "15px system-ui";
     pctx.textAlign = "center";
-    pctx.fillText("Aggiungi una foto di tre quarti della figura", w / 2, h / 2 - 6);
-    pctx.fillText("(meglio 2 o 3, da angoli diversi)", w / 2, h / 2 + 16);
+    pctx.fillText(t("Aggiungi una foto di tre quarti della figura"), w / 2, h / 2 - 6);
+    pctx.fillText(t("(meglio 2 o 3, da angoli diversi)"), w / 2, h / 2 + 16);
     photoStatus();
 }
 export function loadPhoto(url) {
@@ -292,16 +293,16 @@ export function loadPhoto(url) {
             }
             const x0 = (w - bw) / 2, y0 = (h - bh) / 2;
             l.corners = [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]];
-            $("photoStatus").textContent = "Cerco gli angoli…";
+            $("photoStatus").textContent = t("Cerco gli angoli…");
             setTimeout(() => {
                 photo.auto = autoLayer(l);
                 if (photo.auto)
-                    toast("Angoli trovati da soli: controllali (trascina i pallini numerati).", 4500);
+                    toast(t("Angoli trovati da soli: controllali (trascina i pallini numerati)."), 4500);
                 detectPhoto();
                 resolve(true);
             }, 30);
         };
-        img.onerror = () => { toast("Non riesco ad aprire la foto."); resolve(false); };
+        img.onerror = () => { toast(t("Non riesco ad aprire la foto.")); resolve(false); };
         img.src = url;
     });
 }
@@ -625,20 +626,20 @@ export function drawPhoto() {
     photoStatus();
 }
 const VERDICT = {
-    yes: "Sì: c'è una soluzione che tiene i pezzi come nella foto",
-    yesIf: "Sì, se i cubetti nascosti sono come nella soluzione: quelli che servono pieni sono sul tavolo",
-    no: "No: con i pezzi messi così la figura non si può completare",
-    cells: "Le caselle segnate non si coprono con i pezzi: controlla le caselle",
-    unknown: "Non lo so: la ricerca è troppo lunga",
-    busy: "Cerco una soluzione…",
+    yes: msg("Sì: c'è una soluzione che tiene i pezzi come nella foto"),
+    yesIf: msg("Sì, se i cubetti nascosti sono come nella soluzione: quelli che servono pieni sono sul tavolo"),
+    no: msg("No: con i pezzi messi così la figura non si può completare"),
+    cells: msg("Le caselle segnate non si coprono con i pezzi: controlla le caselle"),
+    unknown: msg("Non lo so: la ricerca è troppo lunga"),
+    busy: msg("Cerco una soluzione…"),
 };
 function photoStatus() {
     const n = photo.filled.size, nm = photo.maybe.size;
-    const odd = !nm && n % 5 && n % 5 !== 4 ? " (i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)" : "";
-    const hidden = nm ? ` · nascosti (gialli, pieni o vuoti): ${nm}` : "";
-    const many = photo.layouts.length > 1 && photo.li >= 0 ? ` · disposizione ${photo.li + 1} di ${photo.layouts.length}${photo.layouts.length >= 60 ? "+" : ""}` : "";
+    const odd = !nm && n % 5 && n % 5 !== 4 ? " " + t("(i pezzi hanno 5 caselle, il quadrato 4: forse ne manca qualcuna)") : "";
+    const hidden = nm ? " · " + t("nascosti (gialli, pieni o vuoti): {n}", { n: nm }) : "";
+    const many = photo.layouts.length > 1 && photo.li >= 0 ? " · " + t("disposizione {i} di {n}", { i: photo.li + 1, n: photo.layouts.length + (photo.layouts.length >= 60 ? "+" : "") }) : "";
     const v = photo.verdict === "yes" && nm ? "yesIf" : photo.verdict;
-    $("photoStatus").textContent = `${multi ? "Cubetti" : "Caselle"} con un pezzo: ${n}${hidden}${odd}${v ? " · " + VERDICT[v] : ""}${many}`;
+    $("photoStatus").textContent = `${multi ? t("Cubetti con un pezzo: {n}", { n }) : t("Caselle con un pezzo: {n}", { n })}${hidden}${odd}${v ? " · " + t(VERDICT[v]) : ""}${many}`;
     $("photoStatus").dataset.verdict = photo.verdict;
     $("photoNext").classList.toggle("hidden", photo.layouts.length < 2);
     $("photoSolve").classList.toggle("hidden", !photo.solution);
@@ -842,7 +843,7 @@ export function checkPhoto() {
     };
     return new Promise((resolve) => {
         try {
-            const w = (photo.worker = new Worker(new URL("../count-worker.js?v=49b58f8f5d", import.meta.url), { type: "module" }));
+            const w = (photo.worker = new Worker(new URL("../count-worker.js?v=a4d9031952", import.meta.url), { type: "module" }));
             w.onmessage = (e) => { if (e.data.done)
                 resolve(done(e.data.count, e.data.complete, e.data.first)); };
             w.onerror = () => { photo.worker = null; resolve(done(0, false, null)); };
@@ -861,8 +862,8 @@ export function startPlay() {
     setGoalPanel(false);
     const n = game.pieces.filter((p) => p.onBoard).length;
     if (photo.verdict && photo.verdict !== "busy") {
-        const v = VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict];
-        toast(`${n} ${n === 1 ? "pezzo" : "pezzi"} dal gioco vero sul tavolo. ${v}.`, 5000);
+        const v = t(VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict]);
+        toast(`${n === 1 ? t("1 pezzo dal gioco vero sul tavolo.") : t("{n} pezzi dal gioco vero sul tavolo.", { n })} ${v}.`, 5000);
     }
 }
 async function playFromPhoto() {
@@ -883,11 +884,11 @@ $("photoPlay").addEventListener("click", () => playFromPhoto());
 export function goalImported() {
     const play = $("goalPlay");
     play.disabled = !photo.recognised;
-    play.title = photo.recognised ? "Gioca con i pezzi riconosciuti nelle foto" : "Si accende quando i pezzi sono riconosciuti dalle foto";
+    play.title = photo.recognised ? t("Gioca con i pezzi riconosciuti nelle foto") : t("Si accende quando i pezzi sono riconosciuti dalle foto");
     const el = $("goalImported"), n = game.pieces.filter((p) => p.onBoard).length;
-    const v = photo.verdict && photo.verdict !== "busy" ? VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict] : "";
-    el.textContent = v ? `Dalle foto: ${n} ${n === 1 ? "pezzo" : "pezzi"} · ${v}`
-        : "«Gioca» si accende quando i pezzi sono riconosciuti dalle foto. Senza foto: «Sfida», o ✕ per giocare libero.";
+    const v = photo.verdict && photo.verdict !== "busy" ? t(VERDICT[photo.verdict === "yes" && photo.maybe.size ? "yesIf" : photo.verdict]) : "";
+    el.textContent = v ? `${n === 1 ? t("Dalle foto: 1 pezzo") : t("Dalle foto: {n} pezzi", { n })} · ${v}`
+        : t("«Gioca» si accende quando i pezzi sono riconosciuti dalle foto. Senza foto: «Sfida», o ✕ per giocare libero.");
 }
 // the other ways the pieces may lie on the cells built (all the same colour on the real board)
 $("photoNext").addEventListener("click", () => {
@@ -898,7 +899,8 @@ $("photoNext").addEventListener("click", () => {
     const { rows, ncol } = coverProblem(game);
     const r = countCovers(rows, ncol, { maxNodes: 300000, limit: 1 });
     setPhotoPanel(false);
-    toast(`Disposizione ${photo.li + 1} di ${photo.layouts.length}: ${r.count > 0 ? "si può completare" : r.complete ? "così non si può completare" : "completabile: non so"}.`, 4500);
+    const which = { i: photo.li + 1, n: photo.layouts.length };
+    toast(r.count > 0 ? t("Disposizione {i} di {n}: si può completare.", which) : r.complete ? t("Disposizione {i} di {n}: così non si può completare.", which) : t("Disposizione {i} di {n}: completabile: non so.", which), 4500);
     photoStatus();
 });
 $("photoSolve").addEventListener("click", () => {
@@ -906,7 +908,7 @@ $("photoSolve").addEventListener("click", () => {
         return;
     placeLayout(photo.solution);
     setPhotoPanel(false);
-    toast("La soluzione completa: i pezzi nuovi sono quelli che mancavano.", 4500);
+    toast(t("La soluzione completa: i pezzi nuovi sono quelli che mancavano."), 4500);
 });
 window.addEventListener("resize", () => { if (!$("photoPanel").classList.contains("hidden"))
     drawPhoto(); });

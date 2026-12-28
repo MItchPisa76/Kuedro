@@ -5,11 +5,12 @@
 // sent that many at a time (SearchEvents.collect); the last ones when the search ends.
 // While some are being saved as many again can be found, then the workers wait: so there is never much left to send.
 // What the page shows is in SolutionsState.
-import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=49b58f8f5d";
-import { isJollys } from "./jolly-shapes.js?v=49b58f8f5d";
-import { solutionsWord } from "./solution-counts.js?v=49b58f8f5d";
-import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=49b58f8f5d";
-import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=49b58f8f5d";
+import { SEARCH_VERSION, STRATEGY } from "./cover-search.js?v=a4d9031952";
+import { isJollys } from "./jolly-shapes.js?v=a4d9031952";
+import { locale, t } from "./i18n.js?v=a4d9031952";
+import { solutionsWord } from "./solution-counts.js?v=a4d9031952";
+import { addTally, noTally, reallyDifferent } from "./solution-tally.js?v=a4d9031952";
+import { exchangeWork, freeWork, sendSolutions } from "./shared-figures.js?v=a4d9031952";
 /** Milliseconds: a go of a worker, after which the page knows how far it is; and the time between two talks with the server. */
 const SLICE = 600, ROUND = 7000;
 /** The most parts a computer keeps: the server's limit. */
@@ -54,7 +55,7 @@ function keepAwake() {
 }
 /** A worker, with an answer to wait for. */
 function openWorker(code, onLook) {
-    const w = new Worker(new URL("./search-worker.js?v=49b58f8f5d", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./search-worker.js?v=a4d9031952", import.meta.url), { type: "module" });
     const ask = (request, type) => new Promise((resolve, reject) => {
         w.onmessage = ({ data }) => {
             if (data.type === type)
@@ -378,11 +379,11 @@ export async function searchStatus(code) {
     return { is: Object.keys(answer.jolly ?? {}).length ? "again" : "never" };
 }
 // ---------------------------------------------------------------- in words
-const number = (n) => n.toLocaleString("it-IT");
+const number = (n) => n.toLocaleString(locale());
 /** "37%", "0,002%": never 100% before the end. */
 function percent(share) {
     const p = Math.min(share * 100, 99.9);
-    return p.toLocaleString("it-IT", p < 1 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }) + "%";
+    return p.toLocaleString(locale(), p < 1 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }) + "%";
 }
 /** How many solutions have a shape the jolly has: the ones that can be played. */
 export function ownSolutions({ solutions, finished, stats, jolly = {} }) {
@@ -443,14 +444,14 @@ export function solutionsText(state) {
 /** Whether the search is complete, in a few words («Soluzione da giocare» and build.html). */
 export function statusText(status) {
     switch (status.is) {
-        case "done": return status.server?.check ? "✓ Pronto: ricerca completata, soluzioni controllate" : "✓ Ricerca completata";
-        case "checking": return `◔ In riflessione: il server ricontrolla le soluzioni (${percent(status.server.checked ?? 0)})`;
-        case "failed": return "Ricerca da rifare: al controllo finale mancano delle soluzioni";
-        case "open": return `Ricerca non completata (esplorato ${percent(status.server.share)})`;
-        case "full": return "Ricerca non completata (per andare oltre il server va aggiornato)";
-        case "again": return "Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano";
-        case "never": return "Ricerca mai avviata: non si sa se le soluzioni sono tutte";
-        case "unknown": return "Ricerca: non si sa se è completata, il server non risponde";
+        case "done": return status.server?.check ? t("✓ Pronto: ricerca completata, soluzioni controllate") : t("✓ Ricerca completata");
+        case "checking": return t("◔ In riflessione: il server ricontrolla le soluzioni ({share})", { share: percent(status.server.checked ?? 0) });
+        case "failed": return t("Ricerca da rifare: al controllo finale mancano delle soluzioni");
+        case "open": return t("Ricerca non completata (esplorato {share})", { share: percent(status.server.share) });
+        case "full": return t("Ricerca non completata (per andare oltre il server va aggiornato)");
+        case "again": return t("Ricerca da rifare con il metodo nuovo: le soluzioni già trovate restano");
+        case "never": return t("Ricerca mai avviata: non si sa se le soluzioni sono tutte");
+        case "unknown": return t("Ricerca: non si sa se è completata, il server non risponde");
     }
 }
 /** Seconds as "45 s", "12 min", "3 h 20 min". */

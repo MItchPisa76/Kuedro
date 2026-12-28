@@ -1,15 +1,16 @@
 // Starting again, and pieces laid all at once.
-import { fewerPieces } from "../game.js?v=49b58f8f5d";
-import { $ } from "../dom.js?v=49b58f8f5d";
-import { solutionsWord } from "../solution-counts.js?v=49b58f8f5d";
-import { store } from "./settings.js?v=49b58f8f5d";
-import { game, goal, goalLabel, lockedPieces } from "./current-game.js?v=49b58f8f5d";
-import { toast, ui } from "./ui.js?v=49b58f8f5d";
-import { viewOf } from "./views.js?v=49b58f8f5d";
-import { select } from "./selection.js?v=49b58f8f5d";
-import { counts } from "./goal-menu.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
-import { later, provide } from "./links.js?v=49b58f8f5d";
+import { fewerPieces } from "../game.js?v=a4d9031952";
+import { $ } from "../dom.js?v=a4d9031952";
+import { solutionsWord } from "../solution-counts.js?v=a4d9031952";
+import { t } from "./language.js?v=a4d9031952";
+import { store } from "./settings.js?v=a4d9031952";
+import { game, goal, goalLabel, lockedPieces } from "./current-game.js?v=a4d9031952";
+import { toast, ui } from "./ui.js?v=a4d9031952";
+import { viewOf } from "./views.js?v=a4d9031952";
+import { select } from "./selection.js?v=a4d9031952";
+import { counts } from "./goal-menu.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
+import { later, provide } from "./links.js?v=a4d9031952";
 // start again: the figure finished, the same game with the pieces laid at its start, with some fewer,
 // or from the empty figure («Risolto!» asks which)
 /** The pieces already laid when this game started (by the challenge or from the photos); none in a free game. */
@@ -37,7 +38,8 @@ function restartWith(steps) {
     flyAll(steps);
     state.countKey = "";
     const n = steps.length, missing = game.pieces.length - n;
-    toast(`Si ricomincia con ${n === 1 ? "1 pezzo già messo" : n + " pezzi già messi"}: ${missing === 1 ? "ne manca 1" : "ne mancano " + missing}.`);
+    const laid = n === 1 ? t("1 pezzo già messo") : t("{n} pezzi già messi", { n });
+    toast(t("Si ricomincia con {laid}: {missing}.", { laid, missing: missing === 1 ? t("ne manca 1") : t("ne mancano {n}", { n: missing }) }));
 }
 /** From the empty figure: every piece back to the tray, the challenge over. */
 export function restart() {
@@ -53,12 +55,12 @@ export function againUi() {
     const same = n > 0 && n < game.pieces.length; // with every piece laid it would be finished at once
     $("againAsk").classList.toggle("hidden", !n);
     $("againSame").classList.toggle("hidden", !same);
-    $("againSame").textContent = n === 1 ? "Con lo stesso pezzo" : `Con gli stessi ${n} pezzi`;
+    $("againSame").textContent = n === 1 ? t("Con lo stesso pezzo") : t("Con gli stessi {n} pezzi", { n });
     $("againFewerRow").classList.toggle("hidden", !k);
-    $("againFewer").textContent = k === 1 ? "Con 1 pezzo in meno" : `Con ${k} pezzi in meno`;
+    $("againFewer").textContent = k === 1 ? t("Con 1 pezzo in meno") : t("Con {n} pezzi in meno", { n: k });
     $("againLess").disabled = k <= 1;
     $("againMore").disabled = k >= n - 1;
-    $("again").textContent = n ? "Da vuoto" : "Gioca ancora";
+    $("again").textContent = n ? t("Da vuoto") : t("Gioca ancora");
     $("again").classList.toggle("btn--accent", !n);
 }
 $("againSame").addEventListener("click", () => restartWith(start.steps));
@@ -92,7 +94,7 @@ export function placeLayout(list) {
 }
 export function solvedInfoUi() {
     const known = goal && counts.known(goal);
-    ui.solvedInfo.textContent = known?.total ? `${goalLabel(goal)} · ${solutionsWord(known.total)}${known.origin === "file" ? "" : " nel database"}` : "";
+    ui.solvedInfo.textContent = known?.total ? `${goalLabel(goal)} · ${known.origin === "file" ? solutionsWord(known.total) : t("{solutions} nel database", { solutions: solutionsWord(known.total) })}` : "";
 }
 solvedInfoUi();
 provide({ solvedInfoUi });

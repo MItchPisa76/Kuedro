@@ -1,24 +1,25 @@
 // «Soluzione da giocare».
-import * as THREE from "../../vendor/three.module.min.js?v=49b58f8f5d";
-import { challengeFrom, inDatabase } from "../game.js?v=49b58f8f5d";
-import { $, find } from "../dom.js?v=49b58f8f5d";
-import { countText, solutionsWord } from "../solution-counts.js?v=49b58f8f5d";
-import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=49b58f8f5d";
-import { encodeFigure } from "../figures.js?v=49b58f8f5d";
-import { pieceEdges } from "../material.js?v=49b58f8f5d";
-import { findSolution } from "../solver.js?v=49b58f8f5d";
-import { LOOK } from "./looks.js?v=49b58f8f5d";
-import { ADMIN, settings, store } from "./settings.js?v=49b58f8f5d";
-import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel } from "./current-game.js?v=49b58f8f5d";
-import { toast } from "./ui.js?v=49b58f8f5d";
-import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=49b58f8f5d";
-import { facePrint } from "./figure-print.js?v=49b58f8f5d";
-import { viewOf } from "./views.js?v=49b58f8f5d";
-import { select, setJollyPanel, trayCards } from "./selection.js?v=49b58f8f5d";
-import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=49b58f8f5d";
-import { flyAll, layStart } from "./restart.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
-import { later, provide } from "./links.js?v=49b58f8f5d";
+import * as THREE from "../../vendor/three.module.min.js?v=a4d9031952";
+import { challengeFrom, inDatabase } from "../game.js?v=a4d9031952";
+import { $, find } from "../dom.js?v=a4d9031952";
+import { countText, solutionsWord } from "../solution-counts.js?v=a4d9031952";
+import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=a4d9031952";
+import { encodeFigure } from "../figures.js?v=a4d9031952";
+import { pieceEdges } from "../material.js?v=a4d9031952";
+import { findSolution } from "../solver.js?v=a4d9031952";
+import { t } from "./language.js?v=a4d9031952";
+import { LOOK } from "./looks.js?v=a4d9031952";
+import { ADMIN, settings, store } from "./settings.js?v=a4d9031952";
+import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=a4d9031952";
+import { toast } from "./ui.js?v=a4d9031952";
+import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=a4d9031952";
+import { facePrint } from "./figure-print.js?v=a4d9031952";
+import { viewOf } from "./views.js?v=a4d9031952";
+import { select, setJollyPanel, trayCards } from "./selection.js?v=a4d9031952";
+import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=a4d9031952";
+import { flyAll, layStart } from "./restart.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
+import { later, provide } from "./links.js?v=a4d9031952";
 // challenge: a solution of the database already laid but for a few pieces. After a figure is
 // chosen a dialog shows it first: which solution (its number in the database), how many pieces laid.
 export const challenge = {
@@ -51,7 +52,10 @@ shuffleOrder();
 export const laidSet = () => new Set(preview.order.slice(0, challenge.placed));
 export function challengeUi() {
     const known = goal && counts.known(goal);
-    $("chInfo").textContent = goal?.custom ? "Sfida: una soluzione già avviata, con dei pezzi da trovare" : `Sfida: una delle ${known?.total ? fmt(known.total) + " " : ""}soluzioni${ownGoal ? "" : " del database"}, già avviata, con dei pezzi da trovare`;
+    const n = known?.total ? fmt(known.total) : "";
+    $("chInfo").textContent = goal?.custom ? t("Sfida: una soluzione già avviata, con dei pezzi da trovare")
+        : ownGoal ? (n ? t("Sfida: una delle {n} soluzioni, già avviata, con dei pezzi da trovare", { n }) : t("Sfida: una delle soluzioni, già avviata, con dei pezzi da trovare"))
+            : n ? t("Sfida: una delle {n} soluzioni del database, già avviata, con dei pezzi da trovare", { n }) : t("Sfida: una delle soluzioni del database, già avviata, con dei pezzi da trovare");
     $("pvCount").textContent = String(challenge.placed);
     $("pvLess").disabled = challenge.placed <= 0;
     $("pvMore").disabled = challenge.placed >= game.pieces.length;
@@ -65,15 +69,16 @@ export function challengeUi() {
     if (document.activeElement !== $("pvIndex"))
         $("pvIndex").value = preview.index >= 0 ? String(preview.index + 1) : "";
     $("pvIndex").max = String(Math.max(1, preview.total));
-    $("pvTotal").textContent = preview.total ? `di ${fmt(preview.total)}` + (preview.source === "saved" ? (ownGoal ? "" : " salvate") : " nel database") : "";
+    const of = { n: fmt(preview.total) };
+    $("pvTotal").textContent = !preview.total ? "" : preview.source !== "saved" ? t("di {n} nel database", of) : ownGoal ? t("di {n}", of) : t("di {n} salvate", of);
     const missing = game.pieces.filter((_, i) => !laidSet().has(i));
-    $("pvSource").textContent = !known ? "" : preview.busy && !known.answered ? "Soluzioni esistenti: chiedo al database…" : countText(known);
+    $("pvSource").textContent = !known ? "" : preview.busy && !known.answered ? t("Soluzioni esistenti: chiedo al database…") : countText(known);
     $("pvSearch").textContent = searchDoneText();
-    $("pvInfo").textContent = preview.busy ? (ownGoal ? "Cerco una soluzione…" : "Chiedo al database…") : preview.error
-        || (preview.source === "saved" && !ownGoal ? `${known?.answered ? "Non è nel database" : "Database non raggiungibile"}: una delle soluzioni salvate con il gioco. ` : "")
-            + (missing.length === game.pieces.length ? "Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione."
-                : !missing.length ? "Tutti i 13 pezzi già messi: la figura completa, da guardare."
-                    : `Da trovare (in trasparenza): ${missing.map((p) => (p.isJolly ? "Jolly" : p.pretty)).join(", ")}.`);
+    $("pvInfo").textContent = preview.busy ? (ownGoal ? t("Cerco una soluzione…") : t("Chiedo al database…")) : preview.error
+        || (preview.source === "saved" && !ownGoal ? (known?.answered ? t("Non è nel database: una delle soluzioni salvate con il gioco.") : t("Database non raggiungibile: una delle soluzioni salvate con il gioco.")) + " " : "")
+            + (missing.length === game.pieces.length ? t("Nessun pezzo già messo: tutti da trovare, l'aiuto segue questa soluzione.")
+                : !missing.length ? t("Tutti i 13 pezzi già messi: la figura completa, da guardare.")
+                    : t("Da trovare (in trasparenza): {pieces}.", { pieces: missing.map(shortLabel).join(", ") }));
     $("pvGoal").textContent = goalLabel(goal);
     // the jolly of this solution: its form, by name and as a picture
     const jolly = game.jolly;
@@ -81,8 +86,8 @@ export function challengeUi() {
     $("pvJollyRow").classList.toggle("hidden", !jf);
     if (jf && jolly?.forms && preview.jollyForm != null) {
         find($("pvJollyCard"), ".card__label").textContent = jf.name;
-        const laid = laidSet().has(jolly.index);
-        $("pvJollyInfo").textContent = `Jolly usato: forma ${jf.name} (${game.jollyChoice.indexOf(preview.jollyForm) + 1} di ${game.jollyChoice.length}), ${laid ? "già messo, in giallo" : "da trovare"}.`;
+        const values = { form: jf.name, i: game.jollyChoice.indexOf(preview.jollyForm) + 1, n: game.jollyChoice.length };
+        $("pvJollyInfo").textContent = laidSet().has(jolly.index) ? t("Jolly usato: forma {form} ({i} di {n}), già messo, in giallo.", values) : t("Jolly usato: forma {form} ({i} di {n}), da trovare.", values);
     }
 }
 // whether every solution of the figure was looked for: a setting for the players, always shown in the admin version
@@ -92,12 +97,12 @@ function searchDoneText() {
     if (!goal || !showsSearchDone())
         return "";
     if (!searchDone)
-        return "Ricerca: chiedo al server…";
+        return t("Ricerca: chiedo al server…");
     // the file holds every solution of the game's own figures
     if (goal.layouts && counts.known(goal).origin === "file")
         return statusText({ is: "done" });
     // the search of build.html has its own solutions, apart from the Unity game's table: its number is told too
-    const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? ` · ${solutionsWord(ownSolutions(searchDone.server))} trovate da «Crea una figura»` : "";
+    const found = inDatabase(goal) && "server" in searchDone && searchDone.server ? " · " + t("{solutions} trovate da «Crea una figura»", { solutions: solutionsWord(ownSolutions(searchDone.server)) }) : "";
     return statusText(searchDone) + found;
 }
 /** Asked each time the dialog opens: the search may go on elsewhere. */
@@ -233,9 +238,9 @@ async function loadPreview(i = null) {
     const c = sol && challengeFrom(game, sol, 0);
     Object.assign(preview, { sol: c ? sol : null, index, total, source, steps: c ? c.placed : null, jollyForm: c ? c.jollyForm : null });
     if (!total)
-        preview.error = goal.custom ? "Non ho trovato una soluzione di questa figura: si può giocare libera." : "Il database non risponde e non ci sono soluzioni salvate di questa figura.";
+        preview.error = goal.custom ? t("Non ho trovato una soluzione di questa figura: si può giocare libera.") : t("Il database non risponde e non ci sono soluzioni salvate di questa figura.");
     else if (!c)
-        preview.error = "Questa soluzione del database non si adatta ai pezzi.";
+        preview.error = t("Questa soluzione del database non si adatta ai pezzi.");
     buildPreview();
     showTotals();
 }
@@ -295,10 +300,11 @@ function startChallenge() {
     const laid = laidSet();
     const placed = preview.steps.filter((s) => laid.has(s.piece.index));
     const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
-    const where = preview.source === "db" ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)} del database`
-        : goal.custom ? "una soluzione della tua figura"
-            : ownGoal ? `soluzione n. ${fmt(preview.index + 1)} di ${fmt(preview.total)}`
-                : "database non raggiungibile: soluzione salvata" + (preview.total > 1 ? ` ${preview.index + 1} di ${preview.total}` : "");
+    const which = { i: fmt(preview.index + 1), n: fmt(preview.total) };
+    const where = preview.source === "db" ? t("soluzione n. {i} di {n} del database", which)
+        : goal.custom ? t("una soluzione della tua figura")
+            : ownGoal ? t("soluzione n. {i} di {n}", which)
+                : preview.total > 1 ? t("database non raggiungibile: soluzione salvata {i} di {n}", which) : t("database non raggiungibile: soluzione salvata");
     endChallenge();
     game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution
     challenge.on = true;
@@ -322,7 +328,8 @@ function startChallenge() {
     const card = trayCards.find((t) => t.piece === missing[0]);
     if (card)
         setTimeout(() => card.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 300);
-    toast(`Sfida (${where}): ${n === 0 ? "tutti i pezzi messi" : n === 1 ? "manca 1 pezzo" : "mancano " + n + " pezzi"}${n < game.pieces.length ? ` (${missing.map(pieceLabel).join(", ")})` : ""}.`, 5000);
+    const left = n === 0 ? t("tutti i pezzi messi") : n === 1 ? t("manca 1 pezzo") : t("mancano {n} pezzi", { n });
+    toast(t("Sfida ({where}): {left}.", { where, left: left + (n && n < game.pieces.length ? ` (${missing.map(pieceLabel).join(", ")})` : "") }), 5000);
 }
 $("pvPlay").addEventListener("click", () => startChallenge());
 challengeUi();

@@ -1,8 +1,8 @@
 // «Quali soluzioni sono doppie, e perché» of the page /stats: the numbers of a search, one taken from the other, and an example
 // drawn: a solution of the 8×8 square, the one with the jolly swapped and the one turned. Which solutions are alike is decided in solution-tally.ts;
 // that the example follows its rules is tested in tests/solution-tally.test.mjs.
-import { $ } from "./dom.js?v=49b58f8f5d";
-import { TWINS, reallyDifferent } from "./solution-tally.js?v=49b58f8f5d";
+import { $ } from "./dom.js?v=a4d9031952";
+import { TWINS, reallyDifferent } from "./solution-tally.js?v=a4d9031952";
 /** A solution of the 8×8 square, a letter for each cell, row by row; the jolly (J) has the shape of the piece TWIN. */
 export const EXAMPLE = "JJXFFTTTJXXXFFTNJUXUFWTNJUUUWWNNVVVWWYNLVZZYYYYLVZOOPPPLZZOOPPLL", TWIN = "L";
 const SIDE = 8;

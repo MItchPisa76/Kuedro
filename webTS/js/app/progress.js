@@ -1,13 +1,14 @@
-import { find } from "../dom.js?v=49b58f8f5d";
-import { game, isLocked } from "./current-game.js?v=49b58f8f5d";
-import { ui } from "./ui.js?v=49b58f8f5d";
-import { startParty, stopParty } from "./party.js?v=49b58f8f5d";
-import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js?v=49b58f8f5d";
-import { againUi } from "./restart.js?v=49b58f8f5d";
-import { countSolutions } from "./solution-count.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
-import { provide } from "./links.js?v=49b58f8f5d";
-const STATE_TEXT = { ok: ["al suo posto", "chip--good"], outside: ["fuori", "chip--bad"], overlap: ["sovrapposto", "chip--bad"], tray: ["nel vassoio", ""] };
+import { find } from "../dom.js?v=a4d9031952";
+import { msg, t } from "./language.js?v=a4d9031952";
+import { game, isLocked, pieceLabel, shortLabel } from "./current-game.js?v=a4d9031952";
+import { ui } from "./ui.js?v=a4d9031952";
+import { startParty, stopParty } from "./party.js?v=a4d9031952";
+import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js?v=a4d9031952";
+import { againUi } from "./restart.js?v=a4d9031952";
+import { countSolutions } from "./solution-count.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
+import { provide } from "./links.js?v=a4d9031952";
+const STATE_TEXT = { ok: [msg("al suo posto"), "chip--good"], outside: [msg("fuori"), "chip--bad"], overlap: [msg("sovrapposto"), "chip--bad"], tray: [msg("nel vassoio"), ""] };
 let wasSolved = false; // solved at the last refresh: the party starts when the figure is just finished
 export function refresh() {
     if (game.solved && state.selected) {
@@ -23,7 +24,7 @@ export function refresh() {
         c.el.classList.toggle("card--selected", p === state.selected);
         c.badge.textContent = isLocked(p) ? "🔒" : s === "ok" ? "✓" : s === "outside" || s === "overlap" ? "!" : "";
         if (p.forms)
-            find(c.el, ".card__label").textContent = "JOLLY " + p.forms[p.formIndex].name;
+            find(c.el, ".card__label").textContent = t("JOLLY") + " " + p.forms[p.formIndex].name;
     }
     for (const c of formCards) {
         c.el.classList.toggle("card--selected", !!game.jolly && game.jolly.formIndex === c.index);
@@ -31,10 +32,10 @@ export function refresh() {
     }
     ui.controls.classList.toggle("hidden", !state.selected);
     if (state.selected) {
-        ui.pieceName.textContent = state.selected.forms ? "Jolly · " + state.selected.forms[state.selected.formIndex].name : "Pezzo " + state.selected.pretty;
+        ui.pieceName.textContent = state.selected.forms ? t("Jolly") + " · " + state.selected.forms[state.selected.formIndex].name : pieceLabel(state.selected);
         const under = overlapped(state.selected);
-        const [t, cls] = under.length ? ["sopra " + under.map((q) => (q.isJolly ? "Jolly" : q.pretty)).join(", "), "chip--bad"] : STATE_TEXT[state.selected.state];
-        ui.pieceStatus.textContent = t;
+        const [text, cls] = under.length ? [t("sopra {pieces}", { pieces: under.map(shortLabel).join(", ") }), "chip--bad"] : STATE_TEXT[state.selected.state];
+        ui.pieceStatus.textContent = t(text);
         ui.pieceStatus.className = "chip " + cls;
         ui.jollyForms.classList.toggle("hidden", !state.selected.isJolly);
     }

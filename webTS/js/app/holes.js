@@ -1,11 +1,12 @@
 // The empty places no one can see.
-import * as THREE from "../../vendor/three.module.min.js?v=49b58f8f5d";
-import { hiddenEmpty } from "../game.js?v=49b58f8f5d";
-import { pieceEdges } from "../material.js?v=49b58f8f5d";
-import { S, game } from "./current-game.js?v=49b58f8f5d";
-import { ui } from "./ui.js?v=49b58f8f5d";
-import { cellToWorld, scene } from "./scene.js?v=49b58f8f5d";
-import { pieceGeometry } from "./piece-look.js?v=49b58f8f5d";
+import * as THREE from "../../vendor/three.module.min.js?v=a4d9031952";
+import { hiddenEmpty } from "../game.js?v=a4d9031952";
+import { pieceEdges } from "../material.js?v=a4d9031952";
+import { t } from "./language.js?v=a4d9031952";
+import { S, game } from "./current-game.js?v=a4d9031952";
+import { ui } from "./ui.js?v=a4d9031952";
+import { cellToWorld, scene } from "./scene.js?v=a4d9031952";
+import { pieceGeometry } from "./piece-look.js?v=a4d9031952";
 // Empty cells of the figure walled in on every side by the pieces placed: shown in light blue through
 // the pieces (red would vanish on red wood), with a warning, since there is no way to look at them.
 export const holeMat = new THREE.MeshBasicMaterial({ color: 0x2ec4ff, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });
@@ -32,7 +33,7 @@ function showHoles() {
         holeEdges.geometry = pieceEdges(cells, [0, 0, 0], S, S * 0.12);
     }
     const n = cells.length;
-    ui.holes.textContent = n === 1 ? "⚠ 1 posto vuoto nascosto dentro la figura" : `⚠ ${n} posti vuoti nascosti dentro la figura`;
+    ui.holes.textContent = n === 1 ? t("⚠ 1 posto vuoto nascosto dentro la figura") : t("⚠ {n} posti vuoti nascosti dentro la figura", { n });
     ui.holes.classList.toggle("hidden", !n);
     ui.holes.dataset.cells = k;
 }

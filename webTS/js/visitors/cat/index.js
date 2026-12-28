@@ -1,18 +1,19 @@
-import { createCat } from "./model.js?v=49b58f8f5d";
-import { oneSwipe } from "./modes/one-swipe.js?v=49b58f8f5d";
-import { oneByOne } from "./modes/one-by-one.js?v=49b58f8f5d";
-import { allOut } from "./modes/all-out.js?v=49b58f8f5d";
+import { msg } from "../../i18n.js?v=a4d9031952";
+import { createCat } from "./model.js?v=a4d9031952";
+import { oneSwipe } from "./modes/one-swipe.js?v=a4d9031952";
+import { oneByOne } from "./modes/one-by-one.js?v=a4d9031952";
+import { allOut } from "./modes/all-out.js?v=a4d9031952";
 export const cat = {
     id: "gatto",
-    name: "Gatto", icon: "🐈",
-    about: "Se non fai nessuna mossa per un po' arriva un gatto e sposta i pezzi messi, mai quelli fissi; ↶ li rimette a posto",
+    name: msg("Gatto"), icon: "🐈",
+    about: msg("Se non fai nessuna mossa per un po' arriva un gatto e sposta i pezzi messi, mai quelli fissi; ↶ li rimette a posto"),
     settings: { on: "cat", after: "catAfter", mode: "catMode", stays: "catStays", permanent: "catPermanent" },
     modes: [oneSwipe, oneByOne, allOut],
     body: createCat,
     reactions: { scratch: "scratch", hit: "cat", play: "play" },
     says: {
-        hit: "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.",
-        hitForGood: "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.",
-        putBack: "Via! Il gatto è scappato e la figura torna com'era.",
+        hit: msg("Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era."),
+        hitForGood: msg("Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto."),
+        putBack: msg("Via! Il gatto è scappato e la figura torna com'era."),
     },
 };

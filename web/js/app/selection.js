@@ -1,14 +1,15 @@
 // The piece being moved, the cards of the tray, the forms of the jolly.
-import * as THREE from "../../vendor/three.module.min.js?v=10eb379768";
-import { find } from "../dom.js?v=10eb379768";
-import { settings } from "./settings.js?v=10eb379768";
-import { S, game, isLocked, pieceLabel } from "./current-game.js?v=10eb379768";
-import { onTap, toast, ui } from "./ui.js?v=10eb379768";
-import { camera, cellToWorld } from "./scene.js?v=10eb379768";
-import { viewOf } from "./views.js?v=10eb379768";
-import { gestures } from "./controls.js?v=10eb379768";
-import { state } from "./state.js?v=10eb379768";
-import { later, provide } from "./links.js?v=10eb379768";
+import * as THREE from "../../vendor/three.module.min.js?v=5c4cf69cd5";
+import { find } from "../dom.js?v=5c4cf69cd5";
+import { t } from "./language.js?v=5c4cf69cd5";
+import { settings } from "./settings.js?v=5c4cf69cd5";
+import { S, game, isLocked, pieceLabel } from "./current-game.js?v=5c4cf69cd5";
+import { onTap, toast, ui } from "./ui.js?v=5c4cf69cd5";
+import { camera, cellToWorld } from "./scene.js?v=5c4cf69cd5";
+import { viewOf } from "./views.js?v=5c4cf69cd5";
+import { gestures } from "./controls.js?v=5c4cf69cd5";
+import { state } from "./state.js?v=5c4cf69cd5";
+import { later, provide } from "./links.js?v=5c4cf69cd5";
 /**
  * One piece at a time: with a piece selected, another one already on the board is taken only after
  * a click off the pieces, «Fatto» or Esc lets the first go. A piece from the tray may always be taken. Says why when not.
@@ -17,11 +18,12 @@ function canSelect(p) {
     if (!p || p === state.selected)
         return true;
     if (isLocked(p)) {
-        toast(`${pieceLabel(p)}: fisso, fa parte della soluzione di partenza.`);
+        toast(t("{piece}: fisso, fa parte della soluzione di partenza.", { piece: pieceLabel(p) }));
         return false;
     }
     if (state.selected && p.onBoard) {
-        toast(`Prima lascia ${pieceLabel(state.selected)} ${settings.clickOut ? "con un clic fuori o «Fatto»" : "con «Fatto»"}, poi prendi ${pieceLabel(p)}.`, 3200);
+        const pieces = { held: pieceLabel(state.selected), piece: pieceLabel(p) };
+        toast(settings.clickOut ? t("Prima lascia {held} con un clic fuori o «Fatto», poi prendi {piece}.", pieces) : t("Prima lascia {held} con «Fatto», poi prendi {piece}.", pieces), 3200);
         return false;
     }
     return true;
@@ -47,15 +49,15 @@ function offOthers(p) {
     const under = overlapped(p);
     if (!under.length)
         return;
-    const pos = game.freePosition(p), was = `${pieceLabel(p)} era sopra ${under.map(pieceLabel).join(", ")}`;
+    const pos = game.freePosition(p), pieces = { piece: pieceLabel(p), under: under.map(pieceLabel).join(", ") };
     if (pos) {
         p.pos = pos;
         game.emit();
-        toast(`${was}: spostato nel posto libero più vicino.`, 3200);
+        toast(t("{piece} era sopra {under}: spostato nel posto libero più vicino.", pieces), 3200);
     }
     else {
         game.toTray(p);
-        toast(`${was}: torna nel vassoio.`, 3200);
+        toast(t("{piece} era sopra {under}: torna nel vassoio.", pieces), 3200);
     }
 }
 /** The other pieces p is on top of. */
@@ -85,7 +87,7 @@ export const trayCards = game.pieces.map((p) => {
     const el = document.createElement("div");
     el.className = "card" + (p.isJolly ? " card--jolly" : "");
     el.innerHTML = `<span class="card__badge"></span><span class="card__label"></span>`;
-    find(el, ".card__label").textContent = p.isJolly ? "JOLLY" : p.pretty;
+    find(el, ".card__label").textContent = p.isJolly ? t("JOLLY") : p.pretty;
     el.addEventListener("pointerdown", (e) => { if (gestures() && !p.onBoard)
         state.pendingCard = { id: e.pointerId, piece: p, y: e.clientY }; });
     onTap(el, () => {
@@ -112,7 +114,7 @@ export const formCards = game.jollyChoice.map((i) => {
         if (!canSelect(jolly))
             return;
         if (!jolly.formIndices().includes(i)) {
-            toast("Questa forma del jolly non è nella soluzione della sfida.");
+            toast(t("Questa forma del jolly non è nella soluzione della sfida."));
             return;
         }
         game.setJollyForm(i);

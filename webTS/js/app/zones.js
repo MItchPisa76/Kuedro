@@ -1,14 +1,15 @@
-import { settings } from "./settings.js?v=49b58f8f5d";
-import { canvas, toScreen } from "./scene.js?v=49b58f8f5d";
-import { viewOf } from "./views.js?v=49b58f8f5d";
-import { gestures } from "./controls.js?v=49b58f8f5d";
-import { MIDDLE } from "./gesture-options.js?v=49b58f8f5d";
-import { SVGNS } from "./arrows.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
-import { later } from "./links.js?v=49b58f8f5d";
+import { t } from "./language.js?v=a4d9031952";
+import { settings } from "./settings.js?v=a4d9031952";
+import { canvas, toScreen } from "./scene.js?v=a4d9031952";
+import { viewOf } from "./views.js?v=a4d9031952";
+import { gestures } from "./controls.js?v=a4d9031952";
+import { MIDDLE } from "./gesture-options.js?v=a4d9031952";
+import { SVGNS } from "./arrows.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
+import { later } from "./links.js?v=a4d9031952";
 export const zones = document.createElementNS(SVGNS, "svg");
 zones.id = "gestureZones";
-zones.innerHTML = `<path class="zone-turn"/><circle class="zone-move"/><text class="zone-label zl-move">sposta</text><text class="zone-label zl-turn">ruota</text><line class="grab-line"/><circle class="grab-dot" r="7"/>`;
+zones.innerHTML = `<path class="zone-turn"/><circle class="zone-move"/><text class="zone-label zl-move">${t("sposta")}</text><text class="zone-label zl-turn">${t("ruota")}</text><line class="grab-line"/><circle class="grab-dot" r="7"/>`;
 document.body.appendChild(zones);
 canvas.addEventListener("pointerleave", () => { if (!state.drag) {
     state.hoverPiece = null;

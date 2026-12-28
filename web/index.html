@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5dc">
-  <title>Kuedro — prototipo three.js</title>
+  <title translate="no">Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=10eb379768">
-  <link rel="stylesheet" href="css/auth.css?v=10eb379768">
+  <link rel="stylesheet" href="css/style.css?v=5c4cf69cd5">
+  <link rel="stylesheet" href="css/auth.css?v=5c4cf69cd5">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -30,6 +30,11 @@
       <button id="undo" class="btn btn--small btn--icon" title="Annulla l'ultima mossa (Ctrl+Z)" aria-label="Annulla l'ultima mossa" disabled>↶</button>
       <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
       <button id="settingsBtn" class="btn btn--small btn--icon" title="Impostazioni" aria-label="Impostazioni">⚙</button>
+      <!-- the language: the flag of the one in use, and the list of the others (src/app/language.ts) -->
+      <div id="lang" class="lang">
+        <button id="langBtn" class="btn btn--small lang__btn" title="Lingua" aria-label="Lingua" aria-haspopup="menu" aria-expanded="false" aria-controls="langList"></button>
+        <div id="langList" class="lang__list hidden" role="menu" aria-label="Lingua" translate="no"></div>
+      </div>
     </header>
 
     <div class="cambar">
@@ -174,7 +179,7 @@
       </div>
       <div class="settings__body">
         <div id="profileBar" class="profile hidden"></div>
-        <div id="adminBox" class="admin hidden">
+        <div id="adminBox" class="admin hidden" lang="it" translate="no">
           <h3>Profili (admin)</h3>
           <div data-account></div>
           <div class="setrow"><span>Stai modificando</span><b id="adEditing"></b></div>
@@ -354,6 +359,6 @@
   </dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=10eb379768"></script>
+  <script type="module" src="js/app.js?v=5c4cf69cd5"></script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 // The level, the figure asked for and the game being played on it.
-import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=49b58f8f5d";
-import { LEVEL } from "../level-data.js?v=49b58f8f5d";
-import { GOAL_NAMES } from "../goal-names.js?v=49b58f8f5d";
-import { readSources } from "../goal-sources.js?v=49b58f8f5d";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=49b58f8f5d";
-import { parseColor } from "../material.js?v=49b58f8f5d";
-import { LOOK, LOOK_NAME } from "./looks.js?v=49b58f8f5d";
-import { keptTags, shownTags } from "../tags.js?v=49b58f8f5d";
-import { profile, settings, store } from "./settings.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
+import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=a4d9031952";
+import { LEVEL } from "../level-data.js?v=a4d9031952";
+import { GOAL_NAMES } from "../goal-names.js?v=a4d9031952";
+import { readSources } from "../goal-sources.js?v=a4d9031952";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=a4d9031952";
+import { parseColor } from "../material.js?v=a4d9031952";
+import { t } from "./language.js?v=a4d9031952";
+import { LOOK, LOOK_NAME } from "./looks.js?v=a4d9031952";
+import { keptTags, shownTags } from "../tags.js?v=a4d9031952";
+import { profile, settings, store } from "./settings.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
 async function loadLevel() {
     const q = new URLSearchParams(location.search).get("level");
     if (!q)
@@ -34,7 +35,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=49b58f8f5d");
+        const data = await get(q.get("goals") || "data/goals.json?v=a4d9031952");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
@@ -49,7 +50,7 @@ async function loadGoals() {
         return [];
     }
 }
-export const goalLabel = (g) => (g ? g.title || GOAL_NAMES[g.name] || g.name : "Cubo");
+export const goalLabel = (g) => (g ? g.title || t(GOAL_NAMES[g.name] || g.name) : t("Cubo"));
 const DEFAULT_GOAL = "Cube4x4x4";
 export const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()]);
 /** The tables the figures are read from (⚙). */
@@ -83,4 +84,6 @@ export const isLocked = (p) => lockedPieces.has(p) && p.onBoard;
 // what the hint depends on: the other pieces well placed (the hinted piece itself may move freely)
 export const boardKey = (except) => game.pieces.filter((p) => p !== except && p.onBoard && p.state === "ok")
     .map((p) => p.name + ":" + p.worldCells().map((c) => c.join()).sort().join("|")).join(";");
-export const pieceLabel = (p) => (p.isJolly ? "Jolly" : "Pezzo " + p.pretty);
+export const pieceLabel = (p) => (p.isJolly ? t("Jolly") : t("Pezzo {name}", { name: p.pretty }));
+/** For a list of pieces: "X", "Jolly". */
+export const shortLabel = (p) => (p.isJolly ? t("Jolly") : p.pretty);

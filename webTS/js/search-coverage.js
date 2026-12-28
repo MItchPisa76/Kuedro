@@ -1,11 +1,12 @@
 // The solutions of the figures in every table of the database: how many, and whether they are all there.
 // Only questions to the server and rules, no page (tests/search-coverage.test.mjs); shown on the cards of the menu
 // (app/goal-menu.ts) and in the list of figures of build.html (build.ts).
-import { SEARCH_VERSION } from "./cover-search.js?v=49b58f8f5d";
-import { dbQuery, textOfHex } from "./db.js?v=49b58f8f5d";
-import { shapeCode, shapeCodeOf } from "./figures.js?v=49b58f8f5d";
-import { SOURCE_NAMES, newGoals } from "./goal-sources.js?v=49b58f8f5d";
-import { newTotals } from "./solutions-db.js?v=49b58f8f5d";
+import { SEARCH_VERSION } from "./cover-search.js?v=a4d9031952";
+import { dbQuery, textOfHex } from "./db.js?v=a4d9031952";
+import { shapeCode, shapeCodeOf } from "./figures.js?v=a4d9031952";
+import { SOURCE_NAMES, newGoals } from "./goal-sources.js?v=a4d9031952";
+import { locale, t } from "./i18n.js?v=a4d9031952";
+import { newTotals } from "./solutions-db.js?v=a4d9031952";
 /** goalsNT_stats.finished, by its number: redo = the last check found fewer solutions than the search did, or wrong ones. */
 const STATES = ["open", "done", "checking", "redo"];
 const SHARE = "MIN(1.0, COALESCE((SELECT SUM(share * weight) FROM goalsNT_part WHERE goalsNT_part.goal = goalsNT_stats.goal), 0) / MAX(parts, 1))";
@@ -31,21 +32,21 @@ async function newSearches() {
 export async function loadSearches() {
     return { goalsNT: await newSearches().catch(() => null) };
 }
-const NO_ANSWER = { is: "error", brief: "errore", why: "errore: il database non risponde o la tabella non si legge" };
-const NEVER = { is: "open", brief: "incompleto?", why: "ricerca delle soluzioni mai avviata, non si sa se sono tutte" };
-const number = (n) => n.toLocaleString("it-IT");
+const noAnswer = () => ({ is: "error", brief: t("errore"), why: t("errore: il database non risponde o la tabella non si legge") });
+const never = () => ({ is: "open", brief: t("incompleto?"), why: t("ricerca delle soluzioni mai avviata, non si sa se sono tutte") });
+const number = (n) => n.toLocaleString(locale());
 /** "37%": never 100% before the end. */
-export const percent = (share) => `${Math.min(99.9, Math.floor(share * 1000) / 10).toLocaleString("it-IT")}%`;
+export const percent = (share) => `${Math.min(99.9, Math.floor(share * 1000) / 10).toLocaleString(locale())}%`;
 function ofSearch(s, version) {
     if (!s || (!s.version && !s.share))
-        return NEVER;
+        return never();
     if (s.version < version)
-        return { is: "open", brief: "da rifare", why: "ricerca da rifare con il metodo nuovo" };
+        return { is: "open", brief: t("da rifare"), why: t("ricerca da rifare con il metodo nuovo") };
     switch (s.state) {
-        case "done": return { is: "done", share: 1, brief: "", why: "ricerca delle soluzioni completata" };
-        case "checking": return { is: "checking", share: 1, brief: "in riflessione", why: "ricerca finita, il server sta facendo il controllo finale" };
-        case "redo": return { is: "error", brief: "da rifare", why: "il controllo finale ha trovato soluzioni mancanti o sbagliate: ricerca da rifare" };
-        default: return { is: "open", share: s.share, brief: percent(s.share), why: `ricerca delle soluzioni non completata, esplorato ${percent(s.share)}` };
+        case "done": return { is: "done", share: 1, brief: "", why: t("ricerca delle soluzioni completata") };
+        case "checking": return { is: "checking", share: 1, brief: t("in riflessione"), why: t("ricerca finita, il server sta facendo il controllo finale") };
+        case "redo": return { is: "error", brief: t("da rifare"), why: t("il controllo finale ha trovato soluzioni mancanti o sbagliate: ricerca da rifare") };
+        default: return { is: "open", share: s.share, brief: percent(s.share), why: t("ricerca delle soluzioni non completata, esplorato {share}", { share: percent(s.share) }) };
     }
 }
 /** From solution-counts.ts, without the number of the game's file. */
@@ -58,16 +59,16 @@ export function coverageOf(goal, origin, { total, answered }, searches) {
         return { is: "waiting", brief: "", why: "" };
     if (origin !== "goals") {
         const list = searches[origin];
-        return list ? ofSearch(list.get(shapeCodeOf(goal)), origin === "goalsNT" ? SEARCH_VERSION : 0) : NO_ANSWER;
+        return list ? ofSearch(list.get(shapeCodeOf(goal)), origin === "goalsNT" ? SEARCH_VERSION : 0) : noAnswer();
     }
     // `goals`: its table (solutions) says nothing of a search. The one done from build.html on the same shape knows how many there are
     if (!answered && (!total || !searches.goalsNT))
-        return NO_ANSWER;
+        return noAnswer();
     const s = searches.goalsNT?.get(shapeCodeOf(goal));
     if (s?.state !== "done" || s.version < SEARCH_VERSION || !s.found)
-        return { is: "open", brief: "incompleto?", why: "non si sa se le soluzioni sono tutte: la ricerca di «Crea una figura» non è completata" };
-    return total >= s.found ? { is: "done", share: 1, brief: "", why: "le soluzioni ci sono tutte" }
-        : { is: "open", share: total / s.found, brief: percent(total / s.found), why: `ci sono ${number(total)} soluzioni su ${number(s.found)}, il ${percent(total / s.found)}` };
+        return { is: "open", brief: t("incompleto?"), why: t("non si sa se le soluzioni sono tutte: la ricerca di «Crea una figura» non è completata") };
+    return total >= s.found ? { is: "done", share: 1, brief: "", why: t("le soluzioni ci sono tutte") }
+        : { is: "open", share: total / s.found, brief: percent(total / s.found), why: t("ci sono {n} soluzioni su {all}, il {share}", { n: number(total), all: number(s.found), share: percent(total / s.found) }) };
 }
 /** First the table the figure comes from, then every other one that has solutions of the same shape. */
 export function tableStates(goal, origin, unity, searches) {

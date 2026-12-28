@@ -1,27 +1,28 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=49b58f8f5d";
-import { createSolutionsDb } from "../solutions-db.js?v=49b58f8f5d";
-import { inDatabase } from "../game.js?v=49b58f8f5d";
-import { $, find } from "../dom.js?v=49b58f8f5d";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=49b58f8f5d";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=49b58f8f5d";
-import { shapeCodeOf } from "../figures.js?v=49b58f8f5d";
-import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=49b58f8f5d";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=49b58f8f5d";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=49b58f8f5d";
-import { onTap, ui } from "./ui.js?v=49b58f8f5d";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=49b58f8f5d";
-import { select } from "./selection.js?v=49b58f8f5d";
-import { later, provide } from "./links.js?v=49b58f8f5d";
+import { SolutionCounts } from "../solution-counts.js?v=a4d9031952";
+import { createSolutionsDb } from "../solutions-db.js?v=a4d9031952";
+import { inDatabase } from "../game.js?v=a4d9031952";
+import { $, find } from "../dom.js?v=a4d9031952";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=a4d9031952";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=a4d9031952";
+import { shapeCodeOf } from "../figures.js?v=a4d9031952";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=a4d9031952";
+import { locale, t } from "./language.js?v=a4d9031952";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=a4d9031952";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=a4d9031952";
+import { onTap, ui } from "./ui.js?v=a4d9031952";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=a4d9031952";
+import { select } from "./selection.js?v=a4d9031952";
+import { later, provide } from "./links.js?v=a4d9031952";
 // target figure picker: a new figure reloads the page with ?goal=
-export const fmt = (n) => n.toLocaleString("it-IT");
+export const fmt = (n) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
 /** The number on the card of a figure, or who made it. */
 function showCardCount(el, gl) {
     const { total, origin } = counts.known(gl);
     find(el, ".card__info b").textContent = total ? fmt(total) : "";
-    find(el, ".card__info small").textContent = total ? (origin === "database" ? "nel database" : total === 1 ? "soluzione" : "soluzioni")
-        : gl.custom ? (gl.shared ? "dei giocatori" : "creata da te") : "";
+    find(el, ".card__info small").textContent = total ? (origin === "database" ? t("nel database") : total === 1 ? t("soluzione") : t("soluzioni"))
+        : gl.custom ? (gl.shared ? t("dei giocatori") : t("creata da te")) : "";
 }
 const goalCard = (gl, i) => {
     const el = document.createElement("div");
@@ -79,7 +80,7 @@ function showTables() {
             tag.dataset.coverage = state.is;
             tag.style.setProperty("--share", `${Math.round((state.share ?? 0) * 100)}%`);
             tag.textContent = stateText(state);
-            tag.title = ORIGINS[state.table] + (state.why && ` · ${state.why}`);
+            tag.title = t(ORIGINS[state.table]) + (state.why && ` · ${state.why}`);
             return tag;
         }));
         find(el, ".card__info").classList.toggle("hidden", states.some(({ total }) => total)); // the same number, said better
@@ -134,7 +135,7 @@ export function showSourceSetting() {
         const b = document.createElement("button");
         b.className = "btn btn--small" + (on.includes(source) ? " btn--on" : "");
         b.textContent = source;
-        b.title = SOURCES[source];
+        b.title = t(SOURCES[source]);
         b.setAttribute("aria-pressed", String(on.includes(source)));
         b.addEventListener("click", () => { settings.sources = toggleSource(settings.sources, source); saveSettings(); later.showSettings(); addSharedGoals(); });
         return b;

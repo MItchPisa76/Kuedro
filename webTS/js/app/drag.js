@@ -1,19 +1,20 @@
 // A piece that follows the pointer.
-import * as THREE from "../../vendor/three.module.min.js?v=49b58f8f5d";
-import { settings } from "./settings.js?v=49b58f8f5d";
-import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=49b58f8f5d";
-import { toast } from "./ui.js?v=49b58f8f5d";
-import { camera, canvas, toScreen } from "./scene.js?v=49b58f8f5d";
-import { viewOf } from "./views.js?v=49b58f8f5d";
-import { gestures } from "./controls.js?v=49b58f8f5d";
-import { select } from "./selection.js?v=49b58f8f5d";
-import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js?v=49b58f8f5d";
-import { menuOpen } from "./keyboard.js?v=49b58f8f5d";
-import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=49b58f8f5d";
-import { AXES3, MIDDLE, TURN_AT, centreOf, closest, len2, moveOptions, screenStep, turnOptions, zoneRadius } from "./gesture-options.js?v=49b58f8f5d";
-import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
-import { provide } from "./links.js?v=49b58f8f5d";
+import * as THREE from "../../vendor/three.module.min.js?v=a4d9031952";
+import { t } from "./language.js?v=a4d9031952";
+import { settings } from "./settings.js?v=a4d9031952";
+import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=a4d9031952";
+import { toast } from "./ui.js?v=a4d9031952";
+import { camera, canvas, toScreen } from "./scene.js?v=a4d9031952";
+import { viewOf } from "./views.js?v=a4d9031952";
+import { gestures } from "./controls.js?v=a4d9031952";
+import { select } from "./selection.js?v=a4d9031952";
+import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js?v=a4d9031952";
+import { menuOpen } from "./keyboard.js?v=a4d9031952";
+import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=a4d9031952";
+import { AXES3, MIDDLE, TURN_AT, centreOf, closest, len2, moveOptions, screenStep, turnOptions, zoneRadius } from "./gesture-options.js?v=a4d9031952";
+import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
+import { provide } from "./links.js?v=a4d9031952";
 const insideBox = (piece) => piece.worldCells().some((c) => c.every((v, i) => v >= 0 && v < D[i]));
 /** How many steps the piece is out of the box: 0 if any cell is in it, 1 right next to it, and so on. */
 export const outBy = (piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));
@@ -31,7 +32,7 @@ function backToTray(piece) {
     game.toTray(piece);
     if (state.selected === piece)
         select(null);
-    toast(`${pieceLabel(piece)}: lontano dalla scatola, torna nel vassoio.`);
+    toast(t("{piece}: lontano dalla scatola, torna nel vassoio.", { piece: pieceLabel(piece) }));
 }
 /** Buttons: one cell along an axis; a piece pushed out of the box altogether goes back to the tray. */
 export function moveOne(piece, axis) {

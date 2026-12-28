@@ -1,8 +1,9 @@
 // Buttons or gestures («Bottoni», «Gesti»).
-import { $ } from "../dom.js?v=49b58f8f5d";
-import { CONTROLS, profile, store } from "./settings.js?v=49b58f8f5d";
-import { toast } from "./ui.js?v=49b58f8f5d";
-import { state } from "./state.js?v=49b58f8f5d";
+import { $ } from "../dom.js?v=a4d9031952";
+import { t } from "./language.js?v=a4d9031952";
+import { CONTROLS, profile, store } from "./settings.js?v=a4d9031952";
+import { toast } from "./ui.js?v=a4d9031952";
+import { state } from "./state.js?v=a4d9031952";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
 export const gestures = () => state.controlsMode === "gesti";
@@ -16,7 +17,7 @@ for (const [id, m] of [["ctlButtons", "bottoni"], ["ctlGestures", "gesti"]])
         state.controlsMode = m;
         store.set("kuedro.controls", m);
         applyControls();
-        toast(!gestures() ? "Comandi: bottoni." : hasMouse ? "Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare."
-            : "Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita.");
+        toast(!gestures() ? t("Comandi: bottoni.") : hasMouse ? t("Comandi: gesti. Trascina i pezzi con il mouse, tasto destro per ruotare.")
+            : t("Comandi: gesti. Trascina i pezzi con un dito, ruotali con due dita."));
     });
 applyControls();
