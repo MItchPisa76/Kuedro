@@ -20,7 +20,7 @@ export interface Found { text: string; jolly: string }
 export type SearchAnswer =
   | { type: "plan"; plan: string[] }
   | { type: "look"; look: Look }
-  | { type: "end"; at: string | null; share: number; nodes: number; solutions: Found[]; tally: Tally }
+  | { type: "end"; at: string | null; share: number; nodes: number; solutions: Found[]; tally: Tally; deepest: Piece[] }
   | { type: "split"; split: PartSplit | null };
 
 const worker = self as unknown as { onmessage: ((e: MessageEvent<SearchRequest>) => void) | null; postMessage(m: SearchAnswer): void };
@@ -72,5 +72,5 @@ worker.onmessage = ({ data }) => {
     },
   });
   for (const s of solutions) if (isJollys(s.jolly)) count(s.text, tally);
-  worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions, tally });
+  worker.postMessage({ type: "end", at: end.at && pathText(end.at), share: end.share, nodes: end.nodes, solutions, tally, deepest: end.deepest.map(piece) });
 };

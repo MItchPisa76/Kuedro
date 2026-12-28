@@ -30,8 +30,8 @@ export interface Run {
   /** Asked every now and then, with the steps of this run: true stops the run. tries: the choices made so far. */
   pause: (nodes: number, tries: () => Try[]) => boolean;
 }
-/** at: where it stopped, null when the part is finished. share: how much of the part is done, 0 to 1 (a guess). nodes: steps made. */
-export interface RunEnd { at: Path | null; share: number; nodes: number }
+/** at: where it stopped, null when the part is finished. share: how much of the part is done, 0 to 1 (a guess). nodes: steps made. deepest: the most pieces it placed together. */
+export interface RunEnd { at: Path | null; share: number; nodes: number; deepest: Path }
 
 /** A part cut in smaller ones, each `weight` times as big; what is missing to make the whole was already done. */
 export interface Split { weight: number; parts: { prefix: Path; at: Path | null; share: number }[] }
@@ -220,6 +220,7 @@ export class CoverSearch {
   /** Goes on with a part until it is finished or pause says so. */
   run({ prefix, at, onSolution, pause }: Run): RunEnd {
     const path: Path = [];
+    let deepest: Path = [];
     let nodes = 0, resuming = !!at?.length, halt = false, stopped: Path | null = null;
     const tries = () => (this.scout ??= new CoverSearch(this.problem)).tries(path);
     const rec = () => {
@@ -229,6 +230,7 @@ export class CoverSearch {
         if (halt || (nodes && nodes % PAUSE_EVERY === 0 && pause(nodes, tries))) { stopped = path.slice(); return; }
         nodes++;
         if (!this.fits()) return;
+        if (depth > deepest.length) deepest = path.slice();
         if (this.placed) { halt = onSolution(path.slice()) === true; return; } // what is left fits: 5 cells joined together
       }
       // the way to where the part begins, or to where it was stopped
@@ -244,10 +246,10 @@ export class CoverSearch {
       }, depth < prefix.length ? next : -1);
     };
     rec();
-    if (!stopped) return { at: null, share: 1, nodes };
+    if (!stopped) return { at: null, share: 1, nodes, deepest };
     let share = 0, width = 1;
     for (const { nth, of } of this.tries(stopped).slice(prefix.length)) { width /= of; share += (nth - 1) * width; }
-    return { at: stopped, share, nodes };
+    return { at: stopped, share, nodes, deepest };
   }
 
   /**

@@ -43,10 +43,13 @@ header a { white-space: nowrap; }
 /* the way of the search, with the figure beside it (above it on a phone) */
 .way { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 #path svg { cursor: pointer; }
+.chart svg:focus:not(:focus-visible) { outline: none; }
 .figure { margin: 0; font-size: 13px; }
 .figure canvas { display: block; width: 100%; height: 230px; border-radius: 10px; cursor: grab; }
 .figure canvas:active { cursor: grabbing; }
-.figure figcaption { min-height: 5.6em; margin-top: 6px; color: var(--soft); } /* room for the longest: the page does not jump */
+.figure figcaption { min-height: 7em; margin-top: 6px; color: var(--soft); } /* room for the longest: the page does not jump */
+#figureSteps { display: flex; gap: 6px; }
+#figureSteps[hidden] { display: flex !important; visibility: hidden; } /* its room stays: the chart under it on a phone does not move */
 .figure b { display: block; color: var(--ink); font-size: 14px; }
 .figure span { display: inline-block; margin-right: 9px; color: var(--ink); }
 .figure i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 3px; }

@@ -26,11 +26,11 @@ export function createFigureView(canvas: HTMLCanvasElement) {
       stage.frame(Math.hypot(...size) * S / 2, size[1] * S / 2);
       this.show(null);
     },
-    /** The pieces of a combination; null: the whole figure. */
-    show(placed: Piece[] | null): void {
+    /** The pieces of a combination, see-through after the first `fixed`; null: the whole figure. */
+    show(placed: Piece[] | null, fixed = placed?.length ?? 0): void {
       whole.visible = !placed;
       pieces.root.visible = !!placed;
-      pieces.place(placed ?? []);
+      pieces.place(placed ?? [], fixed);
       stage.render();
     },
   };
