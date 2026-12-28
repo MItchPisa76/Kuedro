@@ -1,20 +1,20 @@
 // A piece that follows the pointer.
-import * as THREE from "../../vendor/three.module.min.js?v=fa0f1a607e";
-import { t } from "./language.js?v=fa0f1a607e";
-import { settings } from "./settings.js?v=fa0f1a607e";
-import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=fa0f1a607e";
-import { toast } from "./ui.js?v=fa0f1a607e";
-import { camera, canvas, toScreen } from "./scene.js?v=fa0f1a607e";
-import { viewOf } from "./views.js?v=fa0f1a607e";
-import { gestures } from "./controls.js?v=fa0f1a607e";
-import { select } from "./selection.js?v=fa0f1a607e";
-import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js?v=fa0f1a607e";
-import { menuOpen } from "./keyboard.js?v=fa0f1a607e";
-import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=fa0f1a607e";
-import { AXES3, MIDDLE, TURN_AT, centreOf, closest, len2, moveOptions, screenStep, turnOptions, zoneRadius } from "./gesture-options.js?v=fa0f1a607e";
-import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=fa0f1a607e";
-import { state } from "./state.js?v=fa0f1a607e";
-import { provide } from "./links.js?v=fa0f1a607e";
+import * as THREE from "../../vendor/three.module.min.js?v=da04ce25d4";
+import { t } from "./language.js?v=da04ce25d4";
+import { settings } from "./settings.js?v=da04ce25d4";
+import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=da04ce25d4";
+import { toast } from "./ui.js?v=da04ce25d4";
+import { camera, canvas, toScreen } from "./scene.js?v=da04ce25d4";
+import { viewOf } from "./views.js?v=da04ce25d4";
+import { gestures } from "./controls.js?v=da04ce25d4";
+import { select } from "./selection.js?v=da04ce25d4";
+import { doRotate, gridAxes, turnPiece, turnsOf } from "./moves.js?v=da04ce25d4";
+import { menuOpen } from "./keyboard.js?v=da04ce25d4";
+import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=da04ce25d4";
+import { AXES3, MIDDLE, TURN_AT, centreOf, closest, len2, moveOptions, screenStep, turnOptions, zoneRadius } from "./gesture-options.js?v=da04ce25d4";
+import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=da04ce25d4";
+import { state } from "./state.js?v=da04ce25d4";
+import { provide } from "./links.js?v=da04ce25d4";
 const insideBox = (piece) => piece.worldCells().some((c) => c.every((v, i) => v >= 0 && v < D[i]));
 /** How many steps the piece is out of the box: 0 if any cell is in it, 1 right next to it, and so on. */
 export const outBy = (piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));

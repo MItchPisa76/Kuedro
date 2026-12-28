@@ -316,6 +316,7 @@ export default {
     "Che cosa si stampa sulle facce": "在面上印什么",
     "Logo Kuedro": "Kuedro 标志",
     "Testo": "文字",
+    "Disegni vari": "多种图案",
     "Testo da stampare": "要印的文字",
     "Testo da stampare sulle facce": "要印在面上的文字",
     "Questa figura ha già il suo.": "这个图形已有自己的图案。",

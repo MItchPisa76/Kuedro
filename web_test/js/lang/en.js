@@ -316,6 +316,7 @@ export default {
     "Che cosa si stampa sulle facce": "What is printed on the faces",
     "Logo Kuedro": "Kuedro logo",
     "Testo": "Text",
+    "Disegni vari": "Assorted pictures",
     "Testo da stampare": "Text to print",
     "Testo da stampare sulle facce": "Text to print on the faces",
     "Questa figura ha già il suo.": "This figure already has its own.",
