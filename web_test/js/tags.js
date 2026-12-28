@@ -1,10 +1,10 @@
 // The tags of the figures: which exist and which each figure has, on the game's server (SQLServer figure-tags.js,
 // /figures/tags), made and given in build.html, used by the figure menu of the game. No page here (tests/tags.test.mjs).
 // A figure the server knows no tags of has its first one: ORIGIN for those of the Unity database, CUSTOM for all the others.
-import { jsonHeaders } from "./auth.js?v=b906f6912f";
-import { DB_URL } from "./db.js?v=b906f6912f";
-import { codeOf } from "./figures.js?v=b906f6912f";
-import { inDatabase } from "./game.js?v=b906f6912f";
+import { jsonHeaders } from "./auth.js?v=1df1652d15";
+import { DB_URL } from "./db.js?v=1df1652d15";
+import { codeOf } from "./figures.js?v=1df1652d15";
+import { inDatabase } from "./game.js?v=1df1652d15";
 export const ORIGIN = "Origin";
 export const CUSTOM = "Custom";
 /** These two always exist. */

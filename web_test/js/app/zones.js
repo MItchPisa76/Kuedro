@@ -1,12 +1,12 @@
-import { t } from "./language.js?v=b906f6912f";
-import { settings } from "./settings.js?v=b906f6912f";
-import { canvas, toScreen } from "./scene.js?v=b906f6912f";
-import { viewOf } from "./views.js?v=b906f6912f";
-import { gestures } from "./controls.js?v=b906f6912f";
-import { MIDDLE } from "./gesture-options.js?v=b906f6912f";
-import { SVGNS } from "./arrows.js?v=b906f6912f";
-import { state } from "./state.js?v=b906f6912f";
-import { later } from "./links.js?v=b906f6912f";
+import { t } from "./language.js?v=1df1652d15";
+import { settings } from "./settings.js?v=1df1652d15";
+import { canvas, toScreen } from "./scene.js?v=1df1652d15";
+import { viewOf } from "./views.js?v=1df1652d15";
+import { gestures } from "./controls.js?v=1df1652d15";
+import { MIDDLE } from "./gesture-options.js?v=1df1652d15";
+import { SVGNS } from "./arrows.js?v=1df1652d15";
+import { state } from "./state.js?v=1df1652d15";
+import { later } from "./links.js?v=1df1652d15";
 export const zones = document.createElementNS(SVGNS, "svg");
 zones.id = "gestureZones";
 zones.innerHTML = `<path class="zone-turn"/><circle class="zone-move"/><text class="zone-label zl-move">${t("sposta")}</text><text class="zone-label zl-turn">${t("ruota")}</text><line class="grab-line"/><circle class="grab-dot" r="7"/>`;
@@ -17,8 +17,10 @@ canvas.addEventListener("pointerleave", () => { if (!state.drag) {
 } });
 const ring2 = (cx, cy, r) => `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`;
 export function drawZones() {
-    const piece = state.drag ? state.drag.piece : state.hoverPiece;
-    const show = settings.zones && gestures() && piece && piece.onBoard && (state.drag ? state.drag.kind !== "rot" : true);
+    // «SketchUp», the piece still: a click on a zone chooses, so they show in any case
+    const still = later.axisMode() === "still";
+    const piece = state.drag ? state.drag.piece : still ? state.selected : state.hoverPiece;
+    const show = (settings.zones || still) && later.axisMode() !== "turn" && gestures() && piece && piece.onBoard && (state.drag ? state.drag.kind !== "rot" : true);
     zones.classList.toggle("on", !!show);
     if (!show)
         return;
