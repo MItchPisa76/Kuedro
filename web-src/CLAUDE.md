@@ -81,7 +81,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
-| `css/style.css` / `css/viewer.css` | Stili del gioco / dei viewer |
+| `css/style.css` / `css/viewer.css` / `css/build.css` | Stili del gioco / dei viewer / di `build.html` (sopra quelli dei viewer): i due pannelli ai lati della figura, sul telefono uno alla volta sotto |
 | `data/goals.json` | Le 6 figure del database con soluzione salvata e numero di soluzioni (riserva se il database non risponde), più quelle proprie del gioco (senza `ids`: `inDatabase` in `game.ts`), con tutte le soluzioni in `layouts` |
 | `figures/*.txt` | I disegni delle figure proprie del gioco (`RockHorns` = «Rock n' Roll» 🤘): si cambia il disegno e si lancia `npm run compile && node scripts/add-goal.mjs RockHorns` |
 | `data/profiles.json` | I profili per tutti che non sono nella tabella `watermarksNT` (se un profilo è lì, vale quello). **MItch lo cambia direttamente su GitHub**: prima di toccarlo rileggilo sempre da `origin/main` (anche `web/data/` e `webTS/data/`) e non rimettere valori vecchi. Se è stato cambiato a mano in `web/` o `webTS/`, la pubblicazione lo riporta in `web-src/` (`scripts/keep-profiles.mjs`) |
@@ -181,7 +181,8 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma: sta in `.spacer`, accanto alla figura (colonna a destra; su telefono una riga sopra i comandi, girato una colonna a sinistra), e `freeArea()` inquadra la figura nel resto; se la figura è piana ci sono solo le forme piane (`jollyChoice` in `game.ts`) | `jollyPanel`, `jollyGrid`, `jollyClose` |
 | In basso | vassoio dei pezzi | `tray` |
-| **Crea una figura** (`build.html`) | «N / 64», «Seleziona…», stato, cosa farà «Salva» (`src/save-plan.ts`) | `count`, `startFrom`, `status`, `saveNote` |
+| **Crea una figura** (`build.html`) | Pannelli ai lati: «Figura» a sinistra, «Soluzioni» a destra; sul telefono i due bottoni sotto la figura (`src/panel-tabs.ts`) | `figurePanel`, `solutionsPanel`, `panelTabs` |
+| | «N / 64», «Seleziona…», stato, cosa farà «Salva» (`src/save-plan.ts`) | `count`, `startFrom`, `status`, `saveNote` |
 | | Aggiungi, Togli, Annulla, Vista | `modeAdd`, `modeRemove`, `undo`, `reset` |
 | | «Trova le soluzioni» / «Ferma», stato della ricerca, completata o no | `solve`, `solutions`, `searchDone` |
 | | «Trova una soluzione» (si ferma alla prima nuova e la mostra), «Torna ai cubi» | `solveOne`, `showCubes` |
@@ -234,6 +235,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |
 | `seleziona` | build.html: cambiare la figura scelta, cloni, copie di quelle del gioco (`src/save-plan.ts`) | ~5 s |
+| `pannelli` | build.html: i due pannelli non coprono la figura, anche sul telefono | ~5 s |
 | `serigrafia` | il disegno sulle facce: build.html, gioco, ⚙ | ~15 s |
 | `opzioni-figura` | le opzioni fisse di una figura (`goalsNT.opts`) e 📌 in admin | ~8 s |
 | `fonti` | ⚙ «Leggi figure e soluzioni da»: `goals`, `goalsNT`, `figures` | ~5 s |

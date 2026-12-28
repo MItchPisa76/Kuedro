@@ -260,7 +260,7 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
     placeCamera();
     renderer.render(scene, camera);
   }
-  window.addEventListener("resize", render);
+  new ResizeObserver(render).observe(canvas); // the window, or what is beside the canvas, has changed size
 
   /** Where a point of the canvas (client coordinates) first meets one of these objects, or null. */
   const ray = new THREE.Raycaster();

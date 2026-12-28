@@ -20,6 +20,7 @@ import { createSolutionsDb } from "./solutions-db.js";
 import { resetSolutions, sendFigure, sendPrint, sendUnsent, type SearchState } from "./shared-figures.js";
 import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText, type SearchStatus, type SolutionsSearch } from "./solutions-search.js";
 import { createGoalBoxes } from "./build-goal.js";
+import { panelTabs } from "./panel-tabs.js";
 import { createPrintBox } from "./print-box.js";
 import { createPrintPads } from "./print-pads.js";
 import { createTagsPanel } from "./build-tags.js";
@@ -51,6 +52,7 @@ declare global {
   }
 }
 
+panelTabs($("panelTabs")); // where the page is narrow (css/build.css); elsewhere both panels are there
 const stage = createStage($<HTMLCanvasElement>("view"));
 const { THREE } = stage;
 
@@ -168,7 +170,7 @@ function frameFigure(again = false) {
   const radius = Math.max(again ? 0 : framed.radius, far);
   if (radius === framed.radius && height === framed.height) return;
   Object.assign(framed, { radius, height });
-  stage.frame(radius * 1.1, height - radius * 0.2); // a little above the middle: the lower panel is the taller one
+  stage.frame(radius * 1.1, height);
 }
 
 /** The squares of the floor, and an unseen plane over them to find the one touched. */
@@ -448,6 +450,7 @@ function showSearch() {
     if (next === "solution") view.show(solutionOf(solutions!.state.one!, normalise(list)));
   } else view.close();
   document.body.classList.toggle("watching", !!next);
+  $("figurePanel").inert = !!next; // the figure cannot be changed meanwhile
   cubesGroup.visible = !next;
   showGhost(null);
   stage.render();

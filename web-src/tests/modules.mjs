@@ -14,13 +14,13 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
 export const PAGES = {
   "src/app.ts": GAME,
-  "src/build.ts": ["costruisci", "seleziona", "tag", "fonti", "serigrafia", "accesso"],
+  "src/build.ts": ["costruisci", "seleziona", "pannelli", "tag", "fonti", "serigrafia", "accesso"],
   "src/viewer.ts": ["viewer"],
   "src/pezzi.ts": ["viewer"],
   "src/embed.ts": ["viewer"],
@@ -74,11 +74,11 @@ export const MODULES = [
     sections: ["serigrafia", "costruisci", "seleziona", "impostazioni", "viewer"] },
 
   // ---- the other pages
-  { name: "crea una figura", files: ["build.html", ...src("build", "build-goal", "save-plan")], sections: ["costruisci", "seleziona", "tag", "fonti", "serigrafia"] },
+  { name: "crea una figura", files: ["build.html", "css/build.css", ...src("build", "build-goal", "save-plan")], sections: ["costruisci", "seleziona", "pannelli", "tag", "fonti", "serigrafia"] },
   { name: "ricerca delle soluzioni", files: src("solutions-search", "cover-search", "figure-search", "search-worker", "search-view", "placed-pieces", "solution-tally", "jolly-shapes"),
     sections: ["costruisci", "seleziona", "sfida", "grafici", "viewer"] },
-  { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "grafici", "costruisci", "seleziona"] },
-  { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors")], sections: ["viewer"] },
+  { name: "palco dei viewer", files: ["css/viewer.css", ...src("view3d")], sections: ["viewer", "grafici", "costruisci", "seleziona", "pannelli"] },
+  { name: "viewer", files: ["viewer.html", "pezzi.html", ...src("viewer", "pezzi", "embed", "panel-tabs", "piece-colors")], sections: ["viewer", "pannelli"] },
   { name: "indirizzi di prima", files: src("old-address"), sections: ["accesso", "viewer", "profili"] },
   { name: "database", files: ["db.html", ...src("db-page", "db-tables", "column-filters")], sections: ["database"] },
   { name: "grafici", files: ["stats.html", "css/stats.css", ...src("stats-page", "charts", "search-stats", "doubles", "original-solutions", "figure-box", "figure-view")], sections: ["grafici"] },
