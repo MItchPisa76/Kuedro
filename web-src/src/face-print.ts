@@ -21,8 +21,14 @@ export const PRINT_TEXT_MAX = 24;
 export interface Place { x: number; y: number; zoom: number; turn: number }
 export const HOME: Readonly<Place> = { x: 0, y: 0, zoom: 100, turn: 0 };
 export const MOVE_MAX = 100, ZOOM = { min: 20, max: 400 };
-/** What is printed, and where. text: "" is the Kuedro logo; places: the sides where the picture is not in the middle at its own size. */
-export interface FacePrint { sides: Side[]; text: string; places: Partial<Record<Side, Place>> }
+/** One of the pictures on a side: an uploaded image (its id, print-images.ts), else a text, else the Kuedro logo. */
+export interface Print { side: Side; text: string; image: string; place: Place }
+/** All of them; those of a side in the order they are laid, the last on top. */
+export type FacePrint = Print[];
+export const PRINTS_PER_SIDE = 3;
+export const newPrint = (side: Side, more: Partial<Print> = {}): Print => ({ side, text: "", image: "", place: HOME, ...more });
+/** Those on a side. */
+export const printsOn = (prints: FacePrint, side: Side): Print[] => prints.filter((p) => p.side === side);
 /** A place within its limits, in whole numbers; the turn goes round, from -179 to 180. */
 export function cleanPlace({ x, y, zoom, turn }: Place): Place {
   const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v) || 0));
@@ -30,30 +36,49 @@ export function cleanPlace({ x, y, zoom, turn }: Place): Place {
 }
 const atHome = (p: Place) => p.x === HOME.x && p.y === HOME.y && p.zoom === HOME.zoom && p.turn === HOME.turn;
 
-export const cleanPrintText = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, PRINT_TEXT_MAX);
+/** "|" parts the pictures in a code. */
+export const cleanPrintText = (text: string): string => text.replace(/\|/g, "¦").replace(/\s+/g, " ").trim().slice(0, PRINT_TEXT_MAX);
 
+const placeCode = (place: Place): string => {
+  const p = cleanPlace(place);
+  return atHome(p) ? "" : `(${p.x},${p.y},${p.zoom}${p.turn ? "," + p.turn : ""})`;
+};
 /**
- * As it is kept and put in an address: "front.top" (the logo) or "front.top~TEXT"; "" for no print. A side with its
- * picture moved, resized or turned has its place, x,y,zoom and, if turned, turn: "front(10,-5,150).top(0,0,100,45)". The server checks it (SQLServer goals-nt.js).
+ * As it is kept and put in an address: the sides with the same picture, "front.top" (the logo), "front.top~TEXT" or
+ * "front.top*IMAGE"; "" for no print. A side with its picture moved, resized or turned has its place, x,y,zoom and, if turned, turn:
+ * "front(10,-5,150).top(0,0,100,45)". Other pictures follow after "|", over those before on the same side: "front.top|front(0,30,40)~TEXT".
+ * The server checks it (SQLServer goals-nt.js).
  */
-export function encodePrint({ sides, text, places }: FacePrint): string {
-  const words = cleanPrintText(text);
-  const written = SIDE_NAMES.filter((s) => sides.includes(s)).map((s) => {
-    const p = cleanPlace(places[s] ?? HOME);
-    return atHome(p) ? s : `${s}(${p.x},${p.y},${p.zoom}${p.turn ? "," + p.turn : ""})`;
-  });
-  return written.length ? written.join(".") + (words ? "~" + words : "") : "";
+export function encodePrint(prints: FacePrint): string {
+  const groups: string[] = [];
+  for (let layer = 0; layer < PRINTS_PER_SIDE; layer++) {
+    const same = new Map<string, string[]>();
+    for (const side of SIDE_NAMES) {
+      const p = printsOn(prints, side)[layer];
+      if (!p) continue;
+      const words = cleanPrintText(p.text), what = p.image ? "*" + p.image : words ? "~" + words : "";
+      same.set(what, [...(same.get(what) ?? []), side + placeCode(p.place)]);
+    }
+    for (const [what, sides] of same) groups.push(sides.join(".") + what);
+  }
+  return groups.join("|");
 }
+const GROUP = /^([a-z.\d(),-]+)(?:~(.*)|\*([0-9a-f]{16}))?$/s;
 /** The print of a code; null: none, or not a code. */
 export function decodePrint(code: string | null | undefined): FacePrint | null {
-  const [, names = "", text = ""] = /^([a-z.\d(),-]+)(?:~(.*))?$/s.exec(code ?? "") ?? [];
-  const asked = new Map(names.split(".").map((one): [string, Place | null] => {
-    const [, side = "", x, y, zoom, turn = 0] = /^([a-z]+)(?:\((-?\d+),(-?\d+),(\d+)(?:,(-?\d+))?\))?$/.exec(one) ?? [];
-    return [side, zoom ? cleanPlace({ x: +x, y: +y, zoom: +zoom, turn: +turn }) : null];
-  }));
-  const sides = SIDE_NAMES.filter((s) => asked.has(s)), places: FacePrint["places"] = {};
-  for (const s of sides) { const p = asked.get(s); if (p && !atHome(p)) places[s] = p; }
-  return sides.length ? { sides, text: cleanPrintText(text), places } : null;
+  const prints: FacePrint = [];
+  for (const group of (code ?? "").split("|")) {
+    const [, names = "", text = "", image = ""] = GROUP.exec(group) ?? [];
+    const asked = new Map(names.split(".").map((one): [string, Place] => {
+      const [, side = "", x, y, zoom, turn = 0] = /^([a-z]+)(?:\((-?\d+),(-?\d+),(\d+)(?:,(-?\d+))?\))?$/.exec(one) ?? [];
+      return [side, zoom ? cleanPlace({ x: +x, y: +y, zoom: +zoom, turn: +turn }) : HOME];
+    }));
+    for (const side of SIDE_NAMES) {
+      const place = asked.get(side);
+      if (place && printsOn(prints, side).length < PRINTS_PER_SIDE) prints.push({ side, text: cleanPrintText(text), image, place });
+    }
+  }
+  return prints.length ? prints : null;
 }
 
 export const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

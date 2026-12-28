@@ -1,8 +1,9 @@
 // Draws the print on the faces of a figure (face-print.ts) on the pieces that lie there: each piece gets the part of the
-// picture that falls on its cells. The ink is that of the logo on the square piece (material.ts), its colour too.
+// picture that falls on its cells. The ink is that of the logo on the square piece (material.ts), its colour too; an uploaded image
+// keeps its own colours.
 import * as THREE from "../vendor/three.module.min.js";
 import { key, type Cell } from "./game.js";
-import { printedSide, step, SIDES, type FacePrint, type Place, type PrintedSide } from "./face-print.js";
+import { printedSide, step, SIDES, type FacePrint, type Print, type PrintedSide } from "./face-print.js";
 import { inkMaterial } from "./material.js";
 import { picture } from "./print-picture.js";
 
@@ -42,52 +43,55 @@ const flash = (u: number) => (1 - u) ** 1.5 * (0.7 + 0.3 * Math.cos(u * Math.PI 
 
 /** The print of a figure, ready to be put on its pieces. */
 export interface PrintDecals {
-  /** The parts on a piece with these cells of the figure, one mesh for each side it lies on. gap: as in pieceGeometry. */
+  /** The parts on a piece with these cells of the figure, one mesh for each picture that falls on it. gap: as in pieceGeometry. */
   on(cells: Cell[], origin: Cell, size: number, gap: number): THREE.Mesh[];
   /**
    * Makes parts that have just been put on appear shining: call the answer at each frame with the seconds gone by,
    * until it gives false. stop: at once in their final look.
    */
   shine(parts: THREE.Mesh[]): { step: (dt: number) => boolean; stop: () => void };
-  /** The pictures drawn again where they are asked now; the parts stay on the pieces. */
-  move(places: FacePrint["places"]): void;
+  /** The same pictures drawn again where they are asked now; the parts stay on the pieces. */
+  move(print: FacePrint): void;
   /** Frees the pictures (the meshes are of who asked for them). */
   dispose(): void;
 }
 /** seen(): the pictures are ready; until then the meshes do not show. */
 export function printDecals(print: FacePrint, figure: Cell[], seen: () => void = () => {}): PrintDecals {
-  const sides = print.sides.map((side) => {
-    const on = printedSide(figure, side), texture = new THREE.Texture();
-    texture.colorSpace = THREE.NoColorSpace;
+  const layers = new Map<string, number>(); // how many pictures a side has so far
+  const pictures = print.map((asked) => {
+    const { side, image } = asked, on = printedSide(figure, side), texture = new THREE.Texture(), layer = layers.get(side) ?? 0;
+    layers.set(side, layer + 1);
+    texture.colorSpace = image ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     texture.anisotropy = 8;
-    const ink = inkMaterial(texture);
+    const ink = inkMaterial(texture, !!image);
     ink.material.visible = false;
-    let asked = 0; // the drawings asked: only the last counts
-    const draw = (place?: Place) => {
-      const mine = ++asked;
-      picture(on, print.text, place).then((image) => {
-        if (mine !== asked) return;
-        texture.image = image;
+    let drawings = 0; // those asked: only the last counts
+    const draw = (now: Print) => {
+      const mine = ++drawings;
+      picture(on, now).then((canvas) => {
+        if (mine !== drawings) return;
+        texture.image = canvas;
         texture.needsUpdate = true;
         ink.material.visible = true;
         seen();
       }).catch(() => { /* no picture: plain pieces */ });
     };
-    draw(print.places[side]);
-    return { side, on, texture, ink, draw, drawn: JSON.stringify(print.places[side]), stop: () => { asked = 0; } };
+    draw(asked);
+    return { on, layer, texture, ink, draw, drawn: JSON.stringify(asked.place), stop: () => { drawings = 0; } };
   });
   return {
-    on: (cells, origin, size, gap) => sides.flatMap(({ on, ink }) => {
+    on: (cells, origin, size, gap) => pictures.flatMap(({ on, layer, ink }) => {
       const geometry = partGeometry(on, cells, origin, size, gap);
       if (!geometry) return [];
       const mesh = new THREE.Mesh(geometry, ink.material);
       mesh.name = "print";
+      mesh.renderOrder = layer * 0.01; // over those before it on the same side
       return [mesh];
     }),
     shine(parts) {
       // a material of their own for as long as it lasts: the others share theirs
       const own = parts.map((mesh) => {
-        const ink = mesh.material as THREE.MeshStandardMaterial, copy = inkMaterial(ink.map!);
+        const ink = mesh.material as THREE.MeshStandardMaterial, copy = inkMaterial(ink.map!, ink.map!.colorSpace === THREE.SRGBColorSpace);
         copy.material.visible = false;
         mesh.material = copy.material;
         return { mesh, ink, copy };
@@ -98,11 +102,11 @@ export function printDecals(print: FacePrint, figure: Cell[], seen: () => void =
       return {
         stop,
         step(dt) {
-          if (own.some(({ ink }) => !ink.visible)) return true; // the picture is not ready: it begins when it is
+          if (own.length && own.every(({ ink }) => !ink.visible)) return true; // no picture is ready: it begins when one is
           if ((t += dt) >= FLASH.seconds) { stop(); return false; }
           const k = flash(t / FLASH.seconds);
           for (const { ink, copy: { material } } of own) {
-            material.visible = true;
+            material.visible = ink.visible;
             material.opacity = Math.min(1, t / FLASH.fade);
             material.emissive.copy(ink.color).lerp(white, 0.6 * k);
             material.emissiveIntensity = ink.emissiveIntensity + FLASH.light * k;
@@ -111,12 +115,12 @@ export function printDecals(print: FacePrint, figure: Cell[], seen: () => void =
         },
       };
     },
-    move(places) {
-      for (const s of sides) {
-        const now = JSON.stringify(places[s.side]);
-        if (now !== s.drawn) { s.drawn = now; s.draw(places[s.side]); }
-      }
+    move(now) {
+      pictures.forEach((p, i) => {
+        const place = JSON.stringify(now[i].place);
+        if (place !== p.drawn) { p.drawn = place; p.draw(now[i]); }
+      });
     },
-    dispose: () => { for (const { texture, ink, stop } of sides) { stop(); texture.dispose(); ink.dispose(); } },
+    dispose: () => { for (const { texture, ink, stop } of pictures) { stop(); texture.dispose(); ink.dispose(); } },
   };
 }

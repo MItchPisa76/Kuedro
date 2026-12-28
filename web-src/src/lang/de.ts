@@ -319,6 +319,7 @@ export default {
   "Che cosa si stampa sulle facce": "Was auf die Seiten gedruckt wird",
   "Logo Kuedro": "Kuedro-Logo",
   "Testo": "Text",
+  "Disegni vari": "Verschiedene Motive",
   "Testo da stampare": "Text zum Drucken",
   "Testo da stampare sulle facce": "Text zum Drucken auf die Seiten",
   "Questa figura ha già il suo.": "Diese Figur hat schon ihr eigenes.",

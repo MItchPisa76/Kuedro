@@ -1,7 +1,8 @@
-// The picture printed on a side of a figure (face-print.ts): the Kuedro logo or a text, moved and resized as asked.
+// The picture printed on a side of a figure (face-print.ts): the Kuedro logo, a text or an uploaded image, moved and resized as asked.
 // print-decals.ts puts it on the pieces, print-pads.ts shows it flat.
-import { HOME, type Place, type PrintedSide } from "./face-print.js";
+import type { Print, PrintedSide } from "./face-print.js";
 import { LOGO_IMAGE } from "./material.js";
+import { loadPrintImage } from "./print-images.js";
 
 const PIXELS = 1024; // the longer side of a picture
 const MARGIN = 0.06; // left blank round the picture, as a share of the shorter side
@@ -50,9 +51,16 @@ function drawText(g: CanvasRenderingContext2D, w: number, h: number, text: strin
   best.lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (best.lines.length - 1) / 2) * best.size * LINE));
 }
 
-/** The picture of a side, in white (who shows it gives the colour), its longer side of so many pixels. */
-export async function picture({ width, height }: PrintedSide, text: string, place: Place = HOME, pixels = PIXELS): Promise<HTMLCanvasElement> {
-  const canvas = document.createElement("canvas"), k = pixels / Math.max(width, height), logo = text ? null : await loadLogo();
+/** An uploaded image, whole, as large as it fits. */
+function drawImage(g: CanvasRenderingContext2D, w: number, h: number, img: HTMLImageElement) {
+  const pad = Math.min(w, h) * MARGIN, k = Math.min((w - 2 * pad) / img.naturalWidth, (h - 2 * pad) / img.naturalHeight);
+  g.drawImage(img, (w - img.naturalWidth * k) / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+}
+
+/** One picture on its side, whose longer side has so many pixels: an image in its colours, the others in white (who shows them gives the colour). */
+export async function picture({ width, height }: PrintedSide, { text, image, place }: Print, pixels = PIXELS): Promise<HTMLCanvasElement> {
+  const canvas = document.createElement("canvas"), k = pixels / Math.max(width, height);
+  const img = image ? await loadPrintImage(image) : text ? null : await loadLogo();
   canvas.width = Math.round(width * k);
   canvas.height = Math.round(height * k);
   const g = canvas.getContext("2d")!, w = canvas.width, h = canvas.height;
@@ -60,7 +68,7 @@ export async function picture({ width, height }: PrintedSide, text: string, plac
   g.rotate((place.turn * Math.PI) / 180);
   g.scale(place.zoom / 100, place.zoom / 100);
   g.translate(-w / 2, -h / 2);
-  if (logo) drawLogo(g, w, h, logo);
-  else drawText(g, w, h, text);
+  if (!img) drawText(g, w, h, text);
+  else (image ? drawImage : drawLogo)(g, w, h, img);
   return canvas;
 }
