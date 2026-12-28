@@ -73,9 +73,8 @@ export function createChart(box) {
         root.append(svg("text", { class: "name", x: px(0.5), y: HEIGHT - 5, "text-anchor": "middle" }, d.xName));
         const cross = svg("line", { class: "cross", y1: TOP, y2: floor }), dot = svg("circle", { class: "dot", r: 5 });
         /** Points at a place: its values in the tip, the place marked. */
-        function point(i, tipY, share = (i + 0.5) / n) {
+        function point(i, tipY) {
             chosen = i;
-            d.onPoint?.(i < 0 ? null : share);
             root.querySelector(".bar.on")?.classList.remove("on");
             if (i < 0) {
                 cross.remove();
@@ -95,26 +94,13 @@ export function createChart(box) {
                 root.querySelector(`.bar[data-i="${i}"]`)?.classList.add("on");
             showTip(d.tip(i), at.left + x, tipY ?? at.top + y);
         }
-        /** Where a pointer is on the axis; null out of it. */
-        function shareAt(e) {
-            const share = (e.clientX - root.getBoundingClientRect().left - LEFT) / inner;
-            return share < -0.02 || share > 1.02 ? null : Math.max(0, Math.min(1, share));
-        }
-        const indexAt = (share) => Math.max(0, Math.min(n - 1, d.kind === "line" ? Math.round(share * n) - 1 : Math.floor(share * n)));
         root.addEventListener("pointermove", (e) => {
-            const share = shareAt(e);
-            if (share === null)
-                point(-1);
-            else
-                point(indexAt(share), e.clientY, share);
+            const share = (e.clientX - root.getBoundingClientRect().left - LEFT) / inner;
+            point(share < -0.02 || share > 1.02 ? -1 : Math.max(0, Math.min(n - 1, d.kind === "line" ? Math.round(share * n) - 1 : Math.floor(share * n))), e.clientY);
         });
-        root.addEventListener("click", (e) => { const share = shareAt(e); if (share !== null)
-            d.onPick?.(share); });
         root.addEventListener("pointerleave", () => point(-1));
         root.addEventListener("blur", () => point(-1));
         root.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && chosen >= 0)
-                d.onPick?.((chosen + 0.5) / n);
             const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
             if (!step)
                 return;

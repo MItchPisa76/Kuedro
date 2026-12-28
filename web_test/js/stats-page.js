@@ -1,17 +1,16 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave, how many the original database has (original-solutions.ts). What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import { createChart } from "./charts.js?v=fa6683778c";
-import { DB_URL } from "./db.js?v=fa6683778c";
-import { $ } from "./dom.js?v=fa6683778c";
-import { drawDoubles, showDoubles } from "./doubles.js?v=fa6683778c";
-import { requireLogin } from "./gate.js?v=fa6683778c";
-import { createFigureBox } from "./figure-box.js?v=fa6683778c";
-import { GOAL_NAMES } from "./goal-names.js?v=fa6683778c";
-import { compareText, loadMadeCodes, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=fa6683778c";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=fa6683778c";
-import { reallyDifferent } from "./solution-tally.js?v=fa6683778c";
-import { duration } from "./solutions-search.js?v=fa6683778c";
+import { createChart } from "./charts.js?v=70316070fa";
+import { DB_URL } from "./db.js?v=70316070fa";
+import { $ } from "./dom.js?v=70316070fa";
+import { drawDoubles, showDoubles } from "./doubles.js?v=70316070fa";
+import { requireLogin } from "./gate.js?v=70316070fa";
+import { GOAL_NAMES } from "./goal-names.js?v=70316070fa";
+import { compareText, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=70316070fa";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, stations, stretches } from "./search-stats.js?v=70316070fa";
+import { reallyDifferent } from "./solution-tally.js?v=70316070fa";
+import { duration } from "./solutions-search.js?v=70316070fa";
 await requireLogin();
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;
@@ -38,9 +37,6 @@ const goalSelect = $("goal"), measureSelect = $("measure");
 const pathChart = createChart($("path")), growChart = createChart($("grow")), yieldChart = createChart($("yield"));
 let searches = [], search = null, ranges = [];
 /** The solutions of the original database; before the answer, and when there is none, why. */
-const figure = createFigureBox();
-/** The code of each figure of goalsNT by its name; null until the server answers. */
-let codes = null;
 let originals = "waiting";
 let asked = 0; // the last request: the answers to older ones are dropped
 {
@@ -96,15 +92,13 @@ function showOriginals() {
 }
 const PATH_MARKS = [0, 0.25, 0.5, 0.75, 1].map((at) => ({ at, text: percent(at) }));
 const whereText = (s) => `dal ${percent(s.from)} al ${percent(s.to)} del percorso`;
-function showPath(way, measure, ordered) {
-    const combinationAt = (share) => ({ ordered, at: rangeAt(ordered, measure, share), where: percent(share, 1) });
+function showPath(way, measure) {
     const xName = measure === "tries" ? "percorso, in prove fatte" : "percorso, in combinazioni", total = way.reduce((s, w) => s + w.found, 0);
     const left = measure === "combinations" && way.some((s) => s.explored < 0.999);
     pathChart.show({
         kind: "columns", label: "Soluzioni in ogni tratto del percorso", values: way.map((s) => s.found), done: left ? way.map((s) => s.explored) : undefined,
         y: { max: Math.max(...way.map((s) => s.found)), text: short, name: "soluzioni" }, x: PATH_MARKS, xName,
         tip: (i) => ({ value: `${about(way[i].found)} soluzioni`, lines: [whereText(way[i]), `${short(way[i].nodes)} prove`, ...(left ? [`esplorato: ${percent(way[i].explored)}`] : [])] }),
-        onPoint: (share) => figure.point(share === null ? null : combinationAt(share)), onPick: (share) => figure.pin(combinationAt(share)),
     });
     $("pathKey").hidden = !left;
     const empty = way.filter((s) => s.explored > 0.999 && !s.found).length;
@@ -147,19 +141,14 @@ function showYield() {
     });
     $("yieldNote").textContent = done ? `Un range è un gruppo di combinazioni che cominciano con gli stessi pezzi. Su ${number(done)} finiti, ${number(none)} (${percent(none / done)}) non hanno nessuna soluzione.` : "Nessun range finito.";
 }
-function showFigure() {
-    if (search)
-        figure.open(nameOf(search.goal), codes?.get(search.goal) ?? null, codes !== null, search.version);
-}
 function show() {
     if (!search)
         return;
-    const measure = measureSelect.value, team = stations(ranges), ordered = inOrder(ranges);
+    const measure = measureSelect.value, team = stations(ranges);
     $("charts").hidden = false;
     showTiles(search, team);
     showDoubles(search);
-    showFigure();
-    showPath(stretches(ordered, measure, STRETCHES), measure, ordered);
+    showPath(stretches(inOrder(ranges), measure, STRETCHES), measure);
     showStations(team);
     showYield();
 }
@@ -168,9 +157,7 @@ function show() {
 async function readOriginals() {
     originals = "waiting";
     showOriginals();
-    const made = loadMadeCodes();
-    void made.then((answer) => { codes = answer; showFigure(); });
-    originals = await loadOriginals(made).catch(() => "failed");
+    originals = await loadOriginals().catch(() => "failed");
     showOriginals();
     if (search)
         showTiles(search, stations(ranges));

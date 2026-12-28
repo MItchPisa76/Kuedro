@@ -1,25 +1,25 @@
 // «Soluzione da giocare».
-import * as THREE from "../../vendor/three.module.min.js?v=fa6683778c";
-import { challengeFrom, inDatabase } from "../game.js?v=fa6683778c";
-import { $, find } from "../dom.js?v=fa6683778c";
-import { countText, solutionsWord } from "../solution-counts.js?v=fa6683778c";
-import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=fa6683778c";
-import { encodeFigure } from "../figures.js?v=fa6683778c";
-import { pieceEdges } from "../material.js?v=fa6683778c";
-import { findSolution } from "../solver.js?v=fa6683778c";
-import { t } from "./language.js?v=fa6683778c";
-import { LOOK } from "./looks.js?v=fa6683778c";
-import { ADMIN, settings, store } from "./settings.js?v=fa6683778c";
-import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=fa6683778c";
-import { toast } from "./ui.js?v=fa6683778c";
-import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=fa6683778c";
-import { facePrint } from "./figure-print.js?v=fa6683778c";
-import { viewOf } from "./views.js?v=fa6683778c";
-import { select, setJollyPanel, trayCards } from "./selection.js?v=fa6683778c";
-import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=fa6683778c";
-import { flyAll, layStart } from "./restart.js?v=fa6683778c";
-import { state } from "./state.js?v=fa6683778c";
-import { later, provide } from "./links.js?v=fa6683778c";
+import * as THREE from "../../vendor/three.module.min.js?v=70316070fa";
+import { challengeFrom, inDatabase } from "../game.js?v=70316070fa";
+import { $, find } from "../dom.js?v=70316070fa";
+import { countText, solutionsWord } from "../solution-counts.js?v=70316070fa";
+import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=70316070fa";
+import { encodeFigure } from "../figures.js?v=70316070fa";
+import { pieceEdges } from "../material.js?v=70316070fa";
+import { findSolution } from "../solver.js?v=70316070fa";
+import { t } from "./language.js?v=70316070fa";
+import { LOOK } from "./looks.js?v=70316070fa";
+import { ADMIN, settings, store } from "./settings.js?v=70316070fa";
+import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=70316070fa";
+import { toast } from "./ui.js?v=70316070fa";
+import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=70316070fa";
+import { facePrint } from "./figure-print.js?v=70316070fa";
+import { viewOf } from "./views.js?v=70316070fa";
+import { select, setJollyPanel, trayCards } from "./selection.js?v=70316070fa";
+import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=70316070fa";
+import { flyAll, layStart } from "./restart.js?v=70316070fa";
+import { state } from "./state.js?v=70316070fa";
+import { later, provide } from "./links.js?v=70316070fa";
 // challenge: a solution of the database already laid but for a few pieces. After a figure is
 // chosen a dialog shows it first: which solution (its number in the database), how many pieces laid.
 export const challenge = {
