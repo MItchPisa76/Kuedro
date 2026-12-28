@@ -16,7 +16,12 @@
 name: Web game
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      senza_test:
+        description: Pubblica subito, senza test
+        type: boolean
+        default: false
   push:
     paths:
       - 'web-src/**'
@@ -27,7 +32,8 @@ permissions:
   actions: read # the runs that went well (scripts/ci-scope.sh)
 
 concurrency:
-  group: web-${{ github.ref }}
+  # without tests it does not stop the run that is testing
+  group: web-${{ github.ref }}${{ inputs.senza_test && '-senza-test' || '' }}
   cancel-in-progress: true
 
 defaults:
@@ -55,12 +61,14 @@ jobs:
       # Only the tests of the parts that changed (scripts/test-scope.mjs, tests/modules.mjs), counted from the last
       # commit of main whose tests all went well: so nothing is left out when a run fails or is cancelled.
       # A merge that leaves web-src/ just as its branch, tested there: none. All of them: [completi] in the commit
-      # message, "Run workflow" by hand, or when what changed cannot be worked out.
+      # message, "Run workflow" by hand, or when what changed cannot be worked out. None with "Run workflow" and
+      # «senza_test»: what it publishes was not tested, so the next push still tests it.
       - name: Which tests
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          NO_TESTS: ${{ inputs.senza_test }}
         run: bash scripts/ci-scope.sh
 
       - name: Unit tests

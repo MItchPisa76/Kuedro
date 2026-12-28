@@ -260,6 +260,8 @@ Ogni file del gioco è in un modulo, e ogni modulo dice quali sezioni del browse
 
 Nel messaggio del commit (e nel **titolo della PR**, che finisce nel commit di merge su `main`): `[completi]` lancia tutto; `[grafica]` conta le pagine `.html` come sola grafica (solo se hai toccato aspetto e testi, non id, script o struttura).
 
+Per pubblicare subito, senza aspettare i test: «Run workflow» di «Web game» su `main` con `senza_test` (`gh api -X POST repos/MItchPisa76/Kuedro/actions/workflows/web.yml/dispatches -f ref=main -F 'inputs[senza_test]=true'`). I test del push vanno avanti per conto loro, e una pubblicazione così non conta come provata. Solo se lo chiede l'utente.
+
 La CI (`scripts/ci-scope.sh`) conta le modifiche dall'ultimo `main` con i test passati. Dopo il merge, se `web-src/` è uguale al ramo già provato, i test non si ripetono: solo build e pubblicazione. «Run workflow» a mano lancia tutto.
 
 ## Pubblicazione
