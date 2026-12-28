@@ -9,12 +9,13 @@ const FACEBOOK = `window.FB = { init(o) { this.o = o; }, login(done) { done({ au
 
 section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats e ?admin=1", async () => {
   const site = url.replace(/index\.html$/, ""), server = { on: true, google: "g-1", facebook: "77", token: "t.1", admin: "io@example.com", email: "altri@example.com" };
+  const stats = WEBTS ? "statsTS/" : "stats/";
   const table = {}, tables = searchDatabase(), wrote = [], asked = [];
   const context = async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
     await ctx.route(AUTH, fakeAuth(server));
     await ctx.route(DB, (r) => {
-      if (!/\/(db|stats)\//.test(r.request().frame().url())) return fakeDb(allGoals, { log: asked })(r);
+      if (!/\/(db|stats|statsTS)\//.test(r.request().frame().url())) return fakeDb(allGoals, { log: asked })(r);
       const sql = Buffer.from(r.request().postDataJSON().query, "base64").toString();
       asked.push(sql);
       return r.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: serverAnswer(tables, sql) });
@@ -32,7 +33,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   const gone = (page) => page.waitForSelector("#gate", { state: "detached", timeout: 10000 }).then(() => true, () => false);
 
   let { ctx, page } = await context();
-  for (const [name, at] of [["/build", WEBTS ? "buildTS/" : "build/"], ["/db", "db/"], ["/stats", "stats/"], ["?admin=1", "index.html?admin=1"], ["/admin", WEBTS ? "adminTS/" : "admin/"]]) {
+  for (const [name, at] of [["/build", WEBTS ? "buildTS/" : "build/"], ["/db", "db/"], ["/stats", stats], ["?admin=1", "index.html?admin=1"], ["/admin", WEBTS ? "adminTS/" : "admin/"]]) {
     await page.goto(site + at);
     check((await shut(page)) && (await says(page, "riservata")), `login: ${name} is shut`);
   }
@@ -76,7 +77,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   await page.goto(site + admin);
   check(await editing("semplice"), "admin: with no profile asked, the simple game's");
 
-  await page.goto(site + "stats/");
+  await page.goto(site + stats);
   server.down = true;
   await page.reload();
   await page.waitForFunction(() => /Server spento/.test(document.querySelector("[data-account]").textContent));
@@ -96,7 +97,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   await gone(page);
   const sent = [];
   await ctx.route("https://altro.example/**", (r) => { sent.push(r.request().headers().authorization); return r.abort(); });
-  await page.goto(site + "stats/?db=https://altro.example");
+  await page.goto(site + stats + "?db=https://altro.example");
   check((await says(page, "non risponde")) && sent.length > 0 && sent.every((h) => !h), "login: another server (?db=) does not get the token");
   await ctx.close();
 

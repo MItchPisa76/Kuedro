@@ -5,9 +5,9 @@ import { RED, S, createStage } from "./view3d.js";
 import type { Cell } from "./game.js";
 import type { Piece } from "./figure-search.js";
 
-/** Only for a browser with WebGL (webgl.ts). */
-export function createFigureView(canvas: HTMLCanvasElement) {
-  const stage = createStage(canvas, { inPage: true }), { THREE } = stage;
+/** onLost: as in createStage. */
+export function createFigureView(canvas: HTMLCanvasElement, onLost: (lost: boolean) => void) {
+  const stage = createStage(canvas, { inPage: true, onLost }), { THREE } = stage;
   const pieces = createPlacedPieces(stage), whole = new THREE.Group();
   stage.scene.add(whole);
   return {

@@ -16,10 +16,11 @@ export const RED: RGB = [0.88, 0.11, 0.16]; // the red of the real set
 
 /**
  * The stage on a canvas. Returns { THREE, scene, view, render, frame, piece, resetView }.
+ * onLost: the browser took the graphics away (true), or gave them back: until then the canvas is empty.
  * inPage: a small box in a page that scrolls: the wheel, the keys and a finger up or down stay the page's.
  * extraZoom(): a factor on the camera distance (the solution viewer's explosion makes the figure larger).
  */
-export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, onViewChange = () => {}, inPage = false }: { extraZoom?: () => number; onViewChange?: () => void; inPage?: boolean } = {}) {
+export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, onViewChange = () => {}, onLost, inPage = false }: { extraZoom?: () => number; onViewChange?: () => void; onLost?: (lost: boolean) => void; inPage?: boolean } = {}) {
   const q = new URLSearchParams(location.search);
   const num = (k: string, d: number) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
   // ?ui=0: only the 3D view, no panels (for a page put inside another one)
@@ -261,6 +262,8 @@ export function createStage(canvas: HTMLCanvasElement, { extraZoom = () => 1, on
     renderer.render(scene, camera);
   }
   new ResizeObserver(render).observe(canvas); // the window, or what is beside the canvas, has changed size
+  canvas.addEventListener("webglcontextlost", () => onLost?.(true));
+  canvas.addEventListener("webglcontextrestored", () => { onLost?.(false); render(); });
 
   /** Where a point of the canvas (client coordinates) first meets one of these objects, or null. */
   const ray = new THREE.Raycaster();

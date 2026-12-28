@@ -17,12 +17,13 @@ const list = async (dir) => (await readdir(here + dir, { recursive: true, withFi
 await build("dist/", false);
 await build("dist-webts/", true);
 // pages with their own addresses, next to the game: /build and /buildTS (new figures), /db (the
-// database), /stats (the charts of the searches), /viewer and /viewerTS (the solutions: src/old-address.ts sends there who opens viewer.html). Only the
+// database), /stats and /statsTS (the charts of the searches), /viewer and /viewerTS (the solutions: src/old-address.ts sends there who opens viewer.html). Only the
 // page is there, its scripts and styles are the ones of /web and /webTS
 await buildPage("build.html", "build", "web", "dist/");
 await buildPage("build.html", "buildTS", "webTS", "dist-webts/");
 await buildPage("db.html", "db", "web", "dist/");
 await buildPage("stats.html", "stats", "web", "dist/");
+await buildPage("stats.html", "statsTS", "webTS", "dist-webts/");
 await buildAdmin("admin", "web", "dist/");
 await buildAdmin("adminTS", "webTS", "dist-webts/");
 await buildPage("viewer.html", "viewer", "web", "dist/");

@@ -26,11 +26,16 @@ export const readOriginals = (rows: DbRow[], totals: Map<string, number>): Origi
 export const readMadeCodes = (rows: DbRow[]): Map<string, string> =>
   new Map(goalsFromUnity(rows.map((r) => ({ ...r, name: textOfHex(r.name) }))).map((g) => [g.name, encodeFigure(g.cells)]));
 
-/** The figures of goalsNT; none if that table cannot be read. */
-export const loadMadeCodes = (): Promise<Map<string, string>> => rowsOf(MADE_SQL).then(readMadeCodes).catch(() => new Map<string, string>());
+/** The figures of goalsNT. Throws if the server does not give them, after a few tries. */
+export async function loadMadeCodes(waits = [1500, 5000]): Promise<Map<string, string>> {
+  for (const wait of waits) {
+    try { return readMadeCodes(await rowsOf(MADE_SQL)); } catch { await new Promise((ok) => setTimeout(ok, wait)); }
+  }
+  return readMadeCodes(await rowsOf(MADE_SQL));
+}
 /** Throws if the original tables cannot be read; without goalsNT there is only nothing to compare them with. */
-export async function loadOriginals(made: Promise<Map<string, string>>): Promise<Originals> {
-  const [rows, totals, madeCodes] = await Promise.all([rowsOf(ORIGINAL_SQL), unityTotals(TIMEOUT), made]);
+export async function loadOriginals(madeCodes: Map<string, string>): Promise<Originals> {
+  const [rows, totals] = await Promise.all([rowsOf(ORIGINAL_SQL), unityTotals(TIMEOUT)]);
   return { figures: readOriginals(rows, totals), madeCodes };
 }
 
