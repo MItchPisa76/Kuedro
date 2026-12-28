@@ -46,8 +46,10 @@ export interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: numbe
 interface LiveTurn { o: GestureOption; swing: Swing; state: number }
 /** The right button drawn in a circle round the piece. */
 export interface RotDrag extends DragBase, Spin { kind: "rot"; cx: number; cy: number }
-/** Turning round the view axis: the pointer's angle, how far it went since the last turn made, the turn on the screen. */
-export interface Spin { ang: number; acc: number; live?: { piece: Piece; axis: Cell; swing: Swing; made: number } }
+/** Turning along a line of the screen: round this grid axis, a positive turn as the pointer goes along v (from x, y). */
+export interface Rail { axis: Cell; v: Pt; x: number; y: number }
+/** Turning, round the view axis unless on a rail: the pointer's angle, how far it went since the last turn made, the turn on the screen. */
+export interface Spin { ang: number; acc: number; rail?: Rail; told?: boolean; live?: { piece: Piece; axis: Cell; swing: Swing; made: number } }
 export const len2 = (v: Pt) => Math.hypot(v.x, v.y);
 /** Screen pixels of one cell along a grid axis, from where the piece is. */
 export function screenStep(piece: Piece, axis: Cell): Pt {

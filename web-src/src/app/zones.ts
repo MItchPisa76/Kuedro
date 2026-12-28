@@ -18,8 +18,10 @@ document.body.appendChild(zones);
 canvas.addEventListener("pointerleave", () => { if (!state.drag) { state.hoverPiece = null; state.hoverZone = ""; } });
 const ring2 = (cx: number, cy: number, r: number) => `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`;
 export function drawZones() {
-  const piece = state.drag ? state.drag.piece : state.hoverPiece;
-  const show = settings.zones && gestures() && piece && piece.onBoard && (state.drag ? state.drag.kind !== "rot" : true);
+  // «SketchUp», the piece still: a click on a zone chooses, so they show in any case
+  const still = later.axisMode() === "still";
+  const piece = state.drag ? state.drag.piece : still ? state.selected : state.hoverPiece;
+  const show = (settings.zones || still) && later.axisMode() !== "turn" && gestures() && piece && piece.onBoard && (state.drag ? state.drag.kind !== "rot" : true);
   zones.classList.toggle("on", !!show);
   if (!show) return;
   const z = later.grabZone(piece!, 0, 0), c = state.drag?.kind === "edge" ? state.drag.centre : z.c, rm = z.r * MIDDLE;
