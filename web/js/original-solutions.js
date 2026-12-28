@@ -1,10 +1,10 @@
 // The solutions of the original database (the Unity game's tables goals and solutions) beside those found by the searches
 // of «Trova le soluzioni», for the page /stats: the questions to the server and the comparison, without the page
 // (tests/original-solutions.test.mjs). The two databases give different names to a figure: it is the same if its shape is.
-import { dbQuery, textOfHex } from "./db.js?v=e50662af2b";
-import { encodeFigure } from "./figures.js?v=e50662af2b";
-import { goalsFromUnity } from "./game.js?v=e50662af2b";
-import { unityTotals } from "./solutions-db.js?v=e50662af2b";
+import { dbQuery, textOfHex } from "./db.js?v=b906f6912f";
+import { encodeFigure } from "./figures.js?v=b906f6912f";
+import { goalsFromUnity } from "./game.js?v=b906f6912f";
+import { unityTotals } from "./solutions-db.js?v=b906f6912f";
 const TIMEOUT = 120000; // counting all the solutions is slow on the server
 export const ORIGINAL_SQL = "SELECT name, hashSeeds, level FROM goals";
 export const MADE_SQL = "SELECT hex(name) AS name, hashSeeds, level FROM goalsNT";

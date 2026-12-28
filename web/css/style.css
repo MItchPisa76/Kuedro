@@ -336,6 +336,9 @@ html, body {
 body.gestures .pads { display: none; }
 body.gestures .gesturehelp { display: flex; }
 body.gestures.nohelp .gesturehelp { display: none; }
+body.axisbyaxis .for-gestures, body:not(.axisbyaxis) .for-axes { display: none; }
+.with-mouse { display: none; }
+@media (any-hover: hover) and (any-pointer: fine) { .with-mouse { display: inline; } .with-touch { display: none; } }
 body.gestures canvas { cursor: grab; }
 body.gestures canvas[data-zone="middle"] { cursor: move; }
 body.gestures canvas[data-zone="edge"] { cursor: alias; }
@@ -352,6 +355,17 @@ body.gestures.dragging canvas { cursor: grabbing; }
 #gestureGuide path.head { fill: rgba(255, 255, 255, 0.95); stroke: none; stroke-dasharray: none; }
 #gestureGuide path.head.chosen { fill: #ffd24a; }
 /* zones: the middle moves the piece, the ring round it turns it; the dot is the point held */
+/* «SketchUp»: the axis the piece in hand moves along, coloured, and the two others (axis-moves.ts) */
+#axisLines { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; display: none; }
+#axisLines.on { display: block; }
+#axisLines [data-axis="x"] { --axis: #ff5a4f; }
+#axisLines [data-axis="y"] { --axis: #4f9dff; }
+#axisLines [data-axis="z"] { --axis: #3ccf6a; }
+#axisLines path { fill: var(--axis); stroke: var(--axis); stroke-width: 2; stroke-linejoin: round; opacity: 0.5; }
+#axisLines .now path { stroke-width: 5; opacity: 1; filter: drop-shadow(0 0 2px rgba(0,0,0,.6)); }
+#axisLines text { display: none; font: 700 14px system-ui, sans-serif; text-anchor: middle; fill: #fff; paint-order: stroke; stroke: color-mix(in srgb, var(--axis) 60%, #000); stroke-width: 5px; stroke-linejoin: round; }
+#axisLines .now text { display: inline; }
+body.axisbyaxis #gestureZones :is(.zone-move, .zl-move) { display: none; }
 #gestureZones { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; display: none; }
 #gestureZones.on { display: block; }
 #gestureZones .zone-move { fill: rgba(80, 170, 255, 0.16); stroke: rgba(80, 170, 255, 0.8); stroke-width: 2; }

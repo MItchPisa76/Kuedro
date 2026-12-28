@@ -6,7 +6,7 @@ export const state = {
     deadKey: "",
     /** one colour for every piece; null: each its own */
     mono: null,
-    /** "bottoni" or "gesti" (controls.ts) */
+    /** one of CONTROLS (settings.ts) */
     controlsMode: "gesti",
     /** what the admin version does when a setting changes and with «Ripristina» (set in profiles-panel.ts) */
     admin: null,

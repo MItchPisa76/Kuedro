@@ -1,11 +1,11 @@
 // The solutions of a figure in the server's database: the Unity game's table `solutions` (POST /query) for its figures,
 // for all the others those found from build.html: `solutionsNT`, made like that one.
-import { dbQuery, firstNumber } from "./db.js?v=4067d4087b";
-import { LEVEL } from "./level-data.js?v=4067d4087b";
-import { codeOf } from "./figures.js?v=4067d4087b";
-import { countSql, inDatabase, solutionFromRow } from "./game.js?v=4067d4087b";
-import { JOLLYS_SQL } from "./jolly-shapes.js?v=4067d4087b";
-import { newGoals } from "./goal-sources.js?v=4067d4087b";
+import { dbQuery, firstNumber } from "./db.js?v=06405a352e";
+import { LEVEL } from "./level-data.js?v=06405a352e";
+import { codeOf } from "./figures.js?v=06405a352e";
+import { countSql, inDatabase, solutionFromRow } from "./game.js?v=06405a352e";
+import { JOLLYS_SQL } from "./jolly-shapes.js?v=06405a352e";
+import { newGoals } from "./goal-sources.js?v=06405a352e";
 const NEW = "solutionsNT";
 /** The solution at an index in the Unity game's table. */
 async function rowSolution(goal, index) {

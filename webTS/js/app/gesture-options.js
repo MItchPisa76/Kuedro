@@ -1,8 +1,9 @@
 // The gestures: which way a piece may move or turn, as seen on the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=4067d4087b";
-import { cellToWorld, toScreen } from "./scene.js?v=4067d4087b";
-import { viewOf } from "./views.js?v=4067d4087b";
-import { camAxes, turnsOf } from "./moves.js?v=4067d4087b";
+import * as THREE from "../../vendor/three.module.min.js?v=06405a352e";
+import { S } from "./current-game.js?v=06405a352e";
+import { cellToWorld, toScreen } from "./scene.js?v=06405a352e";
+import { viewOf } from "./views.js?v=06405a352e";
+import { camAxes, turnsOf } from "./moves.js?v=06405a352e";
 // A piece taken near its middle moves, taken by its edge it turns (one turn per drag); it follows the
 // pointer all along, and settles in the nearest cell or orientation when let go.
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
@@ -39,6 +40,17 @@ function distinct(options) {
 /** The moves this view offers: grid axes with their screen step, distinct from each other. */
 export function moveOptions(piece) {
     return distinct(AXES3.map((a) => { const v = screenStep(piece, a); return { axis: a, v, len: len2(v) }; }));
+}
+/** A move along this axis alone. Looking straight along it the piece barely moves on the screen: then up means away (or up). */
+export function axisOption(piece, axis) {
+    const v = screenStep(piece, axis), { r, f } = camAxes();
+    // a cell seen from the front, in pixels
+    const c = centreOf(piece), at = toScreen(c), side = toScreen(c.add(r.multiplyScalar(S)));
+    const cell = Math.max(24, Math.hypot(side.x - at.x, side.y - at.y)), len = Math.max(len2(v), 0.4 * cell);
+    if (len2(v) > 0.4 * cell)
+        return { axis, v, len };
+    const away = axis[1] ? axis[1] : Math.sign(axis[0] * f.x + axis[2] * f.z) || 1;
+    return { axis, v: { x: 0, y: -cell * away }, len };
 }
 /** The middle of a piece in the world. */
 export function centreOf(piece) {

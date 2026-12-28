@@ -1,13 +1,13 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { requireLogin } from "../gate.js?v=4067d4087b";
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=4067d4087b";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=4067d4087b";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=4067d4087b";
-import { VISITOR, modeChoices } from "../visitor.js?v=4067d4087b";
-import { VISITORS } from "../visitors/index.js?v=4067d4087b";
-import { FixedOptions } from "../level-options.js?v=4067d4087b";
-import { LOOK, LOOK_NAME } from "./looks.js?v=4067d4087b";
-import { state } from "./state.js?v=4067d4087b";
+import { requireLogin } from "../gate.js?v=06405a352e";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=06405a352e";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=06405a352e";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=06405a352e";
+import { VISITOR, modeChoices } from "../visitor.js?v=06405a352e";
+import { VISITORS } from "../visitors/index.js?v=06405a352e";
+import { FixedOptions } from "../level-options.js?v=06405a352e";
+import { LOOK, LOOK_NAME } from "./looks.js?v=06405a352e";
+import { state } from "./state.js?v=06405a352e";
 // The admin version (/admin) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).
@@ -139,6 +139,7 @@ export const saveSettings = () => {
             out[k] = generalSetting(k);
     store.set("kuedro.settings", JSON.stringify(out));
 };
-// controls: "bottoni" (pads) or "gesti" (mouse: drag to move, right-drag to rotate).
-// ?controls=gesti|bottoni; the last choice is kept; the default is gesti (on a phone too).
-export const CONTROLS = ["bottoni", "gesti"];
+// controls: "bottoni" (pads), "gesti" (mouse: drag to move, right-drag to rotate) or "sketchup" (as "gesti", but the
+// piece in hand follows the mouse along one axis and a click passes to the next one: axis-moves.ts).
+// ?controls=gesti|bottoni|sketchup; the last choice is kept; the default is gesti (on a phone too).
+export const CONTROLS = ["bottoni", "gesti", "sketchup"];

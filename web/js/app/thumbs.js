@@ -1,14 +1,14 @@
 // The small pictures on the cards, and where a card is in the scene.
-import * as THREE from "../../vendor/three.module.min.js?v=e50662af2b";
-import { lighting } from "../light.js?v=e50662af2b";
-import { LOOK, rgb } from "./looks.js?v=e50662af2b";
-import { game, goals } from "./current-game.js?v=e50662af2b";
-import { ui } from "./ui.js?v=e50662af2b";
-import { camera, hemi, key, spot } from "./scene.js?v=e50662af2b";
-import { orbit } from "./camera.js?v=e50662af2b";
-import { pieceGeometry, pieceMaterial } from "./piece-look.js?v=e50662af2b";
-import { state } from "./state.js?v=e50662af2b";
-import { later, provide } from "./links.js?v=e50662af2b";
+import * as THREE from "../../vendor/three.module.min.js?v=b906f6912f";
+import { lighting } from "../light.js?v=b906f6912f";
+import { LOOK, rgb } from "./looks.js?v=b906f6912f";
+import { game, goals } from "./current-game.js?v=b906f6912f";
+import { ui } from "./ui.js?v=b906f6912f";
+import { camera, hemi, key, spot } from "./scene.js?v=b906f6912f";
+import { orbit } from "./camera.js?v=b906f6912f";
+import { pieceGeometry, pieceMaterial } from "./piece-look.js?v=b906f6912f";
+import { state } from "./state.js?v=b906f6912f";
+import { later, provide } from "./links.js?v=b906f6912f";
 export const formThumbs = game.jolly?.forms
     ? game.jolly.forms.map((f) => {
         const g = pieceGeometry(f.cells, f.cells[0]);
