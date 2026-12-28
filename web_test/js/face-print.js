@@ -1,15 +1,16 @@
 // The print on the faces of a figure (chosen in build.html): a picture that covers one or more sides of the whole
 // figure and is divided among the pieces that lie there. No page and no 3D here (tests/face-print.test.mjs);
 // print-decals.ts draws it.
-import { key } from "./game.js?v=10eb379768";
+import { key } from "./game.js?v=5c4cf69cd5";
+import { msg } from "./i18n.js?v=5c4cf69cd5";
 /** The sides of a figure: outwards (n), and to the right (u) and up (v) for who looks at them. Front: towards the camera at the start. */
 export const SIDES = {
-    front: { label: "Davanti", n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
-    back: { label: "Dietro", n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
-    left: { label: "Sinistra", n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
-    right: { label: "Destra", n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
-    top: { label: "Sopra", n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },
-    bottom: { label: "Sotto", n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+    front: { label: msg("Davanti"), n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+    back: { label: msg("Dietro"), n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
+    left: { label: msg("Sinistra"), n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+    right: { label: msg("Destra"), n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
+    top: { label: msg("Sopra"), n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },
+    bottom: { label: msg("Sotto"), n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
 };
 export const SIDE_NAMES = Object.keys(SIDES);
 export const PRINT_TEXT_MAX = 24;

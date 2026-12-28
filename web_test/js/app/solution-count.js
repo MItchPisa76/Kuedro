@@ -1,13 +1,14 @@
 // How many solutions are still possible.
-import { countCovers, countSql, coverProblem, placedHashes } from "../game.js?v=10eb379768";
-import { dbQuery, firstNumber } from "../db.js?v=10eb379768";
-import { settings } from "./settings.js?v=10eb379768";
-import { game, goal } from "./current-game.js?v=10eb379768";
-import { ui } from "./ui.js?v=10eb379768";
-import { fmt } from "./goal-menu.js?v=10eb379768";
-import { dbCounts } from "./challenge.js?v=10eb379768";
-import { state } from "./state.js?v=10eb379768";
-import { provide } from "./links.js?v=10eb379768";
+import { countCovers, countSql, coverProblem, placedHashes } from "../game.js?v=5c4cf69cd5";
+import { dbQuery, firstNumber } from "../db.js?v=5c4cf69cd5";
+import { t } from "./language.js?v=5c4cf69cd5";
+import { settings } from "./settings.js?v=5c4cf69cd5";
+import { game, goal } from "./current-game.js?v=5c4cf69cd5";
+import { ui } from "./ui.js?v=5c4cf69cd5";
+import { fmt } from "./goal-menu.js?v=5c4cf69cd5";
+import { dbCounts } from "./challenge.js?v=5c4cf69cd5";
+import { state } from "./state.js?v=5c4cf69cd5";
+import { provide } from "./links.js?v=5c4cf69cd5";
 // Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).
 // Here every solution counts, with any jolly form: the database holds only part of them.
 const COUNT_STEPS = 2500000; // search steps before giving up: then "più di N"
@@ -48,7 +49,7 @@ export function countSolutions() {
  * e.g. when the database has none of them (it holds only part of the solutions).
  */
 function countLocal(note = "") {
-    showCount("Soluzioni possibili: conto…", "solcount--busy");
+    showCount(t("Soluzioni possibili: conto…"), "solcount--busy");
     const id = ++countId;
     countTimer = setTimeout(() => {
         if (id !== countId)
@@ -58,14 +59,14 @@ function countLocal(note = "") {
             if (id !== countId)
                 return;
             if (!complete)
-                showCount(`Soluzioni possibili: più di ${fmt(count)}${note}`);
+                showCount(t("Soluzioni possibili: più di {n}", { n: fmt(count) }) + note);
             else if (count === 0)
-                showCount("Nessuna soluzione: togli un pezzo", "solcount--none");
+                showCount(t("Nessuna soluzione: togli un pezzo"), "solcount--none");
             else
-                showCount(`Soluzioni possibili: ${fmt(count)}${note}`, count === 1 ? "solcount--one" : "");
+                showCount(t("Soluzioni possibili: {n}", { n: fmt(count) }) + note, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("../count-worker.js?v=10eb379768", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("../count-worker.js?v=5c4cf69cd5", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)
@@ -76,9 +77,9 @@ function countLocal(note = "") {
                     counter = null;
                 }
                 else
-                    showCount(`Soluzioni possibili: almeno ${fmt(m.count)}…`, "solcount--busy");
+                    showCount(t("Soluzioni possibili: almeno {n}…", { n: fmt(m.count) }), "solcount--busy");
             };
-            counter.onerror = () => { counter = null; showCount("Soluzioni possibili: -"); };
+            counter.onerror = () => { counter = null; showCount(t("Soluzioni possibili: {n}", { n: "-" })); };
             counter.postMessage({ id, rows, ncol, maxNodes: COUNT_STEPS });
         }
         catch {
@@ -99,12 +100,12 @@ function countFromDb() {
             return;
         // the database holds only part of the solutions: none there does not mean none at all
         if (n === 0)
-            countLocal(" (nessuna nel database)");
+            countLocal(" " + t("(nessuna nel database)"));
         else
-            showCount(`Soluzioni nel database: ${fmt(n)}`, n === 1 ? "solcount--one" : "");
+            showCount(t("Soluzioni nel database: {n}", { n: fmt(n) }), n === 1 ? "solcount--one" : "");
     };
     const down = () => { if (id === countId)
-        showCount("Soluzioni nel database: non raggiungibile", "solcount--busy"); };
+        showCount(t("Soluzioni nel database: non raggiungibile"), "solcount--busy"); };
     if (dbCounts.has(sql)) {
         show(dbCounts.get(sql));
         return;
@@ -114,7 +115,7 @@ function countFromDb() {
         state.countKey = "";
         return;
     }
-    showCount("Soluzioni nel database: chiedo…", "solcount--busy");
+    showCount(t("Soluzioni nel database: chiedo…"), "solcount--busy");
     countTimer = setTimeout(async () => {
         if (id !== countId)
             return;

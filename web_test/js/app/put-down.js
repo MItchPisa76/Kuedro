@@ -1,13 +1,14 @@
 // The piece just put down: is there still a solution with it there?
-import { countCovers, coverProblem } from "../game.js?v=10eb379768";
-import { settings } from "./settings.js?v=10eb379768";
-import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=10eb379768";
-import { toast } from "./ui.js?v=10eb379768";
-import { facePrint } from "./figure-print.js?v=10eb379768";
-import { viewOf } from "./views.js?v=10eb379768";
-import { HINT_STEPS } from "./hints.js?v=10eb379768";
-import { state } from "./state.js?v=10eb379768";
-import { provide } from "./links.js?v=10eb379768";
+import { countCovers, coverProblem } from "../game.js?v=5c4cf69cd5";
+import { t } from "./language.js?v=5c4cf69cd5";
+import { settings } from "./settings.js?v=5c4cf69cd5";
+import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=5c4cf69cd5";
+import { toast } from "./ui.js?v=5c4cf69cd5";
+import { facePrint } from "./figure-print.js?v=5c4cf69cd5";
+import { viewOf } from "./views.js?v=5c4cf69cd5";
+import { HINT_STEPS } from "./hints.js?v=5c4cf69cd5";
+import { state } from "./state.js?v=5c4cf69cd5";
+import { provide } from "./links.js?v=5c4cf69cd5";
 /**
  * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
  * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
@@ -42,12 +43,12 @@ export function checkPutDown(p, quiet = false) {
         if (count === 0) {
             state.deadPiece = p;
             state.deadKey = key;
-            toast(`${pieceLabel(p)}: messo così non c'è più nessuna soluzione.`, 4000);
+            toast(t("{piece}: messo così non c'è più nessuna soluzione.", { piece: pieceLabel(p) }), 4000);
         }
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("../count-worker.js?v=10eb379768", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("../count-worker.js?v=5c4cf69cd5", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

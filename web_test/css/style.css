@@ -445,6 +445,7 @@ body.gestures.dragging canvas { cursor: grabbing; }
 .noprogress #progress { display: none; }
 .timer { font-weight: 700; font-variant-numeric: tabular-nums; } /* the challenge's time (app/timer.ts) */
 @media (max-width: 380px) { .timer { margin-left: 0; padding: 3px 6px; font-size: 12px; } } /* room for an hour beside the buttons */
+@media (max-width: 380px) { .topbar .btn { margin: 3px 1px; } } /* and for the flag of the language */
 /* the solutions still possible: at the top, in the middle */
 .solcount { left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis; }
 
@@ -551,6 +552,23 @@ body.gestures.dragging canvas { cursor: grabbing; }
   .wip--short b { font-size: 11px; }
   .wip--short span { display: none; }
 }
+
+/* ---------- the language (#lang, app/language.ts): its flag at the end of the top bar, the list under it ---------- */
+.lang { position: relative; pointer-events: auto; }
+.lang img { display: block; width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
+.lang__btn { display: grid; place-items: center; padding: 0 8px; }
+.lang__list {
+  position: absolute; right: 3px; top: calc(100% + 4px); display: flex; flex-direction: column; gap: 2px; padding: 5px;
+  max-height: calc(100vh - 70px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  border: 2px solid rgba(255, 255, 255, .6); border-radius: 14px; background: #221d14; box-shadow: 0 6px 22px rgba(0, 0, 0, .35);
+}
+.lang__item {
+  flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 9px;
+  background: none; color: #faf8f0; font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: pan-y;
+}
+.lang__item--on { background: var(--accent); }
+@media (hover: hover) { .lang__item:not(.lang__item--on):hover { background: var(--btn-hover); } }
+@media (orientation: landscape) and (max-height: 600px) { .lang__item { min-height: 34px; } }
 
 /* ---------- About (#about, app/about.ts): a window over everything ---------- */
 .about {
