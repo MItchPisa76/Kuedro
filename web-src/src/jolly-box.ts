@@ -27,7 +27,8 @@ function drawShape(cells: Cell[]): string {
   const xs = cells.map((c) => at(c)[0]), ys = cells.map((c) => at(c)[1]), left = Math.min(...xs) - W, top = Math.min(...ys) - 1;
   return `<svg viewBox="${left - 0.1} ${top - 0.1} ${Math.max(...xs) + W - left + 0.2} ${Math.max(...ys) + 1 - top + 0.2}" aria-hidden="true">${cubes.join("")}</svg>`;
 }
-const pictures = new Map([...LEVEL.jollyForms ?? [], ...OTHERS].map((f) => [f.name, drawShape(f.cells)]));
+const SHAPES = [...LEVEL.jollyForms ?? [], ...OTHERS];
+const pictures = new Map(SHAPES.map((f) => [f.name, drawShape(f.cells)]));
 
 /** What the bars and the pictures do not say. finished: whether the search is. */
 export function countsText({ shapes, total }: JollyCounts, finished: boolean): string {
@@ -49,9 +50,10 @@ export const unnamedText = ({ others, total, unnamed }: JollyCounts): string =>
     : total || others.length ? "✓ Ogni soluzione salvata ha la forma del suo jolly." : "";
 
 export function createJollyBox() {
-  const note = $("jollyNote"), list = $("jollyShapes"), never = $("jollyNever"), others = $("jollyOthers"), unnamed = $("jollyUnnamed"), its = $("jollyShape"), caption = $("jollyCaption"), steps = $("jollySteps");
+  const note = $("jollyNote"), list = $("jollyShapes"), never = $("jollyNever"), others = $("jollyOthers"), unnamed = $("jollyUnnamed"), alone = $("jollyAlone"), caption = $("jollyCaption"), steps = $("jollySteps");
   const before = $<HTMLButtonElement>("jollyBefore"), after = $<HTMLButtonElement>("jollyAfter");
   let view: FigureView | null = null, drawn = ""; // made for the first shape chosen: two pictures in 3D would slow the opening of the page
+  let itsView: FigureView | null = null, itsShape = ""; // the jolly alone
   let goal = "", shape: Shape = "waiting", finished = false, counts: JollyCounts | null = null;
   let chosen = "", nth = 0, solutions: JollySolution[] = [], state: "asking" | "failed" | "" = "";
   let turn = 0; // changes with the figure and with the shape chosen: the answers to questions of before are dropped
@@ -68,6 +70,17 @@ export function createJollyBox() {
     if (drawn !== shape.code) view.open(shape.cells);
     drawn = shape.code;
     view.show(pieces, 1);
+  }
+  /** The jolly chosen alone, in a picture of its own to turn as one likes; it stays as it was turned from a solution to the next. */
+  function showAlone(): void {
+    const cells = SHAPES.find((f) => f.name === chosen)?.cells;
+    alone.hidden = !cells;
+    if (!cells || itsShape === chosen) return;
+    itsShape = chosen;
+    const low = [0, 1, 2].map((axis) => Math.min(...cells.map((c) => c[axis]))), from0 = cells.map((c) => c.map((v, axis) => v - low[axis]) as Cell);
+    itsView ??= createFigureView($<HTMLCanvasElement>("jollyAloneView"), $("jollyAloneMissing"));
+    itsView.open(from0);
+    itsView.show([{ name: "J", cells: from0 }]);
   }
   /** Over the picture, why there is none. */
   function tellMissing(): void {
@@ -110,7 +123,7 @@ export function createJollyBox() {
     markChosen();
   }
   function markChosen(): void {
-    its.innerHTML = pictures.get(chosen) ?? "";
+    showAlone();
     for (const row of [...list.children, ...others.children] as HTMLElement[]) row.setAttribute("aria-pressed", String(row.dataset.shape === chosen));
   }
 
@@ -130,7 +143,7 @@ export function createJollyBox() {
     tellMissing();
     before.disabled = !nth;
     after.disabled = !solution || nth + 1 >= total;
-    say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza.`
+    say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza; nell'altro riquadro è da solo. Si girano trascinando.`
       : state === "asking" ? "Chiedo le soluzioni al server…" : state === "failed" ? "Il server non ha dato le soluzioni: scegli di nuovo la forma per riprovare."
       : typeof shape === "string" ? "" : "Queste soluzioni non sono più nel database: premi «Aggiorna».");
   }
