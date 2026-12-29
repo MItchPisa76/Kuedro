@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=9d3ffc640d">
-  <link rel="stylesheet" href="../web/css/stats.css?v=9d3ffc640d">
-  <link rel="stylesheet" href="../web/css/auth.css?v=9d3ffc640d">
+  <link rel="stylesheet" href="../web/css/db.css?v=4d639fb46d">
+  <link rel="stylesheet" href="../web/css/stats.css?v=4d639fb46d">
+  <link rel="stylesheet" href="../web/css/auth.css?v=4d639fb46d">
 </head>
 <body>
   <header>
@@ -59,7 +59,9 @@
       <h2>Le soluzioni per forma del jolly</h2>
       <p id="jollyNote" role="status"></p>
       <div class="way">
-        <div><div id="jollyShapes"></div><p id="jollyNever"></p></div>
+        <div><div id="jollyShapes" class="shapes"></div><p id="jollyNever"></p>
+          <div id="jollyOthersBox" hidden><h3>Senza il jolly del gioco</h3><p id="jollyOthersNote"></p><div id="jollyOthers" class="shapes"></div></div>
+          <p id="jollyUnnamed" role="status"></p></div>
         <figure class="figure">
           <div><canvas id="jollyView" aria-label="Una soluzione in 3D: si gira trascinando"></canvas><div id="jollyShape" title="La forma del jolly"></div><p id="jollyMissing" class="missing" role="status"></p></div>
           <figcaption id="jollyCaption" role="status"></figcaption>
@@ -110,7 +112,7 @@
         <li>Due soluzioni in cui anche un solo altro pezzo occupa caselle diverse.</li>
         <li>Le soluzioni in cui il jolly ha una forma che nessun altro pezzo ha, come la I o quelle in 3D: non c'è niente con cui scambiarlo.</li>
         <li>Lo stesso pezzo simmetrico girato su se stesso (una X, una O): la ricerca prova ogni gruppo di caselle una volta sola, quindi queste ripetizioni non nascono.</li>
-        <li>Le soluzioni in cui i 5 cubi del jolly hanno una forma che il jolly non ha: in questa pagina non contano affatto, si vedono a parte in «Crea una figura».</li>
+        <li>Le soluzioni in cui i 5 cubi del jolly hanno una forma che il jolly non ha: si vedono a parte, sotto «Senza il jolly del gioco».</li>
         <li>In una figura in 3D, la soluzione vista allo specchio, se girando la figura non ci si arriva.</li>
       </ul>
       <p>I doppioni non si cancellano dal database: il gioco e il totale li contano ancora.</p>
@@ -123,6 +125,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../web/js/stats-page.js?v=9d3ffc640d"></script>
+  <script type="module" src="../web/js/stats-page.js?v=4d639fb46d"></script>
 </body>
 </html>

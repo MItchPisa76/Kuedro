@@ -1,9 +1,9 @@
 // The solutions found by «Trova le soluzioni» by the shape the jolly has in them (column jollyId of solutionsNT), for the page
 // /stats: the questions to the server and what the answers mean, without the page (tests/jolly-solutions.test.mjs).
-import { dbQuery, sqlText } from "./db.js?v=997da82c95";
-import { solutionFromRow } from "./game.js?v=997da82c95";
-import { isJollys } from "./jolly-shapes.js?v=997da82c95";
-import { LEVEL } from "./level-data.js?v=997da82c95";
+import { dbQuery, sqlText } from "./db.js?v=5afa0b8053";
+import { solutionFromRow } from "./game.js?v=5afa0b8053";
+import { OTHERS } from "./jolly-shapes.js?v=5afa0b8053";
+import { LEVEL } from "./level-data.js?v=5afa0b8053";
 const TIMEOUT = 120000; // counting is slow on the server
 /** How many solutions are asked at a time. */
 const BATCH = 20;
@@ -18,8 +18,8 @@ export function readCounts(rows) {
     for (const r of rows)
         of.set(String(r.shape ?? ""), (of.get(String(r.shape ?? "")) ?? 0) + Number(r.n)); // without a name: "" or null
     const sum = (names) => names.reduce((s, name) => s + (of.get(name) ?? 0), 0);
-    const shapes = FORMS.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
-    return { shapes, never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: sum([...of.keys()].filter((name) => !isJollys(name))), unnamed: of.get("") ?? 0 };
+    const found = (names) => names.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
+    return { shapes: found(FORMS), never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: found(OTHERS.map((o) => o.name)), unnamed: of.get("") ?? 0 };
 }
 /** figure: with the ids of its cells in goalsNT. */
 export const readSolutions = (rows, figure) => rows.flatMap((row) => {

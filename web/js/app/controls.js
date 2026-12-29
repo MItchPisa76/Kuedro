@@ -1,9 +1,9 @@
 // How the pieces are moved: buttons, gestures, or along one axis at a time as in SketchUp («Bottoni», «Gesti», «SketchUp»).
-import { $ } from "../dom.js?v=9d3ffc640d";
-import { t } from "./language.js?v=9d3ffc640d";
-import { CONTROLS, profile, store } from "./settings.js?v=9d3ffc640d";
-import { toast } from "./ui.js?v=9d3ffc640d";
-import { state } from "./state.js?v=9d3ffc640d";
+import { $ } from "../dom.js?v=4d639fb46d";
+import { t } from "./language.js?v=4d639fb46d";
+import { CONTROLS, profile, store } from "./settings.js?v=4d639fb46d";
+import { toast } from "./ui.js?v=4d639fb46d";
+import { state } from "./state.js?v=4d639fb46d";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
 /** The pieces taken with the pointer, not moved by the buttons: «Gesti» and «SketchUp». */

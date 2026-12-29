@@ -1,6 +1,6 @@
 // The colours chosen piece by piece in viewer.html: they win over «Colori» (the pieces' own colours or
 // one for all). In the address: ?piececolors=X-ff0000,J-2050c0. Tested in tests/piece-colors.test.mjs.
-import { parseColor, colorHex } from "./material.js?v=997da82c95";
+import { parseColor, colorHex } from "./material.js?v=5afa0b8053";
 const KEY = "kuedro.viewer.piececolors";
 /** "X-ff0000,J-2050c0" -> piece name -> colour; what cannot be read is left out. */
 export function parsePieceColors(text) {

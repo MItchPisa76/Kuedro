@@ -1,15 +1,15 @@
 // The level, the figure asked for and the game being played on it.
-import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=997da82c95";
-import { LEVEL } from "../level-data.js?v=997da82c95";
-import { GOAL_NAMES } from "../goal-names.js?v=997da82c95";
-import { readSources } from "../goal-sources.js?v=997da82c95";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=997da82c95";
-import { parseColor } from "../material.js?v=997da82c95";
-import { t } from "./language.js?v=997da82c95";
-import { LOOK, LOOK_NAME } from "./looks.js?v=997da82c95";
-import { keptTags, shownTags } from "../tags.js?v=997da82c95";
-import { profile, settings, store } from "./settings.js?v=997da82c95";
-import { state } from "./state.js?v=997da82c95";
+import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=5afa0b8053";
+import { LEVEL } from "../level-data.js?v=5afa0b8053";
+import { GOAL_NAMES } from "../goal-names.js?v=5afa0b8053";
+import { readSources } from "../goal-sources.js?v=5afa0b8053";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=5afa0b8053";
+import { parseColor } from "../material.js?v=5afa0b8053";
+import { t } from "./language.js?v=5afa0b8053";
+import { LOOK, LOOK_NAME } from "./looks.js?v=5afa0b8053";
+import { keptTags, shownTags } from "../tags.js?v=5afa0b8053";
+import { profile, settings, store } from "./settings.js?v=5afa0b8053";
+import { state } from "./state.js?v=5afa0b8053";
 async function loadLevel() {
     const q = new URLSearchParams(location.search).get("level");
     if (!q)
@@ -35,7 +35,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=997da82c95");
+        const data = await get(q.get("goals") || "data/goals.json?v=5afa0b8053");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {
