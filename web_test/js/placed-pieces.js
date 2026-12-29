@@ -1,8 +1,8 @@
 // Pieces of a figure placed so far, on a stage, and the cells still empty, see-through: «Mostra la ricerca» of build.html
 // (search-view.ts) and the figure of the page /stats (figure-view.ts).
-import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=efc121163e";
-import { S } from "./view3d.js?v=efc121163e";
-import { key } from "./game.js?v=efc121163e";
+import { JOLLY_COLOR, LEVEL } from "./level-data.js?v=8ce231aa70";
+import { S } from "./view3d.js?v=8ce231aa70";
+import { key } from "./game.js?v=8ce231aa70";
 /** How solid the pieces that change are. */
 const CHANGING = 0.55;
 const colorOf = (name) => LEVEL.pieces.find((p) => p.name === name)?.color ?? JOLLY_COLOR;
