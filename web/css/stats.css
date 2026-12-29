@@ -73,9 +73,15 @@ header a { white-space: nowrap; }
 #jollyUnnamed { color: var(--soft); font-size: 13px; }
 #jollyUnnamed.warning { padding: 8px 10px; border-radius: 8px; background: #fff3dc; color: var(--ink); font-size: inherit; }
 #jolly #jollyOthers i { background: var(--soft); }
-#jollyShape { position: absolute; top: 6px; left: 6px; padding: 5px 7px; border-radius: 8px; background: var(--card); pointer-events: none; }
-#jollyShape:empty { display: none; }
-#jollyShape svg { display: block; width: 84px; height: 58px; }
+/* the solution and, beside it, its jolly alone: each one turns on its own */
+#jolly .views { display: flex; gap: 8px; border-radius: 0; background: none; }
+#jolly .view { position: relative; flex: 3 1 0; min-width: 0; border-radius: 10px; background: var(--paper); overflow: hidden; }
+#jolly .view[hidden] { display: none; }
+#jolly #jollyAlone { flex-grow: 2; }
+@media (min-width: 761px) { /* the column is narrow: one above the other */
+  #jolly .views { flex-direction: column; height: 430px; }
+  #jolly .view { min-height: 0; }
+}
 #jolly svg path { stroke: var(--ink); stroke-width: 0.07; stroke-linejoin: round; }
 #jolly .shapes i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--blue); }
 #jolly .shapes span:last-child { text-align: right; white-space: nowrap; font-size: 13px; }
@@ -85,7 +91,6 @@ header a { white-space: nowrap; }
   #jolly .figure { top: 0; z-index: 1; padding-bottom: 6px; background: var(--card); } /* it stays in sight while the shapes scroll */
   #jolly .figure > div:first-child { height: 190px; }
   #jolly .figure figcaption { min-height: 4em; }
-  #jollyShape svg { width: 62px; height: 42px; }
 }
 
 /* a bar for each station */

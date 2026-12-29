@@ -1,14 +1,14 @@
 // «Annulla mossa».
-import { History, applySnapshot } from "../history.js?v=5afa0b8053";
-import { $ } from "../dom.js?v=5afa0b8053";
-import { t } from "./language.js?v=5afa0b8053";
-import { game, isLocked } from "./current-game.js?v=5afa0b8053";
-import { toast } from "./ui.js?v=5afa0b8053";
-import { views } from "./views.js?v=5afa0b8053";
-import { setJollyPanel } from "./selection.js?v=5afa0b8053";
-import { clearHint } from "./hints.js?v=5afa0b8053";
-import { state } from "./state.js?v=5afa0b8053";
-import { later, provide } from "./links.js?v=5afa0b8053";
+import { History, applySnapshot } from "../history.js?v=fea20e4c59";
+import { $ } from "../dom.js?v=fea20e4c59";
+import { t } from "./language.js?v=fea20e4c59";
+import { game, isLocked } from "./current-game.js?v=fea20e4c59";
+import { toast } from "./ui.js?v=fea20e4c59";
+import { views } from "./views.js?v=fea20e4c59";
+import { setJollyPanel } from "./selection.js?v=fea20e4c59";
+import { clearHint } from "./hints.js?v=fea20e4c59";
+import { state } from "./state.js?v=fea20e4c59";
+import { later, provide } from "./links.js?v=fea20e4c59";
 // «Annulla» and Ctrl+Z go back one move at a time to the start of the game (history.ts). A press of the
 // pointer is one move, however many cells the piece goes: a drag, a button held down.
 export const history = new History(game);

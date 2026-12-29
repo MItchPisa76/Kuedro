@@ -1,11 +1,11 @@
 // The pieces on top of each other.
-import * as THREE from "../../vendor/three.module.min.js?v=5afa0b8053";
-import { edgeBars, pieceEdges } from "../material.js?v=5afa0b8053";
-import { settings } from "./settings.js?v=5afa0b8053";
-import { S, game } from "./current-game.js?v=5afa0b8053";
-import { cellToWorld, scene } from "./scene.js?v=5afa0b8053";
-import { pieceGeometry } from "./piece-look.js?v=5afa0b8053";
-import { provide } from "./links.js?v=5afa0b8053";
+import * as THREE from "../../vendor/three.module.min.js?v=fea20e4c59";
+import { edgeBars, pieceEdges } from "../material.js?v=fea20e4c59";
+import { settings } from "./settings.js?v=fea20e4c59";
+import { S, game } from "./current-game.js?v=fea20e4c59";
+import { cellToWorld, scene } from "./scene.js?v=fea20e4c59";
+import { pieceGeometry } from "./piece-look.js?v=fea20e4c59";
+import { provide } from "./links.js?v=fea20e4c59";
 // The cells two pieces share, as red cubes seen through the wood (setting showOverlap).
 export const overlapMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false });
 const overlapMesh = new THREE.Mesh(new THREE.BufferGeometry(), overlapMat);

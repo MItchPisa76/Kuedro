@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=4d639fb46d">
-  <link rel="stylesheet" href="../web/css/stats.css?v=4d639fb46d">
-  <link rel="stylesheet" href="../web/css/auth.css?v=4d639fb46d">
+  <link rel="stylesheet" href="../web/css/db.css?v=619f3e73ac">
+  <link rel="stylesheet" href="../web/css/stats.css?v=619f3e73ac">
+  <link rel="stylesheet" href="../web/css/auth.css?v=619f3e73ac">
 </head>
 <body>
   <header>
@@ -63,7 +63,10 @@
           <div id="jollyOthersBox" hidden><h3>Senza il jolly del gioco</h3><p id="jollyOthersNote"></p><div id="jollyOthers" class="shapes"></div></div>
           <p id="jollyUnnamed" role="status"></p></div>
         <figure class="figure">
-          <div><canvas id="jollyView" aria-label="Una soluzione in 3D: si gira trascinando"></canvas><div id="jollyShape" title="La forma del jolly"></div><p id="jollyMissing" class="missing" role="status"></p></div>
+          <div class="views">
+            <div class="view"><canvas id="jollyView" aria-label="Una soluzione in 3D: si gira trascinando"></canvas><p id="jollyMissing" class="missing" role="status"></p></div>
+            <div class="view" id="jollyAlone" hidden><canvas id="jollyAloneView" aria-label="Il jolly da solo in 3D: si gira trascinando"></canvas><p id="jollyAloneMissing" class="missing" role="status"></p></div>
+          </div>
           <figcaption id="jollyCaption" role="status"></figcaption>
           <div id="jollySteps" class="steps" hidden>
             <button id="jollyBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
@@ -125,6 +128,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../web/js/stats-page.js?v=4d639fb46d"></script>
+  <script type="module" src="../web/js/stats-page.js?v=619f3e73ac"></script>
 </body>
 </html>
