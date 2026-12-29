@@ -1,7 +1,7 @@
-import { HOME, PRINTS_PER_SIDE, PRINT_TEXT_MAX, SIDES, SIDE_NAMES, ZOOM, cleanPlace, decodePrint, encodePrint, newPrint, printedSide, printsOn, } from "./face-print.js?v=8ce231aa70";
-import { sideButtons } from "./print-box.js?v=8ce231aa70";
-import { addPrintImage } from "./print-images.js?v=8ce231aa70";
-import { picture } from "./print-picture.js?v=8ce231aa70";
+import { HOME, PRINTS_PER_SIDE, PRINT_TEXT_MAX, SIDES, SIDE_NAMES, ZOOM, cleanPlace, decodePrint, encodePrint, newPrint, printedSide, printsOn, } from "./face-print.js?v=9d3ffc640d";
+import { sideButtons } from "./print-box.js?v=9d3ffc640d";
+import { addPrintImage } from "./print-images.js?v=9d3ffc640d";
+import { picture } from "./print-picture.js?v=9d3ffc640d";
 const LONG = 132; // the longer side of a view, in CSS pixels
 const WOOD = "#e2c08d", LINE = "rgba(90, 60, 20, 0.35)", INK = "#6b3f10";
 const WHEEL = 0.0012, KEY_STEP = 2;

@@ -1,16 +1,16 @@
 // Keyboard and menus.
-import { $ } from "../dom.js?v=8ce231aa70";
-import { game } from "./current-game.js?v=8ce231aa70";
-import { select } from "./selection.js?v=8ce231aa70";
-import { setGoalPanel } from "./goal-menu.js?v=8ce231aa70";
-import { previewOpen, setPreview } from "./challenge.js?v=8ce231aa70";
-import { setSettingsPanel } from "./settings-panel.js?v=8ce231aa70";
-import { setPhotoPanel } from "./photo-import.js?v=8ce231aa70";
-import { doMove, doRotate } from "./moves.js?v=8ce231aa70";
-import { undo } from "./undo.js?v=8ce231aa70";
-import { aboutOpen } from "./about.js?v=8ce231aa70";
-import { state } from "./state.js?v=8ce231aa70";
-import { provide } from "./links.js?v=8ce231aa70";
+import { $ } from "../dom.js?v=9d3ffc640d";
+import { game } from "./current-game.js?v=9d3ffc640d";
+import { select } from "./selection.js?v=9d3ffc640d";
+import { setGoalPanel } from "./goal-menu.js?v=9d3ffc640d";
+import { previewOpen, setPreview } from "./challenge.js?v=9d3ffc640d";
+import { setSettingsPanel } from "./settings-panel.js?v=9d3ffc640d";
+import { setPhotoPanel } from "./photo-import.js?v=9d3ffc640d";
+import { doMove, doRotate } from "./moves.js?v=9d3ffc640d";
+import { undo } from "./undo.js?v=9d3ffc640d";
+import { aboutOpen } from "./about.js?v=9d3ffc640d";
+import { state } from "./state.js?v=9d3ffc640d";
+import { provide } from "./links.js?v=9d3ffc640d";
 // a menu open (figures, settings, About): the input is for the menu, not the game
 export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen())
