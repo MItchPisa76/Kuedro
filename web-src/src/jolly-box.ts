@@ -143,7 +143,7 @@ export function createJollyBox() {
     tellMissing();
     before.disabled = !nth;
     after.disabled = !solution || nth + 1 >= total;
-    say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza; accanto è da solo. Si girano trascinando.`
+    say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza; nell'altro riquadro è da solo. Si girano trascinando.`
       : state === "asking" ? "Chiedo le soluzioni al server…" : state === "failed" ? "Il server non ha dato le soluzioni: scegli di nuovo la forma per riprovare."
       : typeof shape === "string" ? "" : "Queste soluzioni non sono più nel database: premi «Aggiorna».");
   }
