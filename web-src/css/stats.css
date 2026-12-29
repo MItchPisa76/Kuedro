@@ -63,11 +63,17 @@ header a { white-space: nowrap; }
 
 /* a bar for each shape of the jolly: a button that shows its solutions */
 #jollyShapes { display: grid; gap: 4px; }
-#jollyShapes button { display: grid; grid-template-columns: 46px 3em minmax(0, 1fr) 7.5em; align-items: center; gap: 10px; padding: 3px 10px 3px 6px; border-color: transparent; background: none; text-align: left; font-variant-numeric: tabular-nums; }
+#jollyShapes button { display: grid; grid-template-columns: 60px 3em minmax(0, 1fr) 7.5em; align-items: center; gap: 10px; padding: 3px 10px 3px 6px; border-color: transparent; background: none; text-align: left; font-variant-numeric: tabular-nums; }
 #jollyShapes button:hover { background: #fff3dc; }
 #jollyShapes [aria-pressed="true"] { border-color: var(--ink); background: #fff3dc; }
-#jollyShapes svg { width: 46px; height: 32px; }
-#jollyShapes path { stroke: var(--ink); stroke-width: 0.07; stroke-linejoin: round; }
+#jollyShapes svg { width: 60px; height: 42px; }
+#jollyNever { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0 6px; color: var(--soft); font-size: 13px; }
+#jollyNever span { display: inline-flex; align-items: center; gap: 5px; }
+#jollyNever svg { width: 36px; height: 28px; }
+#jollyShape { position: absolute; top: 6px; left: 6px; padding: 5px 7px; border-radius: 8px; background: var(--card); pointer-events: none; }
+#jollyShape:empty { display: none; }
+#jollyShape svg { display: block; width: 84px; height: 58px; }
+#jolly svg path { stroke: var(--ink); stroke-width: 0.07; stroke-linejoin: round; }
 #jollyShapes i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--blue); }
 #jollyShapes span:last-child { text-align: right; white-space: nowrap; font-size: 13px; }
 #jolly .figure { position: sticky; top: 8px; }
@@ -76,6 +82,7 @@ header a { white-space: nowrap; }
   #jolly .figure { top: 0; z-index: 1; padding-bottom: 6px; background: var(--card); } /* it stays in sight while the shapes scroll */
   #jolly .figure > div:first-child { height: 190px; }
   #jolly .figure figcaption { min-height: 4em; }
+  #jollyShape svg { width: 62px; height: 42px; }
 }
 
 /* a bar for each station */
