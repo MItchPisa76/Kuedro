@@ -13,9 +13,9 @@ const db = searchDatabase(), ask = (sql) => db.prepare(sql).all();
 test("counted by shape, the most frequent first; those the jolly has not are apart", () => {
   const counts = readCounts(ask(countsSql("Città")));
   assert.deepEqual(counts.shapes, [{ name: "ML", count: 3 }, { name: "MP", count: 1 }]);
-  assert.deepEqual([counts.total, counts.others, counts.unnamed, counts.never.length], [4, 1, 1, FORMS.length - 2]);
+  assert.deepEqual([counts.total, counts.others.map((s) => s.count), counts.unnamed, counts.never.length], [4, [1], 1, FORMS.length - 2]);
   assert.equal(readCounts([{ shape: "", n: "2" }, { n: "3" }]).unnamed, 5, "an empty name or none");
-  assert.deepEqual(readCounts(ask(countsSql("Onda"))), { shapes: [], never: FORMS, total: 0, others: 0, unnamed: 0 });
+  assert.deepEqual(readCounts(ask(countsSql("Onda"))), { shapes: [], never: FORMS, total: 0, others: [], unnamed: 0 });
 });
 
 test("the solutions of a shape in order, the jolly first and with that shape, after the ones known", () => {
