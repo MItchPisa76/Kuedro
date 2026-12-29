@@ -28,12 +28,11 @@ function drawShape(cells: Cell[]): string {
 }
 const pictures = new Map((LEVEL.jollyForms ?? []).map((f) => [f.name, drawShape(f.cells)]));
 
-/** What the bars do not say. finished: whether the search is. */
-export function countsText({ shapes, never, total, others, unnamed }: JollyCounts, finished: boolean): string {
+/** What the bars and the pictures do not say. finished: whether the search is. */
+export function countsText({ shapes, total, others, unnamed }: JollyCounts, finished: boolean): string {
   const twins = shapes.map((s) => shapeName(s.name)).filter((name) => TWINS.includes(name)).sort();
   return [
     total ? `Il jolly prende ${shapes.length === 1 ? "1 forma" : `${shapes.length} forme`} in ${some(total)}${finished ? "" : " trovate finora"}.` : finished ? "Nessuna soluzione con una forma del jolly." : "Ancora nessuna soluzione.",
-    total && never.length ? `${finished ? "Mai usate" : "Non ancora viste"}: ${never.map(shapeName).join(", ")}.` : "",
     twins.length ? `Con ${twins.join(", ")} il jolly è uguale a un altro pezzo: qui sono contati anche i doppioni.` : "",
     others ? `Non contate: ${some(others)} in cui i 5 cubi del jolly hanno una forma che lui non ha.` : "",
     unnamed ? `Senza forma scritta, da una versione vecchia della ricerca: ${some(unnamed)}.` : "",
@@ -41,7 +40,7 @@ export function countsText({ shapes, never, total, others, unnamed }: JollyCount
 }
 
 export function createJollyBox() {
-  const note = $("jollyNote"), list = $("jollyShapes"), caption = $("jollyCaption"), steps = $("jollySteps");
+  const note = $("jollyNote"), list = $("jollyShapes"), never = $("jollyNever"), its = $("jollyShape"), caption = $("jollyCaption"), steps = $("jollySteps");
   const before = $<HTMLButtonElement>("jollyBefore"), after = $<HTMLButtonElement>("jollyAfter");
   let view: FigureView | null = null, drawn = ""; // made for the first shape chosen: two pictures in 3D would slow the opening of the page
   let goal = "", shape: Shape = "waiting", finished = false, counts: JollyCounts | null = null;
@@ -83,9 +82,17 @@ export function createJollyBox() {
       row.onclick = () => choose(name === chosen ? "" : name);
       return row;
     }));
+    const others = counts?.shapes.length ? counts.never : [];
+    never.replaceChildren(...(others.length ? [finished ? "Mai usate:" : "Non ancora viste:"] : []), ...others.map((name) => {
+      const one = document.createElement("span");
+      one.innerHTML = pictures.get(name)!;
+      one.append(shapeName(name));
+      return one;
+    }));
     markChosen();
   }
   function markChosen(): void {
+    its.innerHTML = pictures.get(chosen) ?? "";
     for (const row of list.querySelectorAll<HTMLElement>("button")) row.setAttribute("aria-pressed", String(row.dataset.shape === chosen));
   }
 

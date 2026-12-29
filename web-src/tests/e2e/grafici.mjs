@@ -50,20 +50,22 @@ section("grafici", "stats.html: i grafici di una ricerca, postazioni, percorso, 
   // the solutions by the shape of the jolly
   await page.waitForSelector("#jollyShapes button");
   const shapes = await page.$$eval("#jollyShapes button", (l) => l.map((b) => b.textContent).join(" | ")), aside = () => page.textContent("#jollyCaption");
-  check(shapes === "L3 · 75% | P1 · 25%" && /2 forme in 4 soluzioni\. Mai usate: .*Con L, P .*Non contate: 1 soluzione .*Senza forma scritta.*: 1 soluzione\./.test(await page.textContent("#jollyNote")), `charts: a bar for each shape of the jolly: ${shapes}. ${await page.textContent("#jollyNote")}`);
+  check(shapes === "L3 · 75% | P1 · 25%" && /2 forme in 4 soluzioni\. Con L, P .*Non contate: 1 soluzione .*Senza forma scritta.*: 1 soluzione\./.test(await page.textContent("#jollyNote")), `charts: a bar for each shape of the jolly: ${shapes}. ${await page.textContent("#jollyNote")}`);
   const solution = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(document.getElementById("jollyView").toDataURL())))));
   check(/^Scegli una forma/.test(await page.textContent("#jollyMissing")), "charts: before a shape is chosen the box says what it is for");
   await page.click('#jollyShapes [data-shape="ML"]');
   await page.waitForFunction(() => /Soluzione 1 di 3/.test(document.getElementById("jollyCaption").textContent));
   const itsFirst = await solution();
   check((await page.isHidden("#jollyMissing")) && (await page.isDisabled("#jollyBefore")), "charts: a shape chosen shows its solutions: " + (await aside()));
+  const drawn = await page.$eval("#jollyShape", (e) => e.innerHTML);
+  check(drawn === (await page.$eval('#jollyShapes [data-shape="ML"]', (e) => e.querySelector("svg").outerHTML)) && (await page.$$("#jollyNever svg")).length === 14, "charts: the shape chosen is drawn beside its solution, those never used under the bars");
   await page.click("#jollyAfter");
   await page.click("#jollyAfter");
   check(/Soluzione 3 di 3/.test(await aside()) && (await solution()) !== itsFirst && (await page.isDisabled("#jollyAfter")), "charts: to the last one");
   await page.click('#jollyShapes [data-shape="MP"]');
   await page.waitForFunction(() => /forma di PSoluzione 1 di 1/.test(document.getElementById("jollyCaption").textContent));
   await page.click("#jollyWhole");
-  check(/^Scegli una forma/.test(await aside()) && (await solution()) !== itsFirst && (await page.isHidden("#jollySteps")), "charts: another shape, then the whole figure");
+  check(/^Scegli una forma/.test(await aside()) && (await solution()) !== itsFirst && (await page.isHidden("#jollySteps")) && (await page.isHidden("#jollyShape")), "charts: another shape, then the whole figure");
   await page.focus("#path svg");
   await page.keyboard.press("ArrowRight");
   check(/^200 soluzioni/.test(await page.textContent(".tip")), "charts: the values of a column with the arrow keys: " + (await page.textContent(".tip")));
