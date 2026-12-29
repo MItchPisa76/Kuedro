@@ -3,7 +3,8 @@
 import { $ } from "./dom.js";
 import { createFigureView, whyMissing, type FigureView, type Shape } from "./figure-view.js";
 import type { Cell } from "./game.js";
-import { loadCounts, loadSolutions, type JollyCounts, type JollySolution } from "./jolly-solutions.js";
+import { OTHERS } from "./jolly-shapes.js";
+import { loadCounts, loadSolutions, type JollyCounts, type JollySolution, type ShapeCount } from "./jolly-solutions.js";
 import { LEVEL } from "./level-data.js";
 import { pieceCss } from "./placed-pieces.js";
 import { TWINS } from "./solution-tally.js";
@@ -26,21 +27,29 @@ function drawShape(cells: Cell[]): string {
   const xs = cells.map((c) => at(c)[0]), ys = cells.map((c) => at(c)[1]), left = Math.min(...xs) - W, top = Math.min(...ys) - 1;
   return `<svg viewBox="${left - 0.1} ${top - 0.1} ${Math.max(...xs) + W - left + 0.2} ${Math.max(...ys) + 1 - top + 0.2}" aria-hidden="true">${cubes.join("")}</svg>`;
 }
-const pictures = new Map((LEVEL.jollyForms ?? []).map((f) => [f.name, drawShape(f.cells)]));
+const pictures = new Map([...LEVEL.jollyForms ?? [], ...OTHERS].map((f) => [f.name, drawShape(f.cells)]));
 
 /** What the bars and the pictures do not say. finished: whether the search is. */
-export function countsText({ shapes, total, others, unnamed }: JollyCounts, finished: boolean): string {
+export function countsText({ shapes, total }: JollyCounts, finished: boolean): string {
   const twins = shapes.map((s) => shapeName(s.name)).filter((name) => TWINS.includes(name)).sort();
   return [
-    total ? `Il jolly prende ${shapes.length === 1 ? "1 forma" : `${shapes.length} forme`} in ${some(total)}${finished ? "" : " trovate finora"}.` : finished ? "Nessuna soluzione con una forma del jolly." : "Ancora nessuna soluzione.",
+    total ? `Il jolly prende ${shapes.length === 1 ? "1 forma" : `${shapes.length} forme`} in ${some(total)}${finished ? "" : " trovate finora"}.` : finished ? "Nessuna soluzione con una forma del jolly." : "Ancora nessuna soluzione con una forma del jolly.",
     twins.length ? `Con ${twins.join(", ")} il jolly è uguale a un altro pezzo: qui sono contati anche i doppioni.` : "",
-    others ? `Non contate: ${some(others)} in cui i 5 cubi del jolly hanno una forma che lui non ha.` : "",
-    unnamed ? `Senza forma scritta, da una versione vecchia della ricerca: ${some(unnamed)}.` : "",
   ].filter(Boolean).join(" ");
 }
+const sumOf = (shapes: ShapeCount[]): number => shapes.reduce((n, s) => n + s.count, 0);
+/** The solutions the jolly of the game cannot make: the 5 cubes left have a shape it has not. */
+export const othersText = ({ others, total }: JollyCounts): string => {
+  const n = sumOf(others);
+  return `${some(n)} (${percent(n / (n + total))} di quelle trovate) in cui i 5 cubi rimasti hanno una forma che il jolly del gioco non ha. Sono salvate con il nome della forma, non si giocano e non contano nei numeri qui sopra.`;
+};
+/** The solutions without the name of a shape (jollyId): "" if none was found at all. */
+export const unnamedText = ({ others, total, unnamed }: JollyCounts): string =>
+  unnamed ? `⚠ ${some(unnamed)} senza forma del jolly nel database (jollyId vuoto), fuori da questi conti. Il server la scrive da solo quando riparte aggiornato.`
+    : total || others.length ? "✓ Ogni soluzione salvata ha la forma del suo jolly." : "";
 
 export function createJollyBox() {
-  const note = $("jollyNote"), list = $("jollyShapes"), never = $("jollyNever"), its = $("jollyShape"), caption = $("jollyCaption"), steps = $("jollySteps");
+  const note = $("jollyNote"), list = $("jollyShapes"), never = $("jollyNever"), others = $("jollyOthers"), unnamed = $("jollyUnnamed"), its = $("jollyShape"), caption = $("jollyCaption"), steps = $("jollySteps");
   const before = $<HTMLButtonElement>("jollyBefore"), after = $<HTMLButtonElement>("jollyAfter");
   let view: FigureView | null = null, drawn = ""; // made for the first shape chosen: two pictures in 3D would slow the opening of the page
   let goal = "", shape: Shape = "waiting", finished = false, counts: JollyCounts | null = null;
@@ -64,26 +73,35 @@ export function createJollyBox() {
   function tellMissing(): void {
     const why = whyMissing(shape);
     if (view) view.tell(why);
-    else $("jollyMissing").textContent = why || (!counts ? "Conto le soluzioni…" : counts.shapes.length ? "Scegli una forma: qui si vedono le soluzioni che la usano." : "Nessuna soluzione da mostrare.");
+    else $("jollyMissing").textContent = why || (!counts ? "Conto le soluzioni…" : counts.shapes.length || counts.others.length ? "Scegli una forma: qui si vedono le soluzioni che la usano." : "Nessuna soluzione da mostrare.");
   }
-  const countOf = (name: string): number => counts?.shapes.find((s) => s.name === name)?.count ?? 0;
+  const countOf = (name: string): number => [...counts?.shapes ?? [], ...counts?.others ?? []].find((s) => s.name === name)?.count ?? 0;
 
-  function drawList(): void {
-    const most = counts?.shapes[0]?.count ?? 1;
-    list.replaceChildren(...(counts?.shapes ?? []).map(({ name, count }) => {
+  /** A bar for each shape, a button. */
+  function drawBars(into: HTMLElement, shapes: ShapeCount[]): void {
+    const most = shapes[0]?.count ?? 1, all = sumOf(shapes);
+    into.replaceChildren(...shapes.map(({ name, count }) => {
       const row = document.createElement("button"), bar = document.createElement("i"), title = document.createElement("b"), value = document.createElement("span"), track = document.createElement("span");
       row.dataset.shape = name;
       row.innerHTML = pictures.get(name)!;
       title.textContent = shapeName(name);
       bar.style.width = `${count / most * 100}%`;
       track.append(bar);
-      value.textContent = `${number(count)} · ${percent(count / counts!.total)}`;
+      value.textContent = `${number(count)} · ${percent(count / all)}`;
       row.append(title, track, value);
       row.onclick = () => choose(name === chosen ? "" : name);
       return row;
     }));
-    const others = counts?.shapes.length ? counts.never : [];
-    never.replaceChildren(...(others.length ? [finished ? "Mai usate:" : "Non ancora viste:"] : []), ...others.map((name) => {
+  }
+  function drawList(): void {
+    drawBars(list, counts?.shapes ?? []);
+    drawBars(others, counts?.others ?? []);
+    $("jollyOthersBox").hidden = !counts?.others.length;
+    $("jollyOthersNote").textContent = counts?.others.length ? othersText(counts) : "";
+    unnamed.textContent = counts ? unnamedText(counts) : "";
+    unnamed.classList.toggle("warning", !!counts?.unnamed);
+    const unused = counts?.shapes.length ? counts.never : [];
+    never.replaceChildren(...(unused.length ? [finished ? "Mai usate:" : "Non ancora viste:"] : []), ...unused.map((name) => {
       const one = document.createElement("span");
       one.innerHTML = pictures.get(name)!;
       one.append(shapeName(name));
@@ -93,13 +111,13 @@ export function createJollyBox() {
   }
   function markChosen(): void {
     its.innerHTML = pictures.get(chosen) ?? "";
-    for (const row of list.querySelectorAll<HTMLElement>("button")) row.setAttribute("aria-pressed", String(row.dataset.shape === chosen));
+    for (const row of [...list.children, ...others.children] as HTMLElement[]) row.setAttribute("aria-pressed", String(row.dataset.shape === chosen));
   }
 
   function draw(): void {
     steps.hidden = !chosen;
     if (!chosen) {
-      const hint = !!view && !!counts?.shapes.length;
+      const hint = !!view && !!(counts?.shapes.length || counts?.others.length);
       if (view) show(null);
       tellMissing();
       say(hint ? "Scegli una forma" : "", hint ? "Qui si vedono le soluzioni che la usano." : "");

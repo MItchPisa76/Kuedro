@@ -3,13 +3,13 @@
 import { dbQuery, sqlText, type DbRow } from "./db.js";
 import type { Piece } from "./figure-search.js";
 import { solutionFromRow, type Goal } from "./game.js";
-import { isJollys } from "./jolly-shapes.js";
+import { OTHERS } from "./jolly-shapes.js";
 import { LEVEL } from "./level-data.js";
 
 /** How many solutions a shape of the jolly has. */
 export interface ShapeCount { name: string; count: number }
-/** shapes: those of the jolly, the most frequent first, without the ones never used. never: these. others: with a shape the jolly has not. unnamed: found before the shape was written. */
-export interface JollyCounts { shapes: ShapeCount[]; never: string[]; total: number; others: number; unnamed: number }
+/** shapes: those of the jolly, the most frequent first, without the ones never used. never: these. others: with a shape the jolly has not (not in total). unnamed: without the name of the shape in the database. */
+export interface JollyCounts { shapes: ShapeCount[]; never: string[]; total: number; others: ShapeCount[]; unnamed: number }
 /** A solution, the jolly first. id: its number in the table. */
 export interface JollySolution { id: number; pieces: Piece[] }
 
@@ -30,8 +30,8 @@ export function readCounts(rows: DbRow[]): JollyCounts {
   const of = new Map<string, number>();
   for (const r of rows) of.set(String(r.shape ?? ""), (of.get(String(r.shape ?? "")) ?? 0) + Number(r.n)); // without a name: "" or null
   const sum = (names: string[]) => names.reduce((s, name) => s + (of.get(name) ?? 0), 0);
-  const shapes = FORMS.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
-  return { shapes, never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: sum([...of.keys()].filter((name) => !isJollys(name))), unnamed: of.get("") ?? 0 };
+  const found = (names: string[]) => names.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
+  return { shapes: found(FORMS), never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: found(OTHERS.map((o) => o.name)), unnamed: of.get("") ?? 0 };
 }
 /** figure: with the ids of its cells in goalsNT. */
 export const readSolutions = (rows: DbRow[], figure: Pick<Goal, "cells" | "ids">): JollySolution[] => rows.flatMap((row) => {
