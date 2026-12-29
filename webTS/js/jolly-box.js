@@ -1,11 +1,11 @@
 // «Le soluzioni per forma del jolly» of the page /stats: a bar for each shape the jolly has in the solutions of a figure and, for the
 // one chosen, its solutions in 3D one after the other. The numbers and the solutions come from jolly-solutions.ts.
-import { $ } from "./dom.js?v=666435aff5";
-import { createFigureView, whyMissing } from "./figure-view.js?v=666435aff5";
-import { loadCounts, loadSolutions } from "./jolly-solutions.js?v=666435aff5";
-import { LEVEL } from "./level-data.js?v=666435aff5";
-import { pieceCss } from "./placed-pieces.js?v=666435aff5";
-import { TWINS } from "./solution-tally.js?v=666435aff5";
+import { $ } from "./dom.js?v=01e31eb693";
+import { createFigureView, whyMissing } from "./figure-view.js?v=01e31eb693";
+import { loadCounts, loadSolutions } from "./jolly-solutions.js?v=01e31eb693";
+import { LEVEL } from "./level-data.js?v=01e31eb693";
+import { pieceCss } from "./placed-pieces.js?v=01e31eb693";
+import { TWINS } from "./solution-tally.js?v=01e31eb693";
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 const percent = (share) => (share < 0.001 ? "< 0,1%" : (share * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%");
 const some = (n) => `${number(n)} ${n === 1 ? "soluzione" : "soluzioni"}`;
@@ -37,7 +37,7 @@ export function countsText({ shapes, never, total, others, unnamed }, finished) 
 export function createJollyBox() {
     const note = $("jollyNote"), list = $("jollyShapes"), caption = $("jollyCaption"), steps = $("jollySteps");
     const before = $("jollyBefore"), after = $("jollyAfter");
-    const view = createFigureView($("jollyView"), $("jollyMissing"));
+    let view = null, drawn = ""; // made for the first shape chosen: two pictures in 3D would slow the opening of the page
     let goal = "", shape = "waiting", finished = false, counts = null;
     let chosen = "", nth = 0, solutions = [], state = "";
     let turn = 0; // changes with the figure and with the shape chosen: the answers to questions of before are dropped
@@ -45,6 +45,24 @@ export function createJollyBox() {
         const b = document.createElement("b");
         b.textContent = head;
         caption.replaceChildren(b, text);
+    }
+    /** Pieces of a solution in the picture; null: the whole figure. */
+    function show(pieces) {
+        if (typeof shape === "string")
+            return;
+        view ??= createFigureView($("jollyView"), $("jollyMissing"));
+        if (drawn !== shape.code)
+            view.open(shape.cells);
+        drawn = shape.code;
+        view.show(pieces, 1);
+    }
+    /** Over the picture, why there is none. */
+    function tellMissing() {
+        const why = whyMissing(shape);
+        if (view)
+            view.tell(why);
+        else
+            $("jollyMissing").textContent = why || (!counts ? "Conto le soluzioni…" : counts.shapes.length ? "Scegli una forma: qui si vedono le soluzioni che la usano." : "Nessuna soluzione da mostrare.");
     }
     const countOf = (name) => counts?.shapes.find((s) => s.name === name)?.count ?? 0;
     function drawList() {
@@ -70,16 +88,18 @@ export function createJollyBox() {
     function draw() {
         steps.hidden = !chosen;
         if (!chosen) {
-            if (typeof shape !== "string")
-                view.show(null);
-            say(counts?.shapes.length ? "Scegli una forma" : "", counts?.shapes.length ? "Qui si vedono le soluzioni che la usano." : "");
+            const hint = !!view && !!counts?.shapes.length;
+            if (view)
+                show(null);
+            tellMissing();
+            say(hint ? "Scegli una forma" : "", hint ? "Qui si vedono le soluzioni che la usano." : "");
             return;
         }
         const total = countOf(chosen), solution = solutions[nth];
         // while the next one is asked the one before stays
         const pieces = (solution ?? solutions[nth - 1])?.pieces ?? null;
-        if (typeof shape !== "string")
-            view.show(pieces, 1);
+        show(pieces);
+        tellMissing();
         before.disabled = !nth;
         after.disabled = !solution || nth + 1 >= total;
         say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza.`
@@ -123,11 +143,7 @@ export function createJollyBox() {
                 note.textContent = "Conto le soluzioni di ogni forma: può volerci un po'…";
                 drawList();
             }
-            const known = typeof shape === "string" ? "" : shape.code;
             shape = itsShape;
-            view.tell(whyMissing(shape));
-            if (typeof shape !== "string" && shape.code !== known)
-                view.open(shape.cells);
             if (same)
                 void fill();
             else

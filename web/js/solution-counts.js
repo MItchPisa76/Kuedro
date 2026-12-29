@@ -1,4 +1,4 @@
-import { locale, t } from "./i18n.js?v=895e148ea4";
+import { locale, t } from "./i18n.js?v=efc121163e";
 const KEY = "kuedro.counts";
 /** The menu does not ask again for numbers younger than this: counting all the figures is slow on the server. */
 const MENU_AGE = 60 * 60 * 1000;

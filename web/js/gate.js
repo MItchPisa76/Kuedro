@@ -2,9 +2,9 @@
 // rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
 // server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
 // The elements with data-account say who is in, with «Esci».
-import { checkAccess, enter, leave } from "./auth.js?v=895e148ea4";
-import { gameHome } from "./old-address.js?v=895e148ea4";
-import { facebookButton, googleButton } from "./login-buttons.js?v=895e148ea4";
+import { checkAccess, enter, leave } from "./auth.js?v=efc121163e";
+import { gameHome } from "./old-address.js?v=efc121163e";
+import { facebookButton, googleButton } from "./login-buttons.js?v=efc121163e";
 function el(tag, className = "", ...content) {
     const e = document.createElement(tag);
     if (className)
