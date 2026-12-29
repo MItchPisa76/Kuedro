@@ -1,11 +1,11 @@
 // «Le soluzioni per forma del jolly» of the page /stats: a bar for each shape the jolly has in the solutions of a figure and, for the
 // one chosen, its solutions in 3D one after the other. The numbers and the solutions come from jolly-solutions.ts.
-import { $ } from "./dom.js?v=2c6018100e";
-import { createFigureView, whyMissing } from "./figure-view.js?v=2c6018100e";
-import { loadCounts, loadSolutions } from "./jolly-solutions.js?v=2c6018100e";
-import { LEVEL } from "./level-data.js?v=2c6018100e";
-import { pieceCss } from "./placed-pieces.js?v=2c6018100e";
-import { TWINS } from "./solution-tally.js?v=2c6018100e";
+import { $ } from "./dom.js?v=997da82c95";
+import { createFigureView, whyMissing } from "./figure-view.js?v=997da82c95";
+import { loadCounts, loadSolutions } from "./jolly-solutions.js?v=997da82c95";
+import { LEVEL } from "./level-data.js?v=997da82c95";
+import { pieceCss } from "./placed-pieces.js?v=997da82c95";
+import { TWINS } from "./solution-tally.js?v=997da82c95";
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 const percent = (share) => (share < 0.001 ? "< 0,1%" : (share * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%");
 const some = (n) => `${number(n)} ${n === 1 ? "soluzione" : "soluzioni"}`;
@@ -23,19 +23,18 @@ function drawShape(cells) {
     return `<svg viewBox="${left - 0.1} ${top - 0.1} ${Math.max(...xs) + W - left + 0.2} ${Math.max(...ys) + 1 - top + 0.2}" aria-hidden="true">${cubes.join("")}</svg>`;
 }
 const pictures = new Map((LEVEL.jollyForms ?? []).map((f) => [f.name, drawShape(f.cells)]));
-/** What the bars do not say. finished: whether the search is. */
-export function countsText({ shapes, never, total, others, unnamed }, finished) {
+/** What the bars and the pictures do not say. finished: whether the search is. */
+export function countsText({ shapes, total, others, unnamed }, finished) {
     const twins = shapes.map((s) => shapeName(s.name)).filter((name) => TWINS.includes(name)).sort();
     return [
         total ? `Il jolly prende ${shapes.length === 1 ? "1 forma" : `${shapes.length} forme`} in ${some(total)}${finished ? "" : " trovate finora"}.` : finished ? "Nessuna soluzione con una forma del jolly." : "Ancora nessuna soluzione.",
-        total && never.length ? `${finished ? "Mai usate" : "Non ancora viste"}: ${never.map(shapeName).join(", ")}.` : "",
         twins.length ? `Con ${twins.join(", ")} il jolly è uguale a un altro pezzo: qui sono contati anche i doppioni.` : "",
         others ? `Non contate: ${some(others)} in cui i 5 cubi del jolly hanno una forma che lui non ha.` : "",
         unnamed ? `Senza forma scritta, da una versione vecchia della ricerca: ${some(unnamed)}.` : "",
     ].filter(Boolean).join(" ");
 }
 export function createJollyBox() {
-    const note = $("jollyNote"), list = $("jollyShapes"), caption = $("jollyCaption"), steps = $("jollySteps");
+    const note = $("jollyNote"), list = $("jollyShapes"), never = $("jollyNever"), its = $("jollyShape"), caption = $("jollyCaption"), steps = $("jollySteps");
     const before = $("jollyBefore"), after = $("jollyAfter");
     let view = null, drawn = ""; // made for the first shape chosen: two pictures in 3D would slow the opening of the page
     let goal = "", shape = "waiting", finished = false, counts = null;
@@ -79,9 +78,17 @@ export function createJollyBox() {
             row.onclick = () => choose(name === chosen ? "" : name);
             return row;
         }));
+        const others = counts?.shapes.length ? counts.never : [];
+        never.replaceChildren(...(others.length ? [finished ? "Mai usate:" : "Non ancora viste:"] : []), ...others.map((name) => {
+            const one = document.createElement("span");
+            one.innerHTML = pictures.get(name);
+            one.append(shapeName(name));
+            return one;
+        }));
         markChosen();
     }
     function markChosen() {
+        its.innerHTML = pictures.get(chosen) ?? "";
         for (const row of list.querySelectorAll("button"))
             row.setAttribute("aria-pressed", String(row.dataset.shape === chosen));
     }

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — i grafici della ricerca</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/db.css?v=8ce231aa70">
-  <link rel="stylesheet" href="../web/css/stats.css?v=8ce231aa70">
-  <link rel="stylesheet" href="../web/css/auth.css?v=8ce231aa70">
+  <link rel="stylesheet" href="../web/css/db.css?v=9d3ffc640d">
+  <link rel="stylesheet" href="../web/css/stats.css?v=9d3ffc640d">
+  <link rel="stylesheet" href="../web/css/auth.css?v=9d3ffc640d">
 </head>
 <body>
   <header>
@@ -59,9 +59,9 @@
       <h2>Le soluzioni per forma del jolly</h2>
       <p id="jollyNote" role="status"></p>
       <div class="way">
-        <div id="jollyShapes"></div>
+        <div><div id="jollyShapes"></div><p id="jollyNever"></p></div>
         <figure class="figure">
-          <div><canvas id="jollyView" aria-label="Una soluzione in 3D: si gira trascinando"></canvas><p id="jollyMissing" class="missing" role="status"></p></div>
+          <div><canvas id="jollyView" aria-label="Una soluzione in 3D: si gira trascinando"></canvas><div id="jollyShape" title="La forma del jolly"></div><p id="jollyMissing" class="missing" role="status"></p></div>
           <figcaption id="jollyCaption" role="status"></figcaption>
           <div id="jollySteps" class="steps" hidden>
             <button id="jollyBefore" title="Soluzione precedente" aria-label="Soluzione precedente">‹</button>
@@ -123,6 +123,6 @@
     <div class="scroll"><table id="originalsTable" hidden></table></div>
   </section>
 
-  <script type="module" src="../web/js/stats-page.js?v=8ce231aa70"></script>
+  <script type="module" src="../web/js/stats-page.js?v=9d3ffc640d"></script>
 </body>
 </html>
