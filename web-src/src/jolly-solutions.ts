@@ -19,14 +19,16 @@ const BATCH = 20;
 const HASHES = [...LEVEL.pieces.map((p) => p.name), "J"].map((n) => "hash_" + n).join(", ");
 export const FORMS = (LEVEL.jollyForms ?? []).map((f) => f.name);
 
+/** By the column as it is: the server only goes through its index solutionsNT_shape (goal, jollyId, id). */
 export const countsSql = (goal: string): string =>
-  `SELECT COALESCE(jollyId, '') AS shape, COUNT(*) AS n FROM solutionsNT WHERE goal = ${sqlText(goal)} GROUP BY 1`;
+  `SELECT jollyId AS shape, COUNT(*) AS n FROM solutionsNT WHERE goal = ${sqlText(goal)} GROUP BY jollyId`;
 /** Those after the solution with this id, in the order they were found. */
 export const solutionsSql = (goal: string, shape: string, after: number): string =>
   `SELECT id, ${HASHES} FROM solutionsNT WHERE goal = ${sqlText(goal)} AND jollyId = '${shape}' AND id > ${after} ORDER BY id LIMIT ${BATCH}`;
 
 export function readCounts(rows: DbRow[]): JollyCounts {
-  const of = new Map(rows.map((r) => [String(r.shape ?? ""), Number(r.n)]));
+  const of = new Map<string, number>();
+  for (const r of rows) of.set(String(r.shape ?? ""), (of.get(String(r.shape ?? "")) ?? 0) + Number(r.n)); // without a name: "" or null
   const sum = (names: string[]) => names.reduce((s, name) => s + (of.get(name) ?? 0), 0);
   const shapes = FORMS.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
   return { shapes, never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: sum([...of.keys()].filter((name) => !isJollys(name))), unnamed: of.get("") ?? 0 };
