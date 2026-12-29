@@ -1,19 +1,22 @@
 // The solutions found by «Trova le soluzioni» by the shape the jolly has in them (column jollyId of solutionsNT), for the page
 // /stats: the questions to the server and what the answers mean, without the page (tests/jolly-solutions.test.mjs).
-import { dbQuery, sqlText } from "./db.js?v=01e31eb693";
-import { solutionFromRow } from "./game.js?v=01e31eb693";
-import { isJollys } from "./jolly-shapes.js?v=01e31eb693";
-import { LEVEL } from "./level-data.js?v=01e31eb693";
+import { dbQuery, sqlText } from "./db.js?v=2c6018100e";
+import { solutionFromRow } from "./game.js?v=2c6018100e";
+import { isJollys } from "./jolly-shapes.js?v=2c6018100e";
+import { LEVEL } from "./level-data.js?v=2c6018100e";
 const TIMEOUT = 120000; // counting is slow on the server
 /** How many solutions are asked at a time. */
 const BATCH = 20;
 const HASHES = [...LEVEL.pieces.map((p) => p.name), "J"].map((n) => "hash_" + n).join(", ");
 export const FORMS = (LEVEL.jollyForms ?? []).map((f) => f.name);
-export const countsSql = (goal) => `SELECT COALESCE(jollyId, '') AS shape, COUNT(*) AS n FROM solutionsNT WHERE goal = ${sqlText(goal)} GROUP BY 1`;
+/** By the column as it is: the server only goes through its index solutionsNT_shape (goal, jollyId, id). */
+export const countsSql = (goal) => `SELECT jollyId AS shape, COUNT(*) AS n FROM solutionsNT WHERE goal = ${sqlText(goal)} GROUP BY jollyId`;
 /** Those after the solution with this id, in the order they were found. */
 export const solutionsSql = (goal, shape, after) => `SELECT id, ${HASHES} FROM solutionsNT WHERE goal = ${sqlText(goal)} AND jollyId = '${shape}' AND id > ${after} ORDER BY id LIMIT ${BATCH}`;
 export function readCounts(rows) {
-    const of = new Map(rows.map((r) => [String(r.shape ?? ""), Number(r.n)]));
+    const of = new Map();
+    for (const r of rows)
+        of.set(String(r.shape ?? ""), (of.get(String(r.shape ?? "")) ?? 0) + Number(r.n)); // without a name: "" or null
     const sum = (names) => names.reduce((s, name) => s + (of.get(name) ?? 0), 0);
     const shapes = FORMS.map((name) => ({ name, count: of.get(name) ?? 0 })).filter((s) => s.count).sort((a, b) => b.count - a.count);
     return { shapes, never: FORMS.filter((name) => !of.get(name)), total: sum(FORMS), others: sum([...of.keys()].filter((name) => !isJollys(name))), unnamed: of.get("") ?? 0 };

@@ -1,10 +1,10 @@
 // «Aiuto» asks the database where a piece can go: its places in the solutions that hold the other pieces placed
 // right, where they lie now. The piece itself is left out of the question, even when it lies in the figure.
-import { dbQuery } from "./db.js?v=01e31eb693";
-import { hashColumn, inDatabase, jollyFits, key, placedHashes, solutionFromRow, solutionsWith } from "./game.js?v=01e31eb693";
-import { codeOf } from "./figures.js?v=01e31eb693";
-import { newGoals } from "./goal-sources.js?v=01e31eb693";
-import { JOLLYS_SQL } from "./jolly-shapes.js?v=01e31eb693";
+import { dbQuery } from "./db.js?v=2c6018100e";
+import { hashColumn, inDatabase, jollyFits, key, placedHashes, solutionFromRow, solutionsWith } from "./game.js?v=2c6018100e";
+import { codeOf } from "./figures.js?v=2c6018100e";
+import { newGoals } from "./goal-sources.js?v=2c6018100e";
+import { JOLLYS_SQL } from "./jolly-shapes.js?v=2c6018100e";
 const PLACES = 40, WITH_JOLLY = 400; // rows asked; more when many may have a shape the jolly cannot take
 const REST = 30000; // ms without asking after a failure
 let downUntil = 0;

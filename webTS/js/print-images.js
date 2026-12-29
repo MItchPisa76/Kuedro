@@ -1,8 +1,8 @@
 // The images uploaded to be printed on a figure (face-print.ts): made small, kept in this browser and on the server
 // (/figures/images, SQLServer images-nt.js) for everyone. An image goes by its id, the start of the SHA-256 of its bytes.
-import { jsonHeaders } from "./auth.js?v=01e31eb693";
-import { DB_URL } from "./db.js?v=01e31eb693";
-import { decodePrint } from "./face-print.js?v=01e31eb693";
+import { jsonHeaders } from "./auth.js?v=2c6018100e";
+import { DB_URL } from "./db.js?v=2c6018100e";
+import { decodePrint } from "./face-print.js?v=2c6018100e";
 const URL_IMAGES = DB_URL + "/figures/images";
 const KEY = "kuedro.image.";
 const SIDE_MAX = 512; // pixels of the longer side
