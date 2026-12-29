@@ -1,7 +1,7 @@
 // «Le soluzioni per forma del jolly» of the page /stats: a bar for each shape the jolly has in the solutions of a figure and, for the
 // one chosen, its solutions in 3D one after the other. The numbers and the solutions come from jolly-solutions.ts.
 import { $ } from "./dom.js";
-import { createFigureView, whyMissing, type Shape } from "./figure-view.js";
+import { createFigureView, whyMissing, type FigureView, type Shape } from "./figure-view.js";
 import type { Cell } from "./game.js";
 import { loadCounts, loadSolutions, type JollyCounts, type JollySolution } from "./jolly-solutions.js";
 import { LEVEL } from "./level-data.js";
@@ -43,7 +43,7 @@ export function countsText({ shapes, never, total, others, unnamed }: JollyCount
 export function createJollyBox() {
   const note = $("jollyNote"), list = $("jollyShapes"), caption = $("jollyCaption"), steps = $("jollySteps");
   const before = $<HTMLButtonElement>("jollyBefore"), after = $<HTMLButtonElement>("jollyAfter");
-  const view = createFigureView($<HTMLCanvasElement>("jollyView"), $("jollyMissing"));
+  let view: FigureView | null = null, drawn = ""; // made for the first shape chosen: two pictures in 3D would slow the opening of the page
   let goal = "", shape: Shape = "waiting", finished = false, counts: JollyCounts | null = null;
   let chosen = "", nth = 0, solutions: JollySolution[] = [], state: "asking" | "failed" | "" = "";
   let turn = 0; // changes with the figure and with the shape chosen: the answers to questions of before are dropped
@@ -52,6 +52,20 @@ export function createJollyBox() {
     const b = document.createElement("b");
     b.textContent = head;
     caption.replaceChildren(b, text);
+  }
+  /** Pieces of a solution in the picture; null: the whole figure. */
+  function show(pieces: JollySolution["pieces"] | null): void {
+    if (typeof shape === "string") return;
+    view ??= createFigureView($<HTMLCanvasElement>("jollyView"), $("jollyMissing"));
+    if (drawn !== shape.code) view.open(shape.cells);
+    drawn = shape.code;
+    view.show(pieces, 1);
+  }
+  /** Over the picture, why there is none. */
+  function tellMissing(): void {
+    const why = whyMissing(shape);
+    if (view) view.tell(why);
+    else $("jollyMissing").textContent = why || (!counts ? "Conto le soluzioni…" : counts.shapes.length ? "Scegli una forma: qui si vedono le soluzioni che la usano." : "Nessuna soluzione da mostrare.");
   }
   const countOf = (name: string): number => counts?.shapes.find((s) => s.name === name)?.count ?? 0;
 
@@ -78,14 +92,17 @@ export function createJollyBox() {
   function draw(): void {
     steps.hidden = !chosen;
     if (!chosen) {
-      if (typeof shape !== "string") view.show(null);
-      say(counts?.shapes.length ? "Scegli una forma" : "", counts?.shapes.length ? "Qui si vedono le soluzioni che la usano." : "");
+      const hint = !!view && !!counts?.shapes.length;
+      if (view) show(null);
+      tellMissing();
+      say(hint ? "Scegli una forma" : "", hint ? "Qui si vedono le soluzioni che la usano." : "");
       return;
     }
     const total = countOf(chosen), solution = solutions[nth];
     // while the next one is asked the one before stays
     const pieces = (solution ?? solutions[nth - 1])?.pieces ?? null;
-    if (typeof shape !== "string") view.show(pieces, 1);
+    show(pieces);
+    tellMissing();
     before.disabled = !nth;
     after.disabled = !solution || nth + 1 >= total;
     say(`Jolly a forma di ${shapeName(chosen)}`, solution ? `Soluzione ${number(nth + 1)} di ${number(total)}. Il jolly è pieno, gli altri pezzi in trasparenza.`
@@ -129,10 +146,7 @@ export function createJollyBox() {
         note.textContent = "Conto le soluzioni di ogni forma: può volerci un po'…";
         drawList();
       }
-      const known = typeof shape === "string" ? "" : shape.code;
       shape = itsShape;
-      view.tell(whyMissing(shape));
-      if (typeof shape !== "string" && shape.code !== known) view.open(shape.cells);
       if (same) void fill(); else choose("");
     },
     /** Counts them, again if they were. */
