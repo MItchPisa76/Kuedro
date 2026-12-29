@@ -1,13 +1,13 @@
 // The box beside the first chart of /stats: the chosen figure in 3D and, for a point of the way of the search, the pieces of its
 // combination. A combination is a range: the first pieces, already in their places, that all its solutions have in common. The
 // rest of the picture, see-through, is one of its solutions, or the try that got furthest (range-explorer.ts).
-import { SEARCH_VERSION } from "./cover-search.js?v=92aef690ae";
-import { $ } from "./dom.js?v=92aef690ae";
-import { piecesOf, searchOf } from "./figure-search.js?v=92aef690ae";
-import { createFigureView } from "./figure-view.js?v=92aef690ae";
-import { decodeFigure } from "./figures.js?v=92aef690ae";
-import { pieceCss } from "./placed-pieces.js?v=92aef690ae";
-import { createExplorer } from "./range-explorer.js?v=92aef690ae";
+import { SEARCH_VERSION } from "./cover-search.js?v=efc121163e";
+import { $ } from "./dom.js?v=efc121163e";
+import { piecesOf, searchOf } from "./figure-search.js?v=efc121163e";
+import { createFigureView, whyMissing } from "./figure-view.js?v=efc121163e";
+import { decodeFigure } from "./figures.js?v=efc121163e";
+import { pieceCss } from "./placed-pieces.js?v=efc121163e";
+import { createExplorer } from "./range-explorer.js?v=efc121163e";
 const PIECES = 13;
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 /** What a range gave, in words. */
@@ -16,12 +16,6 @@ export function rangeText({ ordered, at }) {
     return `Range ${number(at + 1)} di ${number(ordered.length)}: `
         + (done ? found ? solutions : "nessuna soluzione" : `${share || found ? `${solutions} finora` : "ancora da esplorare"}`);
 }
-const NO_SHAPE = {
-    waiting: "Chiedo la forma della figura al server…",
-    failed: "Il server non ha dato la forma della figura: riprova con «Aggiorna».",
-    absent: "Questa figura non è più nella tabella goalsNT: forse ha cambiato nome.",
-};
-const LOST = "Il browser ha smesso di disegnare in 3D: ricarica la pagina.";
 /** Whether the search found nothing there: what it left to look at is only how far one gets. */
 const isEmpty = ({ done, found }) => done && !found;
 /** What is shown after the pieces of the range, in words. fixed: how many these are; nth: the solution, from 0. */
@@ -43,11 +37,9 @@ export function insideText(range, inside, fixed, nth) {
 export function createFigureBox() {
     const note = $("figureNote"), steps = $("figureSteps"), before = $("solutionBefore"), after = $("solutionAfter");
     let explorer = null, now = null, nth = 0; // what is shown, and which of its solutions
-    let lost = false, cells = null, search = null;
+    let cells = null, search = null;
     let title = "", missing = "", readable = false, opened = "", pinned = null;
-    const view = createFigureView($("view"), (now) => { lost = now; tellMissing(); });
-    /** Over the picture, why there is none: never an empty box. */
-    function tellMissing() { $("figureMissing").textContent = missing || (lost ? LOST : ""); }
+    const view = createFigureView($("view"), $("figureMissing"));
     function say(head, ...lines) {
         const b = document.createElement("b");
         b.textContent = head;
@@ -117,8 +109,8 @@ export function createFigureBox() {
                 if (cells)
                     view.open(cells);
             }
-            missing = cells ? "" : NO_SHAPE[typeof shape === "string" ? shape : "failed"];
-            tellMissing();
+            missing = whyMissing(shape);
+            view.tell(missing);
             show(null);
         },
         /** A point of the way while the pointer is there; null: it has left. */

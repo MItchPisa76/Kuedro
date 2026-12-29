@@ -47,18 +47,35 @@ header a { white-space: nowrap; }
 .figure { margin: 0; font-size: 13px; }
 .figure > div:first-child { position: relative; height: 230px; border-radius: 10px; background: var(--paper); overflow: hidden; }
 .figure canvas { display: block; width: 100%; height: 100%; cursor: grab; }
-#figureMissing { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; background: var(--paper); font-size: 14px; text-align: center; }
-#figureMissing:empty { display: none; }
+.missing { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; background: var(--paper); font-size: 14px; text-align: center; }
+.missing:empty { display: none; }
 .figure canvas:active { cursor: grabbing; }
 .figure figcaption { min-height: 7em; margin-top: 6px; color: var(--soft); } /* room for the longest: the page does not jump */
-#figureSteps { display: flex; gap: 6px; }
-#figureSteps[hidden] { display: flex !important; visibility: hidden; } /* its room stays: the chart under it on a phone does not move */
+.steps { display: flex; gap: 6px; }
+.steps[hidden] { display: flex !important; visibility: hidden; } /* its room stays: the chart under it on a phone does not move */
 .figure b { display: block; color: var(--ink); font-size: 14px; }
 .figure span { display: inline-block; margin-right: 9px; color: var(--ink); }
 .figure i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 3px; }
 @media (max-width: 760px) {
   .way { grid-template-columns: minmax(0, 1fr); }
   .figure { order: -1; }
+}
+
+/* a bar for each shape of the jolly: a button that shows its solutions */
+#jollyShapes { display: grid; gap: 4px; }
+#jollyShapes button { display: grid; grid-template-columns: 46px 3em minmax(0, 1fr) 7.5em; align-items: center; gap: 10px; padding: 3px 10px 3px 6px; border-color: transparent; background: none; text-align: left; font-variant-numeric: tabular-nums; }
+#jollyShapes button:hover { background: #fff3dc; }
+#jollyShapes [aria-pressed="true"] { border-color: var(--ink); background: #fff3dc; }
+#jollyShapes svg { width: 46px; height: 32px; }
+#jollyShapes path { stroke: var(--ink); stroke-width: 0.07; stroke-linejoin: round; }
+#jollyShapes i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--blue); }
+#jollyShapes span:last-child { text-align: right; white-space: nowrap; font-size: 13px; }
+#jolly .figure { position: sticky; top: 8px; }
+#jolly .figure figcaption { min-height: 5em; }
+@media (max-width: 760px) {
+  #jolly .figure { top: 0; z-index: 1; padding-bottom: 6px; background: var(--card); } /* it stays in sight while the shapes scroll */
+  #jolly .figure > div:first-child { height: 190px; }
+  #jolly .figure figcaption { min-height: 4em; }
 }
 
 /* a bar for each station */
