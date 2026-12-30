@@ -1,19 +1,19 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=7bd3fc2a4b";
-import { createSolutionsDb } from "../solutions-db.js?v=7bd3fc2a4b";
-import { inDatabase } from "../game.js?v=7bd3fc2a4b";
-import { $, find } from "../dom.js?v=7bd3fc2a4b";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=7bd3fc2a4b";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=7bd3fc2a4b";
-import { shapeCodeOf } from "../figures.js?v=7bd3fc2a4b";
-import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=7bd3fc2a4b";
-import { locale, t } from "./language.js?v=7bd3fc2a4b";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=7bd3fc2a4b";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=7bd3fc2a4b";
-import { onTap, ui } from "./ui.js?v=7bd3fc2a4b";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=7bd3fc2a4b";
-import { select } from "./selection.js?v=7bd3fc2a4b";
-import { later, provide } from "./links.js?v=7bd3fc2a4b";
+import { SolutionCounts } from "../solution-counts.js?v=066348242b";
+import { createSolutionsDb } from "../solutions-db.js?v=066348242b";
+import { inDatabase } from "../game.js?v=066348242b";
+import { $, find } from "../dom.js?v=066348242b";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=066348242b";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=066348242b";
+import { shapeCodeOf } from "../figures.js?v=066348242b";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=066348242b";
+import { locale, t } from "./language.js?v=066348242b";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=066348242b";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=066348242b";
+import { onTap, ui } from "./ui.js?v=066348242b";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=066348242b";
+import { select } from "./selection.js?v=066348242b";
+import { later, provide } from "./links.js?v=066348242b";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);

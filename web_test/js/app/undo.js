@@ -1,15 +1,14 @@
 // «Annulla mossa».
-import { History, applySnapshot } from "../history.js?v=7bd3fc2a4b";
-import { $ } from "../dom.js?v=7bd3fc2a4b";
-import { t } from "./language.js?v=7bd3fc2a4b";
-import { game, isLocked } from "./current-game.js?v=7bd3fc2a4b";
-import { toast } from "./ui.js?v=7bd3fc2a4b";
-import { views } from "./views.js?v=7bd3fc2a4b";
-import { setJollyPanel } from "./selection.js?v=7bd3fc2a4b";
-import { setTold } from "./hint-limit.js?v=7bd3fc2a4b";
-import { clearHint } from "./hints.js?v=7bd3fc2a4b";
-import { state } from "./state.js?v=7bd3fc2a4b";
-import { later, provide } from "./links.js?v=7bd3fc2a4b";
+import { History, applySnapshot } from "../history.js?v=066348242b";
+import { $ } from "../dom.js?v=066348242b";
+import { t } from "./language.js?v=066348242b";
+import { game, isLocked } from "./current-game.js?v=066348242b";
+import { toast } from "./ui.js?v=066348242b";
+import { views } from "./views.js?v=066348242b";
+import { setJollyPanel } from "./selection.js?v=066348242b";
+import { clearHint } from "./hints.js?v=066348242b";
+import { state } from "./state.js?v=066348242b";
+import { later, provide } from "./links.js?v=066348242b";
 // «Annulla» and Ctrl+Z go back one move at a time to the start of the game (history.ts). A press of the
 // pointer is one move, however many cells the piece goes: a drag, a button held down.
 export const history = new History(game);
@@ -17,7 +16,7 @@ const undoBtn = $("undo");
 const undoUi = () => { undoBtn.disabled = !history.canUndo; };
 game.onChange(() => { history.note(); undoUi(); });
 /** A new game (or one found again): nothing before it to go back to. */
-export function forgetMoves() { state.games++; history.reset(); setTold(); undoUi(); }
+export function forgetMoves() { state.games++; history.reset(); undoUi(); }
 window.addEventListener("pointerdown", (e) => { if (e.isPrimary)
     history.begin(); }, true);
 /** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */

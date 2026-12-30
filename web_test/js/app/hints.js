@@ -1,22 +1,21 @@
 // «Aiuto»: where a piece can go.
-import * as THREE from "../../vendor/three.module.min.js?v=7bd3fc2a4b";
-import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece, storedPlaces } from "../game.js?v=7bd3fc2a4b";
-import { placesInDatabase } from "../hint-places.js?v=7bd3fc2a4b";
-import { pieceEdges } from "../material.js?v=7bd3fc2a4b";
-import { $ } from "../dom.js?v=7bd3fc2a4b";
-import { t } from "./language.js?v=7bd3fc2a4b";
-import { rgb } from "./looks.js?v=7bd3fc2a4b";
-import { HINT, settings } from "./settings.js?v=7bd3fc2a4b";
-import { S, boardKey, game, pieceLabel, sourcesOn } from "./current-game.js?v=7bd3fc2a4b";
-import { toast } from "./ui.js?v=7bd3fc2a4b";
-import { cellToWorld, scene } from "./scene.js?v=7bd3fc2a4b";
-import { pieceColor, pieceGeometry } from "./piece-look.js?v=7bd3fc2a4b";
-import { rotQuat } from "./piece-view.js?v=7bd3fc2a4b";
-import { viewOf } from "./views.js?v=7bd3fc2a4b";
-import { select, trayCards } from "./selection.js?v=7bd3fc2a4b";
-import { anyTold, hintsLeft, tell, wasTold } from "./hint-limit.js?v=7bd3fc2a4b";
-import { state } from "./state.js?v=7bd3fc2a4b";
-import { later, provide } from "./links.js?v=7bd3fc2a4b";
+import * as THREE from "../../vendor/three.module.min.js?v=066348242b";
+import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece, storedPlaces } from "../game.js?v=066348242b";
+import { placesInDatabase } from "../hint-places.js?v=066348242b";
+import { pieceEdges } from "../material.js?v=066348242b";
+import { $ } from "../dom.js?v=066348242b";
+import { t } from "./language.js?v=066348242b";
+import { rgb } from "./looks.js?v=066348242b";
+import { HINT, settings } from "./settings.js?v=066348242b";
+import { S, boardKey, game, pieceLabel, sourcesOn } from "./current-game.js?v=066348242b";
+import { toast } from "./ui.js?v=066348242b";
+import { cellToWorld, scene } from "./scene.js?v=066348242b";
+import { pieceColor, pieceGeometry } from "./piece-look.js?v=066348242b";
+import { rotQuat } from "./piece-view.js?v=066348242b";
+import { viewOf } from "./views.js?v=066348242b";
+import { select, trayCards } from "./selection.js?v=066348242b";
+import { state } from "./state.js?v=066348242b";
+import { later, provide } from "./links.js?v=066348242b";
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution: first the stored solution's, then those of the
 // solutions in the database, then those found on the device, searched only when few pieces are missing (setting
@@ -25,7 +24,6 @@ import { later, provide } from "./links.js?v=7bd3fc2a4b";
 // figure: if it is right where it is, that is what the hint says first.
 // Level «Mista», with none selected: a piece laid out of the figure gets its place at once; with none, the first tap names a
 // piece of the tray and the next one shows where it goes.
-// A game may have a number of hints only (hint-limit.ts): once they are over, what was told can be seen again.
 export const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
 export const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
 const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
@@ -77,7 +75,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("../count-worker.js?v=7bd3fc2a4b", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("../count-worker.js?v=066348242b", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });
@@ -156,11 +154,6 @@ async function nextHint() {
     const same = hint?.piece === p && hint.key === key ? hint : null;
     if (same?.busy)
         return; // for a board changed meanwhile, a new one
-    const over = !hintsLeft() && !same?.named; // the place of a piece just named goes with its name
-    if (over && !anyTold(p)) {
-        noneLeft();
-        return;
-    }
     const h = same && same.local === missingWith(p) < settings.hintLocal ? same : startHint(p, key);
     hint = h;
     if (!h.cands.length) {
@@ -172,10 +165,6 @@ async function nextHint() {
         h.named = false;
         h.shown++;
         showPlace(h, false);
-        return;
-    }
-    if (over) {
-        showAgain(h);
         return;
     }
     h.busy = true;
@@ -229,7 +218,6 @@ async function nextHint() {
         toast(t("{piece}: è già in un posto giusto.", { piece: pieceLabel(p) }) + " " + (h.cands.length > 1 && !lap ? t("Tocca ancora «Aiuto» per vederne un altro.") : t("Non ci sono altri posti.")), 4000);
         return;
     }
-    tell(p, c);
     if (settings.hints === HINT.piece) {
         namePiece(p, c);
         return;
@@ -241,26 +229,6 @@ async function nextHint() {
     }
     h.shown++;
     showPlace(h, lap);
-}
-const noneLeft = () => toast(t("Aiuti finiti per questa partita (massimo {max}).", { max: settings.hintMax }), 4000);
-/** No hints left: the next of the places already told of this piece, but the one where it lies. */
-function showAgain(h) {
-    const p = h.piece, n = h.cands.length;
-    for (let k = 1; k <= n; k++) {
-        const i = (h.at + k) % n, c = h.cands[i];
-        if (!wasTold(p, c) || liesOn(p, c))
-            continue;
-        h.at = i;
-        h.already = false;
-        if (settings.hints === HINT.piece) {
-            namePiece(p, c);
-            return;
-        }
-        h.shown++;
-        showPlace(h, false);
-        return;
-    }
-    noneLeft();
 }
 /** Levels «Posizione» and «Metti»: the place found, shown or taken (lap: the places start over). */
 function showPlace(h, lap) {

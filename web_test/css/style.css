@@ -326,10 +326,6 @@ html, body {
 .btn.btn--out::before { content: "✕ "; }
 @media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }
 
-/* the hints left in this game, on the corner of «Aiuto» (app/hint-limit.ts) */
-#hint { position: relative; }
-.hintleft { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ffd24a; color: #2a2118; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; pointer-events: none; }
-.btn--spent { opacity: .6; }
 /* the piece the hint is about, still in the tray */
 .card--hint { animation: hintblink 0.9s ease-in-out infinite alternate; }
 @keyframes hintblink { from { box-shadow: 0 0 0 0 rgba(255, 210, 74, 0); } to { box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.95); } }
@@ -586,6 +582,9 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .lang__item--on { background: var(--accent); }
 @media (hover: hover) { .lang__item:not(.lang__item--on):hover { background: var(--btn-hover); } }
 @media (orientation: landscape) and (max-height: 600px) { .lang__item { min-height: 34px; } }
+
+.settings__privacy { margin: 10px 0 0; font-size: 14px; }
+.settings__privacy a { color: inherit; }
 
 /* ---------- About (#about, app/about.ts): a window over everything ---------- */
 .about {

@@ -1,11 +1,11 @@
-import { codeOf, loadFigures } from "../figures.js?v=7bd3fc2a4b";
-import { printDecals } from "../print-decals.js?v=7bd3fc2a4b";
-import { decodePrint } from "../face-print.js?v=7bd3fc2a4b";
-import { $ } from "../dom.js?v=7bd3fc2a4b";
-import { settings } from "./settings.js?v=7bd3fc2a4b";
-import { game, goal } from "./current-game.js?v=7bd3fc2a4b";
-import { state } from "./state.js?v=7bd3fc2a4b";
-import { later } from "./links.js?v=7bd3fc2a4b";
+import { codeOf, loadFigures } from "../figures.js?v=066348242b";
+import { printDecals } from "../print-decals.js?v=066348242b";
+import { decodePrint } from "../face-print.js?v=066348242b";
+import { $ } from "../dom.js?v=066348242b";
+import { settings } from "./settings.js?v=066348242b";
+import { game, goal } from "./current-game.js?v=066348242b";
+import { state } from "./state.js?v=066348242b";
+import { later } from "./links.js?v=066348242b";
 // the print on the sides of the figure: each piece in its place carries its part. It is, first of all, the one of the address,
 // then the one saved in this browser with the figure (build.html), the figure's own on the server, the general one of ⚙
 const addressPrint = new URLSearchParams(location.search).get("print");
