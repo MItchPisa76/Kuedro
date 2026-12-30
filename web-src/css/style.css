@@ -13,6 +13,7 @@
   --sel: #6ebeff;
   --card: 104px;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --asked: 0px; /* the height taken at the bottom by the question of consent-bar.ts: menus and tray stay above it */
 }
 
 * { box-sizing: border-box; }
@@ -29,7 +30,7 @@ html, body {
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 #ui {
-  position: fixed; inset: 0;
+  position: fixed; inset: 0 0 var(--asked);
   display: flex; flex-direction: column;
   pointer-events: none;
 }
@@ -389,7 +390,7 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 #gestureZones .grab-line { stroke: rgba(255, 255, 255, 0.9); stroke-width: 2; stroke-dasharray: 4 4; }
 /* settings */
 .btn--icon { font-size: 18px; min-width: 40px; padding: 0 8px; }
-.settings__body { max-height: min(62vh, 560px); overflow-y: auto; padding: 0 4px 4px; }
+.settings__body { max-height: min(62vh, 560px, 100vh - 150px - var(--asked)); overflow-y: auto; padding: 0 4px 4px; }
 .settings h3 { margin: 10px 4px 4px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); }
 .setrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 3px 4px; color: #faf8f0; font-size: 14px; }
 .setrow > span:first-child { flex: 1 1 150px; min-width: 120px; }
@@ -422,7 +423,7 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .settings .title { text-shadow: none; }
 @media (orientation: landscape) and (max-height: 600px) {
   .settings { position: absolute; left: 6px; bottom: calc(var(--card) + 30px); width: min(60%, 560px); }
-  .settings__body { max-height: 58vh; }
+  .settings__body { max-height: min(58vh, 100vh - 130px - var(--asked)); }
 }
 .swatches { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); padding: 0; cursor: pointer; }
@@ -432,7 +433,7 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
   margin: 0 6px 6px 6px; padding: 8px 10px; border-radius: 18px;
   background: rgba(34, 29, 20, 0.94); border: 2px solid rgba(255, 255, 255, 0.6);
   width: calc(100% - 12px); max-width: 900px; align-self: center; color: #faf8f0;
-  display: flex; flex-direction: column; max-height: calc(100vh - 90px); box-sizing: border-box;
+  display: flex; flex-direction: column; max-height: calc(100vh - 90px - var(--asked)); box-sizing: border-box;
 }
 .photo.hidden { display: none; }
 .photo__help { margin: 2px 4px 6px; font-size: 13px; opacity: .9; }
@@ -479,9 +480,9 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 /* Centred with inset + margin auto (not a transform), sized on the visible screen (dvh: a phone's browser
    bars excluded): the figures scroll inside, the buttons below them always show. */
 #goalPanel {
-  position: fixed; inset: 0; margin: auto; height: fit-content; transform: none; z-index: 20;
+  position: fixed; inset: 0 0 var(--asked); margin: auto; height: fit-content; transform: none; z-index: 20;
   width: min(94vw, 860px); max-width: none; box-sizing: border-box; padding: 10px 12px;
-  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  max-height: calc(100vh - 16px - var(--asked)); max-height: calc(100dvh - 16px - var(--asked));
   display: flex; flex-direction: column; overflow: hidden;
 }
 #goalPanel.hidden { display: none; }
@@ -509,12 +510,15 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 /* ---------- the solution to play: centred too, on the visible screen; the 3D view gives way first,
    so the counts and «▶ Gioca questa soluzione» always show (no longer under the bars) ---------- */
 #previewPanel {
-  position: fixed; inset: 0; margin: auto; height: fit-content; transform: none; z-index: 20;
+  position: fixed; inset: 0 0 var(--asked); margin: auto; height: fit-content; transform: none; z-index: 20;
   width: min(94vw, 760px); max-width: none; box-sizing: border-box; padding: 10px 12px;
-  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  max-height: calc(100vh - 16px - var(--asked)); max-height: calc(100dvh - 16px - var(--asked));
   display: flex; flex-direction: column; overflow: hidden;
 }
 #previewPanel.hidden { display: none; }
+/* on a small screen, with the question of consent-bar.ts under it, it scrolls: «Gioca questa soluzione» stays in sight */
+:root.asking #previewPanel, :root.asking #goalPanel { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+:root.asking #previewPanel > :has(> #pvPlay) { position: sticky; bottom: -10px; z-index: 1; margin: 0 -12px -10px; padding: 4px 12px 8px; background: #4d463a; }
 #previewPanel > * { flex: 0 0 auto; }
 #previewPanel > .preview__view { flex: 0 1 auto; height: min(42vh, 340px); height: min(42dvh, 340px); min-height: 90px; }
 
@@ -618,15 +622,15 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .about p { margin: 8px 0 0; }
 .about a { color: #ffd24a; }
 
-/* the question about the statistics (consent-bar.ts): over everything but the party; yes and no look the same */
+/* the question about the statistics (consent-bar.ts): at the bottom, the game goes on above it (--asked); yes and no look the same */
 .consent {
-  position: fixed; z-index: 40; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  width: min(560px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 16px; background: #1d2029; color: #fff; font-size: 14px; line-height: 1.4;
+  position: fixed; z-index: 40; left: 50%; bottom: max(6px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: border-box;
+  width: min(760px, calc(100vw - 12px)); max-height: 50vh; overflow-y: auto; padding: 10px 12px; border-radius: 16px; background: #1d2029; color: #fff; font-size: 13px; line-height: 1.35;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .4); pointer-events: auto;
 }
-.consent p { margin: 0 0 10px; }
+.consent p { margin: 0 0 8px; }
 .consent a { color: inherit; }
 .consent .btn { margin: 0; background: #434a5e; }
-.consent__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.consent__buttons .btn { flex: 0 1 130px; }
-#consentClose { float: right; width: 36px; min-width: 36px; height: 36px; margin: -4px -6px 4px 8px; font-size: 16px; }
+.consent__buttons { display: flex; align-items: center; gap: 8px; }
+.consent__buttons .btn { flex: 0 1 120px; height: 38px; min-width: 0; padding: 0 8px; font-size: 15px; }
+#consentClose { float: right; width: 32px; min-width: 32px; height: 32px; margin: -2px -4px 4px 8px; font-size: 15px; }
