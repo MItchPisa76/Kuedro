@@ -80,7 +80,7 @@ export default {
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "열두 조각은 모양이 정해져 있습니다. 열세 번째는 조커이고, 모양은 직접 고릅니다.",
   "Chi l'ha fatto": "만든 사람",
   "Privacy e cookie": "개인정보 및 쿠키",
-  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.": "시간, 조각, 완성 횟수 등 게임이 어떻게 진행되는지 집계해도 될까요? Google Analytics와 그 쿠키를 사용합니다. 거부해도 게임은 똑같이 작동합니다.",
+  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie, e il nostro server per i tempi di ogni figura. Il gioco funziona allo stesso modo anche se rifiuti.": "시간, 조각, 완성 횟수 등 게임이 어떻게 진행되는지 집계해도 될까요? Google Analytics와 그 쿠키를 사용하고, 도형별 시간은 저희 서버에 집계합니다. 거부해도 게임은 똑같이 작동합니다.",
   "Rifiuto": "거부",
   "Accetto": "동의",
   "Chiudi senza accettare": "동의하지 않고 닫기",

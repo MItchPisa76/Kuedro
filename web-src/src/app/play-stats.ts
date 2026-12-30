@@ -2,7 +2,10 @@
 // At every frame it looks at the board, so the other modules need not call it; only session.ts and goal-menu.ts do.
 import { $ } from "../dom.js";
 import { startStats, statsOn, track } from "../analytics.js";
-import { PlayLog, type GameFacts, type Next, type Saved } from "../play-log.js";
+import { shapeCode, shapeCodeOf } from "../figures.js";
+import { newGoals } from "../goal-sources.js";
+import { PlayLog, type GameFacts, type Next, type Saved, type Send } from "../play-log.js";
+import { sendTime } from "../play-times.js";
 import { game, goal, isLocked, placeKey } from "./current-game.js";
 import { start } from "./restart.js";
 import { challenge } from "./challenge.js";
@@ -28,13 +31,24 @@ function facts(): GameFacts {
     mode: challenge.on ? "challenge" : laid ? "photo" : "free", laid, pieces: game.pieces.length, controls: state.controlsMode,
   };
 }
+const tell: Send = (event, params) => {
+  track(event, params);
+  if (event === "level_win" && statsOn() && !params.hints) void tellTime(game.pieces.length - Number(params.pieces_start), Number(params.seconds));
+};
+/** The time of a game finished without hints, for the difficulty of the figures (play-times.ts); not of a figure only its player has. */
+async function tellTime(missing: number, seconds: number) {
+  if (!goal) return;
+  const code = shapeCodeOf(goal);
+  if (goal.custom && !(await newGoals().then((all) => [...all.keys()].some((c) => shapeCode(c) === code), () => false))) return;
+  await sendTime(code, missing, seconds);
+}
 function follow(next: PlayLog | null) { log = next; games = state.games; hints = hintSeq; }
 
 export function playFrame(now: number) {
   if (games !== state.games) {
     log?.leave("new_game");
     const f = facts();
-    follow(f.laid < f.pieces && !game.solved ? new PlayLog(f, track) : null);
+    follow(f.laid < f.pieces && !game.solved ? new PlayLog(f, tell) : null);
     if (challenge.on) log?.start();
   }
   if (!log) return;
@@ -55,7 +69,7 @@ export function figurePicked() { log?.leave("other_figure"); }
 export const savedPlay = (): Saved | null => (log && games === state.games && statsOn() ? log.save() : null);
 export function resumePlay(saved: Saved | null | undefined) {
   if (!saved) return; // the next frame starts a new one
-  follow(PlayLog.resume(saved, track));
+  follow(PlayLog.resume(saved, tell));
   log?.back();
 }
 

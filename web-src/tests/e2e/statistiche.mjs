@@ -1,5 +1,8 @@
 import { check, open, section, solveWithHints } from "./harness.mjs";
+import { Game } from "../../js/game.js";
+import { LEVEL } from "../../js/level-data.js";
 
+const PIECES = new Game(LEVEL).pieces.map((p) => p.name);
 /** Google's script, never the real one: the events stay in dataLayer. */
 const google = (ctx, asked) => ctx.route(/googletagmanager|google-analytics/, (r) => { asked.push(r.request().url()); return r.fulfill({ contentType: "text/javascript", body: "document.cookie='_ga=1; path=/';" }); });
 const events = (page) => page.evaluate(() => (window.dataLayer ?? []).map((a) => [...a]).filter((a) => a[0] === "event").map(([, name, p]) => ({ name, ...p })));
@@ -9,6 +12,11 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
   const { ctx, page } = await open({ viewport: { width: 390, height: 800 }, hasTouch: true }, "?goal=Cube4x4x4&shadows=0");
   const asked = [];
   await google(ctx, asked);
+  const times = []; // sent to the game's server
+  await ctx.route("**/times", (r) => {
+    if (r.request().method() === "POST") times.push(r.request().postDataJSON());
+    return r.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" } });
+  });
   check(await page.isHidden("#consent"), "stats: without an ID nobody is asked");
   await page.goto(page.url() + "&ga=G-TEST");
   await page.waitForSelector("#consent:not(.hidden)");
@@ -51,10 +59,21 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
   const all = await events(page), win = all.find((e) => e.name === "level_win"), pieces = all.filter((e) => e.name === "piece_placed");
   check(win?.pieces_start === "11" && win.pieces_placed === "13" && win.hints >= 2 && win.level_name === "Cube4x4x4" && win.play_mode === "challenge" && win.controls === "gesti", "stats: with how many pieces it started: " + JSON.stringify(win));
   check(pieces.length === 2 && all.filter((e) => e.name === "level_start").length === 0, "stats: each piece put in place, no second start: " + all.map((e) => e.name));
+  check(!times.length, "stats: a game finished with hints sends no time to our server");
+  const done = await page.evaluate((names) => names.map((n) => [n, window.kuedroTest.piece(n)]), PIECES);
   await page.click("#againSame");
   await told(page, "level_start");
   const after = await events(page);
   check(after.find((e) => e.name === "level_next")?.next_choice === "same" && after.at(-1).name === "level_start", "stats: the choice after the end, and a new start");
+
+  // the two pieces missing put where they were, one at a time, without hints
+  for (const [name, { pos, rot }] of done) {
+    if (await page.evaluate((n) => window.kuedroTest.piece(n).onBoard, name)) continue;
+    await page.evaluate(([n, p, r]) => window.kuedroTest.put(n, p, r), [name, pos, rot]);
+    await page.waitForTimeout(300);
+  }
+  for (let i = 0; i < 50 && !times.length; i++) await page.waitForTimeout(100);
+  check(times.length === 1 && times[0].code.startsWith("4x4x4-") && times[0].missing === 2 && Number.isInteger(times[0].seconds) && Object.keys(times[0]).length === 3, "stats: without hints its time goes to our server, and nothing else: " + JSON.stringify(times));
 
   await page.goto(new URL("privacy.html?ga=G-TEST", page.url()).href);
   await page.waitForSelector("#statsNo");

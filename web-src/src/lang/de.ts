@@ -80,7 +80,7 @@ export default {
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Zwölf Teile haben eine feste Form. Das dreizehnte ist der Joker, und seine Form wählst du.",
   "Chi l'ha fatto": "Wer es gemacht hat",
   "Privacy e cookie": "Datenschutz und Cookies",
-  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.": "Dürfen wir zählen, wie die Spiele laufen, zum Beispiel Zeiten, Teile und Siege? Wir würden Google Analytics mit seinen Cookies verwenden. Das Spiel funktioniert genauso, wenn du ablehnst.",
+  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie, e il nostro server per i tempi di ogni figura. Il gioco funziona allo stesso modo anche se rifiuti.": "Dürfen wir zählen, wie die Spiele laufen, zum Beispiel Zeiten, Teile und Siege? Wir würden Google Analytics mit seinen Cookies und für die Zeiten jeder Figur unseren Server verwenden. Das Spiel funktioniert genauso, wenn du ablehnst.",
   "Rifiuto": "Ablehnen",
   "Accetto": "Akzeptieren",
   "Chiudi senza accettare": "Schließen, ohne zu akzeptieren",

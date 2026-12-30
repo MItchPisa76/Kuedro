@@ -80,7 +80,7 @@ export default {
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "十二块的形状是固定的。第十三块是百搭块，形状由你来选。",
   "Chi l'ha fatto": "作者",
   "Privacy e cookie": "隐私与 Cookie",
-  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.": "我们可以统计游戏的进行情况吗，例如用时、拼块和获胜次数？我们会使用 Google Analytics 及其 Cookie。即使您拒绝，游戏也照常运行。",
+  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie, e il nostro server per i tempi di ogni figura. Il gioco funziona allo stesso modo anche se rifiuti.": "我们可以统计游戏的进行情况吗，例如用时、拼块和获胜次数？我们会使用 Google Analytics 及其 Cookie，并用我们的服务器统计每个图形的用时。即使您拒绝，游戏也照常运行。",
   "Rifiuto": "拒绝",
   "Accetto": "接受",
   "Chiudi senza accettare": "关闭且不接受",

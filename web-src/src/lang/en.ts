@@ -80,7 +80,7 @@ export default {
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Twelve pieces have a fixed shape. The thirteenth is the joker, and you choose its shape.",
   "Chi l'ha fatto": "Who made it",
   "Privacy e cookie": "Privacy and cookies",
-  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.": "May we count how games go, for example times, pieces and wins? We would use Google Analytics, with its cookies. The game works the same if you refuse.",
+  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie, e il nostro server per i tempi di ogni figura. Il gioco funziona allo stesso modo anche se rifiuti.": "May we count how games go, for example times, pieces and wins? We would use Google Analytics, with its cookies, and our server for the times of each figure. The game works the same if you refuse.",
   "Rifiuto": "Refuse",
   "Accetto": "Accept",
   "Chiudi senza accettare": "Close without accepting",
