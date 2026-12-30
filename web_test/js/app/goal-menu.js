@@ -1,19 +1,20 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=066348242b";
-import { createSolutionsDb } from "../solutions-db.js?v=066348242b";
-import { inDatabase } from "../game.js?v=066348242b";
-import { $, find } from "../dom.js?v=066348242b";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=066348242b";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=066348242b";
-import { shapeCodeOf } from "../figures.js?v=066348242b";
-import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=066348242b";
-import { locale, t } from "./language.js?v=066348242b";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=066348242b";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=066348242b";
-import { onTap, ui } from "./ui.js?v=066348242b";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=066348242b";
-import { select } from "./selection.js?v=066348242b";
-import { later, provide } from "./links.js?v=066348242b";
+import { SolutionCounts } from "../solution-counts.js?v=620d5429c3";
+import { createSolutionsDb } from "../solutions-db.js?v=620d5429c3";
+import { inDatabase } from "../game.js?v=620d5429c3";
+import { $, find } from "../dom.js?v=620d5429c3";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=620d5429c3";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=620d5429c3";
+import { shapeCodeOf } from "../figures.js?v=620d5429c3";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=620d5429c3";
+import { locale, t } from "./language.js?v=620d5429c3";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=620d5429c3";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=620d5429c3";
+import { onTap, ui } from "./ui.js?v=620d5429c3";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=620d5429c3";
+import { select } from "./selection.js?v=620d5429c3";
+import { showDifficulty } from "./difficulty-badges.js?v=620d5429c3";
+import { later, provide } from "./links.js?v=620d5429c3";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -27,7 +28,7 @@ function showCardCount(el, gl) {
 const goalCard = (gl, i) => {
     const el = document.createElement("div");
     el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
-    el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__tables"></span><span class="card__label"></span>`;
+    el.innerHTML = `<span class="card__top"><span class="card__difficulty hidden"><i></i><i></i><i></i><i></i><b></b></span><span class="card__info"><b></b><small></small></span></span><span class="card__tables"></span><span class="card__label"></span>`;
     find(el, ".card__label").textContent = goalLabel(gl);
     showCardCount(el, gl);
     onTap(el, () => {
@@ -35,6 +36,7 @@ const goalCard = (gl, i) => {
             later.setPreview(true);
             return;
         } // the figure already loaded: straight to its solution
+        later.figurePicked();
         store.set("kuedro.goal", gl.name);
         try {
             sessionStorage.setItem("kuedro.menu", "1");
@@ -91,6 +93,8 @@ async function updateCoverage() {
     searches = await loadSearches();
     showTables();
 }
+/** The difficulty on the cards; `settings.difficulty` turns it off. */
+export const showDifficulties = () => showDifficulty(goalCards.map(({ el }, i) => ({ el, goal: goals[i] })));
 export function showGoalTags() {
     const inMenu = shownGoals(goals, sourcesOn()), listed = goals.filter((_, i) => inMenu[i]);
     const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
@@ -98,6 +102,7 @@ export function showGoalTags() {
     origins = originsOf(goals, sourcesOn());
     goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
     showTables();
+    showDifficulties();
     // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
     $("chStart").disabled = !linkedGoal && !!goal && !shownTags(tagBook, goal, settings).length;
     $("goalNone").classList.toggle("hidden", menu.shows.includes(true));

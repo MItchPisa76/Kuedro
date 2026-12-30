@@ -28,6 +28,16 @@ export default {
         warn: "Vous perdrez les réglages, la partie en cours et les figures enregistrées seulement dans ce navigateur. Continuer ?",
         yes: "Oui, tout effacer", no: "Annuler", done: "C'est fait : Kuedro n'a plus de données dans ce navigateur.",
     },
+    stats: {
+        short: "Kuedro ne fait ni publicité ni profilage. Seulement si vous acceptez, Google Analytics compte comment se passent les parties, avec ses cookies.",
+        title: "Les statistiques, seulement si vous acceptez", lines: [
+            "Si vous acceptez, Google Analytics reçoit le déroulement des parties : figure, pièces déjà posées, temps de jeu, pièces placées, aides, partie terminée, quittée ou poursuivie. Il reçoit aussi des données sur le navigateur et l'appareil et une position approximative. Nous n'envoyons ni noms, ni photos, ni figures que vous avez créées.",
+            "Il utilise les cookies _ga et _ga_…, qui durent au maximum 6 mois. Les données des parties restent dans Google Analytics au maximum 14 mois. Rien de Google n'est chargé avant votre accord.",
+            "La base juridique est votre consentement (art. 6.1.a du RGPD). Elles sont traitées pour nous par Google Ireland Limited, qui peut les transférer aux États-Unis avec les garanties prévues par le RGPD : [règles de confidentialité de Google](google).",
+            "Vous pouvez changer d'avis ici à tout moment. Si vous refusez, les cookies sont effacés et le jeu fonctionne de la même façon. Nous vous le demandons à nouveau après 6 mois.",
+        ],
+        yes: "Actuellement : vous avez accepté.", no: "Actuellement : pas de statistiques.", accept: "Accepter", refuse: "Refuser",
+    },
     parts: [
         { title: "Ce qui arrive aux serveurs", lines: [
                 "Les pages sont hébergées par GitHub Pages. GitHub enregistre l'adresse IP des visiteurs pour des raisons de sécurité et peut la traiter aux États-Unis avec les garanties prévues par le RGPD : [déclaration de confidentialité de GitHub](github).",

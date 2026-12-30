@@ -28,6 +28,16 @@ export default {
         warn: "You will lose the settings, the game in progress and the figures saved only in this browser. Continue?",
         yes: "Yes, delete everything", no: "Cancel", done: "Done: Kuedro has no more data in this browser.",
     },
+    stats: {
+        short: "Kuedro does no advertising and no profiling. Only if you accept, Google Analytics counts how games go, with its cookies.",
+        title: "Statistics, only if you accept", lines: [
+            "If you accept, Google Analytics receives how games go: figure, pieces already laid, playing time, pieces placed, hints, game finished, left or continued. It also receives data about the browser and device and an approximate location. We send no names, photos or figures you made.",
+            "It uses the cookies _ga and _ga_…, which last 6 months at most. The data about games stay in Google Analytics for 14 months at most. Nothing of Google is loaded before your yes.",
+            "The legal basis is your consent (art. 6(1)(a) GDPR). They are processed for us by Google Ireland Limited, which may transfer them to the United States with the safeguards required by the GDPR: [Google's privacy policy](google).",
+            "You can change your mind here at any time. If you refuse, the cookies are deleted and the game works the same. We ask you again after 6 months.",
+        ],
+        yes: "Now: you have accepted.", no: "Now: no statistics.", accept: "Accept", refuse: "Refuse",
+    },
     parts: [
         { title: "What reaches the servers", lines: [
                 "The pages are hosted by GitHub Pages. GitHub records the IP address of visitors for security reasons, and may process it in the United States with the safeguards required by the GDPR: [GitHub's privacy statement](github).",

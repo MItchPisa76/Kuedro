@@ -8,14 +8,14 @@ export const UPDATED = "2026-12-30";
 /** The groups of the table, and the keys of each one: whole, or the start of them when they end with "." or "@". */
 export const KEPT = {
     /** choices of the player */
-    choices: ["kuedro.lang", "kuedro.settings", "kuedro.controls", "kuedro.color.", "kuedro.goal", "kuedro.tag", "kuedro.zoomUsed", "kuedro.again.fewer",
-        "kuedro.challenge.", "kuedro.viewer.color", "kuedro.viewer.piececolors", "kuedro.collect", "kuedro.watchEvery"],
+    choices: ["kuedro.lang", "kuedro.settings", "kuedro.controls", "kuedro.color.", "kuedro.goal", "kuedro.tag", "kuedro.zoomUsed",
+        "kuedro.challenge.", "kuedro.viewer.color", "kuedro.viewer.piececolors", "kuedro.collect", "kuedro.watchEvery", "kuedro.stats.consent"],
     /** the game going on, in this tab only (sessionStorage) */
     game: ["kuedro.session.", "kuedro.menu"],
     /** what the player made */
     figures: ["kuedro.figures", "kuedro.build.draft", "kuedro.image."],
     /** the last answers of the server */
-    copies: ["kuedro.counts", "kuedro.tags", "kuedro.profiles.db"],
+    copies: ["kuedro.counts", "kuedro.tags", "kuedro.profiles.db", "kuedro.difficulty"],
     /** the reserved pages */
     reserved: ["kuedro.auth@", "kuedro.auth.open@", "kuedro.profiles", "kuedro.admin.imported"],
 };

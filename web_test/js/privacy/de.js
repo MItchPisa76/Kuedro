@@ -28,6 +28,16 @@ export default {
         warn: "Du verlierst die Einstellungen, das laufende Spiel und die nur in diesem Browser gespeicherten Figuren. Fortfahren?",
         yes: "Ja, alles löschen", no: "Abbrechen", done: "Fertig: Kuedro hat keine Daten mehr in diesem Browser.",
     },
+    stats: {
+        short: "Kuedro macht keine Werbung und kein Profiling. Nur wenn du zustimmst, zählt Google Analytics mit seinen Cookies, wie die Spiele laufen.",
+        title: "Statistik, nur mit deiner Zustimmung", lines: [
+            "Wenn du zustimmst, erhält Google Analytics, wie die Spiele laufen: Figur, schon gelegte Teile, Spielzeit, platzierte Teile, Hilfen, Spiel beendet, verlassen oder fortgesetzt. Es erhält auch Daten über Browser und Gerät und einen ungefähren Standort. Wir senden keine Namen, Fotos oder von dir erstellten Figuren.",
+            "Es verwendet die Cookies _ga und _ga_…, die höchstens 6 Monate gelten. Die Spieldaten bleiben höchstens 14 Monate in Google Analytics. Vor deinem Ja wird nichts von Google geladen.",
+            "Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Google Ireland Limited verarbeitet die Daten für uns und kann sie mit den von der DSGVO vorgesehenen Garantien in die USA übermitteln: [Datenschutzerklärung von Google](google).",
+            "Du kannst deine Meinung hier jederzeit ändern. Wenn du ablehnst, werden die Cookies gelöscht und das Spiel funktioniert genauso. Nach 6 Monaten fragen wir dich erneut.",
+        ],
+        yes: "Jetzt: Du hast zugestimmt.", no: "Jetzt: keine Statistik.", accept: "Akzeptieren", refuse: "Ablehnen",
+    },
     parts: [
         { title: "Was bei den Servern ankommt", lines: [
                 "Die Seiten liegen bei GitHub Pages. GitHub speichert aus Sicherheitsgründen die IP-Adresse der Besucher und kann sie mit den von der DSGVO vorgesehenen Garantien in den USA verarbeiten: [Datenschutzerklärung von GitHub](github).",

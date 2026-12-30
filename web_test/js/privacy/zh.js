@@ -28,6 +28,16 @@ export default {
         warn: "您将失去设置、正在进行的游戏以及只保存在此浏览器中的图形。要继续吗？",
         yes: "是，全部删除", no: "取消", done: "完成：此浏览器中已没有 Kuedro 的数据。",
     },
+    stats: {
+        short: "Kuedro 不做广告，也不做用户画像。只有在您接受后，Google Analytics 才会使用其 Cookie 统计游戏的进行情况。",
+        title: "统计：仅在您接受后", lines: [
+            "如果您接受，Google Analytics 会收到游戏的进行情况：图形、已放好的拼块、游戏时间、放置的拼块、提示，以及游戏是完成、离开还是继续。它还会收到浏览器和设备的数据以及大致位置。我们不会发送姓名、照片或您创建的图形。",
+            "它使用 _ga 和 _ga_… Cookie，最长保存 6 个月。游戏数据在 Google Analytics 中最多保留 14 个月。在您同意之前，不会加载任何 Google 内容。",
+            "法律依据是您的同意（GDPR 第 6 条第 1 款 a 项）。数据由 Google Ireland Limited 代我们处理，并可能在 GDPR 规定的保障下传输到美国：[Google 隐私权政策](google)。",
+            "您可以随时在此更改选择。如果您拒绝，Cookie 会被删除，游戏照常运行。6 个月后我们会再次询问。",
+        ],
+        yes: "当前：您已接受。", no: "当前：无统计。", accept: "接受", refuse: "拒绝",
+    },
     parts: [
         { title: "哪些数据会到达服务器", lines: [
                 "页面由 GitHub Pages 托管。出于安全原因，GitHub 会记录访问者的 IP 地址，并可能在 GDPR 规定的保障下于美国处理：[GitHub 隐私声明](github)。",
