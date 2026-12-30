@@ -23,13 +23,29 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
   const box = async (id) => { const b = await page.locator(id).boundingBox(); return `${Math.round(b.width)}x${Math.round(b.height)}`; };
   check((await box("#consentYes")) === (await box("#consentNo")), "stats: yes and no are the same size");
   const was = page.viewportSize();
-  for (const [width, height] of [[320, 568], [844, 390], [820, 1180], [1440, 900]]) {
+  /** Each of these is there, whole, and a tap in its middle reaches it. */
+  const reach = (selectors) => page.evaluate((all) => all.filter((sel) => {
+    const e = document.querySelector(sel), r = e.getBoundingClientRect();
+    return !(r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+  }), selectors);
+  const question = ["#consentYes", "#consentNo", "#consentClose", "#consent a"];
+  for (const [width, height] of [[320, 568], [360, 640], [844, 390], [820, 1180], [1440, 900]]) {
     await page.setViewportSize({ width, height });
-    const inside = await page.$$eval("#consent, #consent button, #consent a", (all) => all.every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
-    check(inside, `stats: the question fits ${width}x${height}`);
+    await page.waitForTimeout(200);
+    await page.click("#goalBtn");
+    const inMenu = await reach([...question, "#chStart", "#goalClose", "#goalGrid .card"]);
+    await page.click("#chStart");
+    const inDialog = await reach([...question, "#pvPlay", "#pvClose"]);
+    await page.evaluate(() => document.getElementById("pvMore").scrollIntoView({ block: "center" }));
+    inDialog.push(...await reach(["#pvMore"]));
+    await page.evaluate(() => { document.getElementById("previewPanel").scrollTop = 0; });
+    await page.click("#pvClose");
+    const inGame = await reach([...question, "#tray .card", "#hint"]);
+    check(![...inMenu, ...inDialog, ...inGame].length, `stats: at ${width}x${height} the question hides nothing: ${inMenu} | ${inDialog} | ${inGame}`);
   }
   await page.setViewportSize(was);
   await page.click("#consentClose");
+  check(await page.evaluate(() => new Promise((r) => setTimeout(() => r(document.getElementById("ui").getBoundingClientRect().bottom === innerHeight), 300))), "stats: answered, the game has the whole screen again");
   await page.reload();
   await page.waitForSelector("#tray .card", { state: "attached" });
   check((await page.isHidden("#consent")) && !asked.length && !(await ctx.cookies()).length, "stats: closed is a no: not asked again, nothing of Google");

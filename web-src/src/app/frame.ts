@@ -135,7 +135,7 @@ export function frame(now: number) {
     const r = $("pvView").getBoundingClientRect();
     // turning slowly by itself, but not while dragged
     if (!preview.drag) preview.yaw += dt * 0.35;
-    renderThumb(preview.group, preview.radius, r, r, t, { pad: 0, rot: [preview.pitch, preview.yaw, 0] });
+    renderThumb(preview.group, preview.radius, r, $("previewPanel").getBoundingClientRect(), t, { pad: 0, rot: [preview.pitch, preview.yaw, 0] });
   }
   if (!ui.jollyPanel.classList.contains("hidden")) {
     const clip = ui.jollyGrid.getBoundingClientRect();

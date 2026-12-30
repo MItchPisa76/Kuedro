@@ -6,6 +6,12 @@ import { consent } from "../consent.js";
 import { statsAgreed } from "./play-stats.js";
 
 const bar = $("consent");
+/** The menus and the tray stay above the question (--asked in style.css): one may play without answering. */
+new ResizeObserver(() => {
+  const { height, top } = bar.getBoundingClientRect();
+  document.documentElement.classList.toggle("asking", height > 0);
+  document.documentElement.style.setProperty("--asked", `${height ? Math.ceil(window.innerHeight - top) : 0}px`);
+}).observe(bar);
 function answer(yes: boolean) {
   bar.classList.add("hidden");
   answerStats(yes ? "yes" : "no");
