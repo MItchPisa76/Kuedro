@@ -93,7 +93,7 @@ export function showSettings() {
 /** The settings whose value is of type T. */
 type KeysOf<T> = { [K in SettingKey]: Settings[K] extends T ? K : never }[SettingKey];
 // the rows of ⚙: element id and the setting it shows
-const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
+const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"], ["setDifficulty", "difficulty"]];
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];

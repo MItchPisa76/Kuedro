@@ -68,6 +68,7 @@ export const MODULES = [
 
   // ---- figures, tables, tags
   { name: "menu delle figure", files: app("goal-menu"), panels: ["goalPanel"], sections: ["telefono-gesti", "telefono", "quadrato", "sfida", "profili", "tag", "fonti"] },
+  { name: "difficoltà", files: [...app("difficulty-badges"), ...src("difficulty", "player-sim", "sim-worker", "play-times")], sections: ["sfida", "tag", "impostazioni"] },
   { name: "tabelle delle figure", files: src("goal-sources", "goal-names", "solutions-db", "solution-counts", "search-coverage"),
     sections: ["quadrato", "sfida", "profili", "fonti", "opzioni-figura", "tag", "costruisci", "seleziona", "viewer", "grafici"] },
   { name: "figure del giocatore", files: src("figures", "shared-figures"), sections: ["costruisci", "seleziona", "tag", "fonti", "serigrafia", "opzioni-figura", "sfida", "viewer", "grafici"] },
