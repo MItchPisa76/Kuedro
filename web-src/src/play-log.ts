@@ -5,8 +5,8 @@ import { Stopwatch } from "./stopwatch.js";
 
 export type Params = Record<string, string | number>;
 export type Send = (event: string, params: Params) => void;
-/** What does not change in a game. mode: a challenge, the pieces of a photo, or the empty figure. */
-export interface GameFacts { level: string; mode: "challenge" | "photo" | "free"; laid: number; pieces: number }
+/** What does not change in a game. mode: a challenge, the pieces of a photo, or the empty figure; controls: how the pieces are moved. */
+export interface GameFacts { level: string; mode: "challenge" | "photo" | "free"; laid: number; pieces: number; controls: string }
 /** A piece now: where it lies (null: not in its place), and whether it is still in the player's hand. */
 export interface PieceNow { name: string; place: string | null; held: boolean }
 /** What ends a game not finished, or interrupts it: the page left (or only out of view), another game, another figure, the solution shown. */
@@ -53,8 +53,8 @@ export class PlayLog {
 
   private get running() { return this.started && !this.over; }
   private params(): Params {
-    const { level, mode, laid } = this.facts, seconds = Math.round(this.watch.ms / 1000);
-    return { level_name: level, play_mode: mode, pieces_start: two(laid), pieces_placed: two(this.placed), seconds, time_band: timeBand(seconds), hints: this.hints };
+    const seconds = Math.round(this.watch.ms / 1000);
+    return { ...this.startParams(), pieces_placed: two(this.placed), seconds, time_band: timeBand(seconds), hints: this.hints };
   }
   private tell(event: string, more: Params = {}) { this.send(event, { ...this.params(), ...more }); }
 
@@ -67,8 +67,8 @@ export class PlayLog {
     this.send("level_start", this.startParams());
   }
   private startParams(): Params {
-    const { level, mode, laid } = this.facts;
-    return { level_name: level, play_mode: mode, pieces_start: two(laid) };
+    const { level, mode, laid, controls } = this.facts;
+    return { level_name: level, play_mode: mode, pieces_start: two(laid), controls };
   }
   /** The player has just agreed to the statistics: the game going on is told from its start. */
   announce() { if (this.running) this.send("level_start", this.startParams()); }

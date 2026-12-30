@@ -25,7 +25,7 @@ function facts(): GameFacts {
   return {
     // the figures of the players have names of their own: not to be told
     level: !goal ? "Cube" : goal.custom ? "player_figure" : goal.name,
-    mode: challenge.on ? "challenge" : laid ? "photo" : "free", laid, pieces: game.pieces.length,
+    mode: challenge.on ? "challenge" : laid ? "photo" : "free", laid, pieces: game.pieces.length, controls: state.controlsMode,
   };
 }
 function follow(next: PlayLog | null) { log = next; games = state.games; hints = hintSeq; }

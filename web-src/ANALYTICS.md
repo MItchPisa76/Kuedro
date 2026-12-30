@@ -35,6 +35,7 @@ Amministrazione → Visualizzazione dei dati → Definizioni personalizzate. **D
 | `level_name` | La figura (`player_figure` = creata da un giocatore, senza il suo nome) |
 | `play_mode` | `challenge` (sfida), `photo` (da una foto), `free` (figura vuota) |
 | `pieces_start` | Pezzi già messi all'inizio, `00`-`12` |
+| `controls` | Come si muovono i pezzi, a inizio partita: `gesti`, `bottoni`, `sketchup` |
 | `pieces_placed` | Pezzi al loro posto in quel momento |
 | `time_band` | Tempo di gioco a fasce, da `00-01 min` a `40+ min` |
 | `piece` | Il pezzo, solo in `piece_placed` |
@@ -64,6 +65,18 @@ Esplora → Formato libero. In ognuna si filtra per «Nome evento».
 | Dopo quanto tempo abbandonano | `time_band` (o `pieces_placed`) | Conteggio di `level_leave` − `level_return` |
 | Se continuano alla fine | `next_choice` | Conteggio di `level_next` senza `close`, ÷ `level_win`. Il resto si è fermato lì |
 | Quanti lo completano, per pezzi iniziali | `pieces_start` | Colonne «Nome evento»: `level_win` ÷ `level_start` |
+
+## Per dispositivo
+
+Gli eventi sono gli stessi su telefono, tablet e computer, anche nella versione senza WebGL. Per confrontarli basta aggiungere una di queste come colonne o come filtro
+a qualsiasi rapporto; Analytics le ha già, non vanno create:
+
+- **Categoria del dispositivo**: `mobile`, `tablet`, `desktop`;
+- **Sistema operativo**, **Browser**, **Risoluzione dello schermo**;
+- **Percorso pagina**: `/Kuedro/web/` con WebGL, `/Kuedro/webTS/` senza.
+
+Con `controls` si vede anche se su un tipo di dispositivo i pezzi si mettono meglio con i gesti o con i bottoni.
+La stessa persona su telefono e computer conta come due utenti: il gioco non ha un account che li unisca.
 
 ## Limiti da ricordare
 

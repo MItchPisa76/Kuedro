@@ -9,7 +9,7 @@ import { idFor } from "../js/analytics.js";
 /** A game with 3 pieces to place, a clock moved by hand and the events told. */
 function play({ laid = 10, saved = null } = {}) {
   const events = [], send = (name, params) => events.push({ name, ...params });
-  const facts = { level: "Cube4x4x4", mode: "challenge", laid, pieces: 13 };
+  const facts = { level: "Cube4x4x4", mode: "challenge", laid, pieces: 13, controls: "gesti" };
   const log = saved ? PlayLog.resume(saved, send) : new PlayLog(facts, send);
   const board = Object.fromEntries(["T", "X", "Jolly"].map((n) => [n, { name: n, place: null, held: false }]));
   let now = 0;
@@ -29,7 +29,7 @@ test("a game won: its start, the time of each piece, the total", () => {
   g.wait(15); g.put("Jolly", "c", true);
   assert.deepEqual(g.names(), ["level_start", "piece_placed", "piece_placed", "piece_placed", "level_win"]);
   assert.deepEqual(g.events.filter((e) => e.piece).map((e) => [e.piece, e.piece_seconds, e.attempt, e.pieces_placed]), [["T", 20, 1, "11"], ["X", 30, 1, "12"], ["Jolly", 15, 1, "13"]]);
-  assert.deepEqual(g.last(), { name: "level_win", level_name: "Cube4x4x4", play_mode: "challenge", pieces_start: "10", pieces_placed: "13", seconds: 65, time_band: "01-02 min", hints: 1 });
+  assert.deepEqual(g.last(), { name: "level_win", level_name: "Cube4x4x4", play_mode: "challenge", pieces_start: "10", controls: "gesti", pieces_placed: "13", seconds: 65, time_band: "01-02 min", hints: 1 });
   g.show(true); g.log.leave("page");
   assert.equal(g.events.length, 5, "nothing more once finished");
 });
@@ -80,7 +80,7 @@ test("the solution shown by the game is not a win", () => {
 });
 
 test("nothing before the first move; after the yes the game going on is told", () => {
-  const events = [], log = new PlayLog({ level: "x", mode: "free", laid: 0, pieces: 13 }, (n) => events.push(n));
+  const events = [], log = new PlayLog({ level: "x", mode: "free", laid: 0, pieces: 13, controls: "gesti" }, (n) => events.push(n));
   log.announce(); log.leave("page"); log.back();
   assert.deepEqual(events, []);
   log.start(); log.start(); log.announce();

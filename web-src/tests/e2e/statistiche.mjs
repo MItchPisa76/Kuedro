@@ -14,6 +14,13 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
   await page.waitForSelector("#consent:not(.hidden)");
   const box = async (id) => { const b = await page.locator(id).boundingBox(); return `${Math.round(b.width)}x${Math.round(b.height)}`; };
   check((await box("#consentYes")) === (await box("#consentNo")), "stats: yes and no are the same size");
+  const was = page.viewportSize();
+  for (const [width, height] of [[320, 568], [844, 390], [820, 1180], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    const inside = await page.$$eval("#consent, #consent button, #consent a", (all) => all.every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
+    check(inside, `stats: the question fits ${width}x${height}`);
+  }
+  await page.setViewportSize(was);
   await page.click("#consentClose");
   await page.reload();
   await page.waitForSelector("#tray .card", { state: "attached" });
@@ -40,7 +47,7 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
   await solveWithHints(page);
   check(await told(page, "level_win"), "stats: finished");
   const all = await events(page), win = all.find((e) => e.name === "level_win"), pieces = all.filter((e) => e.name === "piece_placed");
-  check(win?.pieces_start === "11" && win.pieces_placed === "13" && win.hints >= 2 && win.level_name === "Cube4x4x4" && win.play_mode === "challenge", "stats: with how many pieces it started: " + JSON.stringify(win));
+  check(win?.pieces_start === "11" && win.pieces_placed === "13" && win.hints >= 2 && win.level_name === "Cube4x4x4" && win.play_mode === "challenge" && win.controls === "gesti", "stats: with how many pieces it started: " + JSON.stringify(win));
   check(pieces.length === 2 && all.filter((e) => e.name === "level_start").length === 0, "stats: each piece put in place, no second start: " + all.map((e) => e.name));
   await page.click("#againSame");
   await told(page, "level_start");
