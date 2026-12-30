@@ -110,6 +110,17 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   check(JSON.stringify(await lamps()) === JSON.stringify(lit0), "settings: Ripristina brings the light back");
   check((await logo()) === gold, "settings: Ripristina brings the gold logo back");
   check(st.shadows && st.shadowMap && st.sens === 1 && st.hints === 2 && await page.isVisible("#hint"), "settings: Ripristina brings the defaults back");
+  // how hard each figure is, on its card
+  const badges = () => page.$$eval("#goalGrid .card__difficulty", (l) => l.filter((e) => e.offsetParent).map((e) => e.textContent));
+  await page.click("#settingsClose");
+  await page.click("#goalBtn");
+  const judged = await page.waitForFunction(() => [...document.querySelectorAll("#goalGrid .card__difficulty")].every((e) => e.offsetParent), null, { timeout: 15000 }).then(() => true, () => false);
+  check(judged && (await badges()).join() === "Media,Media,Molto difficile,Molto difficile,Difficile,Molto difficile,Facile", `settings: each figure's card says how hard it is (${await badges()})`);
+  await page.click("#settingsBtn");
+  await page.click("#setDifficulty");
+  await page.click("#settingsClose");
+  await page.click("#goalBtn");
+  check((await badges()).length === 0, "settings: not with «Difficoltà sulle carte delle figure» off");
   await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
   await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3&light=999&lightColor=88aaff&logoColor=fff");

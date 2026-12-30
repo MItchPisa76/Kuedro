@@ -18,6 +18,7 @@ import "./app/views.js";
 import "./app/thumbs.js";
 import "./app/controls.js";
 import "./app/selection.js";
+import "./app/difficulty-badges.js";
 import "./app/goal-menu.js";
 import "./app/restart.js";
 import "./app/challenge.js";
