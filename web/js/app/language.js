@@ -1,9 +1,9 @@
 // The language of the game: chosen from the menu with the flag at the top right (#langBtn), or with ?lang=; otherwise the browser's.
 // The page waits here for its words, so every module with a text imports `t` from here, not from ../i18n.js.
-import { $, find } from "../dom.js?v=620d5429c3";
-import { currentLanguage, loadLanguage, pickLanguage, translatePage } from "../i18n.js?v=620d5429c3";
-import { LANGUAGES } from "../languages.js?v=620d5429c3";
-export { locale, msg, t } from "../i18n.js?v=620d5429c3";
+import { $, find } from "../dom.js?v=0ed0aa2cee";
+import { currentLanguage, loadLanguage, pickLanguage, translatePage } from "../i18n.js?v=0ed0aa2cee";
+import { LANGUAGES } from "../languages.js?v=0ed0aa2cee";
+export { locale, msg, t } from "../i18n.js?v=0ed0aa2cee";
 const KEY = "kuedro.lang"; // apart from the settings: it is the player's, whatever the profile
 const kept = () => { try {
     return localStorage.getItem(KEY);

@@ -1,11 +1,11 @@
 // The page «Privacy e cookie» (privacy.html): what the game keeps and why, in the language of the player, and the button that deletes it.
 // What it says is in privacy/: facts.ts (who, what is kept, the links) and a file for each language.
-import { $ } from "./dom.js?v=620d5429c3";
-import { answerStats, statsId, statsOn, stopStats } from "./analytics.js?v=620d5429c3";
-import { pickLanguage } from "./i18n.js?v=620d5429c3";
-import { LANGUAGES } from "./languages.js?v=620d5429c3";
-import { GROUPS, LINKS, PREFIX, UPDATED } from "./privacy/facts.js?v=620d5429c3";
-import { TEXTS, piecesOf } from "./privacy/texts.js?v=620d5429c3";
+import { $ } from "./dom.js?v=0ed0aa2cee";
+import { answerStats, statsId, statsOn, stopStats } from "./analytics.js?v=0ed0aa2cee";
+import { pickLanguage } from "./i18n.js?v=0ed0aa2cee";
+import { LANGUAGES } from "./languages.js?v=0ed0aa2cee";
+import { GROUPS, LINKS, PREFIX, UPDATED } from "./privacy/facts.js?v=0ed0aa2cee";
+import { TEXTS, piecesOf } from "./privacy/texts.js?v=0ed0aa2cee";
 const params = new URLSearchParams(location.search);
 const kept = () => { try {
     return localStorage.getItem("kuedro.lang");
