@@ -65,6 +65,7 @@ export default {
   "Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure.": "똑같은 나무 조각 열세 개로 정사각형, 정육면체, 피라미드와 그 밖의 많은 도형을 만들 수 있습니다.",
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "열두 조각은 모양이 정해져 있습니다. 열세 번째는 조커이고, 모양은 직접 고릅니다.",
   "Chi l'ha fatto": "만든 사람",
+  "Privacy e cookie": "개인정보 및 쿠키",
   "Il gioco in legno è un'idea di Giorgio Giorgi. La sua storia è su ": "나무 게임은 Giorgio Giorgi의 아이디어입니다. 자세한 이야기: ",
   "La versione digitale è di MItch, con il codice scritto insieme a Claude.": "디지털 버전은 MItch가 만들었고, 코드는 Claude와 함께 썼습니다.",
   "Sfida: una soluzione già avviata, con dei pezzi da trovare": "도전: 이미 시작된 해답에서 남은 조각을 찾으세요",

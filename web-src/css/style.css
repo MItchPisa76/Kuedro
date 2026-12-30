@@ -583,6 +583,9 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 @media (hover: hover) { .lang__item:not(.lang__item--on):hover { background: var(--btn-hover); } }
 @media (orientation: landscape) and (max-height: 600px) { .lang__item { min-height: 34px; } }
 
+.settings__privacy { margin: 10px 0 0; font-size: 14px; }
+.settings__privacy a { color: inherit; }
+
 /* ---------- About (#about, app/about.ts): a window over everything ---------- */
 .about {
   width: min(460px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; overflow-y: auto; overscroll-behavior: contain;

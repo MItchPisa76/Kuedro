@@ -62,20 +62,31 @@ function ask(first: Access): Promise<Access> {
     };
     const buttons = ({ google, facebook, problem }: { google: string | null; facebook: string | null; problem?: Problem }): HTMLElement[] => {
       if (!google && !facebook) return [el("p", "", problem ? problemText(problem) : "L'accesso non è impostato bene sul server: controlla data/auth.json.")];
-      const failed = (who: string) => () => { note.textContent = `Il bottone di ${who} non si carica: controlla la rete o un blocco della pubblicità, poi ricarica la pagina.`; };
+      const failed = (who: string) => { note.textContent = `Il bottone di ${who} non si carica: controlla la rete o un blocco della pubblicità, poi ricarica la pagina.`; };
       const out: HTMLElement[] = [el("p", "", "Questa pagina è riservata. Entra per continuare.")];
       if (problem) out.push(el("p", "gate__note", problemText(problem)));
+      // nothing is asked of Google or Facebook, that may then use their cookies, before one chooses them
+      const choose = (who: string, className: string, load: (button: HTMLButtonElement) => Promise<void>) => {
+        const button = el("button", "gate__button " + className, "Usa " + who);
+        button.onclick = () => {
+          button.disabled = true;
+          note.textContent = "";
+          load(button).catch(() => { button.disabled = false; failed(who); });
+        };
+        return button;
+      };
       if (google) {
-        const at = el("div", "gate__google");
-        googleButton(at, google, (credential) => void send("google", credential)).catch(failed("Google"));
-        out.push(at);
-      }
-      if (facebook) {
-        const button = el("button", "gate__button gate__button--facebook", "Accedi con Facebook");
-        button.disabled = true;
-        facebookButton(button, facebook, (given) => { if (given) void send("facebook", given); else note.textContent = "Accesso annullato."; }).catch(failed("Facebook"));
+        const at = el("div", "gate__google"), button = choose("Google", "gate__button--google", () =>
+          googleButton(at, google, (credential) => void send("google", credential)).then(() => button.replaceWith(at)));
         out.push(button);
       }
+      if (facebook) out.push(choose("Facebook", "gate__button--facebook", async (button) => {
+        await facebookButton(button, facebook, (given) => { if (given) void send("facebook", given); else note.textContent = "Accesso annullato."; });
+        button.textContent = "Accedi con Facebook";
+      }));
+      const privacy = el("a", "", "Privacy e cookie");
+      privacy.href = new URL("../privacy.html", import.meta.url).href;
+      out.push(el("p", "gate__small", "Google e Facebook si caricano solo se li scegli, e possono usare cookie propri. ", privacy));
       return out;
     };
     const send = async (via: Provider, given: string) => {

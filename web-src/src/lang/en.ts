@@ -65,6 +65,7 @@ export default {
   "Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure.": "With the same thirteen wooden pieces you can build a square, a cube, a pyramid and many other figures.",
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Twelve pieces have a fixed shape. The thirteenth is the joker, and you choose its shape.",
   "Chi l'ha fatto": "Who made it",
+  "Privacy e cookie": "Privacy and cookies",
   "Il gioco in legno è un'idea di Giorgio Giorgi. La sua storia è su ": "The wooden game is an idea by Giorgio Giorgi. Its story is on ",
   "La versione digitale è di MItch, con il codice scritto insieme a Claude.": "The digital version is by MItch, with the code written together with Claude.",
   "Sfida: una soluzione già avviata, con dei pezzi da trovare": "Challenge: a solution already begun, with some pieces to find",

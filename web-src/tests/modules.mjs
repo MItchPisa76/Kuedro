@@ -14,7 +14,7 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "assi", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue", "privacy"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
@@ -26,6 +26,7 @@ export const PAGES = {
   "src/embed.ts": ["viewer"],
   "src/db-page.ts": ["database", "accesso"],
   "src/stats-page.ts": ["grafici", "accesso"],
+  "src/privacy-page.ts": ["privacy"],
 };
 
 const app = (...names) => names.map((n) => `src/app/${n}.ts`);
@@ -49,7 +50,8 @@ export const MODULES = [
   { name: "pezzo lasciato", files: [...app("put-down"), ...src("reactions")], sections: ["vuoti", "aiuto-misto", "aiuto-ricerca", "serigrafia", "impostazioni", "gatto"] },
   { name: "gatto", files: [...app("visitor", "visitor-places", "plugins-panel"), ...src("visitor"), "src/visitors/"], sections: ["gatto", "gatto-resta"] },
   { name: "about", files: app("about"), sections: ["about", "tastiera"] },
-  { name: "lingue", files: [...app("language"), ...src("i18n", "languages"), "src/lang/"], sections: ["lingue", "tastiera", "costruisci", "viewer", "grafici", "database"] },
+  { name: "lingue", files: [...app("language"), ...src("i18n", "languages"), "src/lang/"], sections: ["lingue", "tastiera", "costruisci", "viewer", "grafici", "database", "privacy"] },
+  { name: "privacy", files: ["privacy.html", "css/privacy.css", "src/privacy-page.ts", "src/privacy/"], sections: ["privacy"] },
   { name: "festa", files: [...app("party"), ...src("celebrate")], sections: ["telefono", "annulla", "vuoti"] },
   { name: "conteggio soluzioni", files: [...app("solution-count"), ...src("count-worker", "solver")],
     sections: ["quadrato", "sfida", "aiuto-misto", "aiuto-ricerca", "vuoti", "foto", "foto-angoli", "costruisci", "seleziona"] },

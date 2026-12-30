@@ -65,6 +65,7 @@ export default {
   "Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure.": "用同样的十三块木块，可以拼出正方形、立方体、金字塔和许多其他图形。",
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "十二块的形状是固定的。第十三块是百搭块，形状由你来选。",
   "Chi l'ha fatto": "作者",
+  "Privacy e cookie": "隐私与 Cookie",
   "Il gioco in legno è un'idea di Giorgio Giorgi. La sua storia è su ": "木制游戏出自 Giorgio Giorgi 的创意。它的故事见 ",
   "La versione digitale è di MItch, con il codice scritto insieme a Claude.": "数字版由 MItch 制作，代码与 Claude 共同编写。",
   "Sfida: una soluzione già avviata, con dei pezzi da trovare": "挑战：一个已开始的解，还有几块要你来找",

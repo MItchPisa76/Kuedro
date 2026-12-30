@@ -10,7 +10,8 @@ const FACEBOOK = `window.FB = { init(o) { this.o = o; }, login(done) { done({ au
 section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats e ?admin=1", async () => {
   const site = url.replace(/index\.html$/, ""), server = { on: true, google: "g-1", facebook: "77", token: "t.1", admin: "io@example.com", email: "altri@example.com" };
   const stats = WEBTS ? "statsTS/" : "stats/";
-  const table = {}, tables = searchDatabase(), wrote = [], asked = [];
+  const table = {}, tables = searchDatabase(), wrote = [], asked = [], loaded = [];
+  const withGoogle = async (page) => { await page.click(".gate__button--google"); await page.click("#fakeGoogle"); };
   const context = async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
     await ctx.route(AUTH, fakeAuth(server));
@@ -25,6 +26,7 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
     await ctx.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body: GOOGLE }));
     await ctx.route("https://connect.facebook.net/**", (r) => r.fulfill({ contentType: "text/javascript", headers: { "Access-Control-Allow-Origin": "*" }, body: FACEBOOK }));
     const page = await ctx.newPage();
+    page.on("request", (r) => { if (/google|facebook/.test(new URL(r.url()).host)) loaded.push(r.url()); });
     trackErrors(page, /403|ERR_FAILED|Questa pagina è in/); // refused, off, and sent to another address, on purpose
     return { ctx, page };
   };
@@ -45,7 +47,8 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
 
   await page.goto(site + "db/");
   asked.length = 0;
-  await page.click("#fakeGoogle");
+  check(!loaded.length, "login: nothing of Google or Facebook is loaded before one chooses it: " + loaded);
+  await withGoogle(page);
   check((await says(page, "altri@example.com non è tra")) && !asked.length, "login: an address that is not of the admins stays out, and is told");
   server.email = "io@example.com";
   await page.click("#fakeGoogle");
@@ -86,14 +89,15 @@ section("accesso", "il login con Google e Facebook davanti a /build, /db, /stats
   await page.reload();
   await page.click(".account__out");
   check(await shut(page), "login: «Esci» shuts the page again");
-  await page.click(".gate__button--facebook:enabled");
+  await page.click(".gate__button--facebook");
+  await page.click(".gate__button--facebook:enabled:text('Accedi con')");
   check((await gone(page)) && JSON.stringify(server.given.at(-1)) === '["facebook",{"accessToken":"da 77"}]', "login: in with Facebook");
   server.token = "t.2"; // the old one is not good any more
   await page.reload();
   check(await shut(page), "login: a token that is over asks for the login again");
   // another server in the address never gets the token of this one
   server.token = "t.1";
-  await page.click("#fakeGoogle");
+  await withGoogle(page);
   await gone(page);
   const sent = [];
   await ctx.route("https://altro.example/**", (r) => { sent.push(r.request().headers().authorization); return r.abort(); });

@@ -65,6 +65,7 @@ export default {
   "Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure.": "Mit denselben dreizehn Holzteilen baut man ein Quadrat, einen Würfel, eine Pyramide und viele andere Figuren.",
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Zwölf Teile haben eine feste Form. Das dreizehnte ist der Joker, und seine Form wählst du.",
   "Chi l'ha fatto": "Wer es gemacht hat",
+  "Privacy e cookie": "Datenschutz und Cookies",
   "Il gioco in legno è un'idea di Giorgio Giorgi. La sua storia è su ": "Das Holzspiel ist eine Idee von Giorgio Giorgi. Seine Geschichte steht auf ",
   "La versione digitale è di MItch, con il codice scritto insieme a Claude.": "Die digitale Version ist von MItch, der Code entstand zusammen mit Claude.",
   "Sfida: una soluzione già avviata, con dei pezzi da trovare": "Challenge: eine schon begonnene Lösung, bei der Teile fehlen",

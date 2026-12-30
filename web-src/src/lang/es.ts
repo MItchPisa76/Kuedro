@@ -65,6 +65,7 @@ export default {
   "Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure.": "Con las mismas trece piezas de madera se forman un cuadrado, un cubo, una pirámide y muchas otras figuras.",
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Doce piezas tienen una forma fija. La decimotercera es el comodín, y su forma la eliges tú.",
   "Chi l'ha fatto": "Quién lo ha hecho",
+  "Privacy e cookie": "Privacidad y cookies",
   "Il gioco in legno è un'idea di Giorgio Giorgi. La sua storia è su ": "El juego de madera es una idea de Giorgio Giorgi. Su historia está en ",
   "La versione digitale è di MItch, con il codice scritto insieme a Claude.": "La versión digital es de MItch, con el código escrito junto a Claude.",
   "Sfida: una soluzione già avviata, con dei pezzi da trovare": "Reto: una solución ya empezada, con piezas por encontrar",

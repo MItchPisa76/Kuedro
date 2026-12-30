@@ -12,6 +12,7 @@
 .gate__button--facebook, .gate__button--facebook:hover:enabled { background: #0866ff; border-color: #0866ff; color: #fff; }
 .gate__note { font-size: 14px; color: #a11; overflow-wrap: anywhere; }
 .gate__note:empty { display: none; }
+.gate__small { font-size: 13px; }
 .gate a { color: inherit; font-size: 14px; }
 [data-account] { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 5px 3px 10px; border-radius: 999px; background: rgba(58, 50, 38, .1); font-size: 13px; line-height: 1.4; }
 [data-account]:empty { display: none; }
