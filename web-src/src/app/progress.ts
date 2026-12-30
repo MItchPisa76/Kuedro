@@ -6,7 +6,7 @@ import { game, isLocked, pieceLabel, shortLabel } from "./current-game.js";
 import { ui } from "./ui.js";
 import { startParty, stopParty } from "./party.js";
 import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js";
-import { againUi } from "./restart.js";
+import { againUi } from "./next-game.js";
 import { countSolutions } from "./solution-count.js";
 import { state } from "./state.js";
 import { provide } from "./links.js";

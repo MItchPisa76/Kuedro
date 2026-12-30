@@ -135,13 +135,16 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
     check(Array.isArray(ch.allowed) && ch.allowed.length === 1 && ch.allowed[0] === ch.jollyForm, `challenge: the jolly keeps only the form of the solution (${JSON.stringify(ch.allowed)})`);
     await page.waitForFunction(() => /Soluzioni nel database: 1$/.test(document.getElementById("solCount").textContent), null, { timeout: 10000 });
     check(asked.some((q) => q.startsWith("SELECT COUNT(*) AS n FROM solutions WHERE goal='Cube4x4x4' AND hash_")), "challenge: the database counts the solutions with the pieces laid: 1");
+    const prepared = () => page.waitForFunction(() => window.kuedroTest.next(), null, { timeout: 10000 }).then((h) => h.jsonValue());
+    const { solution: ready1, source } = await prepared();
+    check(source === "db" && !same(ready1, four[3]) && four.some((s) => same(s, ready1)), "next game: another solution of the database is ready while this one is played");
     await solveWithHints(page);
     check(await page.isVisible("#solved"), "challenge: solved with the hints");
     {
       // finished: again with the same pieces laid, with some fewer, or from the empty figure
       const text = async (id) => (await page.textContent(id)).trim();
       const locked = () => page.evaluate(() => window.kuedroTest.locked());
-      check((await page.isVisible("#againAsk")) && (await text("#againSame")) === "Con gli stessi 10 pezzi" && (await text("#againFewer")) === "Con 1 pezzo in meno"
+      check((await page.isVisible("#againAsk")) && (await text("#againSame")) === "Con gli stessi 10 pezzi" && (await text("#againFewer")) === "Altra soluzione, 1 pezzo in meno"
         && (await text("#again")) === "Da vuoto", "again: «Risolto!» asks how to start again");
       const where = () => page.evaluate((names) => JSON.stringify(names.map((n) => window.kuedroTest.piece(n))), laid);
       const before = await where();
@@ -152,15 +155,19 @@ section("sfida", "Sfida / «Soluzione da giocare»: dialogo, pezzi già messi, j
       await page.waitForFunction(() => window.kuedroTest?.start().length === 10, null, { timeout: 15000 });
       await solveWithHints(page);
       check((await text("#againSame")) === "Con gli stessi 10 pezzi", "again: the start is remembered after a reload");
+      const { solution: other } = await prepared();
+      check((await text("#againFewer")) === "Altra soluzione, 1 pezzo in meno", "next game: one piece fewer is offered");
       await page.click("#againMore");
       await page.click("#againMore");
-      check((await text("#againFewer")) === "Con 3 pezzi in meno", "again: − and + choose how many fewer");
+      check((await text("#againFewer")) === "Altra soluzione, 3 pezzi in meno", "again: − and + choose how many fewer");
       await page.click("#againFewer");
       const left = await locked();
       check(left.length === 7 && left.every((n) => laid.includes(n)) && (await text("#progress")).startsWith("7 / 13") && (await page.evaluate(() => window.kuedroTest.challenge().on)),
-        `again: 3 pieces fewer, the same solution (${left.join(",")})`);
+        `next game: 3 pieces fewer (${left.join(",")})`);
+      check(!same(other, four[3]) && same((await page.evaluate(() => window.kuedroTest.challenge())).solution, other), "next game: on the solution prepared, not the one just played");
+      await prepared();
       await solveWithHints(page);
-      check((await text("#againSame")) === "Con gli stessi 7 pezzi", "again: the next time it starts from the 7 pieces");
+      check((await text("#againSame")) === "Con gli stessi 7 pezzi" && (await text("#againFewer")) === "Altra soluzione, 1 pezzo in meno", "again: the next time it starts from the 7 pieces, one fewer offered");
       await page.click("#again");
       check((await text("#progress")).startsWith("0") && !(await locked()).length && !(await page.evaluate(() => window.kuedroTest.challenge().on)), "again: «Da vuoto» empties the figure and ends the challenge");
     }

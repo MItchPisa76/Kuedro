@@ -21,6 +21,7 @@ import "./app/selection.js";
 import "./app/goal-menu.js";
 import "./app/restart.js";
 import "./app/challenge.js";
+import "./app/next-game.js";
 import "./app/colors.js";
 import "./app/plugins-panel.js";
 import "./app/settings-panel.js";
