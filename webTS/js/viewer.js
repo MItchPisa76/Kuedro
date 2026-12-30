@@ -4,20 +4,20 @@
 // The figures made with build.html (table goalsNT) have their solutions in solutionsNT: &table=goalsNT.
 // Published at /viewer and /viewerTS (scripts/build.mjs).
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./old-address.js?v=f18afb2b84"; // before all: the page may have to open elsewhere
-import "./webgl-check.js?v=f18afb2b84"; // stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=f18afb2b84";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=f18afb2b84";
-import { GOAL_NAMES } from "./goal-names.js?v=f18afb2b84";
-import { dbQuery, firstNumber } from "./db.js?v=f18afb2b84";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, RED, S } from "./view3d.js?v=f18afb2b84";
-import { newGoals } from "./goal-sources.js?v=f18afb2b84";
-import { newRow, newTotal } from "./solutions-db.js?v=f18afb2b84";
-import { PieceColors } from "./piece-colors.js?v=f18afb2b84";
-import { panelTabs } from "./panel-tabs.js?v=f18afb2b84";
-import { createViewerPrint } from "./viewer-print.js?v=f18afb2b84";
-import { colorHex, parseColor } from "./material.js?v=f18afb2b84";
-import { $ } from "./dom.js?v=f18afb2b84";
+import "./old-address.js?v=0e8ad705a5"; // before all: the page may have to open elsewhere
+import "./webgl-check.js?v=0e8ad705a5"; // stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=0e8ad705a5";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=0e8ad705a5";
+import { GOAL_NAMES } from "./goal-names.js?v=0e8ad705a5";
+import { dbQuery, firstNumber } from "./db.js?v=0e8ad705a5";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, RED, S } from "./view3d.js?v=0e8ad705a5";
+import { newGoals } from "./goal-sources.js?v=0e8ad705a5";
+import { newRow, newTotal } from "./solutions-db.js?v=0e8ad705a5";
+import { PieceColors } from "./piece-colors.js?v=0e8ad705a5";
+import { panelTabs } from "./panel-tabs.js?v=0e8ad705a5";
+import { createViewerPrint } from "./viewer-print.js?v=0e8ad705a5";
+import { colorHex, parseColor } from "./material.js?v=0e8ad705a5";
+import { $ } from "./dom.js?v=0e8ad705a5";
 /** The page's inputs. */
 const solId = () => $("solId"), goalSelect = () => $("goal"), explodeRange = () => $("explode");
 const params = new URLSearchParams(location.search);
@@ -340,7 +340,7 @@ const created = createdGoals();
 created.catch(() => { }); // told below, if it was asked for
 let gameGoals = [];
 try {
-    gameGoals = readGoals(await (await fetch(new URL("../data/goals.json?v=f18afb2b84", import.meta.url))).json());
+    gameGoals = readGoals(await (await fetch(new URL("../data/goals.json?v=0e8ad705a5", import.meta.url))).json());
 }
 catch { /* told below */ }
 if (wantsCreated) {

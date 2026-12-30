@@ -1,10 +1,10 @@
 // The three.js scene: renderer, lights, wood textures, from a cell to the world and to the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=620d5429c3";
-import { $ } from "../dom.js?v=620d5429c3";
-import { beechTextures, parseColor } from "../material.js?v=620d5429c3";
-import { LOOK, rgb } from "./looks.js?v=620d5429c3";
-import { settings } from "./settings.js?v=620d5429c3";
-import { D, S } from "./current-game.js?v=620d5429c3";
+import * as THREE from "../../vendor/three.module.min.js?v=0ed0aa2cee";
+import { $ } from "../dom.js?v=0ed0aa2cee";
+import { beechTextures, parseColor } from "../material.js?v=0ed0aa2cee";
+import { LOOK, rgb } from "./looks.js?v=0ed0aa2cee";
+import { settings } from "./settings.js?v=0ed0aa2cee";
+import { D, S } from "./current-game.js?v=0ed0aa2cee";
 export const canvas = $("view");
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

@@ -1,15 +1,18 @@
 // The statistics of how the game is played: what happens here told to PlayLog (play-log.ts), which makes the events.
 // At every frame it looks at the board, so the other modules need not call it; only session.ts and goal-menu.ts do.
-import { $ } from "../dom.js?v=620d5429c3";
-import { startStats, statsOn, track } from "../analytics.js?v=620d5429c3";
-import { PlayLog } from "../play-log.js?v=620d5429c3";
-import { game, goal, isLocked, placeKey } from "./current-game.js?v=620d5429c3";
-import { start } from "./restart.js?v=620d5429c3";
-import { challenge } from "./challenge.js?v=620d5429c3";
-import { hintSeq } from "./hints.js?v=620d5429c3";
-import { menuOpen } from "./keyboard.js?v=620d5429c3";
-import { state } from "./state.js?v=620d5429c3";
-import { provide } from "./links.js?v=620d5429c3";
+import { $ } from "../dom.js?v=0ed0aa2cee";
+import { startStats, statsOn, track } from "../analytics.js?v=0ed0aa2cee";
+import { shapeCode, shapeCodeOf } from "../figures.js?v=0ed0aa2cee";
+import { newGoals } from "../goal-sources.js?v=0ed0aa2cee";
+import { PlayLog } from "../play-log.js?v=0ed0aa2cee";
+import { sendTime } from "../play-times.js?v=0ed0aa2cee";
+import { game, goal, isLocked, placeKey } from "./current-game.js?v=0ed0aa2cee";
+import { start } from "./restart.js?v=0ed0aa2cee";
+import { challenge } from "./challenge.js?v=0ed0aa2cee";
+import { hintSeq } from "./hints.js?v=0ed0aa2cee";
+import { menuOpen } from "./keyboard.js?v=0ed0aa2cee";
+import { state } from "./state.js?v=0ed0aa2cee";
+import { provide } from "./links.js?v=0ed0aa2cee";
 /** Nothing touched for this long: the player is not there, the time stops. */
 const IDLE = 120_000;
 let lastTouch = performance.now();
@@ -26,12 +29,26 @@ function facts() {
         mode: challenge.on ? "challenge" : laid ? "photo" : "free", laid, pieces: game.pieces.length, controls: state.controlsMode,
     };
 }
+const tell = (event, params) => {
+    track(event, params);
+    if (event === "level_win" && statsOn() && !params.hints)
+        void tellTime(game.pieces.length - Number(params.pieces_start), Number(params.seconds));
+};
+/** The time of a game finished without hints, for the difficulty of the figures (play-times.ts); not of a figure only its player has. */
+async function tellTime(missing, seconds) {
+    if (!goal)
+        return;
+    const code = shapeCodeOf(goal);
+    if (goal.custom && !(await newGoals().then((all) => [...all.keys()].some((c) => shapeCode(c) === code), () => false)))
+        return;
+    await sendTime(code, missing, seconds);
+}
 function follow(next) { log = next; games = state.games; hints = hintSeq; }
 export function playFrame(now) {
     if (games !== state.games) {
         log?.leave("new_game");
         const f = facts();
-        follow(f.laid < f.pieces && !game.solved ? new PlayLog(f, track) : null);
+        follow(f.laid < f.pieces && !game.solved ? new PlayLog(f, tell) : null);
         if (challenge.on)
             log?.start();
     }
@@ -56,7 +73,7 @@ export const savedPlay = () => (log && games === state.games && statsOn() ? log.
 export function resumePlay(saved) {
     if (!saved)
         return; // the next frame starts a new one
-    follow(PlayLog.resume(saved, track));
+    follow(PlayLog.resume(saved, tell));
     log?.back();
 }
 // «Risolto!»: which button (before the new game starts: capture)

@@ -1,6 +1,7 @@
 // The times of the real players, from the game's server (SQLServer play-times.js, GET /times): of each figure how many games
-// were finished, by pieces that were missing and by time. No page here (tests/play-times.test.mjs).
-import { DB_URL } from "./db.js?v=f18afb2b84";
+// were finished, by pieces that were missing and by time. Sent at the end of a game (app/play-stats.ts), only with the
+// player's yes to the statistics. No page here (tests/play-times.test.mjs).
+import { DB_URL } from "./db.js?v=0e8ad705a5";
 /** Fewer games than this say nothing about a figure. */
 export const GAMES_MIN = 10;
 /** The times are kept in bands, 8 for each doubling of the seconds. */
@@ -36,4 +37,16 @@ export async function loadPaces() {
     catch {
         return new Map();
     }
+}
+/** A game finished: of the figure with this code, with so many pieces missing at the start. Nothing about who played. */
+export async function sendTime(code, missing, seconds) {
+    if (DB_URL === "off")
+        return;
+    try {
+        await fetch(DB_URL + "/times", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, missing, seconds }),
+            keepalive: true, credentials: "omit", signal: AbortSignal.timeout(15000),
+        });
+    }
+    catch { /* one time less */ }
 }

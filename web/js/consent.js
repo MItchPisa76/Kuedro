@@ -1,9 +1,13 @@
-// The player's answer about the statistics (analytics.ts): kept in the browser, asked again after six months.
+// The player's answer about the statistics (analytics.ts, and the times of play-times.ts): kept in the browser, asked again after six months.
 const KEY = "kuedro.stats.consent";
 export const CONSENT_DAYS = 180;
+/** What a yes is about: to be raised when something more is sent, and who had said yes is asked again (a no stays a no). 2: also the times to the game's server. */
+const ABOUT = 2;
 /** null: never asked, or too long ago. */
 export function readConsent(kept, now = Date.now()) {
-    const [, answer, at] = /^(yes|no)@(\d+)$/.exec(kept ?? "") ?? [];
+    const [, answer, about = 1, at] = /^(yes|no)(?:\.(\d+))?@(\d+)$/.exec(kept ?? "") ?? [];
+    if (answer === "yes" && Number(about) < ABOUT)
+        return null;
     return answer && now - Number(at) < CONSENT_DAYS * 864e5 ? answer : null;
 }
 export function consent() {
@@ -16,7 +20,7 @@ export function consent() {
 }
 export function keepConsent(answer) {
     try {
-        localStorage.setItem(KEY, `${answer}@${Date.now()}`);
+        localStorage.setItem(KEY, `${answer}.${ABOUT}@${Date.now()}`);
     }
     catch { /* not kept: consent() says no */ }
 }

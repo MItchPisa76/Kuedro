@@ -1,22 +1,22 @@
 // «Aiuto»: where a piece can go.
-import * as THREE from "../../vendor/three.module.min.js?v=620d5429c3";
-import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece, storedPlaces } from "../game.js?v=620d5429c3";
-import { placesInDatabase } from "../hint-places.js?v=620d5429c3";
-import { pieceEdges } from "../material.js?v=620d5429c3";
-import { $ } from "../dom.js?v=620d5429c3";
-import { t } from "./language.js?v=620d5429c3";
-import { rgb } from "./looks.js?v=620d5429c3";
-import { HINT, settings } from "./settings.js?v=620d5429c3";
-import { S, boardKey, game, pieceLabel, sourcesOn } from "./current-game.js?v=620d5429c3";
-import { toast } from "./ui.js?v=620d5429c3";
-import { cellToWorld, scene } from "./scene.js?v=620d5429c3";
-import { pieceColor, pieceGeometry } from "./piece-look.js?v=620d5429c3";
-import { rotQuat } from "./piece-view.js?v=620d5429c3";
-import { viewOf } from "./views.js?v=620d5429c3";
-import { select, trayCards } from "./selection.js?v=620d5429c3";
-import { anyTold, hintsLeft, tell, wasTold } from "./hint-limit.js?v=620d5429c3";
-import { state } from "./state.js?v=620d5429c3";
-import { later, provide } from "./links.js?v=620d5429c3";
+import * as THREE from "../../vendor/three.module.min.js?v=0ed0aa2cee";
+import { countCovers, coverProblem, hintCandidates, hintFromSolution, mixedHintPiece, storedPlaces } from "../game.js?v=0ed0aa2cee";
+import { placesInDatabase } from "../hint-places.js?v=0ed0aa2cee";
+import { pieceEdges } from "../material.js?v=0ed0aa2cee";
+import { $ } from "../dom.js?v=0ed0aa2cee";
+import { t } from "./language.js?v=0ed0aa2cee";
+import { rgb } from "./looks.js?v=0ed0aa2cee";
+import { HINT, settings } from "./settings.js?v=0ed0aa2cee";
+import { S, boardKey, game, pieceLabel, sourcesOn } from "./current-game.js?v=0ed0aa2cee";
+import { toast } from "./ui.js?v=0ed0aa2cee";
+import { cellToWorld, scene } from "./scene.js?v=0ed0aa2cee";
+import { pieceColor, pieceGeometry } from "./piece-look.js?v=0ed0aa2cee";
+import { rotQuat } from "./piece-view.js?v=0ed0aa2cee";
+import { viewOf } from "./views.js?v=0ed0aa2cee";
+import { select, trayCards } from "./selection.js?v=0ed0aa2cee";
+import { anyTold, hintsLeft, tell, wasTold } from "./hint-limit.js?v=0ed0aa2cee";
+import { state } from "./state.js?v=0ed0aa2cee";
+import { later, provide } from "./links.js?v=0ed0aa2cee";
 // "Aiuto" shows where a piece can go (a see-through copy), without moving it: the player puts it there.
 // Each tap shows the next place that still leads to a solution: first the stored solution's, then those of the
 // solutions in the database, then those found on the device, searched only when few pieces are missing (setting
@@ -77,7 +77,7 @@ function placeWorks(piece, cells) {
     const { rows, ncol } = coverProblem(game, { piece, cells });
     const id = ++hintId;
     try {
-        hintWorker ||= new Worker(new URL("../count-worker.js?v=620d5429c3", import.meta.url), { type: "module" });
+        hintWorker ||= new Worker(new URL("../count-worker.js?v=0ed0aa2cee", import.meta.url), { type: "module" });
     }
     catch {
         const r = countCovers(rows, ncol, { maxNodes: HINT_STEPS / 4, limit: 1 });

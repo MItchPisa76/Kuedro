@@ -29,9 +29,10 @@ export default {
         yes: "Sì, cancella tutto", no: "Annulla", done: "Fatto: Kuedro non ha più dati in questo browser.",
     },
     stats: {
-        short: "Kuedro non fa pubblicità né profilazione. Solo se accetti, Google Analytics conta come vanno le partite, con i suoi cookie.",
+        short: "Kuedro non fa pubblicità né profilazione. Solo se accetti, Google Analytics conta come vanno le partite, con i suoi cookie, e il server del gioco conta i tempi di ogni figura.",
         title: "Le statistiche, solo se accetti", lines: [
             "Se accetti, Google Analytics riceve come vanno le partite: figura, pezzi già messi, tempo di gioco, pezzi messi, aiuti, partita finita, lasciata o continuata. Riceve anche dati del browser e del dispositivo e una posizione approssimativa. Non inviamo nomi, foto o figure create da te.",
+            "Se accetti, anche il server del gioco riceve i tempi: per ogni partita finita senza aiuti la figura, i pezzi che mancavano all'inizio e i secondi. Servono a calcolare la difficoltà delle figure. Conserva solo conteggi, senza indirizzo IP né altro su di te: per questo dopo non si possono più ricollegare a te.",
             "Usa i cookie _ga e _ga_…, che durano al massimo 6 mesi. I dati delle partite restano in Google Analytics al massimo 14 mesi. Prima del tuo sì non si carica nulla di Google.",
             "La base giuridica è il tuo consenso (art. 6.1.a del GDPR). Li tratta per noi Google Ireland Limited, che può trasferirli negli Stati Uniti con le garanzie previste dal GDPR: [informativa di Google](google).",
             "Puoi cambiare idea qui quando vuoi. Se rifiuti, i cookie vengono cancellati e il gioco funziona allo stesso modo. Te lo chiediamo di nuovo dopo 6 mesi.",
