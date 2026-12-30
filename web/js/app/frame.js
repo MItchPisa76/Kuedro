@@ -1,30 +1,30 @@
-import { LIGHT } from "../light.js?v=0ed0aa2cee";
-import { $ } from "../dom.js?v=0ed0aa2cee";
-import { LOOK } from "./looks.js?v=0ed0aa2cee";
-import { settings } from "./settings.js?v=0ed0aa2cee";
-import { S, game, goal } from "./current-game.js?v=0ed0aa2cee";
-import { ui } from "./ui.js?v=0ed0aa2cee";
-import { camera, renderer, scene, selLight } from "./scene.js?v=0ed0aa2cee";
-import { band, fitDistance, freeArea, orbit, updateCamera } from "./camera.js?v=0ed0aa2cee";
-import { party, partyTime } from "./party.js?v=0ed0aa2cee";
-import { viewOf, views } from "./views.js?v=0ed0aa2cee";
-import { THUMB_LABEL, formThumbs, goalThumbs, thumbCam, thumbDistance, thumbHolder, thumbScene, thumbTurn } from "./thumbs.js?v=0ed0aa2cee";
-import { formCards, trayCards } from "./selection.js?v=0ed0aa2cee";
-import { goalCards, syncMenu } from "./goal-menu.js?v=0ed0aa2cee";
-import { preview, previewOpen } from "./challenge.js?v=0ed0aa2cee";
-import { showSettings } from "./settings-panel.js?v=0ed0aa2cee";
-import { refresh } from "./progress.js?v=0ed0aa2cee";
-import { holeMat, holeMesh } from "./holes.js?v=0ed0aa2cee";
-import { overlapGroup, overlapMat } from "./overlap.js?v=0ed0aa2cee";
-import { tmpV } from "./moves.js?v=0ed0aa2cee";
-import { hintGroup, hintMat } from "./hints.js?v=0ed0aa2cee";
-import { forgetMoves } from "./undo.js?v=0ed0aa2cee";
-import { drawZones } from "./zones.js?v=0ed0aa2cee";
-import { axisFrame } from "./axis-moves.js?v=0ed0aa2cee";
-import { timerFrame } from "./timer.js?v=0ed0aa2cee";
-import { playFrame } from "./play-stats.js?v=0ed0aa2cee";
-import { visitorFrame } from "./visitor.js?v=0ed0aa2cee";
-import { state } from "./state.js?v=0ed0aa2cee";
+import { LIGHT } from "../light.js?v=bd2cdd904b";
+import { $ } from "../dom.js?v=bd2cdd904b";
+import { LOOK } from "./looks.js?v=bd2cdd904b";
+import { settings } from "./settings.js?v=bd2cdd904b";
+import { S, game, goal } from "./current-game.js?v=bd2cdd904b";
+import { ui } from "./ui.js?v=bd2cdd904b";
+import { camera, renderer, scene, selLight } from "./scene.js?v=bd2cdd904b";
+import { band, fitDistance, freeArea, orbit, updateCamera } from "./camera.js?v=bd2cdd904b";
+import { party, partyTime } from "./party.js?v=bd2cdd904b";
+import { viewOf, views } from "./views.js?v=bd2cdd904b";
+import { THUMB_LABEL, formThumbs, goalThumbs, thumbCam, thumbDistance, thumbHolder, thumbScene, thumbTurn } from "./thumbs.js?v=bd2cdd904b";
+import { formCards, trayCards } from "./selection.js?v=bd2cdd904b";
+import { goalCards, syncMenu } from "./goal-menu.js?v=bd2cdd904b";
+import { preview, previewOpen } from "./challenge.js?v=bd2cdd904b";
+import { showSettings } from "./settings-panel.js?v=bd2cdd904b";
+import { refresh } from "./progress.js?v=bd2cdd904b";
+import { holeMat, holeMesh } from "./holes.js?v=bd2cdd904b";
+import { overlapGroup, overlapMat } from "./overlap.js?v=bd2cdd904b";
+import { tmpV } from "./moves.js?v=bd2cdd904b";
+import { hintGroup, hintMat } from "./hints.js?v=bd2cdd904b";
+import { forgetMoves } from "./undo.js?v=bd2cdd904b";
+import { drawZones } from "./zones.js?v=bd2cdd904b";
+import { axisFrame } from "./axis-moves.js?v=bd2cdd904b";
+import { timerFrame } from "./timer.js?v=bd2cdd904b";
+import { playFrame } from "./play-stats.js?v=bd2cdd904b";
+import { visitorFrame } from "./visitor.js?v=bd2cdd904b";
+import { state } from "./state.js?v=bd2cdd904b";
 function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
@@ -139,7 +139,7 @@ export function frame(now) {
         // turning slowly by itself, but not while dragged
         if (!preview.drag)
             preview.yaw += dt * 0.35;
-        renderThumb(preview.group, preview.radius, r, r, t, { pad: 0, rot: [preview.pitch, preview.yaw, 0] });
+        renderThumb(preview.group, preview.radius, r, $("previewPanel").getBoundingClientRect(), t, { pad: 0, rot: [preview.pitch, preview.yaw, 0] });
     }
     if (!ui.jollyPanel.classList.contains("hidden")) {
         const clip = ui.jollyGrid.getBoundingClientRect();

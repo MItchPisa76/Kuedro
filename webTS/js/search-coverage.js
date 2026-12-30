@@ -1,12 +1,12 @@
 // The solutions of the figures in every table of the database: how many, and whether they are all there.
 // Only questions to the server and rules, no page (tests/search-coverage.test.mjs); shown on the cards of the menu
 // (app/goal-menu.ts) and in the list of figures of build.html (build.ts).
-import { SEARCH_VERSION } from "./cover-search.js?v=0e8ad705a5";
-import { dbQuery, textOfHex } from "./db.js?v=0e8ad705a5";
-import { shapeCode, shapeCodeOf } from "./figures.js?v=0e8ad705a5";
-import { SOURCE_NAMES, newGoals } from "./goal-sources.js?v=0e8ad705a5";
-import { locale, t } from "./i18n.js?v=0e8ad705a5";
-import { newTotals } from "./solutions-db.js?v=0e8ad705a5";
+import { SEARCH_VERSION } from "./cover-search.js?v=509fae3741";
+import { dbQuery, textOfHex } from "./db.js?v=509fae3741";
+import { shapeCode, shapeCodeOf } from "./figures.js?v=509fae3741";
+import { SOURCE_NAMES, newGoals } from "./goal-sources.js?v=509fae3741";
+import { locale, t } from "./i18n.js?v=509fae3741";
+import { newTotals } from "./solutions-db.js?v=509fae3741";
 /** goalsNT_stats.finished, by its number: redo = the last check found fewer solutions than the search did, or wrong ones. */
 const STATES = ["open", "done", "checking", "redo"];
 const SHARE = "MIN(1.0, COALESCE((SELECT SUM(share * weight) FROM goalsNT_part WHERE goalsNT_part.goal = goalsNT_stats.goal), 0) / MAX(parts, 1))";
