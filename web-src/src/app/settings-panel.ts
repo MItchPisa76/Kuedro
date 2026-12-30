@@ -16,6 +16,7 @@ import { setLight } from "./thumbs.js";
 import { setJollyPanel } from "./selection.js";
 import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js";
 import { buildPreview, updateSearchDone } from "./challenge.js";
+import { hintLeftUi } from "./hint-limit.js";
 import { showPlugins } from "./plugins-panel.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
@@ -58,6 +59,8 @@ function applyLogo() {
 function applyHints() {
   $<HTMLButtonElement>("hint").classList.toggle("hidden", settings.hints === HINT.none);
   for (const b of kids($("setHints"))) b.classList.toggle("btn--on", Number(b.dataset.level) === settings.hints);
+  $("setHintMaxOut").textContent = settings.hintMax ? String(settings.hintMax) : "∞";
+  hintLeftUi();
   if (settings.hints === HINT.none) later.clearHint();
 }
 export function showSettings() {
@@ -94,7 +97,7 @@ const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
-const COUNT_SLIDERS: [string, KeysOf<number>][] = [["setHintLocal", "hintLocal"]];
+const COUNT_SLIDERS: [string, KeysOf<number>][] = [["setHintLocal", "hintLocal"], ["setHintMax", "hintMax"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
 const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)

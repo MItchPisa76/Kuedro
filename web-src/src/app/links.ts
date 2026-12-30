@@ -19,6 +19,7 @@ import type * as putDown from "./put-down.js";
 import type * as undo from "./undo.js";
 import type * as keyboard from "./keyboard.js";
 import type * as drag from "./drag.js";
+import type * as session from "./session.js";
 import type * as axisMoves from "./axis-moves.js";
 
 type Later =
@@ -40,6 +41,7 @@ type Later =
   & Pick<typeof undo, "forgetMoves" | "history">
   & Pick<typeof keyboard, "menuOpen">
   & Pick<typeof drag, "endDrag" | "endSpin" | "grabZone" | "moveOne" | "startGesture" | "turnBy">
+  & Pick<typeof session, "saveSession">
   & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">;
 
 export const later = {} as Later;

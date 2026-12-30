@@ -5,10 +5,12 @@ import { setGoalPanel } from "./goal-menu.js";
 import { placeLayout, start } from "./restart.js";
 import { challenge, challengeUi, setPreview } from "./challenge.js";
 import { refresh } from "./progress.js";
+import { setTold, toldList } from "./hint-limit.js";
 import { forgetMoves } from "./undo.js";
 import { challengeTime, resumeTime } from "./timer.js";
 import { frame } from "./frame.js";
 import { state } from "./state.js";
+import { provide } from "./links.js";
 
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
@@ -20,11 +22,12 @@ const packStep = (s: Step): SavedStep => ({ i: s.piece.index, pos: s.pos, rot: s
 const unpackSteps = (list: SavedStep[] = []): Step[] =>
   list.map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form }))
     .filter((s) => s.piece && (s.formIndex == null || game.jollyChoice.includes(s.formIndex))); // a form no longer offered: back in the tray
-function saveSession() {
+export function saveSession() {
   if (restoring) return;
   const data = {
     pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
     locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
+    hints: toldList(),
     start: { steps: start.steps.map(packStep), locked: start.locked },
     challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm, time: challengeTime() } : null,
   };
@@ -35,6 +38,7 @@ function saveSession() {
 interface SessionData {
   pieces?: SavedStep[];
   locked?: number[];
+  hints?: string[];
   start?: { steps: SavedStep[]; locked: boolean };
   challenge?: { sol: Solution | null; where: string; last: number; jollyForm: number | null; time?: number } | null;
 }
@@ -42,8 +46,8 @@ function restoreSession() {
   let data: SessionData | null = null;
   try { data = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch { /* none */ }
   const list = unpackSteps(data?.pieces);
-  if (!list.length) return false;
   restoring = true;
+  if (!list.length) { setTold(data?.hints); restoring = false; return false; } // the hints asked before any piece was laid
   const c = data?.challenge;
   if (c && c.sol && goal) {
     game.goal = { ...goal, solution: c.sol };
@@ -54,6 +58,7 @@ function restoreSession() {
   if (data?.start) Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
   placeLayout(list);
   forgetMoves();
+  setTold(data?.hints);
   resumeTime(c?.time ?? 0);
   for (const i of data?.locked || []) if (game.pieces[i]) lockedPieces.add(game.pieces[i]);
   restoring = false;
@@ -62,6 +67,7 @@ function restoreSession() {
   refresh();
   return true;
 }
+provide({ saveSession });
 const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
 state.partyReady = true;
 game.onChange(saveSession);
