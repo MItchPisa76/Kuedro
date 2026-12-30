@@ -114,13 +114,29 @@ section("impostazioni", "Impostazioni ⚙: ombre, sfondo, aiuti, sensibilità, R
   const badges = () => page.$$eval("#goalGrid .card__difficulty", (l) => l.filter((e) => e.offsetParent).map((e) => e.textContent));
   await page.click("#settingsClose");
   await page.click("#goalBtn");
-  const judged = await page.waitForFunction(() => [...document.querySelectorAll("#goalGrid .card__difficulty")].every((e) => e.offsetParent), null, { timeout: 15000 }).then(() => true, () => false);
-  check(judged && (await badges()).join() === "Media,Media,Molto difficile,Molto difficile,Difficile,Molto difficile,Facile", `settings: each figure's card says how hard it is (${await badges()})`);
-  await page.click("#settingsBtn");
-  await page.click("#setDifficulty");
-  await page.click("#settingsClose");
-  await page.click("#goalBtn");
-  check((await badges()).length === 0, "settings: not with «Difficoltà sulle carte delle figure» off");
+  const judged = () => page.waitForFunction(() => [...document.querySelectorAll("#goalGrid .card__difficulty")].every((e) => e.offsetParent), null, { timeout: 60000 }).then(() => true, () => false);
+  const by = async (id) => {
+    await page.click("#settingsBtn");
+    await page.click(`#setDifficulty [data-v="${id}"]`);
+    await page.click("#settingsClose");
+    await page.click("#goalBtn");
+  };
+  const zones = "Media,Media,Molto difficile,Molto difficile,Difficile,Molto difficile,Facile";
+  check((await judged()) && (await badges()).join() === zones, `settings: each figure's card says how hard it is, by its zones (${await badges()})`);
+  await by("both");
+  check((await judged()) && (await badges()).join() === "Media,Media,Difficile,Molto difficile,Molto difficile,Molto difficile,Facile", `settings: by zones and tries together (${await badges()})`);
+  await by("tries");
+  check((await judged()) && (await badges()).join() === "Media,Facile,Difficile,Molto difficile,Molto difficile,Molto difficile,Media", `settings: by the tries of the simulated player (${await badges()})`);
+  const cube = await page.evaluate(async () => { // ten games, the cube done at once
+    const { shapeCodeOf } = await import(new URL("js/figures.js", location.href).href);
+    const goals = await (await fetch("data/goals.json")).json();
+    return shapeCodeOf(goals.find((g) => g.name === "Cube4x4x4"));
+  });
+  await page.route("**/times", (r) => r.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { times: [[cube, 13, 40, 10]] } }));
+  await by("times");
+  check((await judged()) && (await badges()).join() === zones.replace("Molto difficile", "Facile"), `settings: by the times of the players, where there are enough games (${await badges()})`);
+  await by("off");
+  check((await badges()).length === 0, "settings: «Nascondi» takes the difficulty off the cards");
   await ctx.close();
   ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }));
   await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hints=3&light=999&lightColor=88aaff&logoColor=fff");

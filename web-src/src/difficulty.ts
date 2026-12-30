@@ -1,8 +1,11 @@
-// How hard a figure is, judged on its shape alone: no page, no database (tests/difficulty.test.mjs); shown on the
-// cards of the menu (app/difficulty-badges.ts). The way a person sees it:
+// How hard a figure is, from 0 to 100 points, in one of four ways (METHODS). No page, no database
+// (tests/difficulty.test.mjs); shown on the cards of the menu (app/difficulty-badges.ts).
+// Zones (zonesOf), the way a person sees the shape:
 // - a zone of 5 cubes that hangs by a thread and has the shape of a piece is seen at once: it costs nothing;
 // - what remains is the chaos: the more cubes, and the more ways to cover each one, the harder;
 // - a flat figure is simpler than one with layers.
+// Tries: how many pieces a simulated player tries before finishing it (player-sim.ts).
+// Both: halfway between the two. Times: how long real players take (play-times.ts); the zones, until there are enough games.
 // All the numbers to adjust are in RULES.
 import { Game, partialProblem, type Cell } from "./game.js";
 import { msg } from "./i18n.js";
@@ -15,17 +18,37 @@ export const RULES = {
   calm: 3, wild: 9.5,
   /** Points taken off a figure all flat; in proportion if only a part is. */
   flat: 20,
+  /** Pieces tried by the simulated player that give 0 points and 100; in between it goes by how many times as many. */
+  tries: [100, 30000],
+  /** The same for the seconds a real player takes for each piece. */
+  pace: [5, 300],
   /** The points where the second, the third and the fourth level begin. */
   steps: [40, 65, 85],
 };
 /** The levels, from the easiest (in Italian: the game calls `t` on them). */
 export const LEVELS = [msg("Facile"), msg("Media"), msg("Difficile"), msg("Molto difficile")];
 
-export interface Difficulty {
+export const METHODS = ["zones", "both", "tries", "times"] as const;
+export type Method = (typeof METHODS)[number];
+
+/** The place in LEVELS. */
+export const levelOf = (points: number): number => RULES.steps.filter((s) => points >= s).length;
+const inRange = (points: number) => Math.round(Math.min(100, Math.max(0, points)));
+const onScale = (value: number, [from, to]: number[]) => inRange((Math.log(value / from) / Math.log(to / from)) * 100);
+
+/** What is known of a figure: tries null when the simulated player cannot run here, pace missing with too few games. */
+export interface Known { zones: number; tries: number | null; pace?: number }
+/** The points of a figure. */
+export function pointsBy(method: Method, { zones, tries, pace }: Known): number {
+  if (method === "times" && pace) return onScale(pace, RULES.pace);
+  if (method === "zones" || method === "times" || tries === null) return zones;
+  const played = onScale(tries, RULES.tries);
+  return method === "tries" ? played : inRange((zones + played) / 2);
+}
+
+export interface Zones {
   /** 0 to 100 */
   points: number;
-  /** the place in LEVELS */
-  level: number;
   /** the pieces of the isolated zones, those seen at once */
   seen: string[];
   /** 0 to 1: how much of the figure is one cube thick */
@@ -54,7 +77,7 @@ function fillable(left: Set<number>, near: number[][]): boolean {
   return fours <= 1;
 }
 
-export function difficultyOf(cells: Cell[]): Difficulty {
+export function zonesOf(cells: Cell[]): Zones {
   const game = new Game(LEVEL, { name: "", level: 0, solutions: 0, cells, solution: null });
   const axes = touching(cells), near = axes.map((a) => a.flat());
   const { rows, meta } = partialProblem(game, []);
@@ -84,6 +107,5 @@ export function difficultyOf(cells: Cell[]): Difficulty {
   const chaos = [...left].reduce((s, c) => s + Math.log2(1 + ways[c]), 0) / Math.max(1, cells.length);
   const flat = Math.max(...[0, 1, 2].map((axis) => axes.filter((a) => !a[axis].length).length)) / Math.max(1, cells.length);
   const raw = ((chaos - RULES.calm) / (RULES.wild - RULES.calm)) * 100 - RULES.flat * flat;
-  const points = Math.round(Math.min(100, Math.max(0, raw)));
-  return { points, level: RULES.steps.filter((s) => points >= s).length, seen, flat };
+  return { points: inRange(raw), seen, flat };
 }

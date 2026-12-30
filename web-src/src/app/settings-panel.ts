@@ -14,7 +14,7 @@ import { applyFacePrint } from "./figure-print.js";
 import { views } from "./views.js";
 import { setLight } from "./thumbs.js";
 import { setJollyPanel } from "./selection.js";
-import { setGoalPanel, showDifficulties, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js";
+import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js";
 import { buildPreview, updateSearchDone } from "./challenge.js";
 import { showPlugins } from "./plugins-panel.js";
 import { state } from "./state.js";
@@ -90,13 +90,13 @@ export function showSettings() {
 /** The settings whose value is of type T. */
 type KeysOf<T> = { [K in SettingKey]: Settings[K] extends T ? K : never }[SettingKey];
 // the rows of ⚙: element id and the setting it shows
-const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"]];
+const CHOICE_SEGS: [string, KeysOf<string>][] = [["setZoomBtns", "zoomBtns"], ["setEmptyCells", "emptyCells"], ["setDifficulty", "difficulty"]];
 const BEVEL_SLIDERS: [string, KeysOf<number>][] = [["setBevel", "bevel"], ["setBevelFixed", "bevelFixed"]];
 const GAP_SLIDERS: [string, KeysOf<number>][] = [["setGapStart", "gapStart"], ["setGapMove", "gapMove"], ["setGapFixed", "gapFixed"]];
 const LIGHT_SLIDERS: [string, KeysOf<number>][] = [["setLight", "light"]];
 const COUNT_SLIDERS: [string, KeysOf<number>][] = [["setHintLocal", "hintLocal"]];
 const SPEED_SLIDERS: [string, KeysOf<number>][] = [["setSens", "sens"], ["setViewSpeed", "viewSpeed"]];
-const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setDifficulty", "difficulty"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
+const TOGGLES: [string, KeysOf<boolean>][] = [["setShadows", "shadows"], ["setHelp", "help"], ["setZones", "zones"], ["setArrows", "arrows"], ["setOutToTray", "outToTray"], ["setSkipTurns", "skipTurns"], ["setClickOut", "clickOut"], ["setZonesOne", "zonesOne"], ["setSelFrame", "selFrame"], ["setShowOverlap", "showOverlap"], ["setFreeOnDrop", "freeOnDrop"], ["setReactions", "reactions"], ["setSolCount", "solCount"], ["setSolLocal", "solLocal"], ["setSearchDone", "searchDone"], ["setBevelRound", "bevelRound"], ["setFacePrint", "facePrint"], ["setTagTabs", "tagTabs"], ["setProgress", "progress"]];
 for (const [id, k] of TOGGLES)
   $(id).addEventListener("click", () => {
     settings[k] = !settings[k];
@@ -104,7 +104,6 @@ for (const [id, k] of TOGGLES)
     if (k === "shadows") applyShadows();
     if (k === "solCount" || k === "solLocal") { state.countKey = ""; later.countSolutions(); }
     if (k === "searchDone") updateSearchDone();
-    if (k === "difficulty") showDifficulties();
     if (k === "facePrint") buildPreview();
     showSettings();
   });
@@ -135,7 +134,6 @@ $<HTMLButtonElement>("setReset").addEventListener("click", () => {
   fixed.under(() => Object.assign(settings, BASE_SETTINGS));
   saveSettings();
   applyShadows();
-  showDifficulties();
   later.countSolutions();
   showSettings();
   toast(t("Impostazioni ripristinate."));

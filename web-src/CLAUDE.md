@@ -61,7 +61,9 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/solution-counts.ts` | Quante soluzioni ha una figura e da dove viene il numero (`SolutionCounts`, `countText`): vale sempre il **database**, poi la **cache** (ultima risposta, `kuedro.counts` in `localStorage`), poi il **file** `goals.json`; testata in `tests/solution-counts.test.mjs` |
 | `src/search-coverage.ts` | Le **soluzioni di una figura in tutte le tabelle** (`tableStates`, `stateText`): quante e se ci sono tutte (`coverageOf`), sulle carte del menu e nell'elenco di `build.html` (`labelOptions` in `build.ts`). Verde = complete; blu = «in riflessione» (controllo finale del server, `goalsNT_stats.finished` = 2); arancione = incomplete o non si sa (sfuma verso il verde); rosso = errore o «da rifare» (`finished` = 3); per `goals` confronta il numero con la ricerca della stessa forma in `goalsNT_stats`. Testata in `tests/search-coverage.test.mjs` |
 | `src/goal-sources.ts` | Le **tabelle** da cui il gioco legge figure e soluzioni (⚙, impostazione `sources`): `goals`, `goalsNT`; le righe di `goalsNT` (`newGoals`), quali figure mostra il menu (`shownGoals`) e da che tabella viene ognuna (`originsOf`, sulla carta in `.card__table`) |
-| `src/difficulty.ts` | Quanto è **difficile una figura**, solo dalla sua forma, senza pagina: le zone di 5 cubi quasi staccate che sono un pezzo si vedono subito e non contano (`seen`), il resto pesa per quanto è ampio e per i modi di coprire ogni cubo, le figure piane hanno uno sconto. Da 0 a 100 punti e quattro livelli (`LEVELS`); **tutti i numeri da ritoccare sono in `RULES`**. Testata in `tests/difficulty.test.mjs` |
+| `src/difficulty.ts` | Quanto è **difficile una figura**, da 0 a 100 punti e in quattro livelli (`LEVELS`), con uno dei metodi di `METHODS` (`pointsBy`): `zones` dalla forma (`zonesOf`: le zone di 5 cubi quasi staccate che sono un pezzo si vedono subito e non contano, il resto pesa per quanto è ampio e per i modi di coprire ogni cubo, le figure piane hanno uno sconto), `tries` dai tentativi del giocatore simulato, `both` a metà, `times` dai tempi dei giocatori veri. **Tutti i numeri da ritoccare sono in `RULES`** |
+| `src/player-sim.ts`, `src/sim-worker.ts` | Il giocatore simulato (`simulatedTries`, sempre le stesse partite) e il worker che lo esegue; se cambiano i suoi numeri alzare `SIM_VERSION` (sono in `localStorage`, `kuedro.difficulty`) |
+| `src/play-times.ts` | I tempi dei giocatori veri dal server (`GET /times`, `play-times.js` in SQLServer): secondi per pezzo, solo per le figure con almeno `GAMES_MIN` partite |
 | `src/solutions-db.ts` | Le domande al database sulle soluzioni (`/query`): `solutions` per le figure del gioco Unity, `solutionsNT` per le altre |
 | `src/hint-places.ts` | La domanda di «Aiuto» al database: i posti di un pezzo nelle soluzioni con gli altri pezzi dove sono ora (quel pezzo resta fuori dalla domanda) |
 | `src/solutions-search.ts` | «Trova le soluzioni» di build.html: prende range della ricerca dal server e li tiene finché non li ha finiti, con un worker per processore (`labour`); ogni pochi secondi manda soluzioni, punto raggiunto e statistiche (`talk`) (`POST /figures/solutions` e `/figures/search`, `figure-search.js` in SQLServer); testo dello stato in `solutionsText`, statistiche in `statsLines`; ricerca completa o no: `searchStatus`, `statusText` |
@@ -109,7 +111,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `thumbs` | Miniature delle carte, `trayPose` (dove un pezzo 3D coincide con la sua carta: partenza e arrivo dei voli) |
 | `controls`, `colors` | Bottoni/Gesti/SketchUp (`gestures()`, `axisByAxis()`); colore dei pezzi |
 | `selection` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), carte del vassoio, forme del jolly |
-| `difficulty-badges` | La difficoltà sulle carte del menu (`.card__difficulty`), una figura alla volta |
+| `difficulty-badges` | La difficoltà sulle carte del menu (`.card__difficulty`), una figura alla volta; worker del giocatore simulato, tempi dal server |
 | `goal-menu` | Menu figure (`setGoalPanel`), tag e tabelle, numeri di soluzioni (`counts`), `syncLogo` |
 | `restart` | Ricominciare: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi`, `placeLayout` |
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `updateSearchDone` |
@@ -183,7 +185,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | leggi figure e soluzioni da | `setSources` (`sources`, `showSourceSetting`) |
 | | profili (in `/admin`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, ricerca completata, Ripristina | `setSolCount`, `setSolLocal`, `setSearchDone`, `setReset` |
-| | difficoltà sulle carte delle figure (`difficulty`) | `setDifficulty` |
+| | difficoltà sulle carte delle figure: il metodo, o «Nascondi» (`difficulty`) | `setDifficulty` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma: sta in `.spacer`, accanto alla figura (colonna a destra; su telefono una riga sopra i comandi, girato una colonna a sinistra), e `freeArea()` inquadra la figura nel resto; se la figura è piana ci sono solo le forme piane (`jollyChoice` in `game.ts`) | `jollyPanel`, `jollyGrid`, `jollyClose` |
 | In basso | vassoio dei pezzi | `tray` |

@@ -1,4 +1,5 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
+import { METHODS } from "../difficulty.js";
 import { requireLogin } from "../gate.js";
 import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey, type SettingValue } from "../profiles.js";
 import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js";
@@ -41,7 +42,7 @@ export const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const HINT_LOCAL_MAX = 14;
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, solCount: true, solLocal: false, searchDone: false, difficulty: true, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, solCount: true, solLocal: false, searchDone: false, difficulty: "zones", sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;
@@ -49,7 +50,7 @@ export type SettingKey = keyof Settings;
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 export const byName = (s: Settings) => s as unknown as Record<string, SettingValue>;
 // the choices of the settings made of a few words
-export const CHOICES: Record<string, SettingValue[] | undefined> = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"], ...Object.fromEntries(VISITORS.map((p) => [p.settings.mode, modeChoices(p).map((m) => m.id)])) };
+export const CHOICES: Record<string, SettingValue[] | undefined> = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"], difficulty: [...METHODS, "off"], ...Object.fromEntries(VISITORS.map((p) => [p.settings.mode, modeChoices(p).map((m) => m.id)])) };
 // the base: the defaults, then the profile's (only known keys of the right type)
 export const BASE_SETTINGS: Settings = { ...SETTINGS };
 for (const [k, v] of Object.entries(profile?.settings || {}))

@@ -288,7 +288,14 @@
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="searchDone"><span>In «Soluzione da giocare»: ricerca delle soluzioni completata o no</span><button id="setSearchDone" class="btn btn--small btn--toggle">No</button></div>
-        <div class="setrow" data-set="difficulty"><span>Difficoltà sulle carte delle figure</span><button id="setDifficulty" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="difficulty"><span>Difficoltà sulle carte delle figure</span>
+          <span class="seg" id="setDifficulty">
+            <button class="btn btn--small" data-v="zones" title="Dalla forma: zone isolate, zone caotiche, figure piane">Zone</button>
+            <button class="btn btn--small" data-v="both" title="A metà tra le zone della figura e i tentativi di un giocatore simulato">Zone e tentativi</button>
+            <button class="btn btn--small" data-v="tries" title="Quanti pezzi prova un giocatore simulato prima di finirla">Tentativi</button>
+            <button class="btn btn--small" data-v="times" title="Quanto ci mettono i giocatori veri; con meno di 10 partite vale «Zone»">Tempi veri</button>
+            <button class="btn btn--small" data-v="off">Nascondi</button>
+          </span></div>
         <h3>Plugin</h3>
         <div id="plugins"></div>
         <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
