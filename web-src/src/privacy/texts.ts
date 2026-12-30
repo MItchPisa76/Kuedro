@@ -23,6 +23,8 @@ export interface PrivacyText {
     rows: Record<Group, { what: string; why: string; until: string }>;
   };
   clear: { ask: string; warn: string; yes: string; no: string; done: string };
+  /** Google Analytics, only where it is on (analytics.ts): `short` takes the place of the first line of «In breve» */
+  stats: { short: string; title: string; lines: string[]; yes: string; no: string; accept: string; refuse: string };
   /** servers, reserved pages, legal basis, rights, other sites */
   parts: { title: string; lines: string[] }[];
 }

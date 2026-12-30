@@ -1,6 +1,7 @@
 // The page «Privacy e cookie» (privacy.html): what the game keeps and why, in the language of the player, and the button that deletes it.
 // What it says is in privacy/: facts.ts (who, what is kept, the links) and a file for each language.
 import { $ } from "./dom.js";
+import { answerStats, statsId, statsOn, stopStats } from "./analytics.js";
 import { pickLanguage } from "./i18n.js";
 import { LANGUAGES } from "./languages.js";
 import { GROUPS, LINKS, PREFIX, UPDATED } from "./privacy/facts.js";
@@ -29,6 +30,7 @@ function table() {
 
 /** Everything of the game, and nothing of the other sites at this address. */
 function deleteKept() {
+  if (statsId) stopStats(); // Google's cookies; the answer goes with the rest
   for (const from of ["localStorage", "sessionStorage"] as const)
     try { for (const key of Object.keys(window[from])) if (key.startsWith(PREFIX)) window[from].removeItem(key); } catch { /* blocked: nothing is kept there */ }
 }
@@ -36,21 +38,38 @@ function deleteKept() {
 function clearBox() {
   const { ask, warn, yes, no, done } = words.clear;
   const first = el("button", ask), sure = el("button", yes), not = el("button", no), note = el("p"), box = el("div", first, note);
-  box.id = "clear";
+  box.id = "clear"; box.className = "choice";
   first.id = "clearAsk"; sure.id = "clearYes"; not.id = "clearNo";
   note.setAttribute("role", "status");
   const back = (text: string) => { note.textContent = text; box.replaceChildren(first, note); first.focus(); };
   first.addEventListener("click", () => { note.textContent = warn; box.replaceChildren(note, sure, not); not.focus(); });
   not.addEventListener("click", () => back(""));
-  sure.addEventListener("click", () => { deleteKept(); back(done); });
+  sure.addEventListener("click", () => { deleteKept(); document.getElementById("stats")?.replaceWith(statsBox()); back(done); });
   return box;
 }
+
+/** The answer about the statistics, to be changed when one likes. */
+function statsBox() {
+  const { yes, no, accept, refuse } = words.stats;
+  const note = el("p"), ok = el("button", accept), not = el("button", refuse), box = el("div", note, not, ok);
+  box.id = "stats"; box.className = "choice";
+  ok.id = "statsYes"; not.id = "statsNo";
+  note.setAttribute("role", "status");
+  const show = () => { note.textContent = statsOn() ? yes : no; };
+  ok.addEventListener("click", () => { answerStats("yes"); show(); });
+  not.addEventListener("click", () => { answerStats("no"); show(); });
+  show();
+  return box;
+}
+// nothing about the statistics where there are none
+const short = statsId ? { ...words.short, lines: [words.stats.short, ...words.short.lines.slice(1)] } : words.short;
+const stats = statsId ? [part(words.stats, statsBox())] : [];
 
 document.documentElement.lang = language.locale;
 document.title = `Kuedro — ${words.title}`;
 $("title").textContent = words.title;
 $("updated").textContent = words.updated.replace("{date}", new Date(UPDATED + "T12:00:00").toLocaleDateString(language.locale, { dateStyle: "long" }));
-$("text").append(part(words.short), part(words.controller), part(words.browser, table(), clearBox()), ...words.parts.map((p) => part(p)));
+$("text").append(part(short), part(words.controller), part(words.browser, table(), clearBox()), ...stats, ...words.parts.map((p) => part(p)));
 
 // back to the page one comes from, as it was; opened by itself: to the game
 const back = $<HTMLAnchorElement>("back");

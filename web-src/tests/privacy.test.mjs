@@ -21,13 +21,13 @@ test("every thing kept in the browser is in the table of the page", () => {
   assert.ok(keys.every((k) => k.startsWith(PREFIX)));
 });
 
-test("no cookies, and no other sites than the ones the page tells", () => {
+test("no cookies but the ones of the statistics, which analytics.ts deletes, and no other sites than the ones the page tells", () => {
   const hosts = new Set();
   for (const [f, text] of code) {
-    assert.doesNotMatch(text, /document\.cookie|cookieStore|indexedDB/, f);
+    if (f !== "analytics.ts") assert.doesNotMatch(text, /document\.cookie|cookieStore|indexedDB/, f);
     for (const [, host] of text.matchAll(/https?:\/\/([\w.-]+)/g)) if (host !== "www.w3.org") hosts.add(host); // the name of SVG, never asked for
   }
-  assert.deepEqual([...hosts].sort(), ["accounts.google.com", "connect.facebook.net", "kuedro.myqnapcloud.com", "mitchpisa76.github.io", "www.kuedro.it"]);
+  assert.deepEqual([...hosts].sort(), ["accounts.google.com", "connect.facebook.net", "kuedro.myqnapcloud.com", "mitchpisa76.github.io", "www.googletagmanager.com", "www.kuedro.it"]);
 });
 
 /** The parts of a text, with the links and the {values} of each line instead of its words. */
