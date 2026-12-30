@@ -1,9 +1,9 @@
 // Where a visitor (visitor.ts) can put itself: beside a piece, with the paw on it, and in a corner to rest.
-import * as THREE from "../../vendor/three.module.min.js?v=619f3e73ac";
-import { VISITOR } from "../visitor.js?v=619f3e73ac";
-import { S, game } from "./current-game.js?v=619f3e73ac";
-import { boardSize, cellToWorld, toScreen } from "./scene.js?v=619f3e73ac";
-import { freeArea, orbit } from "./camera.js?v=619f3e73ac";
+import * as THREE from "../../vendor/three.module.min.js?v=b22da81821";
+import { VISITOR } from "../visitor.js?v=b22da81821";
+import { S, game } from "./current-game.js?v=b22da81821";
+import { boardSize, cellToWorld, toScreen } from "./scene.js?v=b22da81821";
+import { freeArea, orbit } from "./camera.js?v=b22da81821";
 /** The floor, in the world: the y of a Spot starts there. */
 export const FLOOR = -boardSize.y / 2;
 /** How much of a visitor that stands there is off the free part of the screen (px). */

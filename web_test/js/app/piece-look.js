@@ -1,9 +1,9 @@
-import { pieceGeometry as buildGeometry, woodMaterial } from "../material.js?v=619f3e73ac";
-import { LOOK } from "./looks.js?v=619f3e73ac";
-import { settings } from "./settings.js?v=619f3e73ac";
-import { S } from "./current-game.js?v=619f3e73ac";
-import { diffuse, normal } from "./scene.js?v=619f3e73ac";
-import { state } from "./state.js?v=619f3e73ac";
+import { pieceGeometry as buildGeometry, woodMaterial } from "../material.js?v=b22da81821";
+import { LOOK } from "./looks.js?v=b22da81821";
+import { settings } from "./settings.js?v=b22da81821";
+import { S } from "./current-game.js?v=b22da81821";
+import { diffuse, normal } from "./scene.js?v=b22da81821";
+import { state } from "./state.js?v=b22da81821";
 const GAP_SETTING = { start: "gapStart", move: "gapMove", fixed: "gapFixed" };
 export const pieceGap = (kind = "fixed") => (settings[GAP_SETTING[kind]] / 100) * S;
 export const pieceGeometry = (cells, pivot, gap = pieceGap(), seed = 0) => buildGeometry(cells, pivot, S, gap, seed);
