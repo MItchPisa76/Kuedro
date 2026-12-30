@@ -95,9 +95,10 @@ test("the groups of time sort by themselves", () => {
 
 test("the answer lasts six months; no ID, no statistics; only the published game counts", () => {
   const day = 864e5, now = 1e12;
-  assert.equal(readConsent(`yes@${now - day}`, now), "yes");
+  assert.equal(readConsent(`yes.2@${now - day}`, now), "yes");
   assert.equal(readConsent(`no@${now - day}`, now), "no");
-  assert.equal(readConsent(`yes@${now - (CONSENT_DAYS + 1) * day}`, now), null);
+  assert.equal(readConsent(`yes@${now - day}`, now), null, "a yes from before the times to our server: asked again");
+  assert.equal(readConsent(`yes.2@${now - (CONSENT_DAYS + 1) * day}`, now), null);
   assert.equal(readConsent("yes", now), null);
   const home = "https://mitchpisa76.github.io/Kuedro/";
   assert.deepEqual(["web/", "webTS/?goal=x", "web/privacy.html"].map((p) => idFor(home + p, "G-1")), ["G-1", "G-1", "G-1"]);

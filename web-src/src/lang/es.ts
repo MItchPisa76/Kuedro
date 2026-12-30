@@ -80,7 +80,7 @@ export default {
   "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Doce piezas tienen una forma fija. La decimotercera es el comodín, y su forma la eliges tú.",
   "Chi l'ha fatto": "Quién lo ha hecho",
   "Privacy e cookie": "Privacidad y cookies",
-  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.": "¿Podemos contar cómo van las partidas, por ejemplo tiempos, piezas y victorias? Usaríamos Google Analytics, con sus cookies. El juego funciona igual si lo rechazas.",
+  "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie, e il nostro server per i tempi di ogni figura. Il gioco funziona allo stesso modo anche se rifiuti.": "¿Podemos contar cómo van las partidas, por ejemplo tiempos, piezas y victorias? Usaríamos Google Analytics, con sus cookies, y nuestro servidor para los tiempos de cada figura. El juego funciona igual si lo rechazas.",
   "Rifiuto": "Rechazar",
   "Accetto": "Aceptar",
   "Chiudi senza accettare": "Cerrar sin aceptar",

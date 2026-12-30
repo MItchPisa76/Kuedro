@@ -81,6 +81,12 @@ a qualsiasi rapporto; Analytics le ha già, non vanno create:
 Con `controls` si vede anche se su un tipo di dispositivo i pezzi si mettono meglio con i gesti o con i bottoni.
 La stessa persona su telefono e computer conta come due utenti: il gioco non ha un account che li unisca.
 
+## I tempi sul nostro server
+
+Con lo stesso sì, a ogni `level_win` senza aiuti il gioco manda anche al server di Kuedro figura, pezzi mancanti all'inizio e secondi (`sendTime` in `src/play-times.ts`,
+tabella `timesNT`). Servono al metodo «Tempi veri» della difficoltà, perché il gioco non può leggere i dati di Analytics. Restano solo conteggi, e le figure
+che ha soltanto il giocatore non si mandano. Se si manda qualcosa di nuovo, alzare `ABOUT` in `src/consent.ts`: chi aveva accettato riceve di nuovo la domanda.
+
 ## Limiti da ricordare
 
 - Si contano solo i giocatori che accettano: le percentuali valgono per loro, i totali sono più bassi del vero.
