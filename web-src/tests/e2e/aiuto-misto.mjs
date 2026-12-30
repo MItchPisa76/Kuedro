@@ -81,3 +81,53 @@ section("aiuto-ricerca", "Aiuto: sul dispositivo cerca solo se mancano meno pezz
   check(!!few.hint, `hint search: with 4 missing a place is found without the database (${few.toast})`);
   await ctx.close();
 });
+
+section("aiuto-massimo", "Aiuto: un massimo per partita", async () => {
+  const { ctx, page } = await open({ viewport: { width: 1000, height: 760 } });
+  const load = async (query) => {
+    await page.goto(url + "?advanced=1&goal=Square8x8&shadows=0&hintLocal=14" + query);
+    await page.waitForSelector("#tray .card", { state: "attached" });
+  };
+  const tap = async () => {
+    await page.evaluate(() => { document.getElementById("toast").textContent = ""; });
+    await page.click("#hint");
+    await page.waitForFunction(() => !/^$|Cerco una posizione/.test(document.getElementById("toast").textContent), null, { timeout: 15000 });
+    return { hint: await page.evaluate(() => window.kuedroTest.hint()), toast: await page.textContent("#toast") };
+  };
+  const left = () => page.textContent("#hintLeft");
+  await load("&hints=4");
+  check(!(await page.isVisible("#hintLeft")), "hint limit: none by default");
+  await page.click("#settingsBtn");
+  await page.$eval("#setHintMax", (el) => { el.value = 2; el.dispatchEvent(new Event("input")); });
+  check((await page.textContent("#setHintMaxOut")) === "2", "hint limit: the number is in ⚙");
+  await page.click("#settingsClose");
+  check((await left()) === "2" && await page.isVisible("#hintLeft"), "hint limit: the hints left are on the button");
+  // «Mista»: the piece and then its place are one hint
+  const named = await tap(), after = await left(), place = await tap();
+  check(!named.hint && after === "1" && place.hint && (await left()) === "1", `hint limit: a piece and its place are one (${after}, ${await left()})`);
+  await page.evaluate(() => window.kuedroTest.placeHint());
+  await page.waitForTimeout(150);
+  await tap();
+  const second = await tap();
+  check(second.hint && second.hint.piece !== place.hint.piece && (await left()) === "0", `hint limit: the second is the last (${second.toast})`);
+  const again = await tap();
+  check(again.hint && again.hint.k === second.hint.k, `hint limit: the last one can be seen again (${again.toast})`);
+  await page.evaluate(() => window.kuedroTest.placeHint());
+  await page.waitForTimeout(150);
+  const none = await tap();
+  check(!none.hint && none.toast.includes("Aiuti finiti") && none.toast.includes("2"), `hint limit: then no more (${none.toast})`);
+  await page.click("#undo");
+  check((await left()) === "0", "hint limit: undoing gives none back");
+  await load("&hints=4");
+  check((await left()) === "0", "hint limit: a reload gives none back");
+  await page.evaluate(() => window.kuedroTest.restart());
+  check((await left()) === "2", "hint limit: a new game has them all");
+  await load("&hints=4");
+  check((await left()) === "2", "hint limit: still all after a reload");
+  // asked with no piece laid, then the page loaded again
+  await load("&hints=2&hintMax=1");
+  const only = await tap();
+  await load("&hints=2&hintMax=1");
+  check(only.hint && (await left()) === "0", "hint limit: kept also with no piece laid");
+  await ctx.close();
+});

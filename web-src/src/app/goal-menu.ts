@@ -13,6 +13,7 @@ import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./cur
 import { onTap, ui } from "./ui.js";
 import { goalThumb, goalThumbs } from "./thumbs.js";
 import { select } from "./selection.js";
+import { showDifficulty } from "./difficulty-badges.js";
 import { later, provide } from "./links.js";
 
 // target figure picker: a new figure reloads the page with ?goal=
@@ -28,11 +29,12 @@ function showCardCount(el: HTMLElement, gl: Goal) {
 const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
   el.className = "card card--goal" + (gl === goal ? " card--selected" : "");
-  el.innerHTML = `<span class="card__info"><b></b><small></small></span><span class="card__tables"></span><span class="card__label"></span>`;
+  el.innerHTML = `<span class="card__top"><span class="card__difficulty hidden"><i></i><i></i><i></i><i></i><b></b></span><span class="card__info"><b></b><small></small></span></span><span class="card__tables"></span><span class="card__label"></span>`;
   find(el, ".card__label").textContent = goalLabel(gl);
   showCardCount(el, gl);
   onTap(el, () => {
     if (gl === goal) { later.setPreview(true); return; } // the figure already loaded: straight to its solution
+    later.figurePicked();
     store.set("kuedro.goal", gl.name);
     try { sessionStorage.setItem("kuedro.menu", "1"); } catch {}
     const q = new URLSearchParams(location.search);
@@ -83,6 +85,8 @@ async function updateCoverage() {
   searches = await loadSearches();
   showTables();
 }
+/** The difficulty on the cards; `settings.difficulty` turns it off. */
+export const showDifficulties = () => showDifficulty(goalCards.map(({ el }, i) => ({ el, goal: goals[i] })));
 export function showGoalTags() {
   const inMenu = shownGoals(goals, sourcesOn()), listed = goals.filter((_, i) => inMenu[i]);
   const menu = tagMenu(tagBook, listed, { filter: settings, inTabs: settings.tagTabs, asked: [store.get("kuedro.tag"), ...(goal ? tagsOf(tagBook, goal) : [])] });
@@ -90,6 +94,7 @@ export function showGoalTags() {
   origins = originsOf(goals, sourcesOn());
   goalCards.forEach(({ el }, i) => el.classList.toggle("hidden", !shows.has(goals[i])));
   showTables();
+  showDifficulties();
   // the figure behind the menu, when the tags leave it out: no challenge on it, unless the address asked for it
   $<HTMLButtonElement>("chStart").disabled = !linkedGoal && !!goal && !shownTags(tagBook, goal, settings).length;
   $("goalNone").classList.toggle("hidden", menu.shows.includes(true));

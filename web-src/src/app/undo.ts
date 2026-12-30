@@ -6,6 +6,7 @@ import { game, isLocked } from "./current-game.js";
 import { toast } from "./ui.js";
 import { views } from "./views.js";
 import { setJollyPanel } from "./selection.js";
+import { setTold } from "./hint-limit.js";
 import { clearHint } from "./hints.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
@@ -17,7 +18,7 @@ const undoBtn = $<HTMLButtonElement>("undo");
 const undoUi = () => { undoBtn.disabled = !history.canUndo; };
 game.onChange(() => { history.note(); undoUi(); });
 /** A new game (or one found again): nothing before it to go back to. */
-export function forgetMoves() { state.games++; history.reset(); undoUi(); }
+export function forgetMoves() { state.games++; history.reset(); setTold(); undoUi(); }
 window.addEventListener("pointerdown", (e) => { if (e.isPrimary) history.begin(); }, true);
 /** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
 const endPress = (e: PointerEvent) => { if (e.isPrimary) setTimeout(() => { history.end(); undoUi(); }, 0); };

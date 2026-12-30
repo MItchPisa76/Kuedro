@@ -15,6 +15,7 @@ import { THUMB_LABEL, thumbKey } from "./thumbs.js";
 import { trayCards } from "./selection.js";
 import { placeLayout, restart, start } from "./restart.js";
 import { challenge, laidSet, preview, previewOpen } from "./challenge.js";
+import { next } from "./next-game.js";
 import { BASE, BX, BY, BZ, addView, blankLayer, checkPhoto, cubeAt, cubeCorners, cubes, detectPhoto, drawLayers, drawPhoto, lay, layers, loadPhoto, pc, photo, photoChanged, rebuildFromViews, view, viewCamera } from "./photo-import.js";
 import { overlapGroup } from "./overlap.js";
 import { emptyCubes } from "./screen-options.js";
@@ -125,6 +126,8 @@ const kuedroTest = {
   cam: () => ({ shift: orbit.shift, shiftX: orbit.shiftX, dist: orbit.dist, phi: orbit.phi, theta: orbit.theta, zoom: orbit.zoom, fa: freeArea(), w: window.innerWidth, h: window.innerHeight }),
   /** The pieces laid when this game started. */
   start: () => start.steps.map((s) => s.piece.name).sort(),
+  /** The solution prepared for the next game (null: not ready, or no other one). */
+  next: () => next.play && { solution: next.play.sol, source: next.play.source },
   holes: () => ui.holes.dataset.cells ? ui.holes.dataset.cells.split("|") : [],
   locked: () => [...lockedPieces].filter((p) => p.onBoard).map((p) => p.name).sort(),
   flying: () => views.filter((v) => v.piece.onBoard && v.flying).length,

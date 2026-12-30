@@ -31,6 +31,8 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/visitor.ts` | **I visitatori** (oggi il gatto): animali che arrivano se il giocatore non fa mosse. Qui quello che hanno in comune, senza pagina (testata in `tests/visitor.test.mjs`): `Visitor` (come si muove e che cosa sa fare: `swipe` va fino al pezzo, lo annusa, lo raspa e lo colpisce, `groom`, `rest`, `pause`, `play`, `down`; dopo la modalità `stay` o `leave`), i pezzi spostati e rimessi (`scatter`, `push`, `repair`), la forma di un plugin (`VisitorPlugin`) e di una modalità (`VisitorMode`). Nel gioco: `app/visitor.ts` |
 | `src/visitors/` | **Un plugin per animale**, una cartella ciascuno, elencati in `VISITORS` (`index.ts`, dice come aggiungerne; la sezione in ⚙ e i profili vengono da soli). `cat/`: `index.ts` (impostazioni, frasi, elenco delle modalità), `model.ts` (il corpo in 3D), `modes/` (**una modalità per file**). **Per dare al gatto una modalità nuova**: un file in `modes/` e il suo nome in `modes` di `cat/index.ts`; bottone in ⚙, `?catMode=id`, «A caso», profili e test vengono da soli |
 | `src/i18n.ts`, `src/languages.ts`, `src/lang/` | **Le lingue del gioco** (italiano, inglese, francese, tedesco, spagnolo, cinese semplificato, coreano). Il testo italiano è la chiave e resta dov'è: nel codice `t("Testo con {n}", { n })` (frasi intere, mai pezzi incollati; nelle tabelle fatte prima di sapere la lingua `msg("…")`, e `t` quando si mostra), in `index.html` si traduce da solo (tranne dentro `translate="no"`). **Testo nuovo o cambiato**: la sua riga in ogni file di `src/lang/`; `npm test` (`tests/i18n.test.mjs`) dice quali mancano e quali avanzano. **Lingua nuova**: copia di `lang/en.ts` tradotta, bandiera in `textures/flags/`, riga in `LANGUAGES`; toglierne una: la sua riga. Scelta: `?lang=`, poi il menu (`kuedro.lang` in `localStorage`), poi il browser, altrimenti inglese. Le altre pagine e la parte admin restano in italiano |
+| `src/analytics.ts`, `src/play-log.ts`, `src/consent.ts` | **Le statistiche di come si gioca** (Google Analytics; guida, eventi e rapporti in [ANALYTICS.md](ANALYTICS.md)). `analytics.ts`: l'ID (`MEASUREMENT_ID`; vuoto = tutto spento; dopo ogni modifica alle impostazioni di `gtag` riprovare con lo script vero: Google può ignorarle), dove valgono (`idFor`: solo `/web` e `/webTS`), lo script di Google solo dopo il sì; `play-log.ts`: gli eventi di una partita, senza pagina (testata in `tests/play-log.test.mjs`); `consent.ts`: la risposta, per 6 mesi. **Un evento o un dato nuovo** va in `play-log.ts` e in ANALYTICS.md, e se dice qualcosa di diverso anche nell'informativa (`stats` in `src/privacy/`) |
+| `privacy.html`, `src/privacy-page.ts`, `src/privacy/`, `css/privacy.css` | **«Privacy e cookie»** (`/web/privacy.html`), nelle sette lingue, con «Cancella i dati salvati» (`clearAsk`). `facts.ts`: il titolare e il contatto (`CONTROLLER`), la data (`UPDATED`), che cosa resta nel browser (`KEPT`), i link; un file di testo per lingua, con la forma di `it.ts`. **Una chiave `kuedro.…` nuova nel browser va in `KEPT`; un servizio esterno, un cookie o una statistica cambiano quello che la pagina dice** (e le statistiche vogliono il consenso prima): `tests/privacy.test.mjs` si ferma |
 | `src/level-data.ts` | I 13 pezzi dalla scena Unity, `JOLLY_COLOR` |
 | `src/profiles.ts` | Profili: `findProfile` (`profile=` nome, `~inline`, browser, database, `data/profiles.json`), `encodeProfile`, `DEFAULT_PANEL` |
 | `src/profiles-db.ts` | I profili per tutti sul server (tabella `watermarksNT`, `/profiles`, `watermarks-nt.js` in SQLServer): `tableProfiles` (con l'ultima risposta in `localStorage`, `kuedro.profiles.db`), `sendProfile` («Pubblica per tutti»), `removeProfile` |
@@ -61,6 +63,9 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/solution-counts.ts` | Quante soluzioni ha una figura e da dove viene il numero (`SolutionCounts`, `countText`): vale sempre il **database**, poi la **cache** (ultima risposta, `kuedro.counts` in `localStorage`), poi il **file** `goals.json`; testata in `tests/solution-counts.test.mjs` |
 | `src/search-coverage.ts` | Le **soluzioni di una figura in tutte le tabelle** (`tableStates`, `stateText`): quante e se ci sono tutte (`coverageOf`), sulle carte del menu e nell'elenco di `build.html` (`labelOptions` in `build.ts`). Verde = complete; blu = «in riflessione» (controllo finale del server, `goalsNT_stats.finished` = 2); arancione = incomplete o non si sa (sfuma verso il verde); rosso = errore o «da rifare» (`finished` = 3); per `goals` confronta il numero con la ricerca della stessa forma in `goalsNT_stats`. Testata in `tests/search-coverage.test.mjs` |
 | `src/goal-sources.ts` | Le **tabelle** da cui il gioco legge figure e soluzioni (⚙, impostazione `sources`): `goals`, `goalsNT`; le righe di `goalsNT` (`newGoals`), quali figure mostra il menu (`shownGoals`) e da che tabella viene ognuna (`originsOf`, sulla carta in `.card__table`) |
+| `src/difficulty.ts` | Quanto è **difficile una figura**, da 0 a 100 punti e in quattro livelli (`LEVELS`), con uno dei metodi di `METHODS` (`pointsBy`): `zones` dalla forma (`zonesOf`: le zone di 5 cubi quasi staccate che sono un pezzo si vedono subito e non contano, il resto pesa per quanto è ampio e per i modi di coprire ogni cubo, le figure piane hanno uno sconto), `tries` dai tentativi del giocatore simulato, `both` a metà, `times` dai tempi dei giocatori veri. **Tutti i numeri da ritoccare sono in `RULES`** |
+| `src/player-sim.ts`, `src/sim-worker.ts` | Il giocatore simulato (`simulatedTries`, sempre le stesse partite) e il worker che lo esegue; se cambiano i suoi numeri alzare `SIM_VERSION` (sono in `localStorage`, `kuedro.difficulty`) |
+| `src/play-times.ts` | I tempi dei giocatori veri dal server (`GET /times`, `play-times.js` in SQLServer): secondi per pezzo, solo per le figure con almeno `GAMES_MIN` partite |
 | `src/solutions-db.ts` | Le domande al database sulle soluzioni (`/query`): `solutions` per le figure del gioco Unity, `solutionsNT` per le altre |
 | `src/hint-places.ts` | La domanda di «Aiuto» al database: i posti di un pezzo nelle soluzioni con gli altri pezzi dove sono ora (quel pezzo resta fuori dalla domanda) |
 | `src/solutions-search.ts` | «Trova le soluzioni» di build.html: prende range della ricerca dal server e li tiene finché non li ha finiti, con un worker per processore (`labour`); ogni pochi secondi manda soluzioni, punto raggiunto e statistiche (`talk`) (`POST /figures/solutions` e `/figures/search`, `figure-search.js` in SQLServer); testo dello stato in `solutionsText`, statistiche in `statsLines`; ricerca completa o no: `searchStatus`, `statusText` |
@@ -108,9 +113,11 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `thumbs` | Miniature delle carte, `trayPose` (dove un pezzo 3D coincide con la sua carta: partenza e arrivo dei voli) |
 | `controls`, `colors` | Bottoni/Gesti/SketchUp (`gestures()`, `axisByAxis()`); colore dei pezzi |
 | `selection` | `select` (un pezzo dal vassoio va intorno alla figura: `game.placeFromTray` + `parkScore`), carte del vassoio, forme del jolly |
+| `difficulty-badges` | La difficoltà sulle carte del menu (`.card__difficulty`), una figura alla volta; worker del giocatore simulato, tempi dal server |
 | `goal-menu` | Menu figure (`setGoalPanel`), tag e tabelle, numeri di soluzioni (`counts`), `syncLogo` |
-| `restart` | Ricominciare: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `againUi`, `placeLayout` |
-| `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `endChallenge`, `updateSearchDone` |
+| `restart` | Ricominciare: `start` (i pezzi già messi all'inizio), `layStart`, `restartWith`, `restart`, `placeLayout` |
+| `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `playSolution` (gioca una soluzione con dei pezzi già messi), `endChallenge`, `updateSearchDone` |
+| `next-game` | **Dopo «Risolto!»**: le scelte (`againUi`) e la partita successiva, preparata mentre si gioca (`next`, `prepare`): un'altra soluzione della figura (`anotherSolution`: database, file, poi cercata sul dispositivo) con un pezzo già messo in meno |
 | `plugins-panel` | ⚙ «Plugin»: la sezione di ogni plugin (`sectionOf`), `showPlugins` |
 | `settings-panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
 | `profiles-panel` | Pannello ridotto (righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `state.admin`) |
@@ -121,10 +128,12 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `holes`, `overlap`, `screen-options` | Posti vuoti nascosti; cubi rossi sulle caselle condivise (`showOverlap`); zoom, «0 / 13», caselle vuote (`applyScreen`) |
 | `moves` | Spostamenti e rotazioni dai bottoni |
 | `hints` | **Aiuto**: `nextHint`, `namePiece` (quale pezzo), `showPlace`/`showHint` (dove va), worker degli aiuti; livello «Mista»: `mixedHintPiece` in `game.ts` |
+| `hint-limit` | Quanti aiuti può avere una partita (`hintMax`): che cosa conta (`tell`), quanti ne restano (`hintsLeft`) |
 | `put-down` | Il pezzo appena lasciato: c'è ancora una soluzione? (`checkPutDown`) |
 | `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
-| `about` | La finestra About (`#about`): i testi sono in `CONTENT` |
+| `about` | La finestra About (`#about`): i testi sono in `CONTENT`; in fondo il link «Privacy e cookie» (`aboutPrivacy`, in ⚙ `settingsPrivacy`) |
 | `timer` | Il cronometro della sfida (`#timer`): va solo a sfida in corso, senza menu aperti (`menuOpen`) e con la pagina in vista; il conto è in `src/stopwatch.ts` |
+| `play-stats`, `consent-bar` | Statistiche: a ogni fotogramma guarda la partita e la racconta a `PlayLog` (`playFrame`; `IDLE` = dopo quanto il tempo si ferma); la domanda del consenso (`#consent`) |
 | `keyboard`, `canvas-pointer` | Tastiera, chiusura menu; tocco e mouse sulla scena (vista, zoom, tocchi) |
 | `gesture-options`, `arrows`, `zones`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
 | `axis-moves` | «SketchUp»: l'asse in mano (`axisInHand`), che cosa fa un clic (`axisClick`: asse dopo, poi fermo; da fermo sposta, ruota o lascia; `axisMode`), il pezzo che segue il mouse senza premere (`follow`), le linee colorate (`#axisLines`) |
@@ -148,7 +157,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | bandiera della lingua in alto a destra, elenco delle lingue | `langBtn`, `langList` |
 | | Zoom +/−, ⌂ | `zoomIn`, `zoomOut`, `viewReset` |
 | | «Soluzioni nel database…», «N posti vuoti nascosti» | `solCount`, `holes` |
-| Fine partita | «Risolto!», frase a sorpresa, info, «Come vuoi ricominciare?»: «Con gli stessi N pezzi», − «Con N pezzi in meno» +, «Da vuoto» (`restart()`; «Gioca ancora» se si era partiti da vuoto), Chiudi | `solved`, `solvedCheer`, `solvedInfo`, `againAsk`, `againSame`, `againLess`, `againFewer`, `againMore`, `again`, `solvedClose`; fuochi: canvas `.party` |
+| Fine partita | «Risolto!», frase a sorpresa, info, «Come vuoi ricominciare?»: − «Altra soluzione, N pezzi in meno» + (la partita successiva già pronta; «Con N pezzi in meno», stessa soluzione, se non ce n'è un'altra), «Con gli stessi N pezzi», «Da vuoto» (`restart()`; «Gioca ancora» se si era partiti da vuoto), Chiudi | `solved`, `solvedCheer`, `solvedInfo`, `againAsk`, `againLess`, `againFewer`, `againMore`, `againSame`, `again`, `solvedClose`; fuochi: canvas `.party` |
 | Menu figure | griglia figure, ✕, «▶ Gioca» (attivo solo con dei pezzi riconosciuti dalle foto: `photo.recognised`), «📷 Importa…», «🧩 Sfida» | `goalPanel`, `goalGrid`, `goalClose`, `goalPlay`, `photoBtn`, `chStart`, `chInfo` |
 | | tab dei tag, «Nessuna figura…» | `goalTabs`, `goalNone` (`showGoalTags`) |
 | Dialogo **Soluzione da giocare** | pannello, vista 3D, info | `previewPanel` (centrato, la vista 3D si stringe per primi: CSS `#previewPanel`), `pvView`, `pvInfo`, `pvGoal` |
@@ -173,6 +182,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatStays` (`catStays`), `setCatPermanent` (`catPermanent`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | aiuto: cerca sul dispositivo se mancano meno pezzi di (5) | `setHintLocal` (`hintLocal`) |
+| | massimo di aiuti per partita (0: senza limite); quanti ne restano: pallino su «Aiuto» | `setHintMax` (`hintMax`), `hintLeft` |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
@@ -181,6 +191,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | leggi figure e soluzioni da | `setSources` (`sources`, `showSourceSetting`) |
 | | profili (in `/admin`), barra del profilo | `adminBox`, `adProfiles`, `adLoad`, `adDelete`, `adName`, `adSave`, `adLink`, `adExport`, `adPublish` («Pubblica per tutti»), `adEditing`, `adStatus`, `profileBar`; ogni riga ha `data-set` |
 | | conteggio soluzioni, calcolo locale, ricerca completata, Ripristina | `setSolCount`, `setSolLocal`, `setSearchDone`, `setReset` |
+| | difficoltà sulle carte delle figure: il metodo, o «Nascondi» (`difficulty`) | `setDifficulty` |
 | Pezzo selezionato | nome, stato, «Forma» (jolly), «Vassoio», «Fatto» | `controls`, `pieceName`, `pieceStatus`, `jollyForms`, `toTray`, `done` |
 | Jolly | scelta forma: sta in `.spacer`, accanto alla figura (colonna a destra; su telefono una riga sopra i comandi, girato una colonna a sinistra), e `freeArea()` inquadra la figura nel resto; se la figura è piana ci sono solo le forme piane (`jollyChoice` in `game.ts`) | `jollyPanel`, `jollyGrid`, `jollyClose` |
 | In basso | vassoio dei pezzi | `tray` |
@@ -228,6 +239,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
 | `aiuto-misto` | livello «Mista» dell'Aiuto | ~10 s |
 | `aiuto-ricerca` | quando l'Aiuto cerca sul dispositivo (`hintLocal`) | ~5 s |
+| `aiuto-massimo` | il massimo di aiuti per partita (`hintMax`) | ~5 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
 | `cronometro` | il cronometro della sfida: parte, si ferma con un menu aperto, riprende, ricarica, ricomincia | ~20 s |
 | `accesso` | il login: pagine chiuse, chi entra e chi no, «Esci», server spento o senza login | ~5 s |
@@ -235,6 +247,8 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `vuoti` | posti vuoti nascosti, un pezzo alla volta («Fatto»), Aiuto del pezzo scelto, separazione, saltello o scossa del pezzo lasciato | ~10 s |
 | `gatto`, `gatto-resta` | il gatto: le modalità, ↶, scacciarlo, danni permanenti, ⚙; resta nei paraggi, i pezzi fissi, i profili | ~50 s l'una |
 | `about` | il logo Kuedro, la finestra About con il logo MItch | ~5 s |
+| `privacy` | «Privacy e cookie»: niente cookie né altri siti dal gioco, i testi, «Cancella i dati salvati» | ~5 s |
+| `statistiche` | la domanda del consenso, niente di Google prima del sì, gli eventi di una partita, il no | ~10 s |
 | `lingue` | menu con la bandiera, lingua del browser, i pezzi restano, `?lang=` | ~15 s |
 | `foto`, `foto-livelli`, `foto-angoli`, `foto-strati` | import da foto | ~15–25 s l'una |
 | `costruisci` | build.html: cubi, soluzione, salva, tutte le soluzioni, gioca, link | ~15 s |

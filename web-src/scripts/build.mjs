@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
-const PAGES = ["index.html", "viewer.html", "pezzi.html"];
+const PAGES = ["index.html", "viewer.html", "pezzi.html", "privacy.html"];
 const FILES = [...PAGES, "css", "js", "vendor", "textures", "data"];
 /** The files of a folder and of the ones in it (js/app/), as paths from here. */
 const list = async (dir) => (await readdir(here + dir, { recursive: true, withFileTypes: true }))
@@ -38,7 +38,7 @@ async function buildPage(page, name, game, from) {
     .replace(/href="(textures\/[^"]+)"/g, `href="../${game}/$1"`)
     .replace('href="index.html"', `href="../${game}/"`)
     .replace(/href="(stats|db)\.html"/g, 'href="../$1/"')
-    .replace('href="pezzi.html"', `href="../${game}/pezzi.html"`);
+    .replace(/href="(pezzi|privacy)\.html"/g, `href="../${game}/$1.html"`);
   await mkdir(here + "dist-build/" + name, { recursive: true });
   await writeFile(here + "dist-build/" + name + "/index.html", html);
   console.log(`Built dist-build/${name}/ on /${game} (version ${v})`);
