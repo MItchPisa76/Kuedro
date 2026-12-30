@@ -1,12 +1,15 @@
-import { game, goal, goals, lockedPieces } from "./current-game.js?v=fea20e4c59";
-import { setGoalPanel } from "./goal-menu.js?v=fea20e4c59";
-import { placeLayout, start } from "./restart.js?v=fea20e4c59";
-import { challenge, challengeUi, setPreview } from "./challenge.js?v=fea20e4c59";
-import { refresh } from "./progress.js?v=fea20e4c59";
-import { forgetMoves } from "./undo.js?v=fea20e4c59";
-import { challengeTime, resumeTime } from "./timer.js?v=fea20e4c59";
-import { frame } from "./frame.js?v=fea20e4c59";
-import { state } from "./state.js?v=fea20e4c59";
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=f18afb2b84";
+import { setGoalPanel } from "./goal-menu.js?v=f18afb2b84";
+import { placeLayout, start } from "./restart.js?v=f18afb2b84";
+import { challenge, challengeUi, setPreview } from "./challenge.js?v=f18afb2b84";
+import { refresh } from "./progress.js?v=f18afb2b84";
+import { setTold, toldList } from "./hint-limit.js?v=f18afb2b84";
+import { forgetMoves } from "./undo.js?v=f18afb2b84";
+import { challengeTime, resumeTime } from "./timer.js?v=f18afb2b84";
+import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=f18afb2b84";
+import { frame } from "./frame.js?v=f18afb2b84";
+import { state } from "./state.js?v=f18afb2b84";
+import { provide } from "./links.js?v=f18afb2b84";
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
@@ -14,14 +17,16 @@ let restoring = false;
 const packStep = (s) => ({ i: s.piece.index, pos: s.pos, rot: s.rot, form: s.formIndex });
 const unpackSteps = (list = []) => list.map((s) => ({ piece: game.pieces[s.i], pos: s.pos, rot: s.rot, formIndex: s.form }))
     .filter((s) => s.piece && (s.formIndex == null || game.jollyChoice.includes(s.formIndex))); // a form no longer offered: back in the tray
-function saveSession() {
+export function saveSession() {
     if (restoring)
         return;
     const data = {
         pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
         locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
+        hints: toldList(),
         start: { steps: start.steps.map(packStep), locked: start.locked },
         challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm, time: challengeTime() } : null,
+        play: savedPlay(),
     };
     try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
@@ -35,9 +40,12 @@ function restoreSession() {
     }
     catch { /* none */ }
     const list = unpackSteps(data?.pieces);
-    if (!list.length)
-        return false;
     restoring = true;
+    if (!list.length) {
+        setTold(data?.hints);
+        restoring = false;
+        return false;
+    } // the hints asked before any piece was laid
     const c = data?.challenge;
     if (c && c.sol && goal) {
         game.goal = { ...goal, solution: c.sol };
@@ -50,7 +58,9 @@ function restoreSession() {
         Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
     placeLayout(list);
     forgetMoves();
+    setTold(data?.hints);
     resumeTime(c?.time ?? 0);
+    resumePlay(data?.play);
     for (const i of data?.locked || [])
         if (game.pieces[i])
             lockedPieces.add(game.pieces[i]);
@@ -60,11 +70,15 @@ function restoreSession() {
     refresh();
     return true;
 }
+provide({ saveSession });
 const restored = !new URLSearchParams(location.search).has("fresh") && restoreSession();
 state.partyReady = true;
 game.onChange(saveSession);
-window.addEventListener("pagehide", () => { if (challenge.on)
-    saveSession(); }); // the time since the last move
+// the time since the last move; on a phone the page may end without a pagehide
+const leave = () => { leavePlay(); saveSession(); };
+window.addEventListener("pagehide", leave);
+document.addEventListener("visibilitychange", () => { if (document.hidden)
+    leave(); });
 let menuAgain = false;
 try {
     menuAgain = sessionStorage.getItem("kuedro.menu") === "1";

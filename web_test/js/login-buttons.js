@@ -1,4 +1,4 @@
-// The buttons of Google and Facebook, made with their own scripts (loaded only when the login is asked). Each one gives `done` what the
+// The buttons of Google and Facebook, made with their own scripts (loaded only when one chooses them in the door, gate.ts: they may use cookies of their own, as privacy.html says). Each one gives `done` what the
 // server checks (auth.ts enter), or null when the person gave up. They reject when the script does not load.
 const GOOGLE = "https://accounts.google.com/gsi/client", FACEBOOK = "https://connect.facebook.net/it_IT/sdk.js", GRAPH = "v27.0";
 const load = (src) => new Promise((ok, no) => {

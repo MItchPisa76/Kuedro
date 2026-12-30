@@ -1,0 +1,22 @@
+// The player's answer about the statistics (analytics.ts): kept in the browser, asked again after six months.
+const KEY = "kuedro.stats.consent";
+export const CONSENT_DAYS = 180;
+/** null: never asked, or too long ago. */
+export function readConsent(kept, now = Date.now()) {
+    const [, answer, at] = /^(yes|no)@(\d+)$/.exec(kept ?? "") ?? [];
+    return answer && now - Number(at) < CONSENT_DAYS * 864e5 ? answer : null;
+}
+export function consent() {
+    try {
+        return readConsent(localStorage.getItem(KEY));
+    }
+    catch {
+        return "no";
+    } // nothing can be kept: not asked at every page
+}
+export function keepConsent(answer) {
+    try {
+        localStorage.setItem(KEY, `${answer}@${Date.now()}`);
+    }
+    catch { /* not kept: consent() says no */ }
+}

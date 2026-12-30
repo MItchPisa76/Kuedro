@@ -1,24 +1,16 @@
-// Starting again, and pieces laid all at once.
-import { fewerPieces } from "../game.js?v=619f3e73ac";
-import { $ } from "../dom.js?v=619f3e73ac";
-import { solutionsWord } from "../solution-counts.js?v=619f3e73ac";
-import { t } from "./language.js?v=619f3e73ac";
-import { store } from "./settings.js?v=619f3e73ac";
-import { game, goal, goalLabel, lockedPieces } from "./current-game.js?v=619f3e73ac";
-import { toast, ui } from "./ui.js?v=619f3e73ac";
-import { viewOf } from "./views.js?v=619f3e73ac";
-import { select } from "./selection.js?v=619f3e73ac";
-import { counts } from "./goal-menu.js?v=619f3e73ac";
-import { state } from "./state.js?v=619f3e73ac";
-import { later, provide } from "./links.js?v=619f3e73ac";
+import { solutionsWord } from "../solution-counts.js?v=0ed0aa2cee";
+import { t } from "./language.js?v=0ed0aa2cee";
+import { game, goal, goalLabel, lockedPieces } from "./current-game.js?v=0ed0aa2cee";
+import { toast, ui } from "./ui.js?v=0ed0aa2cee";
+import { viewOf } from "./views.js?v=0ed0aa2cee";
+import { select } from "./selection.js?v=0ed0aa2cee";
+import { counts } from "./goal-menu.js?v=0ed0aa2cee";
+import { state } from "./state.js?v=0ed0aa2cee";
+import { later, provide } from "./links.js?v=0ed0aa2cee";
 // start again: the figure finished, the same game with the pieces laid at its start, with some fewer,
-// or from the empty figure («Risolto!» asks which)
+// or from the empty figure («Risolto!» asks which: next-game.ts)
 /** The pieces already laid when this game started (by the challenge or from the photos); none in a free game. */
 export const start = { steps: [], locked: false };
-const FEWER_KEY = "kuedro.again.fewer";
-let fewer = Math.max(1, Math.round(Number(store.get(FEWER_KEY))) || 1); // the player's choice, kept
-/** «N pezzi in meno» for this start: at least one piece stays (none is «Da vuoto»); 0 when it cannot be offered. */
-const fewerNow = () => Math.min(fewer, Math.max(0, start.steps.length - 1));
 /** Starts a game from these pieces, the others in the tray; locked: they cannot be moved. */
 export function layStart(steps, locked) {
     Object.assign(start, { steps, locked });
@@ -32,7 +24,7 @@ export function layStart(steps, locked) {
 /** The pieces fly to their places one after the other. */
 export const flyAll = (steps) => steps.forEach((s, i) => viewOf(s.piece).flyIn(0.25 + i * 0.16));
 /** The same game again (a challenge keeps its solution), from these pieces. */
-function restartWith(steps) {
+export function restartWith(steps) {
     select(null);
     layStart(steps, start.locked);
     flyAll(steps);
@@ -49,29 +41,6 @@ export function restart() {
     select(null);
     later.forgetMoves();
 }
-/** The choices of «Risolto!»: only the ones that make sense for how this game started. */
-export function againUi() {
-    const n = start.steps.length, k = fewerNow();
-    const same = n > 0 && n < game.pieces.length; // with every piece laid it would be finished at once
-    $("againAsk").classList.toggle("hidden", !n);
-    $("againSame").classList.toggle("hidden", !same);
-    $("againSame").textContent = n === 1 ? t("Con lo stesso pezzo") : t("Con gli stessi {n} pezzi", { n });
-    $("againFewerRow").classList.toggle("hidden", !k);
-    $("againFewer").textContent = k === 1 ? t("Con 1 pezzo in meno") : t("Con {n} pezzi in meno", { n: k });
-    $("againLess").disabled = k <= 1;
-    $("againMore").disabled = k >= n - 1;
-    $("again").textContent = n ? t("Da vuoto") : t("Gioca ancora");
-    $("again").classList.toggle("btn--accent", !n);
-}
-$("againSame").addEventListener("click", () => restartWith(start.steps));
-$("againFewer").addEventListener("click", () => restartWith(fewerPieces(start.steps, fewerNow())));
-$("again").addEventListener("click", restart);
-for (const [id, d] of [["againLess", -1], ["againMore", 1]])
-    $(id).addEventListener("click", () => {
-        fewer = Math.max(1, fewerNow() + d);
-        store.set(FEWER_KEY, String(fewer));
-        againUi();
-    });
 /** Puts these placements on the board, every other piece in the tray. */
 export function placeLayout(list) {
     later.clearHint();

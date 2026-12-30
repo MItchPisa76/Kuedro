@@ -236,15 +236,22 @@ html, body {
 .goal__photos { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .25); }
 .goal__count { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
 .card--off { opacity: .35; filter: grayscale(1); }
-.card__info {
-  position: absolute; top: 3px; left: 3px; right: 3px; text-align: center; line-height: 1.05;
-  display: flex; flex-direction: column; align-items: center;
-}
+.card__top { position: absolute; top: 3px; left: 3px; right: 3px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.card__info { text-align: center; line-height: 1.05; display: flex; flex-direction: column; align-items: center; }
 .card__info b {
   font-size: 13px; color: #fff; background: rgba(40, 34, 24, 0.72); border-radius: 8px; padding: 1px 7px;
 }
 .card__info b:empty { display: none; }
 .card__info small { font-size: 9px; font-weight: 700; color: #3a3226; margin-top: 1px; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+
+/* how hard the figure is (difficulty.ts): as many bars as its level, 0 to 3, and one more */
+.card__difficulty { display: flex; align-items: flex-end; gap: 1px; max-width: 100%; padding: 1px 5px 2px; border-radius: 7px; background: rgba(40, 34, 24, 0.72); }
+.card__difficulty i { width: 3px; height: 4px; border-radius: 1px; background: #fff; }
+.card__difficulty i:nth-child(2) { height: 6px; }
+.card__difficulty i:nth-child(3) { height: 8px; }
+.card__difficulty i:nth-child(4) { height: 10px; }
+.card__difficulty[data-level="0"] i:nth-child(n + 2), .card__difficulty[data-level="1"] i:nth-child(n + 3), .card__difficulty[data-level="2"] i:nth-child(4) { opacity: .3; }
+.card__difficulty b { margin-left: 3px; font-size: 10px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* the tables with solutions of the figure, over its name: how many, and the state when they are not all there */
 .card--goal { flex-direction: column; align-items: center; justify-content: flex-end; }
@@ -269,7 +276,8 @@ html, body {
 .solved__buttons { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .solved__buttons .btn { margin: 0; }
 .solved__fewer { display: flex; gap: 6px; }
-#againFewer { flex: 1; }
+.solved__fewer .btn { min-width: 44px; padding: 0 8px; }
+#againFewer { flex: 1; text-wrap: balance; }
 @media (orientation: landscape) and (max-height: 600px) {
   .solved__title { font-size: 36px; margin-bottom: 6px; }
   .solved__buttons { flex-flow: row wrap; justify-content: center; }
@@ -326,6 +334,10 @@ html, body {
 .btn.btn--out::before { content: "✕ "; }
 @media (orientation: landscape) and (max-height: 600px) { .colorrow { margin-top: 2px; } }
 
+/* the hints left in this game, on the corner of «Aiuto» (app/hint-limit.ts) */
+#hint { position: relative; }
+.hintleft { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ffd24a; color: #2a2118; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; pointer-events: none; }
+.btn--spent { opacity: .6; }
 /* the piece the hint is about, still in the tray */
 .card--hint { animation: hintblink 0.9s ease-in-out infinite alternate; }
 @keyframes hintblink { from { box-shadow: 0 0 0 0 rgba(255, 210, 74, 0); } to { box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.95); } }
@@ -485,6 +497,8 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
   /* a phone: three figures a row, as small as the screen's height asks */
   #goalPanel .jolly__grid .card { --card: max(72px, min(28vw, 15vh, 15dvh)); }
   #goalPanel .card__table { font-size: 9px; padding: 0 3px; }
+  #goalPanel .card__difficulty { padding: 1px 4px 2px; }
+  #goalPanel .card__difficulty b { margin-left: 2px; font-size: 9px; }
   #goalPanel .goal__steps { margin-top: 6px; }
 }
 @media (orientation: landscape) and (max-height: 600px) {
@@ -583,6 +597,9 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 @media (hover: hover) { .lang__item:not(.lang__item--on):hover { background: var(--btn-hover); } }
 @media (orientation: landscape) and (max-height: 600px) { .lang__item { min-height: 34px; } }
 
+.settings__privacy { margin: 10px 0 0; font-size: 14px; }
+.settings__privacy a { color: inherit; }
+
 /* ---------- About (#about, app/about.ts): a window over everything ---------- */
 .about {
   width: min(460px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -600,3 +617,16 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .about h3 { margin: 16px 0 4px; font-size: 16px; }
 .about p { margin: 8px 0 0; }
 .about a { color: #ffd24a; }
+
+/* the question about the statistics (consent-bar.ts): over everything but the party; yes and no look the same */
+.consent {
+  position: fixed; z-index: 40; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(560px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 16px; background: #1d2029; color: #fff; font-size: 14px; line-height: 1.4;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .4); pointer-events: auto;
+}
+.consent p { margin: 0 0 10px; }
+.consent a { color: inherit; }
+.consent .btn { margin: 0; background: #434a5e; }
+.consent__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.consent__buttons .btn { flex: 0 1 130px; }
+#consentClose { float: right; width: 36px; min-width: 36px; height: 36px; margin: -4px -6px 4px 8px; font-size: 16px; }
