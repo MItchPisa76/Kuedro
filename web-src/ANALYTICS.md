@@ -3,13 +3,16 @@
 Il gioco racconta a Google Analytics 4 come va ogni partita: solo in `/web` e `/webTS`, solo a chi accetta. Il codice: `src/play-log.ts` (quali eventi e con quali
 numeri), `src/app/play-stats.ts` (che cosa succede nel gioco), `src/analytics.ts` (Google e l'ID), `src/consent.ts` e `src/app/consent-bar.ts` (il consenso).
 
-## Accenderlo
+## Impostarlo
 
-1. Su [analytics.google.com](https://analytics.google.com): Amministrazione → Crea → Proprietà, poi uno **stream di dati Web** con l'indirizzo `https://mitchpisa76.github.io/Kuedro/web/`.
-2. Copiare l'**ID misurazione** (`G-…`) in `MEASUREMENT_ID` di `src/analytics.ts`. Finché è vuoto non si carica niente di Google, nessuno vede la domanda e l'informativa non ne parla.
-3. Aggiornare `UPDATED` in `src/privacy/facts.ts` al giorno in cui si accende.
-4. In Amministrazione: accettare i termini sul trattamento dei dati, lasciare spento Google Signals, e in «Conservazione dei dati» scegliere **14 mesi** (l'informativa dice al massimo 14; se restano i 2 mesi predefiniti, le esplorazioni vedono solo quelli).
-5. Creare le definizioni personalizzate qui sotto. **Valgono solo da quando si creano**: conviene farlo lo stesso giorno. I dati compaiono dopo 24-48 ore.
+Il gioco manda i dati alla proprietà di `MEASUREMENT_ID` (`src/analytics.ts`). Per spegnere tutto basta svuotarlo: non si carica niente di Google, nessuno vede la
+domanda e l'informativa non ne parla. Quando si accende, si spegne o si cambia, aggiornare `UPDATED` in `src/privacy/facts.ts`.
+
+Su [analytics.google.com](https://analytics.google.com), in Amministrazione, una volta sola:
+
+1. Creare le definizioni personalizzate qui sotto. **Valgono solo da quando si creano**: conviene farlo subito. I dati compaiono dopo 24-48 ore.
+2. In «Conservazione dei dati» scegliere **14 mesi**: l'informativa dice al massimo 14, e con i 2 mesi predefiniti le esplorazioni vedono solo quelli.
+3. Accettare i termini sul trattamento dei dati e lasciare spento Google Signals.
 
 Per vedere gli eventi senza Analytics: aprire il gioco con `?ga=debug` e guardare la console del browser. In locale `?ga=G-TEST` prova tutto il giro, con la domanda.
 

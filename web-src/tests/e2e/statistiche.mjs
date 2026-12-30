@@ -31,8 +31,10 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
   await page.click("#consentYes");
   await page.waitForFunction(() => document.cookie.includes("_ga="));
   check(asked.length === 1 && asked[0].endsWith("gtag/js?id=G-TEST"), "stats: the script only after the yes");
-  const config = await page.evaluate(() => [...window.dataLayer].map((a) => [...a]).find((a) => a[0] === "config")[2]);
-  check(!config.page_location.includes("?") && config.allow_google_signals === false, "stats: the address without its parameters");
+  const commands = await page.evaluate(() => window.dataLayer.map((a) => [...a]).filter((a) => a[0] !== "event").map(([name, a, b]) => ({ name, a, b })));
+  const { a: set } = commands.find((c) => c.name === "set");
+  check(commands.map((c) => c.name).join() === "consent,set,js,config" && commands[0].b.ad_storage === "denied", "stats: the settings come before Google's tag starts, no advertising");
+  check(!set.page_location.includes("?") && set.allow_google_signals === false, "stats: the address without its parameters");
 
   await page.click("#goalBtn");
   await page.click("#chStart");
