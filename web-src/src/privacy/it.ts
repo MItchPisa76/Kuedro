@@ -30,6 +30,16 @@ export default {
     warn: "Perderai impostazioni, partita in corso e le figure salvate solo in questo browser. Continuo?",
     yes: "Sì, cancella tutto", no: "Annulla", done: "Fatto: Kuedro non ha più dati in questo browser.",
   },
+  stats: {
+    short: "Kuedro non fa pubblicità né profilazione. Solo se accetti, Google Analytics conta come vanno le partite, con i suoi cookie.",
+    title: "Le statistiche, solo se accetti", lines: [
+      "Se accetti, Google Analytics riceve come vanno le partite: figura, pezzi già messi, tempo di gioco, pezzi messi, aiuti, partita finita, lasciata o continuata. Riceve anche dati del browser e del dispositivo e una posizione approssimativa. Non inviamo nomi, foto o figure create da te.",
+      "Usa i cookie _ga e _ga_…, che durano al massimo 6 mesi. I dati delle partite restano in Google Analytics al massimo 14 mesi. Prima del tuo sì non si carica nulla di Google.",
+      "La base giuridica è il tuo consenso (art. 6.1.a del GDPR). Li tratta per noi Google Ireland Limited, che può trasferirli negli Stati Uniti con le garanzie previste dal GDPR: [informativa di Google](google).",
+      "Puoi cambiare idea qui quando vuoi. Se rifiuti, i cookie vengono cancellati e il gioco funziona allo stesso modo. Te lo chiediamo di nuovo dopo 6 mesi.",
+    ],
+    yes: "Adesso: hai accettato.", no: "Adesso: niente statistiche.", accept: "Accetto", refuse: "Rifiuto",
+  },
   parts: [
     { title: "Che cosa arriva ai server", lines: [
       "Le pagine sono ospitate da GitHub Pages. GitHub registra l'indirizzo IP di chi le visita, per motivi di sicurezza, e può trattarlo negli Stati Uniti con le garanzie previste dal GDPR: [informativa di GitHub](github).",

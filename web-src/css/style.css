@@ -603,3 +603,16 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .about h3 { margin: 16px 0 4px; font-size: 16px; }
 .about p { margin: 8px 0 0; }
 .about a { color: #ffd24a; }
+
+/* the question about the statistics (consent-bar.ts): over everything but the party; yes and no look the same */
+.consent {
+  position: fixed; z-index: 40; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(560px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 16px; background: #1d2029; color: #fff; font-size: 14px; line-height: 1.4;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .4); pointer-events: auto;
+}
+.consent p { margin: 0 0 10px; }
+.consent a { color: inherit; }
+.consent .btn { margin: 0; background: #434a5e; }
+.consent__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.consent__buttons .btn { flex: 0 1 130px; }
+#consentClose { float: right; width: 36px; min-width: 36px; height: 36px; margin: -4px -6px 4px 8px; font-size: 16px; }

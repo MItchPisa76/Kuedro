@@ -33,6 +33,7 @@ const goalCard = (gl: Goal, i: number) => {
   showCardCount(el, gl);
   onTap(el, () => {
     if (gl === goal) { later.setPreview(true); return; } // the figure already loaded: straight to its solution
+    later.figurePicked();
     store.set("kuedro.goal", gl.name);
     try { sessionStorage.setItem("kuedro.menu", "1"); } catch {}
     const q = new URLSearchParams(location.search);

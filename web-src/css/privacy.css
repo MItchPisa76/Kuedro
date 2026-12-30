@@ -13,9 +13,9 @@ a { color: inherit; }
 #updated { margin-top: 4px; color: var(--soft); font-size: 14px; }
 button, select { min-height: 40px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 8px; background: #fffdf8; color: inherit; font: inherit; cursor: pointer; }
 button:hover { background: #fff3dc; }
-#clear { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-#clear p { flex: 1 1 100%; margin: 0; }
-#clear p:empty { display: none; }
+.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.choice p { flex: 1 1 100%; margin: 0; }
+.choice p:empty { display: none; }
 table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; line-height: 1.4; }
 th, td { padding: 9px 12px 9px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 thead th { border-top: 0; color: var(--soft); font-size: 13px; }

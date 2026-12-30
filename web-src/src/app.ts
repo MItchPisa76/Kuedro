@@ -39,6 +39,8 @@ import "./app/undo.js";
 import "./app/about.js";
 import "./app/keyboard.js";
 import "./app/timer.js";
+import "./app/play-stats.js";
+import "./app/consent-bar.js";
 import "./app/canvas-pointer.js";
 import "./app/gesture-options.js";
 import "./app/arrows.js";
