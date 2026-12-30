@@ -1,3 +1,3 @@
-import { simulatedTries } from "./player-sim.js?v=620d5429c3";
+import { simulatedTries } from "./player-sim.js?v=0ed0aa2cee";
 const worker = self;
 worker.onmessage = ({ data: { code, cells } }) => worker.postMessage({ code, tries: simulatedTries(cells) });

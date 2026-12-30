@@ -77,7 +77,7 @@ export default {
     "Dodici pezzi hanno una forma fissa. Il tredicesimo è il jolly, e la forma la scegli tu.": "Douze pièces ont une forme fixe. La treizième est le joker, et c'est toi qui choisis sa forme.",
     "Chi l'ha fatto": "Qui l'a fait",
     "Privacy e cookie": "Confidentialité et cookies",
-    "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.": "Pouvons-nous compter comment se passent les parties, par exemple les temps, les pièces et les victoires ? Nous utiliserions Google Analytics, avec ses cookies. Le jeu fonctionne de la même façon si vous refusez.",
+    "Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie, e il nostro server per i tempi di ogni figura. Il gioco funziona allo stesso modo anche se rifiuti.": "Pouvons-nous compter comment se passent les parties, par exemple les temps, les pièces et les victoires ? Nous utiliserions Google Analytics, avec ses cookies, et notre serveur pour les temps de chaque figure. Le jeu fonctionne de la même façon si vous refusez.",
     "Rifiuto": "Refuser",
     "Accetto": "Accepter",
     "Chiudi senza accettare": "Fermer sans accepter",
