@@ -192,7 +192,7 @@ export function endChallenge() {
 // The board's counts (section «solutions still possible»); the figures' totals are in `counts`.
 export const dbCounts = new Map<string, number>(); // the database's answers to COUNT(*) queries, by SQL
 /** The solutions of the Unity game's database for this figure (data/goals.json, from its cache). */
-const storedSolutions = (): (Solution | null)[] => (goal && (goal.stored || (goal.solution ? [goal.solution] : []))) || [];
+export const storedSolutions = (): (Solution | null)[] => (goal && (goal.stored || (goal.solution ? [goal.solution] : []))) || [];
 /** Shows solution i of the figure in the dialog (null: one at random), from the database or the saved ones. */
 async function loadPreview(i: number | null = null) {
   if (!goal) return;
@@ -269,31 +269,43 @@ $("pvView").addEventListener("pointermove", (e) => {
   preview.drag = { x: e.clientX, y: e.clientY };
 });
 for (const ev of ["pointerup", "pointercancel"]) $("pvView").addEventListener(ev, () => (preview.drag = null));
-/** «Gioca»: the solution of the dialog on the board, but for the pieces to find. */
-function startChallenge() {
-  if (!preview.steps || preview.busy || !goal) return;
-  const laid = laidSet();
-  const placed = preview.steps.filter((s) => laid.has(s.piece.index));
-  const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
-  const which = { i: fmt(preview.index + 1), n: fmt(preview.total) };
-  const where = preview.source === "db" ? t("soluzione n. {i} di {n} del database", which)
-    : goal.custom ? t("una soluzione della tua figura")
+/** A solution ready to be played: every piece as a step, the jolly's form in it, and where it comes from ("found": looked for here). */
+export interface Playable {
+  sol: Solution;
+  steps: Step[];
+  jollyForm: number | null;
+  index: number;
+  total: number;
+  source: Preview["source"] | "found";
+}
+/** Where a solution comes from, as the player is told. */
+function whereText({ index, total, source }: Playable): string {
+  const which = { i: fmt(index + 1), n: fmt(total) };
+  return source === "db" ? t("soluzione n. {i} di {n} del database", which)
+    : goal?.custom ? t("una soluzione della tua figura")
+    : source === "found" ? t("una soluzione trovata sul momento")
     : ownGoal ? t("soluzione n. {i} di {n}", which)
-    : preview.total > 1 ? t("database non raggiungibile: soluzione salvata {i} di {n}", which) : t("database non raggiungibile: soluzione salvata");
+    : total > 1 ? t("database non raggiungibile: soluzione salvata {i} di {n}", which) : t("database non raggiungibile: soluzione salvata");
+}
+/** Starts a challenge on this solution, with the pieces of `laid` already in place. */
+export function playSolution(play: Playable, laid: Set<Piece>) {
+  if (!goal) return;
+  const placed = play.steps.filter((s) => laid.has(s.piece));
+  const missing = play.steps.filter((s) => !laid.has(s.piece)).map((s) => s.piece);
+  const where = whereText(play);
   endChallenge();
-  game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution
+  game.goal = { ...goal, solution: play.sol }; // the hints follow this solution
   challenge.on = true;
   challenge.where = where;
-  challenge.last = preview.index;
-  challenge.jollyForm = preview.jollyForm;
+  challenge.last = play.index;
+  challenge.jollyForm = play.jollyForm;
   if (game.jolly) {
-    game.jolly.allowed = challenge.jollyOnly && preview.jollyForm != null ? new Set([preview.jollyForm]) : null;
+    game.jolly.allowed = challenge.jollyOnly && play.jollyForm != null ? new Set([play.jollyForm]) : null;
     // a jolly left in the tray starts in the form of the solution when only that one is allowed
-    if (game.jolly.allowed && preview.jollyForm != null && !placed.some((s) => s.piece === game.jolly)) { game.setJollyForm(preview.jollyForm); viewOf(game.jolly).rebuild(); }
+    if (game.jolly.allowed && play.jollyForm != null && !laid.has(game.jolly)) { game.setJollyForm(play.jollyForm); viewOf(game.jolly).rebuild(); }
   }
   layStart(placed, true);
   flyAll(placed);
-  setPreview(false);
   state.countKey = "";
   const n = missing.length;
   // the tray at the first piece to find
@@ -301,6 +313,13 @@ function startChallenge() {
   if (card) setTimeout(() => card.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 300);
   const left = n === 0 ? t("tutti i pezzi messi") : n === 1 ? t("manca 1 pezzo") : t("mancano {n} pezzi", { n });
   toast(t("Sfida ({where}): {left}.", { where, left: left + (n && n < game.pieces.length ? ` (${missing.map(pieceLabel).join(", ")})` : "") }), 5000);
+}
+/** «Gioca»: the solution of the dialog on the board, but for the pieces to find. */
+function startChallenge() {
+  const { sol, steps, jollyForm, index, total, source } = preview;
+  if (!sol || !steps || preview.busy) return;
+  playSolution({ sol, steps, jollyForm, index, total, source }, new Set([...laidSet()].map((i) => game.pieces[i])));
+  setPreview(false);
 }
 $<HTMLButtonElement>("pvPlay").addEventListener("click", () => startChallenge());
 challengeUi();
