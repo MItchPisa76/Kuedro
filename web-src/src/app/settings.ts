@@ -40,8 +40,8 @@ export const store = {
 
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
-const HINT_LOCAL_MAX = 14;
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+const HINT_LOCAL_MAX = 14, HINT_MAX = 20;
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, hintMax: 0, solCount: true, solLocal: false, searchDone: false, sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;
@@ -92,6 +92,7 @@ export function tidySettings() {
   for (const k of ["gapStart", "gapMove", "gapFixed"] as const) settings[k] = within(settings[k], 0, 20);
   for (const k of ["bevel", "bevelFixed"] as const) settings[k] = within(settings[k], 0, 40);
   for (const { settings: { after } } of VISITORS) byName(settings)[after] = within(Number(byName(settings)[after]), VISITOR.after.min, VISITOR.after.max);
+  settings.hintMax = within(Number(settings.hintMax), 0, HINT_MAX); // the hints of a game, 0: no limit
   settings.light = lightLevel(settings.light);
   settings.lightColor = lightColor(settings.lightColor);
   settings.logoColor = logoColor(settings.logoColor);

@@ -140,6 +140,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Bottoni dello zoom | `zoomBtns` | `auto` Intelligente (di base: spariscono appena la rotella o due dita hanno zoomato, e restano nascosti), `show` Mostra, `hide` Nascondi. ⌂ resta sempre |
 | Pezzi messi (0 / 13) | `progress` | Mostra o nasconde l'etichetta dei pezzi messi («13 / 13 · 64/64»). Nascosta di base (`?progress=1` la mostra) |
 | Caselle vuote della figura | `emptyCells` | `outline` Solo contorno, `ghost` Come ora (contorno, figura in trasparenza, griglia sul piano; di base), `cubes` Tutti i cubi (ogni cubo che manca, uno per uno) |
+| Aiuti: massimo per partita | `hintMax` | 0 di base (senza limite), fino a 20. Un pallino su «Aiuto» dice quanti ne restano. Conta ogni posizione mostrata (dire il pezzo e poi mostrare dove va è un aiuto solo); rivedere la stessa, «è già in un posto giusto» e «non c'è soluzione» non contano. Annullare o ricaricare la pagina non li restituisce, una nuova partita sì |
 | Aiuti: cerca sul dispositivo se mancano meno pezzi di | `hintLocal` | 5 di base, da 0 (mai) a 14 (sempre). Con più pezzi da mettere l'aiuto usa solo le soluzioni del database e quelle salvate con la figura |
 | Calcolate sul dispositivo | `solLocal` | No (di base): le conta il database, fra le sue soluzioni con i pezzi messi. Sì: le calcola il browser, tutte |
 | In «Soluzione da giocare»: ricerca delle soluzioni completata o no | `searchDone` | Dice se la ricerca di tutte le soluzioni della figura è finita (no di base; in `/admin` e in `/build` si vede sempre) |

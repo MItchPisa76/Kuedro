@@ -14,6 +14,7 @@ import { pieceColor, pieceGeometry } from "./piece-look.js";
 import { rotQuat } from "./piece-view.js";
 import { viewOf } from "./views.js";
 import { select, trayCards } from "./selection.js";
+import { anyTold, hintsLeft, tell, wasTold } from "./hint-limit.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
 
@@ -25,6 +26,7 @@ import { later, provide } from "./links.js";
 // figure: if it is right where it is, that is what the hint says first.
 // Level «Mista», with none selected: a piece laid out of the figure gets its place at once; with none, the first tap names a
 // piece of the tray and the next one shows where it goes.
+// A game may have a number of hints only (hint-limit.ts): once they are over, what was told can be seen again.
 export const HINT_STEPS = 400000; // search steps to prove one place leads to a solution
 export const hintMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
 const hintEdgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
@@ -147,11 +149,14 @@ async function nextHint() {
   const key = boardKey(p);
   const same = hint?.piece === p && hint.key === key ? hint : null;
   if (same?.busy) return; // for a board changed meanwhile, a new one
+  const over = !hintsLeft() && !same?.named; // the place of a piece just named goes with its name
+  if (over && !anyTold(p)) { noneLeft(); return; }
   const h = same && same.local === missingWith(p) < settings.hintLocal ? same : startHint(p, key);
   hint = h;
   if (!h.cands.length) { toast(t("{piece}: non entra più nella figura, prova a togliere un pezzo.", { piece: pieceLabel(p) })); return; }
   // named by the tap before: now the place found then
   if (settings.hints === HINT.mixed && h.named) { h.named = false; h.shown++; showPlace(h, false); return; }
+  if (over) { showAgain(h); return; }
   h.busy = true;
   h.already = false;
   toast(t("Cerco una posizione…"), 4000);
@@ -191,6 +196,7 @@ async function nextHint() {
     toast(t("{piece}: è già in un posto giusto.", { piece: pieceLabel(p) }) + " " + (h.cands.length > 1 && !lap ? t("Tocca ancora «Aiuto» per vederne un altro.") : t("Non ci sono altri posti.")), 4000);
     return;
   }
+  tell(p, c);
   if (settings.hints === HINT.piece) { namePiece(p, c); return; }
   if (settings.hints === HINT.mixed && !p.onBoard && !h.shown) {
     h.named = true;
@@ -199,6 +205,23 @@ async function nextHint() {
   }
   h.shown++;
   showPlace(h, lap);
+}
+
+const noneLeft = () => toast(t("Aiuti finiti per questa partita (massimo {max}).", { max: settings.hintMax }), 4000);
+/** No hints left: the next of the places already told of this piece, but the one where it lies. */
+function showAgain(h: NonNullable<typeof hint>) {
+  const p = h.piece, n = h.cands.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (h.at + k) % n, c = h.cands[i];
+    if (!wasTold(p, c) || liesOn(p, c)) continue;
+    h.at = i;
+    h.already = false;
+    if (settings.hints === HINT.piece) { namePiece(p, c); return; }
+    h.shown++;
+    showPlace(h, false);
+    return;
+  }
+  noneLeft();
 }
 
 /** Levels «Posizione» and «Metti»: the place found, shown or taken (lap: the places start over). */

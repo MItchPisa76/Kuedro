@@ -122,6 +122,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `holes`, `overlap`, `screen-options` | Posti vuoti nascosti; cubi rossi sulle caselle condivise (`showOverlap`); zoom, «0 / 13», caselle vuote (`applyScreen`) |
 | `moves` | Spostamenti e rotazioni dai bottoni |
 | `hints` | **Aiuto**: `nextHint`, `namePiece` (quale pezzo), `showPlace`/`showHint` (dove va), worker degli aiuti; livello «Mista»: `mixedHintPiece` in `game.ts` |
+| `hint-limit` | Quanti aiuti può avere una partita (`hintMax`): che cosa conta (`tell`), quanti ne restano (`hintsLeft`) |
 | `put-down` | Il pezzo appena lasciato: c'è ancora una soluzione? (`checkPutDown`) |
 | `undo` | **Annulla mossa** (`#undo`, Ctrl+Z): `undo`, `forgetMoves` (nuova partita); una pressione del puntatore = una mossa |
 | `about` | La finestra About (`#about`): i testi sono in `CONTENT`; in fondo il link «Privacy e cookie» (`aboutPrivacy`, in ⚙ `settingsPrivacy`) |
@@ -174,6 +175,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatStays` (`catStays`), `setCatPermanent` (`catPermanent`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | aiuto: cerca sul dispositivo se mancano meno pezzi di (5) | `setHintLocal` (`hintLocal`) |
+| | massimo di aiuti per partita (0: senza limite); quanti ne restano: pallino su «Aiuto» | `setHintMax` (`hintMax`), `hintLeft` |
 | | distanza tra i pezzi: iniziali / mobile / fissati | `setGapStart`, `setGapMove`, `setGapFixed` |
 | | smussatura dei pezzi / fissati | `setBevel`, `setBevelFixed` (`pieceBevel(kind)`; i fissati in `PieceView.update`) |
 | | smussatura tonda | `setBevelRound` (uniform `round` di `woodMaterial`, `kTurn` nello shader); nei viewer `roundBtn` |
@@ -229,6 +231,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `impostazioni` | pannello ⚙, salvataggio, parametri URL | ~25 s |
 | `aiuto-misto` | livello «Mista» dell'Aiuto | ~10 s |
 | `aiuto-ricerca` | quando l'Aiuto cerca sul dispositivo (`hintLocal`) | ~5 s |
+| `aiuto-massimo` | il massimo di aiuti per partita (`hintMax`) | ~5 s |
 | `sfida` | «Soluzione da giocare», pezzi già messi (fissi, animati), jolly, database | ~25 s |
 | `cronometro` | il cronometro della sfida: parte, si ferma con un menu aperto, riprende, ricarica, ricomincia | ~20 s |
 | `accesso` | il login: pagine chiuse, chi entra e chi no, «Esci», server spento o senza login | ~5 s |
