@@ -7,8 +7,8 @@
   <title translate="no">Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=619f3e73ac">
-  <link rel="stylesheet" href="css/auth.css?v=619f3e73ac">
+  <link rel="stylesheet" href="css/style.css?v=620d5429c3">
+  <link rel="stylesheet" href="css/auth.css?v=620d5429c3">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -17,7 +17,7 @@
     <header class="topbar">
       <!-- the Kuedro logo (it opens About), with the figure button under them -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__open" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"></button><small id="version">v0.2.0 · 2026-12-29</small></div>
+        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__open" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"></button><small id="version">v0.2.0 · 2026-12-30</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
         <!-- "work in progress" sticker beside the logo (style: .wip) -->
         <div id="wip" class="wip"><b>🚧 Build · Test · Grow</b><span>Se qualcosa crolla, è un test!</span></div>
@@ -28,7 +28,7 @@
       <div id="timer" class="chip timer hidden" role="timer" title="Tempo della sfida: si ferma quando apri un menu"></div>
       <div class="grow"></div>
       <button id="undo" class="btn btn--small btn--icon" title="Annulla l'ultima mossa (Ctrl+Z)" aria-label="Annulla l'ultima mossa" disabled>↶</button>
-      <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto</button>
+      <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto<span id="hintLeft" class="hintleft hidden"></span></button>
       <button id="settingsBtn" class="btn btn--small btn--icon" title="Impostazioni" aria-label="Impostazioni">⚙</button>
       <!-- the language: the flag of the one in use, and the list of the others (src/app/language.ts) -->
       <div id="lang" class="lang">
@@ -54,12 +54,12 @@
         <div id="solvedInfo" class="solved__info"></div>
         <div id="againAsk" class="solved__ask hidden">Come vuoi ricominciare?</div>
         <div class="solved__buttons">
-          <button id="againSame" class="btn btn--accent hidden" title="La stessa partita, con i pezzi che erano già messi all'inizio">Con gli stessi pezzi</button>
           <div id="againFewerRow" class="solved__fewer hidden">
             <button id="againLess" class="btn" aria-label="Togli meno pezzi">−</button>
-            <button id="againFewer" class="btn" title="La stessa partita, più difficile: meno pezzi già messi">Con 1 pezzo in meno</button>
+            <button id="againFewer" class="btn btn--accent" title="La prossima partita, più difficile: un'altra soluzione della figura, con meno pezzi già messi">Con 1 pezzo in meno</button>
             <button id="againMore" class="btn" aria-label="Togli più pezzi">+</button>
           </div>
+          <button id="againSame" class="btn hidden" title="La stessa partita, con i pezzi che erano già messi all'inizio">Con gli stessi pezzi</button>
           <button id="again" class="btn btn--accent" title="Tutti i pezzi nel vassoio">Gioca ancora</button>
           <button id="solvedClose" class="btn" title="Chiudi e guarda la figura finita">Chiudi</button>
         </div>
@@ -284,13 +284,23 @@
             <button class="btn btn--small" data-level="3" title="Mette il pezzo al suo posto">Metti</button>
             <button class="btn btn--small" data-level="4" title="Per un pezzo fuori dalla figura mostra dove va; se non ce ne sono, prima dice quale pezzo prendere e poi dove va">Mista</button>
           </span></div>
+        <div class="setrow" data-set="hintMax"><span>Massimo per partita (0: senza limite)</span><input id="setHintMax" type="range" min="0" max="20" step="1" value="0" aria-label="Aiuti: massimo per partita"><output id="setHintMaxOut">∞</output></div>
         <div class="setrow" data-set="hintLocal"><span>Cerca sul dispositivo se mancano meno pezzi di (gli altri aiuti vengono dal database)</span><input id="setHintLocal" type="range" min="0" max="14" step="1" value="5" aria-label="Aiuto: cerca sul dispositivo se mancano meno pezzi di"><output id="setHintLocalOut">5</output></div>
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="searchDone"><span>In «Soluzione da giocare»: ricerca delle soluzioni completata o no</span><button id="setSearchDone" class="btn btn--small btn--toggle">No</button></div>
+        <div class="setrow" data-set="difficulty"><span>Difficoltà sulle carte delle figure</span>
+          <span class="seg" id="setDifficulty">
+            <button class="btn btn--small" data-v="zones" title="Dalla forma: zone isolate, zone caotiche, figure piane">Zone</button>
+            <button class="btn btn--small" data-v="both" title="A metà tra le zone della figura e i tentativi di un giocatore simulato">Zone e tentativi</button>
+            <button class="btn btn--small" data-v="tries" title="Quanti pezzi prova un giocatore simulato prima di finirla">Tentativi</button>
+            <button class="btn btn--small" data-v="times" title="Quanto ci mettono i giocatori veri; con meno di 10 partite vale «Zone»">Tempi veri</button>
+            <button class="btn btn--small" data-v="off">Nascondi</button>
+          </span></div>
         <h3>Plugin</h3>
         <div id="plugins"></div>
         <div class="setrow" data-set="reset"><span></span><button id="setReset" class="btn btn--small">Ripristina</button></div>
+        <p class="settings__privacy"><a id="settingsPrivacy" href="privacy.html">Privacy e cookie</a></p>
       </div>
     </section>
 
@@ -357,6 +367,17 @@
     </section>
   </div>
 
+  <!-- the question about the statistics: src/app/consent-bar.ts -->
+  <section id="consent" class="consent hidden" role="region" aria-label="Statistiche">
+    <button id="consentClose" class="btn btn--round" title="Chiudi senza accettare" aria-label="Chiudi senza accettare">✕</button>
+    <p>Possiamo contare come vanno le partite, per esempio tempi, pezzi e vittorie? Useremmo Google Analytics, con i suoi cookie. Il gioco funziona allo stesso modo anche se rifiuti.</p>
+    <div class="consent__buttons">
+      <button id="consentNo" class="btn">Rifiuto</button>
+      <button id="consentYes" class="btn">Accetto</button>
+      <a href="privacy.html">Privacy e cookie</a>
+    </div>
+  </section>
+
   <!-- About: its text is in src/app/about.ts -->
   <dialog id="about" class="about" aria-labelledby="aboutTitle">
     <div class="about__body">
@@ -366,10 +387,11 @@
         <button id="aboutClose" class="btn btn--round" aria-label="Chiudi">✕</button>
       </div>
       <div id="aboutText"></div>
+      <p><a id="aboutPrivacy" href="privacy.html">Privacy e cookie</a></p>
     </div>
   </dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=619f3e73ac"></script>
+  <script type="module" src="js/app.js?v=620d5429c3"></script>
 </body>
 </html>

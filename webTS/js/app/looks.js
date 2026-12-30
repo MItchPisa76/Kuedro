@@ -1,5 +1,5 @@
 // The looks of the scene: colours, wood, lights (LOOKS).
-import * as THREE from "../../vendor/three.module.min.js?v=fea20e4c59";
+import * as THREE from "../../vendor/three.module.min.js?v=f18afb2b84";
 // The Unity project renders in Gamma colour space with no tone mapping:
 // turn off three.js colour management so colours and lighting are computed the same way.
 THREE.ColorManagement.enabled = false;

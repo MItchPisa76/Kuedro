@@ -37,6 +37,7 @@ button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .chip--piece button { border: 0; border-left: 1px solid #dccfb4; border-radius: 0; background: none; padding: 3px 10px 3px 8px; min-height: 30px; font-weight: 600; }
 input[type=range] { width: 130px; }
 a.nav { font-size: 13px; color: var(--ink); text-decoration: underline; margin-left: auto; }
+a.nav--more { margin-left: 4px; }
 .group { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex: 1 1 100%; }
 .group b { font-size: 12px; letter-spacing: 0.08em; margin-right: 4px; min-width: 3.6em; }
 .chip.sel { background: var(--ink); color: #fff; border-color: var(--ink); }

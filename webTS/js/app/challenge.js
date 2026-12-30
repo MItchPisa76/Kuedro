@@ -1,25 +1,25 @@
 // «Soluzione da giocare».
-import * as THREE from "../../vendor/three.module.min.js?v=fea20e4c59";
-import { challengeFrom, inDatabase } from "../game.js?v=fea20e4c59";
-import { $, find } from "../dom.js?v=fea20e4c59";
-import { countText, solutionsWord } from "../solution-counts.js?v=fea20e4c59";
-import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=fea20e4c59";
-import { encodeFigure } from "../figures.js?v=fea20e4c59";
-import { pieceEdges } from "../material.js?v=fea20e4c59";
-import { findSolution } from "../solver.js?v=fea20e4c59";
-import { t } from "./language.js?v=fea20e4c59";
-import { LOOK } from "./looks.js?v=fea20e4c59";
-import { ADMIN, settings, store } from "./settings.js?v=fea20e4c59";
-import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=fea20e4c59";
-import { toast } from "./ui.js?v=fea20e4c59";
-import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=fea20e4c59";
-import { facePrint } from "./figure-print.js?v=fea20e4c59";
-import { viewOf } from "./views.js?v=fea20e4c59";
-import { select, setJollyPanel, trayCards } from "./selection.js?v=fea20e4c59";
-import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=fea20e4c59";
-import { flyAll, layStart } from "./restart.js?v=fea20e4c59";
-import { state } from "./state.js?v=fea20e4c59";
-import { later, provide } from "./links.js?v=fea20e4c59";
+import * as THREE from "../../vendor/three.module.min.js?v=f18afb2b84";
+import { challengeFrom, inDatabase } from "../game.js?v=f18afb2b84";
+import { $, find } from "../dom.js?v=f18afb2b84";
+import { countText, solutionsWord } from "../solution-counts.js?v=f18afb2b84";
+import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=f18afb2b84";
+import { encodeFigure } from "../figures.js?v=f18afb2b84";
+import { pieceEdges } from "../material.js?v=f18afb2b84";
+import { findSolution } from "../solver.js?v=f18afb2b84";
+import { t } from "./language.js?v=f18afb2b84";
+import { LOOK } from "./looks.js?v=f18afb2b84";
+import { ADMIN, settings, store } from "./settings.js?v=f18afb2b84";
+import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=f18afb2b84";
+import { toast } from "./ui.js?v=f18afb2b84";
+import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=f18afb2b84";
+import { facePrint } from "./figure-print.js?v=f18afb2b84";
+import { viewOf } from "./views.js?v=f18afb2b84";
+import { select, setJollyPanel, trayCards } from "./selection.js?v=f18afb2b84";
+import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=f18afb2b84";
+import { flyAll, layStart } from "./restart.js?v=f18afb2b84";
+import { state } from "./state.js?v=f18afb2b84";
+import { later, provide } from "./links.js?v=f18afb2b84";
 // challenge: a solution of the database already laid but for a few pieces. After a figure is
 // chosen a dialog shows it first: which solution (its number in the database), how many pieces laid.
 export const challenge = {
@@ -191,7 +191,7 @@ export function endChallenge() {
 // The board's counts (section «solutions still possible»); the figures' totals are in `counts`.
 export const dbCounts = new Map(); // the database's answers to COUNT(*) queries, by SQL
 /** The solutions of the Unity game's database for this figure (data/goals.json, from its cache). */
-const storedSolutions = () => (goal && (goal.stored || (goal.solution ? [goal.solution] : []))) || [];
+export const storedSolutions = () => (goal && (goal.stored || (goal.solution ? [goal.solution] : []))) || [];
 /** Shows solution i of the figure in the dialog (null: one at random), from the database or the saved ones. */
 async function loadPreview(i = null) {
     if (!goal)
@@ -293,35 +293,38 @@ $("pvView").addEventListener("pointermove", (e) => {
 });
 for (const ev of ["pointerup", "pointercancel"])
     $("pvView").addEventListener(ev, () => (preview.drag = null));
-/** «Gioca»: the solution of the dialog on the board, but for the pieces to find. */
-function startChallenge() {
-    if (!preview.steps || preview.busy || !goal)
+/** Where a solution comes from, as the player is told. */
+function whereText({ index, total, source }) {
+    const which = { i: fmt(index + 1), n: fmt(total) };
+    return source === "db" ? t("soluzione n. {i} di {n} del database", which)
+        : goal?.custom ? t("una soluzione della tua figura")
+            : source === "found" ? t("una soluzione trovata sul momento")
+                : ownGoal ? t("soluzione n. {i} di {n}", which)
+                    : total > 1 ? t("database non raggiungibile: soluzione salvata {i} di {n}", which) : t("database non raggiungibile: soluzione salvata");
+}
+/** Starts a challenge on this solution, with the pieces of `laid` already in place. */
+export function playSolution(play, laid) {
+    if (!goal)
         return;
-    const laid = laidSet();
-    const placed = preview.steps.filter((s) => laid.has(s.piece.index));
-    const missing = preview.steps.filter((s) => !laid.has(s.piece.index)).map((s) => s.piece);
-    const which = { i: fmt(preview.index + 1), n: fmt(preview.total) };
-    const where = preview.source === "db" ? t("soluzione n. {i} di {n} del database", which)
-        : goal.custom ? t("una soluzione della tua figura")
-            : ownGoal ? t("soluzione n. {i} di {n}", which)
-                : preview.total > 1 ? t("database non raggiungibile: soluzione salvata {i} di {n}", which) : t("database non raggiungibile: soluzione salvata");
+    const placed = play.steps.filter((s) => laid.has(s.piece));
+    const missing = play.steps.filter((s) => !laid.has(s.piece)).map((s) => s.piece);
+    const where = whereText(play);
     endChallenge();
-    game.goal = { ...goal, solution: preview.sol }; // the hints follow this solution
+    game.goal = { ...goal, solution: play.sol }; // the hints follow this solution
     challenge.on = true;
     challenge.where = where;
-    challenge.last = preview.index;
-    challenge.jollyForm = preview.jollyForm;
+    challenge.last = play.index;
+    challenge.jollyForm = play.jollyForm;
     if (game.jolly) {
-        game.jolly.allowed = challenge.jollyOnly && preview.jollyForm != null ? new Set([preview.jollyForm]) : null;
+        game.jolly.allowed = challenge.jollyOnly && play.jollyForm != null ? new Set([play.jollyForm]) : null;
         // a jolly left in the tray starts in the form of the solution when only that one is allowed
-        if (game.jolly.allowed && preview.jollyForm != null && !placed.some((s) => s.piece === game.jolly)) {
-            game.setJollyForm(preview.jollyForm);
+        if (game.jolly.allowed && play.jollyForm != null && !laid.has(game.jolly)) {
+            game.setJollyForm(play.jollyForm);
             viewOf(game.jolly).rebuild();
         }
     }
     layStart(placed, true);
     flyAll(placed);
-    setPreview(false);
     state.countKey = "";
     const n = missing.length;
     // the tray at the first piece to find
@@ -330,6 +333,14 @@ function startChallenge() {
         setTimeout(() => card.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 300);
     const left = n === 0 ? t("tutti i pezzi messi") : n === 1 ? t("manca 1 pezzo") : t("mancano {n} pezzi", { n });
     toast(t("Sfida ({where}): {left}.", { where, left: left + (n && n < game.pieces.length ? ` (${missing.map(pieceLabel).join(", ")})` : "") }), 5000);
+}
+/** «Gioca»: the solution of the dialog on the board, but for the pieces to find. */
+function startChallenge() {
+    const { sol, steps, jollyForm, index, total, source } = preview;
+    if (!sol || !steps || preview.busy)
+        return;
+    playSolution({ sol, steps, jollyForm, index, total, source }, new Set([...laidSet()].map((i) => game.pieces[i])));
+    setPreview(false);
 }
 $("pvPlay").addEventListener("click", () => startChallenge());
 challengeUi();
