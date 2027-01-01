@@ -1,16 +1,16 @@
 // Touch and mouse on the scene: view, zoom, taps.
-import * as THREE from "../../vendor/three.module.min.js?v=509fae3741";
-import { settings } from "./settings.js?v=509fae3741";
-import { isLocked } from "./current-game.js?v=509fae3741";
-import { camera, canvas } from "./scene.js?v=509fae3741";
-import { orbit } from "./camera.js?v=509fae3741";
-import { views } from "./views.js?v=509fae3741";
-import { axisByAxis, gestures } from "./controls.js?v=509fae3741";
-import { select } from "./selection.js?v=509fae3741";
-import { zoomGestureUsed } from "./screen-options.js?v=509fae3741";
-import { closeMenus, menuOpen } from "./keyboard.js?v=509fae3741";
-import { state } from "./state.js?v=509fae3741";
-import { later } from "./links.js?v=509fae3741";
+import * as THREE from "../../vendor/three.module.min.js?v=d1d96d5b52";
+import { settings } from "./settings.js?v=d1d96d5b52";
+import { isLocked } from "./current-game.js?v=d1d96d5b52";
+import { camera, canvas } from "./scene.js?v=d1d96d5b52";
+import { orbit } from "./camera.js?v=d1d96d5b52";
+import { views } from "./views.js?v=d1d96d5b52";
+import { axisByAxis, gestures } from "./controls.js?v=d1d96d5b52";
+import { select } from "./selection.js?v=d1d96d5b52";
+import { zoomGestureUsed } from "./screen-options.js?v=d1d96d5b52";
+import { closeMenus, menuOpen } from "./keyboard.js?v=d1d96d5b52";
+import { state } from "./state.js?v=d1d96d5b52";
+import { later } from "./links.js?v=d1d96d5b52";
 const pointers = new Map();
 let gesture = null;
 export const raycaster = new THREE.Raycaster();
@@ -25,7 +25,7 @@ canvas.addEventListener("pointerdown", (e) => {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size > 1)
         later.endDrag();
-    if (pointers.size === 1 && gestures() && later.startGesture(e)) {
+    if (pointers.size === 1 && gestures() && !later.onVisitor(e.clientX, e.clientY) && later.startGesture(e)) {
         gesture = null;
         return;
     }
@@ -93,6 +93,8 @@ export function hitPiece(x, y) {
     return raycaster.intersectObjects(meshes, false)[0] || null;
 }
 function pick(x, y) {
+    if (later.tapVisitor(x, y))
+        return; // the cat, before whatever is behind it
     // axis by axis, with a piece in hand every click is for its axes
     if (axisByAxis() && state.selected?.onBoard) {
         later.axisClick(x, y);

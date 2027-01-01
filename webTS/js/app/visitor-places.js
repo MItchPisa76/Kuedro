@@ -1,9 +1,9 @@
 // Where a visitor (visitor.ts) can put itself: beside a piece, with the paw on it, and in a corner to rest.
-import * as THREE from "../../vendor/three.module.min.js?v=509fae3741";
-import { VISITOR } from "../visitor.js?v=509fae3741";
-import { S, game } from "./current-game.js?v=509fae3741";
-import { boardSize, cellToWorld, toScreen } from "./scene.js?v=509fae3741";
-import { freeArea, orbit } from "./camera.js?v=509fae3741";
+import * as THREE from "../../vendor/three.module.min.js?v=d1d96d5b52";
+import { VISITOR } from "../visitor.js?v=d1d96d5b52";
+import { S, game } from "./current-game.js?v=d1d96d5b52";
+import { boardSize, camera, cellToWorld, toScreen } from "./scene.js?v=d1d96d5b52";
+import { freeArea, orbit } from "./camera.js?v=d1d96d5b52";
 /** The floor, in the world: the y of a Spot starts there. */
 export const FLOOR = -boardSize.y / 2;
 /** How much of a visitor that stands there is off the free part of the screen (px). */
@@ -12,8 +12,10 @@ function offScreen([x, y, z], size) {
     return [right, right.clone().negate(), new THREE.Vector3(0, size, 0), new THREE.Vector3()].map((d) => toScreen(at.clone().add(d)))
         .reduce((s, q) => s + Math.max(0, area.left - q.x, q.x - area.right) + Math.max(0, area.top - q.y, q.y - area.bottom), 0);
 }
+/** How far toward the player it is, from the middle of the figure. */
+const front = ([x, , z]) => x * Math.sin(orbit.theta) + z * Math.cos(orbit.theta);
 /** How far behind the middle of the figure it is, seen from the player (cells). */
-const behind = ([x, , z]) => Math.max(0, -(x * Math.sin(orbit.theta) + z * Math.cos(orbit.theta))) / S;
+const behind = (at) => Math.max(0, -front(at)) / S;
 const cubesOf = (p) => p.worldCells().map((c) => { const { x, y, z } = cellToWorld(c); return { piece: p, x, y: y - FLOOR, z }; });
 /** How far apart two pieces are: from the middle of one to that of the other. */
 export function apart(a, b) {
@@ -22,6 +24,8 @@ export function apart(a, b) {
 }
 /** How far the nearest cube of a piece is from a place, on the floor plan. */
 export const gapTo = (p, [x, , z]) => Math.min(...cubesOf(p).map((c) => Math.hypot(c.x - x, c.z - z)));
+/** The highest of these cubes under a visitor that stands there. */
+const support = (cubes, x, z, size) => cubes.filter((o) => Math.hypot(o.x - x, o.z - z) < size * 0.2 + S / 2).sort((p, q) => q.y - p.y)[0];
 /**
  * One of these pieces, as it comes, and the best place to hit it from: on the floor or on the other pieces, at the
  * length of the paw, with nothing in between, in sight (not hidden by the figure). Null: no piece.
@@ -36,7 +40,7 @@ export function reachOne(pieces, size, rng = Math.random) {
         for (let i = 0; i < 16; i++) {
             const a = (i / 16) * Math.PI * 2, x = c.x + paw * Math.cos(a), z = c.z + paw * Math.sin(a);
             // it stands on the highest cube under it
-            const under = all.filter((o) => Math.hypot(o.x - x, o.z - z) < size * 0.2 + S / 2).sort((p, q) => q.y - p.y)[0];
+            const under = support(all, x, z, size);
             const at = [x, under ? under.y + S / 2 : 0, z], from = at[1] + size * 0.4;
             // the cubes of other pieces on the way of the paw
             const between = others.filter((o) => {
@@ -53,15 +57,29 @@ export function reachOne(pieces, size, rng = Math.random) {
         }
     return best;
 }
-/** A place on the floor near the figure to sit in: in sight, off the pieces, before the figure rather than behind it. */
-export function nook(size) {
+/** A point of the screen on the floor; with the sky under it, far away on that side. */
+export function onFloor(x, y) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), camera);
+    const { origin: o, direction: d } = ray.ray, far = orbit.dist * 3, t = d.y < 0 ? Math.min(far, (FLOOR - o.y) / d.y) : far;
+    return [o.x + d.x * t, 0, o.z + d.z * t];
+}
+/** Where it lands when it leaps on a point, coming from a place: a little before it, on the floor or on the pieces. A point too far off is brought nearer. */
+export function landing(point, from, size) {
+    const most = Math.hypot(boardSize.x, boardSize.z) / 2 + size * 1.5, far = Math.hypot(point[0], point[2]), k = far > most ? most / far : 1;
+    const p = [point[0] * k, point[1], point[2] * k], dx = from[0] - p[0], dz = from[2] - p[2], long = Math.hypot(dx, dz) || 1, back = size * 0.4;
+    const x = p[0] + (dx / long) * back, z = p[2] + (dz / long) * back, under = support(game.pieces.filter((q) => q.onBoard).flatMap(cubesOf), x, z, size);
+    return { at: [x, under ? under.y + S / 2 : 0, z], point: p };
+}
+/** A place on the floor near the figure to sit in: in sight, off the pieces, before the figure rather than behind it; with `by`, a little way from that point and beyond it, to be seen in the face. */
+export function nook(size, by = null) {
     const taken = game.pieces.filter((p) => p.onBoard).flatMap(cubesOf), half = Math.hypot(boardSize.x, boardSize.z) / 2;
     let best = [0, 0, 0], least = Infinity;
     for (let i = 0; i < 24; i++)
         for (const far of [0, 0.35, 0.6, 0.85, 1.1]) {
             const a = (i / 24) * Math.PI * 2, r = far * half + (far ? size * 0.5 : 0), at = [r * Math.cos(a), 0, r * Math.sin(a)];
             const on = taken.filter((w) => Math.hypot(w.x - at[0], w.z - at[2]) < size * 0.4 + S / 2).length;
-            const cost = offScreen(at, size) * 2 + on * 60 + behind(at) * 15 + r / S;
+            const cost = offScreen(at, size) * 2 + on * 60 + behind(at) * 15 + (by ? Math.abs(Math.hypot(at[0] - by[0], at[2] - by[2]) - size * 1.4) * 12 + Math.max(0, front(at) - front(by)) * 15 : r) / S;
             if (cost < least) {
                 least = cost;
                 best = at;

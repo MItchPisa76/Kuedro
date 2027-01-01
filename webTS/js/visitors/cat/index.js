@@ -1,8 +1,8 @@
-import { msg } from "../../i18n.js?v=509fae3741";
-import { createCat } from "./model.js?v=509fae3741";
-import { oneSwipe } from "./modes/one-swipe.js?v=509fae3741";
-import { oneByOne } from "./modes/one-by-one.js?v=509fae3741";
-import { allOut } from "./modes/all-out.js?v=509fae3741";
+import { msg } from "../../i18n.js?v=d1d96d5b52";
+import { createCat } from "./model.js?v=d1d96d5b52";
+import { oneSwipe } from "./modes/one-swipe.js?v=d1d96d5b52";
+import { oneByOne } from "./modes/one-by-one.js?v=d1d96d5b52";
+import { allOut } from "./modes/all-out.js?v=d1d96d5b52";
 export const cat = {
     id: "gatto",
     name: msg("Gatto"), icon: "🐈",
@@ -15,5 +15,6 @@ export const cat = {
         hit: msg("Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era."),
         hitForGood: msg("Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto."),
         putBack: msg("Via! Il gatto è scappato e la figura torna com'era."),
+        hiss: msg("Fffff! Il gatto soffia."),
     },
 };

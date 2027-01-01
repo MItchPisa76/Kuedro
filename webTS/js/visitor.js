@@ -1,5 +1,5 @@
-import { key } from "./game.js?v=509fae3741";
-import { msg } from "./i18n.js?v=509fae3741";
+import { key } from "./game.js?v=d1d96d5b52";
+import { msg } from "./i18n.js?v=d1d96d5b52";
 export const VISITOR = {
     /** limits of the wait before it comes, seconds */
     after: { min: 30, max: 600 },
@@ -11,6 +11,10 @@ export const VISITOR = {
     sniff: 1.4, scratch: 1.4,
     /** how often a piece hit alone is taken away (back to the tray) rather than moved */
     take: 0.4,
+    /** sent away, how long it stays out before it comes back to hiss at the pointer, and how long it hisses, seconds */
+    out: 0.8, hiss: 1.9,
+    /** an ambush: seconds it crouches, ready to leap */
+    lurk: 0.55,
     /** how far before it the raised paw gets, in lengths of its body */
     paw: 0.6,
     /** seconds without the player doing anything before it plays with the pieces for real, and how far it pushes them (cells
@@ -39,13 +43,18 @@ export class Visitor {
     /** the piece it is standing on */
     stand = null;
     fled = false;
+    /** a click it answers to at once (react), and what it was doing, to go back to it */
+    call = null;
+    answer = null;
+    paused = null;
+    offended = false; // sent away, it is to come back once
     acts;
     act = null;
     t = 0;
     constructor(world, pick, rng = Math.random) {
         this.world = world;
         this.rng = rng;
-        this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0 };
+        this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, hiss: 0 };
         this.pose.yaw = toward(this.pose.at, [0, 0, 0]);
         this.acts = this.life(pick);
     }
@@ -58,12 +67,23 @@ export class Visitor {
     }
     /** dt seconds later; false when it has gone. held: the blow waits (the player is moving a piece). */
     step(dt, held = false) {
-        if (!this.act) {
-            const next = this.acts.next();
-            if (next.done)
+        if (this.call && !this.act?.air) {
+            this.paused ??= { act: this.act, t: this.t, at: this.pose.at, yaw: this.pose.yaw, on: this.stand };
+            this.answer = this.call();
+            this.call = this.act = null;
+        }
+        while (!this.act) {
+            const next = (this.answer ?? this.acts).next();
+            if (!next.done) {
+                this.act = next.value;
+                this.t = 0;
+            }
+            else if (!this.answer)
                 return false;
-            this.act = next.value;
-            this.t = 0;
+            else { // back to what it was doing
+                ({ act: this.act, t: this.t } = this.paused);
+                this.answer = this.paused = null;
+            }
         }
         const act = this.act, was = this.t, event = act.event;
         this.t = Math.min(act.seconds, was + dt);
@@ -73,20 +93,58 @@ export class Visitor {
             else
                 event.run();
         }
-        const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
+        const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, hiss: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
         this.pose = { at: this.pose.at, ...rest, yaw: this.pose.yaw + shortest(this.pose.yaw, yaw) * (1 - Math.exp(-dt * 12)) };
         if (this.t >= act.seconds)
             this.act = null;
         return true;
     }
-    /** Sent away: down and off, by the nearer side. */
-    flee() {
-        if (this.fled)
+    /** Sent away: down and off, by the nearer side. offended: then it comes back once, hisses at the pointer and runs away again. */
+    flee(offended = false) {
+        if (this.fled && (offended || !this.offended))
             return;
         this.fled = true;
+        this.offended = offended;
         this.stand = null;
-        this.act = null;
-        this.acts = (function* (v) { yield v.run(v.door(v.side()), VISITOR.flee); })(this);
+        this.act = this.call = this.answer = this.paused = null;
+        this.acts = this.flight();
+    }
+    /** A click far from it: it crouches and leaps there (the place to land on, and the point to fall upon). Then it goes back to what it was doing. */
+    pounce(to, point) { this.react(() => this.ambush(to, point)); }
+    /** A click near it: it hisses at that point. */
+    spit(point) { this.react(() => this.hissing(() => point)); }
+    react(what) {
+        if (this.fled)
+            return;
+        this.call = function* () {
+            yield* what();
+            const back = this.paused;
+            yield* this.go(back);
+            yield { seconds: 0.35, pose: () => ({ yaw: back.yaw }) }; // looking where it was looking
+        }.bind(this);
+    }
+    *ambush(to, point) {
+        const yaw = toward(this.pose.at, point), { at } = this.pose;
+        yield { seconds: VISITOR.lurk, pose: (u) => ({ yaw: yaw + 0.16 * Math.sin(u * 22), crouch: 1.5 * Math.min(1, u * 4) }) };
+        this.stand = null;
+        // over the figure, when it is in between
+        const long = Math.hypot(to[0] - at[0], to[2] - at[2]), u = long ? Math.min(1, Math.max(0, -(at[0] * (to[0] - at[0]) + at[2] * (to[2] - at[2])) / long ** 2)) : 0;
+        const across = !this.world.clear() && u > 0 && u < 1 && Math.hypot(mix(at[0], to[0], u), mix(at[2], to[2], u)) < this.world.near * 0.8;
+        yield this.jump(to, Math.min(0.75, Math.max(across ? 0.7 : 0.35, long / (this.world.size * VISITOR.flee))), across ? Math.max(0, this.world.height * 1.15 - (at[1] + to[1]) / 2) : 0);
+        const end = toward(this.pose.at, point);
+        yield { seconds: 0.9, pose: (v) => ({ yaw: end, scratch: hold(v, 0.15), crouch: 0.8 * hold(v, 0.15) }) };
+    }
+    *hissing(point) {
+        yield { seconds: VISITOR.hiss, event: { at: 0.2, run: () => this.world.hiss() }, pose: (u) => ({ yaw: toward(this.pose.at, point()), hiss: hold(u, 0.12) }) };
+    }
+    *flight() {
+        yield this.run(this.door(this.side()), VISITOR.flee);
+        if (!this.offended)
+            return;
+        yield { seconds: VISITOR.out, pose: () => ({}) };
+        yield this.run(this.world.facing());
+        yield* this.hissing(() => this.world.pointer());
+        yield this.run(this.door(this.side()), VISITOR.flee);
     }
     // ---- what a mode can make it do
     /** Goes to a placed piece, sniffs it, scratches it, then hits it with the paw: it flies, and with it the nearest ones, up to n. False when there is none. */
@@ -204,10 +262,10 @@ export class Visitor {
             },
         };
     }
-    jump(to) {
-        const from = this.pose.at, over = this.world.size * 0.6;
+    jump(to, seconds = VISITOR.jump, clears = 0) {
+        const from = this.pose.at, over = Math.max(this.world.size * 0.6, clears);
         return {
-            seconds: VISITOR.jump,
+            seconds, air: true,
             pose: (u) => {
                 this.pose.at = [mix(from[0], to[0], u), mix(from[1], to[1], u) + 4 * over * u * (1 - u), mix(from[2], to[2], u)];
                 return { pitch: 0.6 * (1 - 2 * u), yaw: toward(from, to) };

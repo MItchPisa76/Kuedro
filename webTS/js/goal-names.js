@@ -1,4 +1,4 @@
-import { msg } from "./i18n.js?v=509fae3741";
+import { msg } from "./i18n.js?v=d1d96d5b52";
 /** Names shown for the figures of data/goals.json (in Italian: the game calls `t` on them). */
 export const GOAL_NAMES = {
     Square8x8: msg("Quadrato 8×8"), Triangle: msg("Triangolo"), Cube4x4x4: msg("Cubo 4×4×4"),
