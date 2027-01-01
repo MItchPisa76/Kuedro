@@ -22,6 +22,7 @@ import type * as drag from "./drag.js";
 import type * as session from "./session.js";
 import type * as playStats from "./play-stats.js";
 import type * as axisMoves from "./axis-moves.js";
+import type * as visitor from "./visitor.js";
 
 type Later =
     Pick<typeof views, "views">
@@ -44,7 +45,8 @@ type Later =
   & Pick<typeof drag, "endDrag" | "endSpin" | "grabZone" | "moveOne" | "startGesture" | "turnBy">
   & Pick<typeof session, "saveSession">
   & Pick<typeof playStats, "figurePicked">
-  & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">;
+  & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">
+  & Pick<typeof visitor, "onVisitor" | "tapVisitor">;
 
 export const later = {} as Later;
 export const provide = (part: Partial<Later>) => { Object.assign(later, part); };

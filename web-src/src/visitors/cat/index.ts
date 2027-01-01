@@ -19,5 +19,6 @@ export const cat = {
     hit: msg("Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era."),
     hitForGood: msg("Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto."),
     putBack: msg("Via! Il gatto è scappato e la figura torna com'era."),
+    hiss: msg("Fffff! Il gatto soffia."),
   },
 } as const satisfies VisitorPlugin;

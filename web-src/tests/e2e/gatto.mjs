@@ -46,8 +46,16 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await settle(page);
   await wait(1000);
   await visible();
-  await page.mouse.click(30, 400);
-  check((await cat()).fled && (await gone()) && (await board()) === before, "cat: a touch before it strikes sends it away, the pieces as they were");
+  const turn = async (x, y) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y + 10, { steps: 4 }); await page.mouse.up(); };
+  await turn(30, 400);
+  const on = await page.waitForFunction(() => window.kuedroTest.catSeen(), null, { timeout: 30000, polling: "raf" }).then((h) => h.jsonValue());
+  await turn(on.x, on.y);
+  check((await cat()).here && !(await cat()).fled, "cat: turning the view does not send it away, even from on it");
+  await touchCat();
+  check((await cat()).fled && (await board()) === before, "cat: a tap on it before it strikes sends it away, the pieces as they were");
+  await page.mouse.move(700, 560);
+  check((await until(() => window.kuedroTest.cat().hissing)) && (await until(() => document.getElementById("toast").textContent.includes("soffia"))), "cat: it comes back to hiss at the pointer");
+  check((await gone()) && (await board()) === before, "cat: and runs away again, no piece touched");
 
   // its section in ⚙: every option, the switch at the top right
   {
@@ -67,8 +75,23 @@ section("gatto", "Il gatto: le modalità, ↶, scacciarlo con e senza danni perm
   await lay(); // a change of the game: it may come again
   await wait(1000);
   check((await struck()) && (await cat()).hit === 1 && (await until(() => window.kuedroTest.cat().resting)), "cat: «uno» throws one piece, then washes or rests");
-  await page.mouse.click(30, 400);
-  check(!(await cat()).fled, "cat: once it has struck, a touch elsewhere does not send it away");
+  // a click: far from it an ambush there, near it a hiss
+  const { x: cx } = (await cat()).at, far = cx < 500 ? 960 : 40;
+  await page.mouse.click(far, 560);
+  check(await until(() => window.kuedroTest.cat().lurking), "cat: a click far from it, it gets ready to leap");
+  check(await until((x) => Math.abs(window.kuedroTest.cat().at.x - x) < 260, far), "cat: and leaps there");
+  const beside = await page.waitForFunction(() => {
+    const { at } = window.kuedroTest.cat(), seen = window.kuedroTest.catSeen();
+    if (!seen) return false;
+    for (let r = 30; r < 200; r += 5) for (const s of [-1, 1]) {
+      const x = at.x + r * s, o = { clientX: x, clientY: at.y, bubbles: true, pointerId: 1, isPrimary: true };
+      if (document.elementFromPoint(x, at.y) !== document.getElementById("view") || window.kuedroTest.onCat(x, at.y)) continue;
+      for (const type of ["pointerdown", "pointerup"]) document.getElementById("view").dispatchEvent(new PointerEvent(type, o));
+      return true;
+    }
+    return false;
+  }, null, { timeout: 30000, polling: "raf" }).then(() => true, () => false);
+  check(beside && (await until(() => window.kuedroTest.cat().hissing)) && !(await cat()).fled, "cat: a click near it, it hisses and stays");
   check((await struck(2)) && (await cat()).hit === 2, "cat: then another piece");
   await close("one after the other");
   await until(() => window.kuedroTest.cat().resting);

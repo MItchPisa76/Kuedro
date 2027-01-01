@@ -17,6 +17,10 @@ export const VISITOR = {
   sniff: 1.4, scratch: 1.4,
   /** how often a piece hit alone is taken away (back to the tray) rather than moved */
   take: 0.4,
+  /** sent away, how long it stays out before it comes back to hiss at the pointer, and how long it hisses, seconds */
+  out: 0.8, hiss: 1.9,
+  /** an ambush: seconds it crouches, ready to leap */
+  lurk: 0.55,
   /** how far before it the raised paw gets, in lengths of its body */
   paw: 0.6,
   /** seconds without the player doing anything before it plays with the pieces for real, and how far it pushes them (cells
@@ -27,9 +31,9 @@ export const VISITOR = {
 /** A place in the world: y is over the floor. */
 export type Spot = [x: number, y: number, z: number];
 /** A visitor at a moment. yaw: where it looks (turning about y from +x); the rest, 0..1 but for `step` (cycles of the legs) and `pitch` (radians). */
-export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: number; paw: number; crouch: number; turn: number; groom: number; rest: number; sniff: number; scratch: number }
+export interface VisitorPose { at: Spot; yaw: number; step: number; pitch: number; paw: number; crouch: number; turn: number; groom: number; rest: number; sniff: number; scratch: number; hiss: number }
 /** A piece of a visit: the pose at u (0..1) of its seconds, and what happens at a moment of it. */
-export interface Act { seconds: number; pose: (u: number) => Partial<VisitorPose>; event?: { at: number; run: () => void } }
+export interface Act { seconds: number; pose: (u: number) => Partial<VisitorPose>; event?: { at: number; run: () => void }; /** in the air: it ends before anything else */ air?: boolean }
 
 /** A piece to hit, and from where: the place to stand in, the piece under it (null: the floor), the cube the paw goes to. */
 export interface Reach { piece: Piece; at: Spot; on: Piece | null; aim: Spot }
@@ -40,6 +44,8 @@ export interface VisitorWorld {
   size: number;
   /** from the middle of the figure: where it is out of the screen, and where it can walk all round it */
   far: number; near: number;
+  /** how tall the figure is */
+  height: number;
   /** the way it crosses the screen, on the floor (length 1) */
   way: [x: number, z: number];
   /** a placed piece to hit, and from where; null when none is left */
@@ -58,6 +64,11 @@ export interface VisitorWorld {
   stays(): boolean;
   /** a place to stay, near the figure and in sight */
   nook(): Spot;
+  /** where the player's pointer is (the last touch, with the fingers), on the floor; and a place near it to hiss at it from */
+  pointer(): Spot;
+  facing(): Spot;
+  /** it starts to hiss */
+  hiss(): void;
   /** the player has been doing nothing for a while */
   quiet(): boolean;
   /** the player has played on and then waited again: time for another trick */
@@ -90,7 +101,7 @@ export interface VisitorPlugin {
   /** how a piece moves when scratched, hit, and played with (reactions.ts) */
   reactions: { scratch: ReactionKind; hit: ReactionKind; play: ReactionKind };
   /** what is told at its first blow (hitForGood: when the damage stays), and when it is sent away and the figure put back */
-  says: { hit: string; hitForGood: string; putBack: string };
+  says: { hit: string; hitForGood: string; putBack: string; /** back to hiss */ hiss: string };
 }
 /** The mode that takes one of the others at random at each visit. */
 export const ANY_MODE = { id: "caso", label: msg("A caso"), title: msg("Ogni volta una modalità diversa") };
@@ -115,12 +126,17 @@ export class Visitor {
   /** the piece it is standing on */
   stand: Piece | null = null;
   fled = false;
+  /** a click it answers to at once (react), and what it was doing, to go back to it */
+  private call: (() => Generator<Act>) | null = null;
+  private answer: Generator<Act> | null = null;
+  private paused: { act: Act | null; t: number; at: Spot; yaw: number; on: Piece | null } | null = null;
+  private offended = false; // sent away, it is to come back once
   private acts: Generator<Act>;
   private act: Act | null = null;
   private t = 0;
 
   constructor(readonly world: VisitorWorld, pick: () => VisitorMode, private rng: () => number = Math.random) {
-    this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0 };
+    this.pose = { at: this.door(-1), yaw: 0, step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, hiss: 0 };
     this.pose.yaw = toward(this.pose.at, [0, 0, 0]);
     this.acts = this.life(pick);
   }
@@ -132,11 +148,19 @@ export class Visitor {
 
   /** dt seconds later; false when it has gone. held: the blow waits (the player is moving a piece). */
   step(dt: number, held = false): boolean {
-    if (!this.act) {
-      const next = this.acts.next();
-      if (next.done) return false;
-      this.act = next.value;
-      this.t = 0;
+    if (this.call && !this.act?.air) {
+      this.paused ??= { act: this.act, t: this.t, at: this.pose.at, yaw: this.pose.yaw, on: this.stand };
+      this.answer = this.call();
+      this.call = this.act = null;
+    }
+    while (!this.act) {
+      const next = (this.answer ?? this.acts).next();
+      if (!next.done) { this.act = next.value; this.t = 0; }
+      else if (!this.answer) return false;
+      else { // back to what it was doing
+        ({ act: this.act, t: this.t } = this.paused!);
+        this.answer = this.paused = null;
+      }
     }
     const act = this.act, was = this.t, event = act.event;
     this.t = Math.min(act.seconds, was + dt);
@@ -144,18 +168,54 @@ export class Visitor {
       if (held) this.t = was;
       else event.run();
     }
-    const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
+    const { yaw, ...rest } = { step: 0, pitch: 0, paw: 0, crouch: 0, turn: 0, groom: 0, rest: 0, sniff: 0, scratch: 0, hiss: 0, yaw: this.pose.yaw, ...act.pose(this.t / act.seconds) };
     this.pose = { at: this.pose.at, ...rest, yaw: this.pose.yaw + shortest(this.pose.yaw, yaw) * (1 - Math.exp(-dt * 12)) };
     if (this.t >= act.seconds) this.act = null;
     return true;
   }
-  /** Sent away: down and off, by the nearer side. */
-  flee() {
-    if (this.fled) return;
+  /** Sent away: down and off, by the nearer side. offended: then it comes back once, hisses at the pointer and runs away again. */
+  flee(offended = false) {
+    if (this.fled && (offended || !this.offended)) return;
     this.fled = true;
+    this.offended = offended;
     this.stand = null;
-    this.act = null;
-    this.acts = (function* (v: Visitor) { yield v.run(v.door(v.side()), VISITOR.flee); })(this);
+    this.act = this.call = this.answer = this.paused = null;
+    this.acts = this.flight();
+  }
+  /** A click far from it: it crouches and leaps there (the place to land on, and the point to fall upon). Then it goes back to what it was doing. */
+  pounce(to: Spot, point: Spot) { this.react(() => this.ambush(to, point)); }
+  /** A click near it: it hisses at that point. */
+  spit(point: Spot) { this.react(() => this.hissing(() => point)); }
+  private react(what: () => Generator<Act>) {
+    if (this.fled) return;
+    this.call = function* (this: Visitor): Generator<Act> { 
+      yield* what();
+      const back = this.paused!;
+      yield* this.go(back);
+      yield { seconds: 0.35, pose: () => ({ yaw: back.yaw }) }; // looking where it was looking
+    }.bind(this);
+  }
+  private *ambush(to: Spot, point: Spot): Generator<Act> {
+    const yaw = toward(this.pose.at, point), { at } = this.pose;
+    yield { seconds: VISITOR.lurk, pose: (u) => ({ yaw: yaw + 0.16 * Math.sin(u * 22), crouch: 1.5 * Math.min(1, u * 4) }) };
+    this.stand = null;
+    // over the figure, when it is in between
+    const long = Math.hypot(to[0] - at[0], to[2] - at[2]), u = long ? Math.min(1, Math.max(0, -(at[0] * (to[0] - at[0]) + at[2] * (to[2] - at[2])) / long ** 2)) : 0;
+    const across = !this.world.clear() && u > 0 && u < 1 && Math.hypot(mix(at[0], to[0], u), mix(at[2], to[2], u)) < this.world.near * 0.8;
+    yield this.jump(to, Math.min(0.75, Math.max(across ? 0.7 : 0.35, long / (this.world.size * VISITOR.flee))), across ? Math.max(0, this.world.height * 1.15 - (at[1] + to[1]) / 2) : 0);
+    const end = toward(this.pose.at, point);
+    yield { seconds: 0.9, pose: (v) => ({ yaw: end, scratch: hold(v, 0.15), crouch: 0.8 * hold(v, 0.15) }) };
+  }
+  private *hissing(point: () => Spot): Generator<Act> {
+    yield { seconds: VISITOR.hiss, event: { at: 0.2, run: () => this.world.hiss() }, pose: (u) => ({ yaw: toward(this.pose.at, point()), hiss: hold(u, 0.12) }) };
+  }
+  private *flight(): Generator<Act> {
+    yield this.run(this.door(this.side()), VISITOR.flee);
+    if (!this.offended) return;
+    yield { seconds: VISITOR.out, pose: () => ({}) };
+    yield this.run(this.world.facing());
+    yield* this.hissing(() => this.world.pointer());
+    yield this.run(this.door(this.side()), VISITOR.flee);
   }
 
   // ---- what a mode can make it do
@@ -193,7 +253,7 @@ export class Visitor {
     yield this.blow(run, aim);
   }
   /** To the place to hit a piece from, wherever it is: on the floor round the figure, up and down with a jump. */
-  private *go({ at, on }: Reach): Generator<Act> {
+  private *go({ at, on }: Pick<Reach, "at" | "on">): Generator<Act> {
     const { near, size } = this.world, here = () => Math.hypot(at[0] - this.pose.at[0], at[2] - this.pose.at[2]);
     if (at[1] > 0.01) {
       if (this.pose.at[1] < 0.01 && here() > size) yield this.run(this.round(at, near)); // under it, then up
@@ -261,10 +321,10 @@ export class Visitor {
       },
     };
   }
-  private jump(to: Spot): Act {
-    const from = this.pose.at, over = this.world.size * 0.6;
+  private jump(to: Spot, seconds = VISITOR.jump, clears = 0): Act {
+    const from = this.pose.at, over = Math.max(this.world.size * 0.6, clears);
     return {
-      seconds: VISITOR.jump,
+      seconds, air: true,
       pose: (u) => {
         this.pose.at = [mix(from[0], to[0], u), mix(from[1], to[1], u) + 4 * over * u * (1 - u), mix(from[2], to[2], u)];
         return { pitch: 0.6 * (1 - 2 * u), yaw: toward(from, to) };

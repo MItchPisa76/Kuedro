@@ -242,6 +242,7 @@ export default {
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.": "Meow! The cat is messing up the pieces. Touch the cat: it runs away and the figure goes back as it was.",
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.": "Meow! The cat is messing up the pieces. Touch the cat to chase it away; ↶ puts the pieces back.",
   "Via! Il gatto è scappato e la figura torna com'era.": "Shoo! The cat has run away and the figure is as it was.",
+  "Fffff! Il gatto soffia.": "Hisss! The cat hisses.",
   "Scombussola tutto": "Mess up everything",
   "Butta fuori tutti i pezzi, poi ci gioca finché non rientrano": "Throws out all the pieces, then plays with them until they are back in",
   "Un pezzo alla volta": "One piece at a time",

@@ -1,7 +1,7 @@
 // The visitors (../visitors/: the cat) in the game: when one comes, what it finds, how it is sent away.
 // How they move: ../visitor.ts.
 import * as THREE from "../../vendor/three.module.min.js";
-import { Visitor, VISITOR, modeOf, preyOf, push, repair, scatter, type Damage, type VisitorBody, type VisitorPlugin, type VisitorWorld } from "../visitor.js";
+import { Visitor, VISITOR, modeOf, preyOf, push, repair, scatter, type Damage, type Spot, type VisitorBody, type VisitorPlugin, type VisitorWorld } from "../visitor.js";
 import { VISITORS } from "../visitors/index.js";
 import { applySnapshot } from "../history.js";
 import { t } from "./language.js";
@@ -18,7 +18,8 @@ import { history } from "./undo.js";
 import { menuOpen } from "./keyboard.js";
 import { hitPiece, raycaster } from "./canvas-pointer.js";
 import { state } from "./state.js";
-import { FLOOR, apart, gapTo, nook, reachOne } from "./visitor-places.js";
+import { provide } from "./links.js";
+import { FLOOR, apart, gapTo, landing, nook, onFloor, reachOne } from "./visitor-places.js";
 
 interface Visit {
   plugin: VisitorPlugin;
@@ -56,7 +57,7 @@ function look(mode: () => Visit): VisitorWorld {
   const seen = orbit.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect;
   const side = Math.random() < 0.5 ? 1 : -1;
   return {
-    size, near, far: Math.max(seen * 1.3, near) + size * 1.5, way: [Math.cos(orbit.theta) * side, -Math.sin(orbit.theta) * side],
+    size, near, height: boardSize.y, far: Math.max(seen * 1.3, near) + size * 1.5, way: [Math.cos(orbit.theta) * side, -Math.sin(orbit.theta) * side],
     target: () => reachOne(prey(), size),
     toy(but) {
       const all = game.pieces.filter((p) => p.onBoard && p.state !== "ok" && !spared(p)), others = all.filter((p) => p !== but);
@@ -74,6 +75,9 @@ function look(mode: () => Visit): VisitorWorld {
     },
     stays: () => !!setting(mode().plugin, "stays"),
     nook: () => nook(size),
+    pointer: () => onFloor(pointer.x, pointer.y),
+    facing: () => nook(size, onFloor(pointer.x, pointer.y)),
+    hiss: () => toast(t(mode().plugin.says.hiss), 2200),
     quiet: () => still >= VISITOR.quiet,
     again: () => mode().touchedSince && idle >= Number(setting(mode().plugin, "after")) && prey().length > 0,
   };
@@ -130,10 +134,10 @@ function putBack(v: Visit) {
   clearHint();
   if (back) toast(t(v.plugin.says.putBack), 3200);
 }
-/** Sent away, before or after it has done something. */
+/** Sent away, before or after it has done something: it will come back to hiss. */
 function shoo(v: Visit) {
   if (v.who.fled) return;
-  v.who.flee();
+  v.who.flee(true);
   if (!setting(v.plugin, "permanent")) putBack(v);
 }
 
@@ -156,7 +160,7 @@ export function visitorFrame(now: number) {
   if (visit) {
     if (visit.games !== state.games) Object.assign(visit, { games: state.games, damage: [], touched: false, touchedSince: true }); // another game
     if (!setting(visit.plugin, "on") || game.solved) visit.who.flee();
-    else if (menuOpen()) { if (visit.damage.length) return; shoo(visit); } // a menu: it waits, or goes if it has just come
+    else if (menuOpen()) { if (visit.damage.length) return; visit.who.flee(); } // a menu: it waits, or goes if it has just come
     if (!visit.who.step(dt, pressed)) { visit.body.group.visible = false; visit = null; idle = 0; return; }
     show(visit, now);
     return;
@@ -184,19 +188,38 @@ function onIt(x: number, y: number, { body }: Visit) {
   const it = raycaster.intersectObject(body.group, true)[0];
   return !!it && (!piece || it.distance < piece.distance);
 }
-window.addEventListener("pointerdown", (e) => {
-  still = 0;
-  if (visit && !visit.who.fled && !menuOpen()) {
-    // before its first blow any touch sends it away; then only one on the visitor, which is for nothing else
-    if (e.target === canvas && onIt(e.clientX, e.clientY, visit)) { e.stopPropagation(); shoo(visit); return; }
-    if (!visit.damage.length) shoo(visit);
-  }
-  pressed = true;
+/** Whether the visitor is at this point of the screen: a touch there is not for the piece behind it (canvas-pointer.ts). */
+export const onVisitor = (x: number, y: number) => !!visit && onIt(x, y, visit);
+/** A tap on it, not a drag that turns the view, sends it away; while it is back to hiss, for good. */
+export function tapVisitor(x: number, y: number): boolean {
+  if (!visit || !onIt(x, y, visit)) return false;
+  if (visit.who.fled) visit.who.flee();
+  else shoo(visit);
+  return true;
+}
+/** A click on the scene off the visitor: far from it, an ambush on that point; near, it hisses at it. The click does its own work all the same. */
+function clickedNear(x: number, y: number) {
+  if (!visit || visit.who.fled || onIt(x, y, visit)) return;
+  const { who, body } = visit, hit = hitPiece(x, y)?.point;
+  const point: Spot = hit ? [hit.x, hit.y - FLOOR, hit.z] : onFloor(x, y);
+  // near: as the player sees it, within its length
+  const middle = toScreen(visitorMiddle()), feet = toScreen(body.group.position.clone()), tall = 2 * Math.hypot(middle.x - feet.x, middle.y - feet.y);
+  if (Math.hypot(middle.x - x, middle.y - y) < tall * 1.6) who.spit(point);
+  else { const to = landing(point, who.pose.at, who.world.size); who.pounce(to.at, to.point); }
+}
+let press: { x: number; y: number; at: number } | null = null; // on the scene: a click, if it ends near here and soon
+window.addEventListener("pointerdown", (e) => { press = e.target === canvas && e.isPrimary && !menuOpen() ? { x: e.clientX, y: e.clientY, at: performance.now() } : null; }, true);
+window.addEventListener("pointerup", (e) => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 10 && performance.now() - press.at < 600) clickedNear(e.clientX, e.clientY);
+  press = null;
 }, true);
+const pointer = { x: window.innerWidth / 2, y: window.innerHeight }; // the last place of the mouse, or of a finger
+for (const ev of ["pointerdown", "pointermove"] as const) window.addEventListener(ev, (e) => { pointer.x = e.clientX; pointer.y = e.clientY; }, { capture: true, passive: true });
+window.addEventListener("pointerdown", () => { still = 0; pressed = true; }, true);
 for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { pressed = false; }, true);
 
 /** For the tests: what the visitor is doing and a wait already gone by. */
-export const visitorNow = () => ({ here: !!visit, who: visit?.plugin.id ?? null, mode: visit?.mode ?? null, struck: !!visit?.damage.length, hit: visit?.damage.length ?? 0, gaps: visit?.gaps ?? [], fled: !!visit?.who.fled,
+export const visitorNow = () => ({ here: !!visit, who: visit?.plugin.id ?? null, mode: visit?.mode ?? null, struck: !!visit?.damage.length, hit: visit?.damage.length ?? 0, gaps: visit?.gaps ?? [], fled: !!visit?.who.fled, hissing: (visit?.who.pose.hiss ?? 0) > 0.5, lurking: (visit?.who.pose.crouch ?? 0) > 1.2,
   visible: !!visit?.body.group.visible, resting: Math.max(visit?.who.pose.groom ?? 0, visit?.who.pose.rest ?? 0) > 0.5, modes: VISITORS[0].modes.map((m) => m.id) });
 export const waited = (seconds: number) => { idle = still = seconds; };
 export const sendAway = () => { if (visit) shoo(visit); };
@@ -212,3 +235,4 @@ export function visitorSeen(): { x: number; y: number } | null {
   }
   return null;
 }
+provide({ onVisitor, tapVisitor });
