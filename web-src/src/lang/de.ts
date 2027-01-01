@@ -242,6 +242,7 @@ export default {
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.": "Miau! Die Katze bringt die Teile durcheinander. Berühre die Katze: Sie läuft weg und die Figur ist wie vorher.",
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.": "Miau! Die Katze bringt die Teile durcheinander. Berühre die Katze, um sie zu verjagen; mit ↶ kommen die Teile zurück.",
   "Via! Il gatto è scappato e la figura torna com'era.": "Husch! Die Katze ist weggelaufen und die Figur ist wie vorher.",
+  "Fffff! Il gatto soffia.": "Fffff! Die Katze faucht.",
   "Scombussola tutto": "Alles durcheinander",
   "Butta fuori tutti i pezzi, poi ci gioca finché non rientrano": "Wirft alle Teile hinaus und spielt damit, bis sie wieder drin sind",
   "Un pezzo alla volta": "Ein Teil nach dem anderen",

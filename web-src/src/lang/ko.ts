@@ -242,6 +242,7 @@ export default {
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.": "야옹! 고양이가 조각을 어지럽힙니다. 고양이를 만지면 달아나고 도형이 원래대로 돌아갑니다.",
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.": "야옹! 고양이가 조각을 어지럽힙니다. 고양이를 만지면 쫓아냅니다. ↶로 조각을 되돌리세요.",
   "Via! Il gatto è scappato e la figura torna com'era.": "저리 가! 고양이가 달아났고 도형이 원래대로 돌아왔습니다.",
+  "Fffff! Il gatto soffia.": "하악! 고양이가 하악질을 합니다.",
   "Scombussola tutto": "모두 어지럽히기",
   "Butta fuori tutti i pezzi, poi ci gioca finché non rientrano": "모든 조각을 밖으로 내던지고, 다시 들어갈 때까지 가지고 놉니다",
   "Un pezzo alla volta": "한 번에 한 조각",

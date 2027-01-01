@@ -242,6 +242,7 @@ export default {
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto: scappa e la figura torna com'era.": "喵！猫把木块弄乱了。碰一下猫：它会逃走，图形恢复原样。",
   "Miao! Il gatto scombussola i pezzi. Tocca il gatto per scacciarlo; con ↶ i pezzi tornano a posto.": "喵！猫把木块弄乱了。碰一下猫可以赶走它；用 ↶ 让木块回到原位。",
   "Via! Il gatto è scappato e la figura torna com'era.": "走开！猫逃走了，图形恢复原样。",
+  "Fffff! Il gatto soffia.": "嘶——！猫哈气了。",
   "Scombussola tutto": "全部弄乱",
   "Butta fuori tutti i pezzi, poi ci gioca finché non rientrano": "把所有木块都扔出去，然后玩它们，直到它们回到图形里",
   "Un pezzo alla volta": "一次一块",

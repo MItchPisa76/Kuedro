@@ -25,7 +25,7 @@ canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size > 1) later.endDrag();
-  if (pointers.size === 1 && gestures() && later.startGesture(e)) { gesture = null; return; }
+  if (pointers.size === 1 && gestures() && !later.onVisitor(e.clientX, e.clientY) && later.startGesture(e)) { gesture = null; return; }
   if (pointers.size === 1) gesture = { type: "tap", sx: e.clientX, sy: e.clientY, t: performance.now() };
   else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
@@ -78,6 +78,7 @@ export function hitPiece(x: number, y: number) {
   return raycaster.intersectObjects(meshes, false)[0] || null;
 }
 function pick(x: number, y: number) {
+  if (later.tapVisitor(x, y)) return; // the cat, before whatever is behind it
   // axis by axis, with a piece in hand every click is for its axes
   if (axisByAxis() && state.selected?.onBoard) { later.axisClick(x, y); return; }
   const hit = hitPiece(x, y);

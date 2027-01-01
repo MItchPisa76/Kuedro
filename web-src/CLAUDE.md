@@ -138,7 +138,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `gesture-options`, `arrows`, `zones`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
 | `axis-moves` | «SketchUp»: l'asse in mano (`axisInHand`), che cosa fa un clic (`axisClick`: asse dopo, poi fermo; da fermo sposta, ruota o lascia; `axisMode`), il pezzo che segue il mouse senza premere (`follow`), le linee colorate (`#axisLines`) |
 | `visitor-places` | Dove si mette il gatto: accanto a un pezzo, a portata di zampa e in vista (`reachOne`), o in un angolo a riposare (`nook`) |
-| `visitor` | Il gatto (o un altro di `VISITORS`): l'attesa senza mosse, che cosa trova nella figura (`look`), i colpi (`strike`), scacciarlo (`shoo`: prima del colpo un tocco ovunque, poi un tocco sul gatto) e la figura com'era (`putBack`) |
+| `visitor` | Il gatto (o un altro di `VISITORS`): l'attesa senza mosse, che cosa trova nella figura (`look`), i colpi (`strike`), scacciarlo (`shoo`: un tocco sul gatto, `tapVisitor`, o una mossa prima del colpo; girare la visuale no; poi torna una volta a soffiare alla freccia), i clic (`clickedNear`: lontano un agguato, vicino soffia) e la figura com'era (`putBack`) |
 | `frame` | `resize`, `frame`, miniature |
 | `test-hooks` | `window.kuedroTest` (usato solo dai test) |
 | `session` | `saveSession` / `restoreSession` (`sessionStorage` per figura, `?fresh`), avvio della pagina |

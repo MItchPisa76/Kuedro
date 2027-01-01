@@ -15,12 +15,12 @@ function setup(n = 8) {
 }
 /** A visit with no page: the game is a real one, the loose pieces go back after `patience` teases. */
 function visit(mode, { patience = 6, stays = () => false, quiet = false, again = () => false } = {}) {
-  const { game, prey } = setup(), log = { hits: [], teased: 0, sniffed: 0, scratched: null };
+  const { game, prey } = setup(), log = { hits: [], teased: 0, hissed: 0, sniffed: 0, scratched: null };
   let damage = [];
   // beside the first cube of a piece, on the floor or a cube up
   const reach = (piece) => { const [x, y, z] = piece.worldCells()[0], aim = [x - 1.5, y + 0.5, z - 1.5]; return { piece, aim, at: [aim[0] + 1.2, y, aim[2]], on: null }; };
   const world = {
-    size: 2, far: 20, near: 5, way: [0.6, 0.8],
+    size: 2, height: 4, far: 20, near: 5, way: [0.6, 0.8],
     target: () => { const [piece] = prey(); return piece ? reach(piece) : null; },
     toy: (but) => {
       const all = damage.map((d) => d.piece).filter((p) => p.onBoard && p.state !== "ok"), piece = all.find((p) => p !== but) ?? all[0];
@@ -34,7 +34,7 @@ function visit(mode, { patience = 6, stays = () => false, quiet = false, again =
       assert.equal(hit[0].piece, piece);
       damage.push(...hit); log.hits.push(hit.length);
     },
-    stays, quiet: () => quiet, again, nook: () => [4, 0, 4],
+    stays, quiet: () => quiet, again, nook: () => [4, 0, 4], facing: () => [4, 0, 4], pointer: () => [6, 0, 1], hiss: () => { log.hissed++; },
     scratch: (piece) => { near(piece); assert.ok(log.sniffed > 0.8); log.scratched = piece; log.sniffed = 0; },
     tease: (piece) => { near(piece); assert.equal(log.scratched, piece); if (++log.teased === patience) repair(game, damage, none); },
   };
@@ -130,6 +130,36 @@ test("sent away: off the screen in a moment, wherever it is; the blow waits whil
   assert.deepEqual(log.hits, []);
   play(cat);
   assert.equal(log.hits.length, 1);
+});
+
+test("sent away by the player it comes back once, hisses at the pointer and runs away again; sent away meanwhile, for good", () => {
+  const start = () => { const v = visit(catMode("tutto"), { patience: Infinity }); for (let t = 0; t < 4; t += 1 / 60) v.cat.step(1 / 60); v.cat.flee(true); return v; };
+  const { cat, log } = start();
+  let toward = 0;
+  const step = cat.step;
+  cat.step = (dt) => { const on = step(dt); if (cat.pose.hiss > 0.9) toward = Math.cos(cat.pose.yaw - Math.atan2(4 - 1, 6 - 4)); cat.flee(true); return on; };
+  const { at, t } = play(cat);
+  assert.equal(log.hissed, 1);
+  assert.ok(toward > 0.95 && t < 15 && Math.hypot(at[0], at[2]) > 19.9, `${toward} ${t}`);
+  const again = start();
+  while (!again.log.hissed) again.cat.step(1 / 60);
+  again.cat.flee();
+  assert.ok(play(again.cat).t < 3);
+});
+
+test("a click far off: an ambush there; near: a hiss; then it goes on as if nothing had happened", () => {
+  for (const mode of plugin.modes) for (const at of [0.5, 2, 3.5, 5, 9]) {
+    const { cat, log } = visit(mode), { cat: calm, log: same } = visit(mode);
+    for (let t = 0; t < at; t += 1 / 60) cat.step(1 / 60);
+    let landed = false;
+    cat.pounce([-6, 0, 3], [-7, 0, 3]);
+    const step = cat.step;
+    cat.step = (dt) => { const on = step(dt); if (!landed && Math.hypot(cat.pose.at[0] + 6, cat.pose.at[2] - 3) < 0.01) { landed = true; cat.spit([0, 0, 9]); } return on; };
+    play(cat);
+    play(calm);
+    assert.ok(landed && log.hissed === 1, `${mode.id} at ${at}`);
+    assert.deepEqual([log.hits, log.teased], [same.hits, same.teased], `${mode.id} at ${at}`);
+  }
 });
 
 test("scatter: out of the figure, none on another, in one change; the first ones of the list", () => {
