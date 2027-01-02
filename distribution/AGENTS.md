@@ -4,7 +4,8 @@ Che cosa ha il gioco su ogni piattaforma: pubblicità, codici sconto, pacchetti 
 trova accanto a sé i file descritti in `contract.ts`. Oggi è tutto spento, e il sito è il gioco di sempre.
 
 **Editor**: https://mitchpisa76.github.io/Kuedro/distribution/editor/ . Si sceglie, si scaricano i file cambiati, si caricano in questa
-cartella su GitHub. In locale: `python3 -m http.server` in questa cartella e poi `/editor/`.
+cartella su GitHub. Chiede lo stesso login di `/build` e `/admin` (`web/js/gate.js`), ma è solo una porta: i file JSON sono pubblici, e chi li può cambiare lo decide GitHub.
+In locale: `python3 -m http.server` nella cartella del repository e poi `/distribution/editor/?db=off` (senza login).
 Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/distribution.yml`).
 
 | File | Che cosa c'è | Chi lo scrive |
