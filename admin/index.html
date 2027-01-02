@@ -8,8 +8,8 @@
   <title translate="no">Kuedro — admin</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=479acfc040">
-  <link rel="stylesheet" href="css/auth.css?v=479acfc040">
+  <link rel="stylesheet" href="css/style.css?v=46be97f5c1">
+  <link rel="stylesheet" href="css/auth.css?v=46be97f5c1">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -18,7 +18,7 @@
     <header class="topbar">
       <!-- the Kuedro logo (it opens About), with the figure button under them -->
       <div class="brandwrap">
-        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__open" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"></button><small id="version">v0.2.0 · 2027-01-01</small></div>
+        <div id="brandLogo" class="logo"><button id="aboutBtn" class="logo__open" title="About: che cos'è Kuedro e chi l'ha fatto" aria-label="About"><img src="textures/kuedro_logo.png" alt="Kuedro"></button><small id="version">v0.2.0 · 2027-01-02</small></div>
         <button id="goalBtn" class="brand" title="Scegli la figura"><span id="goalName">Cubo</span><b>▾</b></button>
         <!-- "work in progress" sticker beside the logo (style: .wip) -->
         <div id="wip" class="wip"><b>🚧 Build · Test · Grow</b><span>Se qualcosa crolla, è un test!</span></div>
@@ -29,7 +29,7 @@
       <div id="timer" class="chip timer hidden" role="timer" title="Tempo della sfida: si ferma quando apri un menu"></div>
       <div class="grow"></div>
       <button id="undo" class="btn btn--small btn--icon" title="Annulla l'ultima mossa (Ctrl+Z)" aria-label="Annulla l'ultima mossa" disabled>↶</button>
-      <button id="hint" class="btn btn--small" title="Suggerimento (H)">Aiuto<span id="hintLeft" class="hintleft hidden"></span></button>
+      <button id="hint" class="btn btn--small" title="Suggerimento">Aiuto<span id="hintLeft" class="hintleft hidden"></span></button>
       <button id="settingsBtn" class="btn btn--small btn--icon" title="Impostazioni" aria-label="Impostazioni">⚙</button>
       <!-- the language: the flag of the one in use, and the list of the others (src/app/language.ts) -->
       <div id="lang" class="lang">
@@ -272,6 +272,17 @@
         <div class="setrow" data-set="freeOnDrop"><span>Lasciato sopra altri pezzi: va nel posto libero più vicino</span><button id="setFreeOnDrop" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="reactions"><span title="Quando lo lasci: un saltello se c'è ancora una soluzione, una scossa se non ce n'è più">Il pezzo lasciato dice se la posizione è buona</span><button id="setReactions" class="btn btn--small btn--toggle">Sì</button></div>
 
+        <h3 class="with-keys">Tastiera</h3>
+        <!-- the key of each command: the rows are made from src/keys.ts (src/app/keys-panel.ts) -->
+        <div class="setrow with-keys" data-set="keys">
+          <details id="keysBox" class="keys">
+            <summary>Configura i tasti</summary>
+            <p class="keys__help">Tocca un tasto per cambiarlo, poi premi quello nuovo.</p>
+            <div id="keysList"></div>
+            <div id="keysNote" class="keys__note" role="status"></div>
+            <button id="keysReset" class="btn btn--small hidden">Tasti di partenza</button>
+          </details></div>
+
         <h3>Sensibilità</h3>
         <div class="setrow" data-set="sens"><span>Gesti sui pezzi</span><input id="setSens" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setSensOut">1×</output></div>
         <div class="setrow" data-set="viewSpeed"><span>Rotazione della vista</span><input id="setViewSpeed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="setViewSpeedOut">1×</output></div>
@@ -312,16 +323,16 @@
           <div id="pieceStatus" class="chip"></div>
           <div class="grow"></div>
           <button id="jollyForms" class="btn btn--jolly hidden">Forma</button>
-          <button id="toTray" class="btn" title="Rimetti nel vassoio (Backspace)">Vassoio</button>
+          <button id="toTray" class="btn" title="Rimetti nel vassoio">Vassoio</button>
           <button id="done" class="btn btn--accent" title="Fatto (Esc o un clic fuori dai pezzi)">Fatto</button>
         </div>
         <div class="pads">
           <div class="pad">
             <div class="pad__label">MUOVI</div>
             <div class="row">
-              <button class="btn key key--small" data-move="away" title="Lontano (PagSu)">Lontano</button>
+              <button class="btn key key--small" data-move="away" title="Lontano">Lontano</button>
               <button class="btn key" data-move="up" aria-label="Su">▲</button>
-              <button class="btn key key--small" data-move="near" title="Vicino (PagGiù)">Vicino</button>
+              <button class="btn key key--small" data-move="near" title="Vicino">Vicino</button>
             </div>
             <div class="row">
               <button class="btn key" data-move="left" aria-label="Sinistra">◀</button>
@@ -332,14 +343,14 @@
           <div class="pad">
             <div class="pad__label">RUOTA</div>
             <div class="row">
-              <button class="btn key key--rot" data-rot="spinL" title="Gira a sinistra (Q)"><span>↺</span><small>gira</small></button>
-              <button class="btn key key--rot" data-rot="tiltUp" title="Inclina su (R)"><span>⤒</span><small>inclina</small></button>
-              <button class="btn key key--rot" data-rot="spinR" title="Gira a destra (E)"><span>↻</span><small>gira</small></button>
+              <button class="btn key key--rot" data-rot="spinL" title="Gira a sinistra"><span>↺</span><small>gira</small></button>
+              <button class="btn key key--rot" data-rot="tiltUp" title="Inclina su"><span>⤒</span><small>inclina</small></button>
+              <button class="btn key key--rot" data-rot="spinR" title="Gira a destra"><span>↻</span><small>gira</small></button>
             </div>
             <div class="row">
-              <button class="btn key key--rot" data-rot="turnL" title="Volta a sinistra (A)"><span>⟲</span><small>volta</small></button>
-              <button class="btn key key--rot" data-rot="tiltDown" title="Inclina giù (F)"><span>⤓</span><small>inclina</small></button>
-              <button class="btn key key--rot" data-rot="turnR" title="Volta a destra (D)"><span>⟳</span><small>volta</small></button>
+              <button class="btn key key--rot" data-rot="turnL" title="Volta a sinistra"><span>⟲</span><small>volta</small></button>
+              <button class="btn key key--rot" data-rot="tiltDown" title="Inclina giù"><span>⤓</span><small>inclina</small></button>
+              <button class="btn key key--rot" data-rot="turnR" title="Volta a destra"><span>⟳</span><small>volta</small></button>
             </div>
           </div>
         </div>
@@ -348,7 +359,7 @@
           <span class="for-axes with-mouse"><b>Muovi il mouse</b>: il pezzo va lungo la linea colorata</span>
           <span class="for-axes with-mouse"><b>Clic</b>: cambia direzione, dopo l'ultima il pezzo si ferma</span>
           <span class="for-axes with-mouse"><b>Da fermo</b>: clic al centro sposta, sull'anello ruota, fuori lascia</span>
-          <span class="for-axes with-mouse"><b>Barra spaziatrice</b>: passa da spostare a ruotare</span>
+          <span class="for-axes with-mouse gesturehelp__swap"><b id="swapKey">Barra spaziatrice</b>: passa da spostare a ruotare</span>
           <span class="for-axes with-mouse"><b>Clic destro o Esc</b>: lascia il pezzo</span>
           <span class="for-axes with-touch"><b>Trascina il pezzo</b>: va lungo la linea colorata</span>
           <span class="for-axes with-touch"><b>Tocco</b>: cambia direzione, dopo l'ultima il pezzo si ferma</span>
@@ -393,6 +404,6 @@
   </dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=479acfc040"></script>
+  <script type="module" src="js/app.js?v=46be97f5c1"></script>
 </body>
 </html>

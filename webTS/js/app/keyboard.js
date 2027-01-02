@@ -1,20 +1,33 @@
 // Keyboard and menus.
-import { $ } from "../dom.js?v=d1d96d5b52";
-import { game } from "./current-game.js?v=d1d96d5b52";
-import { select } from "./selection.js?v=d1d96d5b52";
-import { setGoalPanel } from "./goal-menu.js?v=d1d96d5b52";
-import { previewOpen, setPreview } from "./challenge.js?v=d1d96d5b52";
-import { setSettingsPanel } from "./settings-panel.js?v=d1d96d5b52";
-import { setPhotoPanel } from "./photo-import.js?v=d1d96d5b52";
-import { doMove, doRotate } from "./moves.js?v=d1d96d5b52";
-import { undo } from "./undo.js?v=d1d96d5b52";
-import { aboutOpen } from "./about.js?v=d1d96d5b52";
-import { state } from "./state.js?v=d1d96d5b52";
-import { provide } from "./links.js?v=d1d96d5b52";
+import { $ } from "../dom.js?v=4dfe4f84c4";
+import { actionOf } from "../keys.js?v=4dfe4f84c4";
+import { game } from "./current-game.js?v=4dfe4f84c4";
+import { select } from "./selection.js?v=4dfe4f84c4";
+import { setGoalPanel } from "./goal-menu.js?v=4dfe4f84c4";
+import { previewOpen, setPreview } from "./challenge.js?v=4dfe4f84c4";
+import { setSettingsPanel } from "./settings-panel.js?v=4dfe4f84c4";
+import { setPhotoPanel } from "./photo-import.js?v=4dfe4f84c4";
+import { doMove, doRotate } from "./moves.js?v=4dfe4f84c4";
+import { keys } from "./keys-panel.js?v=4dfe4f84c4";
+import { undo } from "./undo.js?v=4dfe4f84c4";
+import { aboutOpen } from "./about.js?v=4dfe4f84c4";
+import { state } from "./state.js?v=4dfe4f84c4";
+import { provide } from "./links.js?v=4dfe4f84c4";
 // a menu open (figures, settings, About): the input is for the menu, not the game
 export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen())
     setPreview(false); }
+const move = (kind) => () => doMove(kind), turn = (kind) => () => doRotate(kind);
+/** What each command does (the keys are in ../keys.ts, chosen in ⚙); false: nothing, the key is left to the browser. `swap` is of axis-moves.ts. */
+const DO = {
+    left: move("left"), right: move("right"), up: move("up"), down: move("down"), away: move("away"), near: move("near"),
+    spinL: turn("spinL"), spinR: turn("spinR"), tiltUp: turn("tiltUp"), tiltDown: turn("tiltDown"), turnL: turn("turnL"), turnR: turn("turnR"),
+    toTray: () => { if (!state.selected)
+        return false; game.toTray(state.selected); select(null); },
+    done: () => { select(null); },
+    hint: () => $("hint").click(),
+    undo: () => undo(),
+};
 // keyboard (desktop)
 window.addEventListener("keydown", (e) => {
     const k = e.key;
@@ -35,22 +48,13 @@ window.addEventListener("keydown", (e) => {
     }
     if (typing || (e.target instanceof Element && e.target.closest(".panel")))
         return;
-    const mv = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" }[k];
-    const rt = { q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" }[k.toLowerCase()];
-    if (mv) {
-        doMove(mv);
-        e.preventDefault();
-    }
-    else if (rt)
-        doRotate(rt);
-    else if (k === "Escape")
+    if (k === "Escape") {
         select(null);
-    else if (k === "Backspace" && state.selected) {
-        game.toTray(state.selected);
-        select(null);
-        e.preventDefault();
+        return;
     }
-    else if (k.toLowerCase() === "h")
-        $("hint").click();
+    const id = actionOf(keys, e);
+    const command = id && DO[id];
+    if (command && command() !== false)
+        e.preventDefault();
 });
 provide({ menuOpen });

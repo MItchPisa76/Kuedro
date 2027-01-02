@@ -1,13 +1,13 @@
 // The words of the page «Privacy e cookie», by language. Each file of this folder has the same parts as it.ts, the first one written:
 // change them all together (tests/privacy.test.mjs checks that they have the same shape and the same links).
-import { CONTROLLER } from "./facts.js?v=9af346041b";
-import it from "./it.js?v=9af346041b";
-import en from "./en.js?v=9af346041b";
-import fr from "./fr.js?v=9af346041b";
-import de from "./de.js?v=9af346041b";
-import es from "./es.js?v=9af346041b";
-import zh from "./zh.js?v=9af346041b";
-import ko from "./ko.js?v=9af346041b";
+import { CONTROLLER } from "./facts.js?v=82c7213894";
+import it from "./it.js?v=82c7213894";
+import en from "./en.js?v=82c7213894";
+import fr from "./fr.js?v=82c7213894";
+import de from "./de.js?v=82c7213894";
+import es from "./es.js?v=82c7213894";
+import zh from "./zh.js?v=82c7213894";
+import ko from "./ko.js?v=82c7213894";
 export const TEXTS = { it, en, fr, de, es, zh, ko };
 /** A line cut into plain words and links, with who answers for the data filled in. */
 export function piecesOf(line) {

@@ -2,8 +2,8 @@
 // (tests/player-sim.test.mjs); run by sim-worker.ts, away from the page.
 // It fills the cube with the fewest ways to be covered, with one of them at random, and takes the piece back when a hole
 // is left that no pieces can fill. Always the same games, so a figure has always the same number.
-import { Game, partialProblem } from "./game.js?v=d1d96d5b52";
-import { LEVEL } from "./level-data.js?v=d1d96d5b52";
+import { Game, partialProblem } from "./game.js?v=4dfe4f84c4";
+import { LEVEL } from "./level-data.js?v=4dfe4f84c4";
 /** To be raised when anything here changes the numbers: those kept in the browsers are worked out again. */
 export const SIM_VERSION = 1;
 /** Games of each figure (the number is their median) and pieces tried before giving one up. */

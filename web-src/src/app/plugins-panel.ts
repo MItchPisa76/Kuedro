@@ -1,12 +1,13 @@
-// The plugins in ⚙ (../visitors/: the cat): a section each, with its switch at the top right and all its options.
+// The plugins in ⚙ (../plugins.ts): a section each, with its switch at the top right and all its options.
 // The rows are made from the plugin; as every other row of ⚙ they have `data-set`, so the profiles, the ticks and the 📌 of
 // the admin version find them. Loaded before the modules that look for the rows.
 import { $ } from "../dom.js";
-import { VISITOR, modeChoices, type VisitorPlugin } from "../visitor.js";
-import { VISITORS } from "../visitors/index.js";
+import type { Plugin, PluginRow } from "../plugin.js";
+import { PLUGINS } from "../plugins.js";
 import type { SettingValue } from "../profiles.js";
 import { t } from "./language.js";
-import { byName, saveSettings, settings } from "./settings.js";
+import { hasTouch } from "./controls.js";
+import { ADMIN, byName, saveSettings, settings } from "./settings.js";
 
 /** An element with its properties and what is in it. */
 type Tags = HTMLElementTagNameMap;
@@ -21,51 +22,48 @@ const idOf = (key: string) => "set" + key[0].toUpperCase() + key.slice(1);
 const row = (key: string, ...inside: Node[]) => { const r = el("div", { className: "setrow" }, ...inside); r.dataset.set = key; return r; };
 const change = (key: string, value: SettingValue) => { byName(settings)[key] = value; saveSettings(); showPlugins(); };
 
+/** A row of the section and what brings it up to date with its setting. */
+function rowOf(r: PluginRow, name: string): { row: HTMLElement; show(): void } {
+  const now = () => byName(settings)[r.key], id = idOf(r.key), label = el("span", { textContent: t(r.label) });
+  if (r.kind === "range") {
+    const input = el("input", { type: "range", id, min: String(r.min), max: String(r.max), step: String(r.step), ariaLabel: t(r.aria, { name }) });
+    const out = el("output", { id: id + "Out" });
+    input.addEventListener("input", () => change(r.key, Number(input.value)));
+    return { row: row(r.key, label, input, out), show() { input.value = String(now()); out.textContent = `${now()} ${r.unit}`; } };
+  }
+  if (r.kind === "choice") {
+    const buttons = r.choices.map((c) => {
+      const b = el("button", { className: "btn btn--small", textContent: t(c.label), title: c.title ? t(c.title) : "" });
+      b.dataset.v = c.id;
+      b.addEventListener("click", () => change(r.key, c.id));
+      return b;
+    });
+    return { row: row(r.key, label, el("span", { className: "seg", id }, ...buttons)), show() { for (const b of buttons) b.classList.toggle("btn--on", b.dataset.v === now()); } };
+  }
+  label.title = t(r.title);
+  const b = el("button", { className: "btn btn--small btn--toggle", id });
+  b.addEventListener("click", () => change(r.key, !now()));
+  return { row: row(r.key, label, b), show() { b.textContent = now() ? t("Sì") : t("No"); b.classList.toggle("btn--on", !!now()); } };
+}
 /** The section of a plugin; `show` brings it up to date with the settings. */
-function sectionOf(p: VisitorPlugin): { section: HTMLElement; show(): void } {
-  const { on, after, mode, stays, permanent } = p.settings, now = (k: string) => byName(settings)[k];
-
+function sectionOf(p: Plugin): { section: HTMLElement; show(): void } {
   const name = t(p.name);
-  const enable = el("input", { type: "checkbox", id: idOf(on) });
-  enable.addEventListener("change", () => change(on, enable.checked));
-  const enableRow = row(on, el("label", {}, t("Abilita") + " ", enable));
-  const head = el("div", { className: "plugin__head" }, el("h4", { textContent: `${p.icon} ${name}`, title: t(p.about) }), enableRow);
-
-  const wait = el("input", { type: "range", id: idOf(after), min: String(VISITOR.after.min), max: String(VISITOR.after.max), step: "30", ariaLabel: t("{name}: secondi senza mosse prima che arrivi", { name }) });
-  const waitOut = el("output", { id: idOf(after) + "Out" });
-  wait.addEventListener("input", () => change(after, Number(wait.value)));
-
-  const modes = modeChoices(p).map(({ id, label, title }) => {
-    const b = el("button", { className: "btn btn--small", textContent: t(label), title: t(title) });
-    b.dataset.v = id;
-    b.addEventListener("click", () => change(mode, id));
-    return b;
-  });
-  const toggles = ([
-    [stays, t("Poi resta nei paraggi"), t("Si ferma vicino alla figura, si lava e riposa; se lo lasci stare gioca con i pezzi fuori, uno alla volta: li allontana e li ripone nel vassoio. No: se ne va")],
-    [permanent, t("Danni permanenti anche se lo scacci"), t("Sì: se lo scacci i pezzi restano dove li ha messi. No: se lo tocchi scappa e la figura torna com'era")],
-  ] as const).map(([key, textContent, title]) => {
-    const b = el("button", { className: "btn btn--small btn--toggle", id: idOf(key) });
-    b.addEventListener("click", () => change(key, !now(key)));
-    return { key, b, row: row(key, el("span", { textContent, title }), b) };
-  });
-
-  const section = el("section", { className: "plugin", id: "plugin-" + p.id, ariaLabel: `Plugin ${name}` }, head,
-    row(after, el("span", { textContent: t("Arriva dopo") }), wait, waitOut),
-    row(mode, el("span", { textContent: t("Che cosa fa") }), el("span", { className: "seg", id: idOf(mode) }, ...modes)),
-    ...toggles.map((t) => t.row));
+  const enable = el("input", { type: "checkbox", id: idOf(p.on) });
+  enable.addEventListener("change", () => change(p.on, enable.checked));
+  const head = el("div", { className: "plugin__head" }, el("h4", { textContent: `${p.icon} ${name}`, title: t(p.about) }), row(p.on, el("label", {}, t("Abilita") + " ", enable)));
+  const rows = p.rows.map((r) => rowOf(r, name));
+  const section = el("section", { className: "plugin", id: "plugin-" + p.id, ariaLabel: `Plugin ${name}` }, head, ...rows.map((r) => r.row));
   return {
     section,
     show() {
-      enable.checked = !!now(on);
-      section.classList.toggle("plugin--off", !now(on));
-      wait.value = String(now(after));
-      waitOut.textContent = now(after) + " s";
-      for (const b of modes) b.classList.toggle("btn--on", b.dataset.v === now(mode));
-      for (const { key, b } of toggles) { b.textContent = now(key) ? t("Sì") : t("No"); b.classList.toggle("btn--on", !!now(key)); }
+      const on = !!byName(settings)[p.on];
+      enable.checked = on;
+      section.classList.toggle("plugin--off", !on);
+      for (const r of rows) r.show();
     },
   };
 }
-const sections = VISITORS.map(sectionOf);
+// the admin version has them all: a profile made on a computer is for the phones too
+const sections = PLUGINS.filter((p) => !p.touch || hasTouch || ADMIN).map(sectionOf);
 $("plugins").append(...sections.map((s) => s.section));
 export function showPlugins() { for (const s of sections) s.show(); }

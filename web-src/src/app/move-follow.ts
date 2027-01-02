@@ -23,7 +23,7 @@ export const insideBox = (piece: Piece) => piece.worldCells().some((c) => c.ever
 export const outBy = (piece: Piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));
 export const FAR_OUT = 4; // out of the box (1) and then 3 more steps away
 /** Would this step take it so far out of the box that it goes back to the tray? */
-function tooFar(piece: Piece, axis: Cell) {
+export function tooFar(piece: Piece, axis: Cell) {
   const now = outBy(piece), at = piece.pos;
   piece.pos = at.map((v, i) => v + axis[i]);
   const then = outBy(piece);

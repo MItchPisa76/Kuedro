@@ -7,9 +7,9 @@
 // Tries: how many pieces a simulated player tries before finishing it (player-sim.ts).
 // Both: halfway between the two. Times: how long real players take (play-times.ts); the zones, until there are enough games.
 // All the numbers to adjust are in RULES.
-import { Game, partialProblem } from "./game.js?v=d1d96d5b52";
-import { msg } from "./i18n.js?v=d1d96d5b52";
-import { LEVEL } from "./level-data.js?v=d1d96d5b52";
+import { Game, partialProblem } from "./game.js?v=4dfe4f84c4";
+import { msg } from "./i18n.js?v=4dfe4f84c4";
+import { LEVEL } from "./level-data.js?v=4dfe4f84c4";
 export const RULES = {
     /** A zone is isolated when no more than this many faces of its cubes touch the rest. */
     threads: 2,
