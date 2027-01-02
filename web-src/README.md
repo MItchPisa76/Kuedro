@@ -24,7 +24,7 @@ npm run check        # tutto insieme
 ```
 
 Al primo uso del test nel browser serve anche `npx playwright install chromium`.
-I test nel browser sono divisi in sezioni (telefono, mouse, impostazioni, sfida, foto, viewer, ...) che girano 3 alla volta (`E2E_JOBS`); la mappa del codice e delle sezioni è in [CLAUDE.md](CLAUDE.md).
+I test nel browser sono divisi in sezioni (telefono, mouse, impostazioni, sfida, foto, viewer, ...) che girano 3 alla volta (`E2E_JOBS`); la mappa del codice è in [docs/file.md](docs/file.md), quella delle sezioni in [docs/test.md](docs/test.md).
 Dopo `npm run compile` va bene qualsiasi server web, per esempio `python3 -m http.server 8000` dentro `web-src/` (i moduli JavaScript non partono da `file://`).
 
 `npm run build` sovrascrive i file in `dist/` ma non cancella quelli vecchi: se togli un file dal gioco, svuota `dist/` a mano.
@@ -285,7 +285,7 @@ Il jolly ha un solo colore per tutte le sue forme (`JOLLY_COLOR` in `src/level-d
 | `data/goals.json` | Le 6 figure del database Unity, con il numero di soluzioni e una soluzione salvata ciascuna, più quelle proprie del gioco («Rock n' Roll»), con tutte le soluzioni (`layouts`, una lettera per cella) |
 | `figures/`, `scripts/add-goal.mjs` | Il disegno delle figure proprie del gioco; `node scripts/add-goal.mjs RockHorns` le controlla, ne cerca tutte le soluzioni e le scrive in `data/goals.json` (da rifare dopo `import-goals.mjs`) |
 | `src/photo.ts` | Foto di una partita vera: omografia dai 4 angoli, campionatura delle caselle, divisione dei colori |
-| `src/app.ts`, `src/app/` | Il gioco nel browser, un modulo per parte (elenco in `CLAUDE.md`): scena three.js, carte, gesti, sfida, foto, impostazioni |
+| `src/app.ts`, `src/app/` | Il gioco nel browser, un modulo per parte (elenco in `docs/moduli.md`): scena three.js, carte, gesti, sfida, foto, impostazioni |
 | `src/material.ts` | Aspetto del gioco in legno: geometria dei pezzi con la fessura tra un pezzo e l'altro, venatura di faggio generata (diffusa e normal map), materiale con spigoli arrotondati |
 | `package.json`, `scripts/` | Comandi del progetto: compilazione (`compile.mjs`), server locale (`serve.mjs`), build (`build.mjs`) e importazione delle figure (`import-goals.mjs`) |
 | `tsconfig.json` | Opzioni di TypeScript (strict): `src/` → `js/` |

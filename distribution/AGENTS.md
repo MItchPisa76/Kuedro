@@ -1,0 +1,44 @@
+# La distribuzione di Kuedro
+
+Che cosa ha il gioco su ogni piattaforma: pubblicità, codici sconto, pacchetti di livelli. Il gioco (`../web-src/`) non ne sa nulla:
+trova accanto a sé i file descritti in `../web-src/src/distribution/contract.ts`. Oggi è tutto spento, e il sito è il gioco di sempre.
+
+**Editor**: https://mitchpisa76.github.io/Kuedro/distribution/editor/ . Si sceglie, si scaricano i file cambiati, si caricano in questa
+cartella su GitHub. In locale: `node web-src/scripts/serve.mjs ../distribution` e poi `/editor/`.
+
+| File | Che cosa c'è | Chi lo scrive |
+|---|---|---|
+| `game.json` | che cosa offre il gioco: moduli con le impostazioni, pacchetti | a mano; i pacchetti l'editor |
+| `distribution.json` | che cosa si è scelto per ogni piattaforma | l'editor |
+| `offers.json` | pubblicità personali, codici (solo l'impronta), pacchetti con le figure | l'editor |
+| `rules.mjs` | **le regole**: che cosa ammette ogni piattaforma (`PLATFORMS`), i controlli, che cosa riceve il gioco (`offersFor`) | a mano |
+| `hosts/<piattaforma>.js` | l'SDK della piattaforma dietro un'interfaccia uguale per tutte (`createHost`) | a mano |
+| `dress.mjs` | aggiunge i file a una copia già costruita del gioco | |
+| `assemble.mjs` | una cartella per ogni piattaforma accesa, con dentro la versione senza WebGL (`canvas2d/`) | |
+| `editor/` | la pagina dell'editor, senza compilazione | a mano |
+
+`game.json` e `distribution.json` hanno la forma di **game-distribution-template**, che li ricontrolla e fa i pacchetti
+(`distribute.yml` in Kuedro_private). Quella forma non si cambia qui.
+
+## Piattaforme
+
+| | Pubblicità della piattaforma | Pubblicità personali | Link a un negozio |
+|---|---|---|---|
+| Sito | no: servono un account, il consenso e `hosts/web.js` | sì | sì |
+| itch.io | no | sì, non invadenti | sì |
+| CrazyGames | sì, SDK v3, dal lancio completo | vietate | vietati |
+
+**Una piattaforma nuova**: la riga in `PLATFORMS` con le sue regole lette dalla sua documentazione, `hosts/<id>.js` se ha una pubblicità sua
+(non lancia mai errori: senza SDK risponde `unavailable`), la sua voce in `distribution.json`. Il template deve già conoscerla (`platforms.json`).
+
+## Limiti da sapere
+
+- **Codici**: il gioco li controlla nel browser. Un codice vale per chiunque lo conosca, quante volte vuole; chi sa programmare può aggirarlo. Codici che valgono una volta sola vogliono il server.
+- **Un codice tolto dal file** non dà più niente nemmeno a chi l'ha già usato; uno scaduto sì.
+- **Sconti in percentuale**: il gioco non vende. Il codice apre la pagina del negozio dove lo sconto c'è già.
+- **Pacchetti**: solo inclusi nel gioco; «da scaricare» del template non c'è ancora, e si ferma dicendolo.
+- **Una figura bloccata** non è segreta: il suo codice è nel file, e `/build` può ricrearla.
+
+## Prove
+
+`node --test distribution/distribution.test.mjs` (anche in CI, a ogni push). Nel browser: `npm run test:e2e -- offerte` in `web-src/`.

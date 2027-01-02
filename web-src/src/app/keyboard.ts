@@ -11,11 +11,12 @@ import { doMove, doRotate, type MoveKind, type RotKind } from "./moves.js";
 import { keys } from "./keys-panel.js";
 import { undo } from "./undo.js";
 import { aboutOpen } from "./about.js";
+import { offerOpen } from "./offer-window.js";
 import { state } from "./state.js";
 import { provide } from "./links.js";
 
 // a menu open (figures, settings, About): the input is for the menu, not the game
-export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen();
+export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen() || offerOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen()) setPreview(false); }
 
 const move = (kind: MoveKind) => () => doMove(kind), turn = (kind: RotKind) => () => doRotate(kind);

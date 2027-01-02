@@ -14,7 +14,7 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "assi", "stick", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "aiuto-massimo", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue", "privacy", "statistiche", "tasti"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "aiuto-massimo", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue", "privacy", "statistiche", "tasti", "offerte"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
@@ -69,6 +69,8 @@ export const MODULES = [
   { name: "accesso", files: [...src("auth", "gate", "login-buttons"), "css/auth.css"], sections: ["accesso", "profili", "costruisci", "database", "grafici", "viewer"] },
   { name: "opzioni di una figura", files: [...app("figure-options"), ...src("level-options")], sections: ["grafici", "opzioni-figura", "profili", "fonti", "viewer"] },
   { name: "foto", files: [...app("photo-import"), ...src("photo")], panels: ["photoPanel"], sections: ["foto", "foto-livelli", "foto-angoli", "foto-strati", "quadrato"] },
+
+  { name: "offerte", files: [...app("distribution", "offer-window", "bundles", "ads"), "src/distribution/"], sections: ["offerte", "costruisci"] },
 
   // ---- figures, tables, tags
   { name: "menu delle figure", files: app("goal-menu"), panels: ["goalPanel"], sections: ["telefono-gesti", "telefono", "quadrato", "sfida", "profili", "tag", "fonti"] },

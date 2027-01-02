@@ -4,6 +4,7 @@
 import "./old-address.js"; // before all: ?admin=1 has its own page
 import "./webgl-check.js"; // stops here with a message if there is no WebGL
 import "./app/language.js"; // the texts of the page and of the modules below
+import "./app/distribution.js"; // what goes with a distributed copy: ads, codes, bundles
 import "./app/looks.js";
 import "./app/settings.js";
 import "./app/current-game.js";
@@ -19,6 +20,8 @@ import "./app/thumbs.js";
 import "./app/controls.js";
 import "./app/selection.js";
 import "./app/difficulty-badges.js";
+import "./app/offer-window.js";
+import "./app/bundles.js";
 import "./app/goal-menu.js";
 import "./app/restart.js";
 import "./app/challenge.js";
@@ -56,6 +59,7 @@ import "./app/axis-moves.js";
 import "./app/sticks.js";
 import "./app/visitor-places.js";
 import "./app/visitor.js";
+import "./app/ads.js";
 import "./app/frame.js";
 import "./app/test-hooks.js";
 import "./app/session.js";

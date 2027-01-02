@@ -1,0 +1,30 @@
+:root { color-scheme: light; --ink: #2b2418; --line: #cdbd9c; --paper: #fffaf0; --accent: #a8432a; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #ece0c8; color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header, main, footer { width: 100%; max-width: 860px; margin: 0 auto; padding: 12px 16px; }
+main { flex: 1; }
+h1 { margin: 0 0 10px; font-size: 22px; }
+h2 { margin: 0; font-size: 18px; }
+p { margin: 6px 0; }
+small, .muted { color: #6b5d45; font-size: 14px; }
+nav, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, .button, select, input, textarea { font: inherit; color: inherit; }
+button, .button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); text-decoration: none; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button[aria-selected="true"], .main { background: var(--ink); color: #fff; border-color: var(--ink); }
+.card { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.card > .row { justify-content: space-between; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; margin: 10px 0; }
+label.field { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.wide { grid-column: 1 / -1; }
+label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+label.check.off { opacity: .55; }
+input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+input:not([type="checkbox"]), select, textarea { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.picture { max-width: 120px; max-height: 80px; border-radius: 8px; }
+.code { font: 600 20px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .05em; user-select: all; overflow-wrap: anywhere; }
+.figures { margin: 8px 0; padding: 0; list-style: none; }
+.figures li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+footer { position: sticky; bottom: 0; background: #ece0c8; border-top: 1px solid var(--line); }
+#status.wrong { color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 3px solid #2f6fb3; outline-offset: 2px; }

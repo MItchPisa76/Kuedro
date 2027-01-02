@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "kuedro",
+  "name": "Kuedro",
+  "engine": "html5-typescript",
+  "storage": ["local"],
+  "presets": [{"id": "default", "name": "Completo"}],
+  "packages": [],
+  "modules": [
+    {"id": "ads", "name": "Pubblicità della piattaforma", "settings": [
+      {"key": "every", "name": "Una ogni quante figure finite", "type": "number", "default": 1, "min": 1, "max": 20},
+      {"key": "minutes", "name": "Minuti almeno tra una e l'altra", "type": "number", "default": 3, "min": 0, "max": 60},
+      {"key": "rewarded", "name": "Un video in cambio di un aiuto in più", "type": "boolean", "default": true}
+    ]},
+    {"id": "own-ads", "name": "Pubblicità personali", "settings": [
+      {"key": "between", "name": "Tra una partita e l'altra", "type": "boolean", "default": true},
+      {"key": "menu", "name": "Nel menu delle figure", "type": "boolean", "default": true},
+      {"key": "every", "name": "Una ogni quante figure finite", "type": "number", "default": 2, "min": 1, "max": 20},
+      {"key": "minutes", "name": "Minuti almeno tra una e l'altra", "type": "number", "default": 5, "min": 0, "max": 60}
+    ]},
+    {"id": "codes", "name": "Codici sconto", "settings": []}
+  ],
+  "publicEditor": false
+}

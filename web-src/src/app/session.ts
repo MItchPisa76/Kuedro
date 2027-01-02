@@ -6,7 +6,7 @@ import { setGoalPanel } from "./goal-menu.js";
 import { placeLayout, start } from "./restart.js";
 import { challenge, challengeUi, setPreview } from "./challenge.js";
 import { refresh } from "./progress.js";
-import { setTold, toldList } from "./hint-limit.js";
+import { extraHints, setTold, toldList } from "./hint-limit.js";
 import { forgetMoves } from "./undo.js";
 import { challengeTime, resumeTime } from "./timer.js";
 import { leavePlay, resumePlay, savedPlay } from "./play-stats.js";
@@ -30,6 +30,7 @@ export function saveSession() {
     pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
     locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
     hints: toldList(),
+    extraHints: extraHints(),
     start: { steps: start.steps.map(packStep), locked: start.locked },
     challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm, time: challengeTime() } : null,
     play: savedPlay(),
@@ -42,6 +43,7 @@ interface SessionData {
   pieces?: SavedStep[];
   locked?: number[];
   hints?: string[];
+  extraHints?: number;
   start?: { steps: SavedStep[]; locked: boolean };
   challenge?: { sol: Solution | null; where: string; last: number; jollyForm: number | null; time?: number } | null;
   /** the statistics of this game, if the player agreed to them */
@@ -52,7 +54,7 @@ function restoreSession() {
   try { data = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch { /* none */ }
   const list = unpackSteps(data?.pieces);
   restoring = true;
-  if (!list.length) { setTold(data?.hints); restoring = false; return false; } // the hints asked before any piece was laid
+  if (!list.length) { setTold(data?.hints, data?.extraHints); restoring = false; return false; } // the hints asked before any piece was laid
   const c = data?.challenge;
   if (c && c.sol && goal) {
     game.goal = { ...goal, solution: c.sol };
@@ -63,7 +65,7 @@ function restoreSession() {
   if (data?.start) Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
   placeLayout(list);
   forgetMoves();
-  setTold(data?.hints);
+  setTold(data?.hints, data?.extraHints);
   resumeTime(c?.time ?? 0);
   resumePlay(data?.play);
   for (const i of data?.locked || []) if (game.pieces[i]) lockedPieces.add(game.pieces[i]);

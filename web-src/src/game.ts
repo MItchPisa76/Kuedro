@@ -33,6 +33,8 @@ export interface Goal {
   /** made by another player: from the server (goal-sources.ts), and from which table */
   shared?: boolean;
   source?: "goalsNT";
+  /** of a bundle of levels (distribution/offers.ts): its id */
+  bundle?: string;
   level: number;
   /** how many solutions the figure has (from the database) */
   solutions: number;

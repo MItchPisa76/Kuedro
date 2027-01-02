@@ -25,6 +25,7 @@ import type * as playStats from "./play-stats.js";
 import type * as axisMoves from "./axis-moves.js";
 import type * as sticks from "./sticks.js";
 import type * as visitor from "./visitor.js";
+import type * as ads from "./ads.js";
 
 type Later =
     Pick<typeof views, "views">
@@ -50,6 +51,7 @@ type Later =
   & Pick<typeof playStats, "figurePicked">
   & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">
   & Pick<typeof sticks, "sticksHeld">
+  & Pick<typeof ads, "beforeNextGame" | "offerHint" | "showMenuAd">
   & Pick<typeof visitor, "onVisitor" | "tapVisitor">;
 
 export const later = {} as Later;

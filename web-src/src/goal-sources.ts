@@ -85,5 +85,5 @@ export const ORIGINS: Record<Origin, string> = {
 export function originsOf(goals: Goal[], on: Source[]): Origin[] {
   const tables = new Map<string, Source>();
   for (const g of goals) if (g.source && on.includes(g.source) && !tables.has(codeOf(g))) tables.set(codeOf(g), g.source);
-  return goals.map((g) => (inDatabase(g) ? "goals" : g.source ?? tables.get(codeOf(g)) ?? (g.custom ? "browser" : "file")));
+  return goals.map((g) => (inDatabase(g) ? "goals" : g.source ?? tables.get(codeOf(g)) ?? (g.custom && !g.bundle ? "browser" : "file")));
 }

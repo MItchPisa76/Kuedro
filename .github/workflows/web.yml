@@ -25,6 +25,7 @@ on:
   push:
     paths:
       - 'web-src/**'
+      - 'distribution/**'
       - '.github/workflows/web.yml'
 
 permissions:
@@ -45,10 +46,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30 # all the browser tests, twice, take about 15
     steps:
-      # only web-src/: the Unity build and the published copies are not needed here
+      # only these two: the Unity build and the published copies are not needed here
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: web-src
+          sparse-checkout: |
+            web-src
+            distribution
 
       - uses: actions/setup-node@v4
         with:
@@ -91,6 +94,12 @@ jobs:
         run: npm run test:e2e -- --exact ${{ steps.scope.outputs.webts }}
         env:
           E2E_TARGET: webts
+
+      # Ads, codes and bundles of the site (distribution/, platform «web»): with none turned on the game stays as built.
+      - name: Distribution
+        run: |
+          node --test ../distribution/distribution.test.mjs
+          for d in dist dist-webts; do node ../distribution/dress.mjs $d web; done
 
       - uses: actions/upload-artifact@v4
         with:
