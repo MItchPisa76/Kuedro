@@ -671,6 +671,8 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .menuad div { flex: 1; min-width: 0; }
 .menuad small { display: block; opacity: .75; }
 .menuad .btn { flex: none; margin: 0; text-decoration: none; }
+/* a link that looks like a button keeps its words in the middle */
+.menuad a.btn, .offer a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: #fff; }
 .card--locked .card__label::before { content: "🔒 "; }
 
 /* the question about the statistics (consent-bar.ts): at the bottom, the game goes on above it (--asked); yes and no look the same */
