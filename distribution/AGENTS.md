@@ -18,7 +18,7 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 | `hosts/<piattaforma>.js` | l'SDK della piattaforma dietro un'interfaccia uguale per tutte (`createHost`) | a mano |
 | `dress.mjs` | aggiunge i file a una copia già costruita del gioco, o li aggiorna | |
 | `assemble.mjs` | una cartella per ogni piattaforma accesa, con dentro la versione senza WebGL (`canvas2d/`) | |
-| `editor/` | la pagina dell'editor, senza compilazione | a mano |
+| `editor/` | la pagina dell'editor, senza compilazione; `levels.js`: l'elenco di tutti i livelli con i tag, letto con i moduli del gioco pubblicato (`web/js/`) | a mano |
 
 `game.json` e `distribution.json` hanno la forma di **game-distribution-template**, che li ricontrolla e fa i pacchetti
 (`distribute.yml` in Kuedro_private). Quella forma non si cambia qui.

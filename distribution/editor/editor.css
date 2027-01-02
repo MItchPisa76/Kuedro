@@ -29,3 +29,9 @@ footer { position: sticky; bottom: 0; background: #ece0c8; border-top: 1px solid
 #status.wrong { color: var(--accent); font-weight: 600; }
 :focus-visible { outline: 3px solid #2f6fb3; outline-offset: 2px; }
 .account__out { min-height: 0; } /* «Esci», css/auth.css of the game */
+h3 { margin: 14px 0 0; font-size: 16px; }
+.pick { max-height: 360px; overflow: auto; }
+.pick .check { flex: 1; padding: 4px 0; }
+.pick small { display: block; }
+.warn { color: var(--accent); }
+.figures:empty { display: none; }
