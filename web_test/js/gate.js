@@ -1,10 +1,10 @@
-// The door of the pages that change or show what is on the server: /build, /db, /stats and /admin. `await requireLogin()` before the
+// The door of the pages that change or show what is on the server: /build, /db, /stats, /admin and /viewer (not where it is embedded). `await requireLogin()` before the
 // rest of the page: it goes on at once if one may come in, otherwise it covers the page and waits for the login. What the
 // server knows is in auth.ts, the buttons in login-buttons.ts, the looks in css/auth.css.
 // The elements with data-account say who is in, with «Esci».
-import { checkAccess, enter, leave } from "./auth.js?v=83e40ea204";
-import { gameHome } from "./old-address.js?v=83e40ea204";
-import { facebookButton, googleButton } from "./login-buttons.js?v=83e40ea204";
+import { checkAccess, enter, leave } from "./auth.js?v=b9f48ae0b9";
+import { gameHome } from "./old-address.js?v=b9f48ae0b9";
+import { facebookButton, googleButton } from "./login-buttons.js?v=b9f48ae0b9";
 function el(tag, className = "", ...content) {
     const e = document.createElement(tag);
     if (className)

@@ -1,9 +1,9 @@
 // A small 3D stage for the viewers (viewer.html, pezzi.html): the game's wooden pieces on a floor
 // with a soft shadow, a camera that orbits around them (drag, wheel, pinch, arrow keys), drawn only
 // when something changes.
-import * as THREE from "../vendor/three.module.min.js?v=83e40ea204";
-import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=83e40ea204";
-import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=83e40ea204";
+import * as THREE from "../vendor/three.module.min.js?v=b9f48ae0b9";
+import { pieceGeometry, pieceEdges, beechTextures, woodMaterial, parseColor, colorHex, logoDecals, logoLoaded, shadowFloor } from "./material.js?v=b9f48ae0b9";
+import { LIGHT, WHITE, lightLevel, lightColor, lighting } from "./light.js?v=b9f48ae0b9";
 /** A mesh's material (three.js allows a list; the viewers use one). */
 const materialOf = (o) => o.material;
 THREE.ColorManagement.enabled = false; // gamma workflow, like the game

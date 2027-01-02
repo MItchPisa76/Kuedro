@@ -4,26 +4,26 @@
 // A click of the right button, Esc or «Fatto» let it go. With a finger: a drag on the piece moves or turns it, a tap is
 // a click. The presses are of drag.ts and canvas-pointer.ts; here are the axis in hand, the piece that follows the free
 // mouse, and the lines.
-import * as THREE from "../../vendor/three.module.min.js?v=83e40ea204";
-import { find } from "../dom.js?v=83e40ea204";
-import { actionOf } from "../keys.js?v=83e40ea204";
-import { t } from "./language.js?v=83e40ea204";
-import { game, isLocked } from "./current-game.js?v=83e40ea204";
-import { canvas, toScreen } from "./scene.js?v=83e40ea204";
-import { viewOf } from "./views.js?v=83e40ea204";
-import { axisByAxis } from "./controls.js?v=83e40ea204";
-import { select } from "./selection.js?v=83e40ea204";
-import { camAxes } from "./moves.js?v=83e40ea204";
-import { keys } from "./keys-panel.js?v=83e40ea204";
-import { menuOpen } from "./keyboard.js?v=83e40ea204";
-import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js?v=83e40ea204";
-import { AXES3, axisOption, centreOf, len2, zoneRadius } from "./gesture-options.js?v=83e40ea204";
-import { SVGNS } from "./arrows.js?v=83e40ea204";
-import { dragTo, newMove } from "./move-follow.js?v=83e40ea204";
-import { endSpin, turnAlong } from "./turn-follow.js?v=83e40ea204";
-import { grabZone } from "./drag.js?v=83e40ea204";
-import { state } from "./state.js?v=83e40ea204";
-import { later, provide } from "./links.js?v=83e40ea204";
+import * as THREE from "../../vendor/three.module.min.js?v=b9f48ae0b9";
+import { find } from "../dom.js?v=b9f48ae0b9";
+import { actionOf } from "../keys.js?v=b9f48ae0b9";
+import { t } from "./language.js?v=b9f48ae0b9";
+import { game, isLocked } from "./current-game.js?v=b9f48ae0b9";
+import { canvas, toScreen } from "./scene.js?v=b9f48ae0b9";
+import { viewOf } from "./views.js?v=b9f48ae0b9";
+import { axisByAxis } from "./controls.js?v=b9f48ae0b9";
+import { select } from "./selection.js?v=b9f48ae0b9";
+import { camAxes } from "./moves.js?v=b9f48ae0b9";
+import { keys } from "./keys-panel.js?v=b9f48ae0b9";
+import { menuOpen } from "./keyboard.js?v=b9f48ae0b9";
+import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js?v=b9f48ae0b9";
+import { AXES3, axisOption, centreOf, len2, zoneRadius } from "./gesture-options.js?v=b9f48ae0b9";
+import { SVGNS } from "./arrows.js?v=b9f48ae0b9";
+import { dragTo, newMove } from "./move-follow.js?v=b9f48ae0b9";
+import { endSpin, turnAlong } from "./turn-follow.js?v=b9f48ae0b9";
+import { grabZone } from "./drag.js?v=b9f48ae0b9";
+import { state } from "./state.js?v=b9f48ae0b9";
+import { later, provide } from "./links.js?v=b9f48ae0b9";
 const [X, UP, Z] = AXES3;
 /** The two axes of the floor, first the one that goes across the screen. */
 function floorAxes() {
