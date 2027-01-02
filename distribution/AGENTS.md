@@ -19,7 +19,7 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 | `dress.mjs` | aggiunge i file a una copia già costruita del gioco, o li aggiorna | |
 | `only-base.mjs` | toglie le estensioni da una copia di questi file, per il pacchetto del solo gioco base | |
 | `assemble.mjs` | una cartella per ogni piattaforma accesa, con dentro la versione senza WebGL (`canvas2d/`) | |
-| `editor/` | la pagina dell'editor, senza compilazione; `levels.js`: l'elenco di tutti i livelli con i tag, letto con i moduli del gioco pubblicato (`web/js/`); `figure-picture.js`: la piccola immagine di una figura; `publish.js`: le richieste al server per pubblicare | a mano |
+| `editor/` | la pagina dell'editor, senza compilazione; `levels.js`: l'elenco di tutti i livelli con i tag, letto con i moduli del gioco pubblicato (`web/js/`); `figure-picture.js`: la piccola immagine di una figura; `level-facts.js`: la difficoltà di base (`web/js/difficulty.js`) e i tag accanto al nome; `publish.js`: le richieste al server per pubblicare | a mano |
 
 `game.json` e `distribution.json` hanno la forma di **game-distribution-template**, che li ricontrolla e fa i pacchetti
 (`distribute.yml` in Kuedro_private). Quella forma non si cambia qui.
