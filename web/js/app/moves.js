@@ -1,17 +1,17 @@
 // Moves and turns from the buttons.
-import * as THREE from "../../vendor/three.module.min.js?v=46be97f5c1";
-import { usefulTurns } from "../game.js?v=46be97f5c1";
-import { $ } from "../dom.js?v=46be97f5c1";
-import { settings } from "./settings.js?v=46be97f5c1";
-import { game } from "./current-game.js?v=46be97f5c1";
-import { ui } from "./ui.js?v=46be97f5c1";
-import { camera } from "./scene.js?v=46be97f5c1";
-import { orbit, orbitHome } from "./camera.js?v=46be97f5c1";
-import { stopParty } from "./party.js?v=46be97f5c1";
-import { viewOf } from "./views.js?v=46be97f5c1";
-import { select, setJollyPanel } from "./selection.js?v=46be97f5c1";
-import { state } from "./state.js?v=46be97f5c1";
-import { later } from "./links.js?v=46be97f5c1";
+import * as THREE from "../../vendor/three.module.min.js?v=2f57deebea";
+import { usefulTurns } from "../game.js?v=2f57deebea";
+import { $ } from "../dom.js?v=2f57deebea";
+import { settings } from "./settings.js?v=2f57deebea";
+import { game } from "./current-game.js?v=2f57deebea";
+import { ui } from "./ui.js?v=2f57deebea";
+import { camera } from "./scene.js?v=2f57deebea";
+import { orbit, orbitHome } from "./camera.js?v=2f57deebea";
+import { stopParty } from "./party.js?v=2f57deebea";
+import { viewOf } from "./views.js?v=2f57deebea";
+import { select, setJollyPanel } from "./selection.js?v=2f57deebea";
+import { state } from "./state.js?v=2f57deebea";
+import { later } from "./links.js?v=2f57deebea";
 export const tmpV = new THREE.Vector3();
 export function camAxes() {
     const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -66,8 +66,15 @@ export function doRotate(kind) {
  * «Salta le rotazioni inutili» is on: then the orientations the puzzle has no use for are skipped.
  */
 export function turnsOf(piece) {
-    return settings.skipTurns ? usefulTurns(game, piece) : () => 1;
+    if (!settings.skipTurns)
+        return () => 1;
+    // asked at every move of the pointer: worked out once for each way the piece stands
+    const key = `${piece.name}:${piece.formIndex}:${piece.rot}`;
+    if (lastTurns?.key !== key)
+        lastTurns = { key, turns: usefulTurns(game, piece) };
+    return lastTurns.turns;
 }
+let lastTurns = null;
 /** Turns the piece. */
 export function turnPiece(piece, axis, quarters) {
     viewOf(piece).swing(axis, (quarters * Math.PI) / 2);

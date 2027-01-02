@@ -1,8 +1,8 @@
 // The figure of a search in 3D, for the page /stats: whole, or with the pieces of one combination of the search in their
 // places and the rest see-through. The page says when; which pieces they are comes from figure-search.ts. When there is nothing
 // to draw it says why.
-import { createPlacedPieces } from "./placed-pieces.js?v=46be97f5c1";
-import { RED, S, createStage } from "./view3d.js?v=46be97f5c1";
+import { createPlacedPieces } from "./placed-pieces.js?v=2f57deebea";
+import { RED, S, createStage } from "./view3d.js?v=2f57deebea";
 const NO_SHAPE = {
     waiting: "Chiedo la forma della figura al server…",
     failed: "Il server non ha dato la forma della figura: riprova con «Aggiorna».",

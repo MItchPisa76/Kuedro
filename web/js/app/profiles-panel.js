@@ -1,18 +1,18 @@
 // The profiles: the panel with fewer rows, the admin version.
-import { $, find } from "../dom.js?v=46be97f5c1";
-import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=46be97f5c1";
-import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=46be97f5c1";
-import { gameHome } from "../old-address.js?v=46be97f5c1";
-import { parseColor } from "../material.js?v=46be97f5c1";
-import { t } from "./language.js?v=46be97f5c1";
-import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=46be97f5c1";
-import { views } from "./views.js?v=46be97f5c1";
-import { applyControls } from "./controls.js?v=46be97f5c1";
-import { buildPreview } from "./challenge.js?v=46be97f5c1";
-import { applyColors } from "./colors.js?v=46be97f5c1";
-import { applyShadows, showSettings } from "./settings-panel.js?v=46be97f5c1";
-import { state } from "./state.js?v=46be97f5c1";
-import { later } from "./links.js?v=46be97f5c1";
+import { $, find } from "../dom.js?v=2f57deebea";
+import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=2f57deebea";
+import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=2f57deebea";
+import { gameHome } from "../old-address.js?v=2f57deebea";
+import { parseColor } from "../material.js?v=2f57deebea";
+import { t } from "./language.js?v=2f57deebea";
+import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=2f57deebea";
+import { views } from "./views.js?v=2f57deebea";
+import { applyControls } from "./controls.js?v=2f57deebea";
+import { buildPreview } from "./challenge.js?v=2f57deebea";
+import { applyColors } from "./colors.js?v=2f57deebea";
+import { applyShadows, showSettings } from "./settings-panel.js?v=2f57deebea";
+import { state } from "./state.js?v=2f57deebea";
+import { later } from "./links.js?v=2f57deebea";
 // profiles: the reduced panel (?profile=) and the admin version (/admin), see js/profiles.js
 export const setRows = [...document.querySelectorAll("#settingsPanel .setrow[data-set]")];
 /** The rows every player has, whatever the profile: how a keyboard is used is theirs. */

@@ -1,6 +1,6 @@
 // Google Analytics 4: whether it is on here, its script (loaded only after the player's yes), the events. The only file that
 // talks to Google Analytics; what is measured is in play-log.ts. Settings and reports: ANALYTICS.md.
-import { CONSENT_DAYS, consent, keepConsent } from "./consent.js?v=46be97f5c1";
+import { CONSENT_DAYS, consent, keepConsent } from "./consent.js?v=2f57deebea";
 /** The «ID misurazione» of the data stream (G-…). Empty: no statistics, and nobody is asked anything. */
 export const MEASUREMENT_ID = "G-YTCQFCF978";
 /** The ID to use at this address, or "". Only the published game counts: not /admin nor web_test. On this computer ?ga=G-TEST tries it. */

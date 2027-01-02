@@ -1,10 +1,10 @@
 // The gestures: which way a piece may move or turn, as seen on the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=46be97f5c1";
-import { S } from "./current-game.js?v=46be97f5c1";
-import { cellToWorld, toScreen } from "./scene.js?v=46be97f5c1";
-import { viewOf } from "./views.js?v=46be97f5c1";
-import { camAxes, turnsOf } from "./moves.js?v=46be97f5c1";
-// A piece taken near its middle moves, taken by its edge it turns (one turn per drag); it follows the
+import * as THREE from "../../vendor/three.module.min.js?v=2f57deebea";
+import { S } from "./current-game.js?v=2f57deebea";
+import { cellToWorld, toScreen } from "./scene.js?v=2f57deebea";
+import { viewOf } from "./views.js?v=2f57deebea";
+import { camAxes, turnsOf } from "./moves.js?v=2f57deebea";
+// A piece taken near its middle moves, taken by its edge it turns (round one axis per drag); it follows the
 // pointer all along, and settles in the nearest cell or orientation when let go.
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
 // direction it gives is worked out (a cell's step for a move, the path of the grabbed point for a
@@ -14,14 +14,13 @@ import { camAxes, turnsOf } from "./moves.js?v=46be97f5c1";
 // Shift + drag: only away / near. Right button drawn in a circle: turns around the view axis (two fingers
 // twisting on a touch screen). Double click: a quarter turn. A card dragged up out of the tray puts its
 // piece under the pointer; a piece pushed right out of the box goes back to the tray.
-export const TURN_AT = Math.PI / 3; // a circle this far round gives a quarter turn
 const MIN_SHARE = 0.35; // a gesture shorter than this share of the longest one is left out
 const MIN_APART = Math.cos(THREE.MathUtils.degToRad(25)); // two gestures closer than 25 degrees: keep one
 export const AXES3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 export const len2 = (v) => Math.hypot(v.x, v.y);
-/** Screen pixels of one cell along a grid axis, from where the piece is. */
-export function screenStep(piece, axis) {
-    const a = toScreen(cellToWorld(piece.pos)), b = toScreen(cellToWorld(piece.pos.map((v, i) => v + axis[i])));
+/** Screen pixels of one cell along a grid axis, from where the piece is (held: of the point that far from its first cell). */
+export function screenStep(piece, axis, held = new THREE.Vector3()) {
+    const at = (pos) => toScreen(cellToWorld(pos).add(held)), a = at(piece.pos), b = at(piece.pos.map((v, i) => v + axis[i]));
     return { x: b.x - a.x, y: b.y - a.y };
 }
 /** Keeps the options that look different: longest first, none too short, none too close to one kept. */
@@ -38,12 +37,12 @@ function distinct(options) {
     return kept;
 }
 /** The moves this view offers: grid axes with their screen step, distinct from each other. */
-export function moveOptions(piece) {
-    return distinct(AXES3.map((a) => { const v = screenStep(piece, a); return { axis: a, v, len: len2(v) }; }));
+export function moveOptions(piece, held) {
+    return distinct(AXES3.map((a) => { const v = screenStep(piece, a, held); return { axis: a, v, len: len2(v) }; }));
 }
 /** A move along this axis alone. Looking straight along it the piece barely moves on the screen: then up means away (or up). */
-export function axisOption(piece, axis) {
-    const v = screenStep(piece, axis), { r, f } = camAxes();
+export function axisOption(piece, axis, held) {
+    const v = screenStep(piece, axis, held), { r, f } = camAxes();
     // a cell seen from the front, in pixels
     const c = centreOf(piece), at = toScreen(c), side = toScreen(c.add(r.multiplyScalar(S)));
     const cell = Math.max(24, Math.hypot(side.x - at.x, side.y - at.y)), len = Math.max(len2(v), 0.4 * cell);
@@ -110,4 +109,4 @@ export function closest(options, dx, dy) {
 const ZONE = { share: 0.135, min: 84, max: 120 }; // radius: share of the window's short side, in pixels
 export const zoneRadius = () => THREE.MathUtils.clamp(ZONE.share * Math.min(window.innerWidth, window.innerHeight), ZONE.min, ZONE.max);
 export const MIDDLE = 0.45; // share of the circle's radius that counts as the middle
-const BALL = 1.15; // the ball the turns are drawn on, in circle radii (see turnOptions)
+export const BALL = 1.15; // the ball the turns are drawn on, in circle radii (see turnOptions)
