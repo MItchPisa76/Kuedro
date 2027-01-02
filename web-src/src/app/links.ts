@@ -18,6 +18,7 @@ import type * as hints from "./hints.js";
 import type * as putDown from "./put-down.js";
 import type * as undo from "./undo.js";
 import type * as keyboard from "./keyboard.js";
+import type * as turnFollow from "./turn-follow.js";
 import type * as drag from "./drag.js";
 import type * as session from "./session.js";
 import type * as playStats from "./play-stats.js";
@@ -42,7 +43,8 @@ type Later =
   & Pick<typeof putDown, "checkPutDown">
   & Pick<typeof undo, "forgetMoves" | "history">
   & Pick<typeof keyboard, "menuOpen">
-  & Pick<typeof drag, "endDrag" | "endSpin" | "grabZone" | "moveOne" | "startGesture" | "turnBy">
+  & Pick<typeof drag, "endDrag" | "grabZone" | "moveOne" | "startGesture">
+  & Pick<typeof turnFollow, "endSpin" | "turnBy">
   & Pick<typeof session, "saveSession">
   & Pick<typeof playStats, "figurePicked">
   & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">

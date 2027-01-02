@@ -135,7 +135,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `timer` | Il cronometro della sfida (`#timer`): va solo a sfida in corso, senza menu aperti (`menuOpen`) e con la pagina in vista; il conto è in `src/stopwatch.ts` |
 | `play-stats`, `consent-bar` | Statistiche: a ogni fotogramma guarda la partita e la racconta a `PlayLog` (`playFrame`; `IDLE` = dopo quanto il tempo si ferma); la domanda del consenso (`#consent`) |
 | `keyboard`, `canvas-pointer` | Tastiera, chiusura menu; tocco e mouse sulla scena (vista, zoom, tocchi) |
-| `gesture-options`, `arrows`, `zones`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`turnTo`, `turnBy`, `PieceView.swing` e `slide`; soglie `TURN_*`), trascinamenti, rotazioni a cerchio |
+| `gesture-options`, `arrows`, `zones`, `move-follow`, `turn-follow`, `drag` | Gesti sui pezzi: zone (grandezza fissa sullo schermo: `ZONE`, `zoneRadius`), frecce, il pezzo che segue il puntatore (`move-follow`: `dragTo`, uno o due assi; `turn-follow`: `turnTo` dal bordo, `turnBy` a cerchio, `turnAlong` lungo una linea, tutti con `spin` / `endSpin`; `PieceView.swing` e `slide`), le pressioni sul pezzo (`drag`) |
 | `axis-moves` | «SketchUp»: l'asse in mano (`axisInHand`), che cosa fa un clic (`axisClick`: asse dopo, poi fermo; da fermo sposta, ruota o lascia; `axisMode`), il pezzo che segue il mouse senza premere (`follow`), le linee colorate (`#axisLines`) |
 | `visitor-places` | Dove si mette il gatto: accanto a un pezzo, a portata di zampa e in vista (`reachOne`), o in un angolo a riposare (`nook`) |
 | `visitor` | Il gatto (o un altro di `VISITORS`): l'attesa senza mosse, che cosa trova nella figura (`look`), i colpi (`strike`), scacciarlo (`shoo`: un tocco sul gatto, `tapVisitor`, o una mossa prima del colpo; girare la visuale no; poi torna una volta a soffiare alla freccia), i clic (`clickedNear`: lontano un agguato, vicino soffia) e la figura com'era (`putBack`) |
@@ -175,7 +175,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | che cosa stampare sulle facce, per le figure senza una serigrafia loro | `setPrintSides`, `setPrintWhat`, `setPrintText`, `setPrintOwn` (`print`) |
 | | luce: intensità, colore, «Bianca» | `setLight`, `lightPick`, `lightDefault` (`applyLight`); nei viewer `lightRange`, `lightPick` |
 | | Bottoni / Gesti / SketchUp | `ctlButtons`, `ctlGestures`, `ctlSketchup` (`app/controls.ts`; `app/axis-moves.ts`) |
-| | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app/moves.ts`, `usefulTurns` in `game.ts`) |
+| | istruzioni, zone, frecce, fuori → vassoio, salta le rotazioni inutili, spostamento su un solo asse | `setHelp`, `setZones`, `setArrows`, `setOutToTray`, `setSkipTurns` (`turnsOf` in `app/moves.ts`, `usefulTurns` in `game.ts`), `setOneAxis` |
 | | clic fuori deseleziona, zone solo sul selezionato, cornice blu (nel profilo `semplice` si vedono solo in `/admin`) | `setClickOut` (`letGo`), `setZonesOne` (`activePiece`), `setSelFrame` (`PieceView.frame`) |
 | | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo in `/admin`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |

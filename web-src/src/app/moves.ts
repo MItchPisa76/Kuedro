@@ -67,8 +67,13 @@ export function doRotate(kind: RotKind) {
  * «Salta le rotazioni inutili» is on: then the orientations the puzzle has no use for are skipped.
  */
 export function turnsOf(piece: Piece): (axis: Cell) => number {
-  return settings.skipTurns ? usefulTurns(game, piece) : () => 1;
+  if (!settings.skipTurns) return () => 1;
+  // asked at every move of the pointer: worked out once for each way the piece stands
+  const key = `${piece.name}:${piece.formIndex}:${piece.rot}`;
+  if (lastTurns?.key !== key) lastTurns = { key, turns: usefulTurns(game, piece) };
+  return lastTurns.turns;
 }
+let lastTurns: { key: string; turns: (axis: Cell) => number } | null = null;
 /** Turns the piece. */
 export function turnPiece(piece: Piece, axis: Cell, quarters: number) {
   viewOf(piece).swing(axis, (quarters * Math.PI) / 2);

@@ -18,7 +18,9 @@ import { menuOpen } from "./keyboard.js";
 import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js";
 import { AXES3, axisOption, centreOf, len2, zoneRadius, type MoveDrag, type Pt, type Spin } from "./gesture-options.js";
 import { SVGNS } from "./arrows.js";
-import { dragTo, endSpin, grabZone, newMove, turnAlong } from "./drag.js";
+import { dragTo, newMove } from "./move-follow.js";
+import { endSpin, turnAlong } from "./turn-follow.js";
+import { grabZone } from "./drag.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
 

@@ -7,7 +7,7 @@ import type { Swing } from "./piece-view.js";
 import { viewOf } from "./views.js";
 import { camAxes, turnsOf } from "./moves.js";
 
-// A piece taken near its middle moves, taken by its edge it turns (one turn per drag); it follows the
+// A piece taken near its middle moves, taken by its edge it turns (round one axis per drag); it follows the
 // pointer all along, and settles in the nearest cell or orientation when let go.
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
 // direction it gives is worked out (a cell's step for a move, the path of the grabbed point for a
@@ -17,7 +17,6 @@ import { camAxes, turnsOf } from "./moves.js";
 // Shift + drag: only away / near. Right button drawn in a circle: turns around the view axis (two fingers
 // twisting on a touch screen). Double click: a quarter turn. A card dragged up out of the tray puts its
 // piece under the pointer; a piece pushed right out of the box goes back to the tray.
-export const TURN_AT = Math.PI / 3; // a circle this far round gives a quarter turn
 const MIN_SHARE = 0.35; // a gesture shorter than this share of the longest one is left out
 const MIN_APART = Math.cos(THREE.MathUtils.degToRad(25)); // two gestures closer than 25 degrees: keep one
 export const AXES3: Cell[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -34,26 +33,30 @@ export interface Chosen { o: GestureOption; sign: number; cos?: number }
 /** What every drag keeps: the pointer, the piece, where it is held, another piece clicked inside its circle, or no piece at all (off); taken: this press took it in hand. */
 interface DragBase { id: number; piece: Piece; grabLocal?: THREE.Vector3; px?: number; py?: number; other?: Piece | null; off?: boolean; sx?: number; sy?: number; done?: boolean; taken?: boolean }
 /**
- * Moving: where the pointer was at the last step (ax, ay) and since (lx, ly); lock: the only axis left, lockSign: the
- * way of the last step (none yet: undefined). offer: the moves to choose from; near: never out of the box as far as the tray. */
-export interface MoveDrag extends DragBase { kind: "move"; offer: "all" | "depth" | "axis"; near?: boolean; ax: number; ay: number; lx: number; ly: number; lock: GestureOption | null; lockSign?: number }
+ * Moving. held: the point it is held by, from its first cell; ax, ay: where the pointer is when that point is where
+ * the game has it. axes: the one or two it goes along; offer: the moves to choose them from; moved: it went a step;
+ * near: never out of the box as far as the tray.
+ */
+export interface MoveDrag extends DragBase { kind: "move"; offer: "all" | "depth" | "axis"; near?: boolean; held: THREE.Vector3; ax: number; ay: number; axes: Cell[]; moved?: boolean }
 /**
  * Taken by the edge: the piece turns with the pointer along one of the arcs on offer. Pressed at x0, y0;
  * centre: the piece's circle, still while it turns.
  */
-export interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; centre: Pt; options: GestureOption[]; live?: LiveTurn }
-/** The turn in hand: its option, what the screen shows, and how the piece stands in the game (one turn on, back, or 0). */
-interface LiveTurn { o: GestureOption; swing: Swing; state: number }
+export interface EdgeDrag extends DragBase { kind: "edge"; x0: number; y0: number; centre: Pt; options: GestureOption[]; live?: { o: GestureOption; spin: Spin; lx: number; ly: number } }
 /** The right button drawn in a circle round the piece. */
 export interface RotDrag extends DragBase, Spin { kind: "rot"; cx: number; cy: number }
 /** Turning along a line of the screen: round this grid axis, a positive turn as the pointer goes along v (from x, y). */
 export interface Rail { axis: Cell; v: Pt; x: number; y: number }
-/** Turning, round the view axis unless on a rail: the pointer's angle, how far it went since the last turn made, the turn on the screen. */
-export interface Spin { ang: number; acc: number; rail?: Rail; live?: { piece: Piece; axis: Cell; swing: Swing; made: number } }
+/**
+ * A turn that follows the pointer, round the view axis unless on a rail. ang: the pointer's angle; acc: how far it turned
+ * in all, speed: how fast now (radians per ms, at the time `at`); live, once it began: the turn on the screen and how
+ * much of it is made in the game.
+ */
+export interface Spin { ang: number; acc: number; speed?: number; at?: number; rail?: Rail; live?: { piece: Piece; axis: Cell; swing: Swing; made: number } }
 export const len2 = (v: Pt) => Math.hypot(v.x, v.y);
-/** Screen pixels of one cell along a grid axis, from where the piece is. */
-export function screenStep(piece: Piece, axis: Cell): Pt {
-  const a = toScreen(cellToWorld(piece.pos)), b = toScreen(cellToWorld(piece.pos.map((v, i) => v + axis[i])));
+/** Screen pixels of one cell along a grid axis, from where the piece is (held: of the point that far from its first cell). */
+export function screenStep(piece: Piece, axis: Cell, held = new THREE.Vector3()): Pt {
+  const at = (pos: Cell) => toScreen(cellToWorld(pos).add(held)), a = at(piece.pos), b = at(piece.pos.map((v, i) => v + axis[i]));
   return { x: b.x - a.x, y: b.y - a.y };
 }
 /** Keeps the options that look different: longest first, none too short, none too close to one kept. */
@@ -68,12 +71,12 @@ function distinct(options: GestureOption[]) {
   return kept;
 }
 /** The moves this view offers: grid axes with their screen step, distinct from each other. */
-export function moveOptions(piece: Piece) {
-  return distinct(AXES3.map((a) => { const v = screenStep(piece, a); return { axis: a, v, len: len2(v) }; }));
+export function moveOptions(piece: Piece, held?: THREE.Vector3) {
+  return distinct(AXES3.map((a) => { const v = screenStep(piece, a, held); return { axis: a, v, len: len2(v) }; }));
 }
 /** A move along this axis alone. Looking straight along it the piece barely moves on the screen: then up means away (or up). */
-export function axisOption(piece: Piece, axis: Cell): GestureOption {
-  const v = screenStep(piece, axis), { r, f } = camAxes();
+export function axisOption(piece: Piece, axis: Cell, held?: THREE.Vector3): GestureOption {
+  const v = screenStep(piece, axis, held), { r, f } = camAxes();
   // a cell seen from the front, in pixels
   const c = centreOf(piece), at = toScreen(c), side = toScreen(c.add(r.multiplyScalar(S)));
   const cell = Math.max(24, Math.hypot(side.x - at.x, side.y - at.y)), len = Math.max(len2(v), 0.4 * cell);
@@ -137,4 +140,4 @@ export function closest(options: GestureOption[], dx: number, dy: number) {
 const ZONE = { share: 0.135, min: 84, max: 120 }; // radius: share of the window's short side, in pixels
 export const zoneRadius = () => THREE.MathUtils.clamp(ZONE.share * Math.min(window.innerWidth, window.innerHeight), ZONE.min, ZONE.max);
 export const MIDDLE = 0.45; // share of the circle's radius that counts as the middle
-const BALL = 1.15; // the ball the turns are drawn on, in circle radii (see turnOptions)
+export const BALL = 1.15; // the ball the turns are drawn on, in circle radii (see turnOptions)
