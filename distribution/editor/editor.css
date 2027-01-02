@@ -46,3 +46,10 @@ h3 { margin: 14px 0 0; font-size: 16px; }
 .range input { flex: 1; padding: 0; }
 .range output { min-width: 48px; text-align: right; }
 .devices > .row { justify-content: flex-start; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.facts .badge { margin: 0; }
+.tag { background: none; font-weight: 400; }
+.hard[data-level="0"] { background: #f7edd8; }
+.hard[data-level="1"] { background: #ecd3a1; }
+.hard[data-level="2"] { background: #cf9f67; }
+.hard[data-level="3"] { background: #6b4a28; color: #fff; }

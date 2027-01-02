@@ -4,6 +4,7 @@
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
 import { CATALOG, DEVICES, DEVICE_LIMITS, DEVICE_OPTIONS, HOLDS, PICTURE_MAX, PLATFORMS, STEERS, USUAL_DEVICE, adsOf, baseOf, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
 import { figurePicture } from "./figure-picture.js";
+import { levelFacts } from "./level-facts.js";
 import { allLevels, findLevels } from "./levels.js";
 import { publishFiles, publishPlatform, readTargets } from "./publish.js";
 import { requireLogin } from "../../web/js/gate.js";
@@ -216,14 +217,15 @@ function figureOf(link) {
   return { code, title: q.get("title") || "Figura" };
 }
 const searches = new Map(); // what was typed in each bundle's list, for when the page is drawn again
-/** The list of all the levels, to put in b (a bundle, or the base game of a platform) or take out. key: whose search it is; onChange: after one of them went in or out. */
-function levelPicker(key, b, onChange) {
+/** The list of all the levels, to put in b (a bundle, or the base game of a platform) or take out. key: whose search it is; onChange: after one of them went in or out; onLevels: what is known of all the levels, when it comes. */
+function levelPicker(key, b, onChange, onLevels = () => {}) {
   const search = searches.get(key) ?? { words: "", tag: "" };
   searches.set(key, search);
   const box = el("div", { className: "levels" }, el("p", { className: "muted", textContent: "Leggo i livelli…" }));
   const fill = async () => {
     let all;
     try { all = await allLevels(); } catch { box.replaceChildren(el("p", { textContent: "L'elenco dei livelli non si carica." }), button("Riprova", fill)); return; }
+    onLevels(all.levels);
     const { levels, tags, missing, oldTags } = all, chosen = (l) => b.figures.some((f) => f.code === l.code);
     const words = el("input", { type: "search", value: search.words, placeholder: "Nome o tag" }), list = el("ul", { className: "figures pick" }), count = el("small", { role: "status" });
     const tag = el("select", {}, new Option("Tutti i tag", ""), ...tags.map((t) => new Option(t, t)));
@@ -237,9 +239,8 @@ function levelPicker(key, b, onChange) {
       addAll.disabled = found.every(chosen);
       list.replaceChildren(...found.map((l) => {
         const others = draft.offers.bundles.filter((x) => x !== b && x.figures.some((f) => f.code === l.code)).map((x) => `«${x.name.it}»`);
-        const notes = [l.tags.join(", "), others.length ? `anche in ${others.join(", ")}` : ""].filter(Boolean).join(" · ");
         const row = tick("", chosen(l), (on) => { put(l, on); onChange(); show.buttons(); });
-        row.append(figurePicture(l.code), el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero dove il pacchetto base ce l'ha, anche se lo metti in un pacchetto da sbloccare" }) : null, el("small", { textContent: notes })));
+        row.append(figurePicture(l.code), el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero dove il pacchetto base ce l'ha, anche se lo metti in un pacchetto da sbloccare" }) : null, levelFacts(l.code, l.tags), others.length ? el("small", { textContent: `anche in ${others.join(", ")}` }) : null));
         return el("li", {}, row);
       }));
       if (!found.length) list.append(el("li", { className: "muted", textContent: "Nessun livello con questo nome e questo tag." }));
@@ -258,11 +259,12 @@ function levelPicker(key, b, onChange) {
 }
 function bundleCard(b) {
   const link = el("input", { type: "url", placeholder: "https://…?goal=mia-…" }), title = el("h3"), inside = el("ul", { className: "figures" });
+  let tagsOf = new Map(); // by code, once the levels are read
   const showInside = () => {
     title.textContent = `Livelli nel pacchetto: ${b.figures.length}`;
-    inside.replaceChildren(...b.figures.map((f) => el("li", {}, figurePicture(f.code), el("span", { className: "name", textContent: f.title }), button("Togli", () => { b.figures.splice(b.figures.indexOf(f), 1); changed(); showInside(); picker.refresh?.(); }))));
+    inside.replaceChildren(...b.figures.map((f) => el("li", {}, figurePicture(f.code), el("span", { className: "name" }, f.title, levelFacts(f.code, tagsOf.get(f.code))), button("Togli", () => { b.figures.splice(b.figures.indexOf(f), 1); changed(); showInside(); picker.refresh?.(); }))));
   };
-  const picker = levelPicker(b.id, b, () => showInside());
+  const picker = levelPicker(b.id, b, () => showInside(), (levels) => { tagsOf = new Map(levels.map((l) => [l.code, l.tags])); showInside(); });
   showInside();
   const add = () => { try { const f = figureOf(link.value); if (b.figures.some((x) => x.code === f.code)) { say("Questa figura c'è già.", true); return; } b.figures.push(f); changed(); draw(); } catch (e) { say(link.value && e.message.startsWith("Serve") ? e.message : "Il link non è valido.", true); } };
   return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: b.name.it || "Nuovo pacchetto" }), button("Elimina", () => {
