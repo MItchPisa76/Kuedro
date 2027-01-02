@@ -7,8 +7,8 @@
   <title translate="no">Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=46be97f5c1">
-  <link rel="stylesheet" href="css/auth.css?v=46be97f5c1">
+  <link rel="stylesheet" href="css/style.css?v=82c7213894">
+  <link rel="stylesheet" href="css/auth.css?v=82c7213894">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -264,6 +264,7 @@
         <div class="setrow" data-set="arrows"><span>Frecce dei gesti</span><button id="setArrows" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="outToTray"><span>Lontano dalla scatola torna nel vassoio</span><button id="setOutToTray" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="skipTurns"><span title="Salta le posizioni uguali a quella di adesso o che non entrano nella figura">Salta le rotazioni inutili</span><button id="setSkipTurns" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="oneAxis"><span title="Un trascinamento sposta il pezzo lungo un solo asse, avanti e indietro">Spostamento su un solo asse</span><button id="setOneAxis" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="clickOut"><span>Clic fuori dai pezzi: deseleziona</span><button id="setClickOut" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="zonesOne"><span title="Con un pezzo selezionato gli altri non mostrano le zone finché non lo lasci">Zone solo sul pezzo selezionato</span><button id="setZonesOne" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="selFrame"><span>Cornice blu sul pezzo selezionato</span><button id="setSelFrame" class="btn btn--small btn--toggle">Sì</button></div>
@@ -365,8 +366,8 @@
           <span class="for-axes with-touch"><b>Da fermo</b>: tocco al centro sposta, sull'anello ruota, fuori lascia</span>
           <span class="for-axes with-touch"><b>«Fatto»</b>: lascia il pezzo</span>
           <span class="for-gestures"><b>Dal centro</b>: sposta lungo le frecce</span>
-          <span class="for-gestures"><b>Un gesto per volta</b>: finché tieni premuto, solo avanti e indietro</span>
-          <span class="for-gestures"><b>Dal bordo</b>: ruota di 90° lungo un arco</span>
+          <span class="for-gestures"><b>Il pezzo segue il puntatore</b>: torna indietro e torna com'era</span>
+          <span class="for-gestures"><b>Dal bordo</b>: ruota lungo un arco</span>
           <span class="for-gestures"><b>Maiusc + trascina</b>: avanti e indietro</span>
           <span class="for-gestures"><b>Tasto destro in cerchio</b>: ruota attorno all'asse della vista</span>
           <span class="for-gestures"><b>Clic fuori dai pezzi</b>: lascia il pezzo</span>
@@ -403,6 +404,6 @@
   </dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=46be97f5c1"></script>
+  <script type="module" src="js/app.js?v=82c7213894"></script>
 </body>
 </html>

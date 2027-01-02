@@ -1,19 +1,19 @@
 // stats.html (published at /stats): the charts of the searches of «Trova le soluzioni»: where the solutions are on the way of
 // the search, which stations worked on it, how much each range gave, how many the original database has (original-solutions.ts). What the numbers mean is in search-stats.ts, the drawing
 // in charts.ts; nothing here changes the database. Address: ?goal=NAME (in goalsNT) and ?by=tries, plus ?db= and ?dbkey= as in the game.
-import "./webgl-check.js?v=46be97f5c1"; // first: without WebGL the page is /statsTS
-import { createChart } from "./charts.js?v=46be97f5c1";
-import { DB_URL } from "./db.js?v=46be97f5c1";
-import { $ } from "./dom.js?v=46be97f5c1";
-import { drawDoubles, showDoubles } from "./doubles.js?v=46be97f5c1";
-import { requireLogin } from "./gate.js?v=46be97f5c1";
-import { createFigureBox } from "./figure-box.js?v=46be97f5c1";
-import { GOAL_NAMES } from "./goal-names.js?v=46be97f5c1";
-import { createJollyBox } from "./jolly-box.js?v=46be97f5c1";
-import { compareText, loadMade, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=46be97f5c1";
-import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=46be97f5c1";
-import { reallyDifferent } from "./solution-tally.js?v=46be97f5c1";
-import { duration } from "./solutions-search.js?v=46be97f5c1";
+import "./webgl-check.js?v=82c7213894"; // first: without WebGL the page is /statsTS
+import { createChart } from "./charts.js?v=82c7213894";
+import { DB_URL } from "./db.js?v=82c7213894";
+import { $ } from "./dom.js?v=82c7213894";
+import { drawDoubles, showDoubles } from "./doubles.js?v=82c7213894";
+import { requireLogin } from "./gate.js?v=82c7213894";
+import { createFigureBox } from "./figure-box.js?v=82c7213894";
+import { GOAL_NAMES } from "./goal-names.js?v=82c7213894";
+import { createJollyBox } from "./jolly-box.js?v=82c7213894";
+import { compareText, loadMade, loadOriginals, originalOf, searchOf } from "./original-solutions.js?v=82c7213894";
+import { byYield, growing, inOrder, inRichest, loadRanges, loadSearches, rangeAt, stations, stretches } from "./search-stats.js?v=82c7213894";
+import { reallyDifferent } from "./solution-tally.js?v=82c7213894";
+import { duration } from "./solutions-search.js?v=82c7213894";
 await requireLogin();
 /** The columns of the way, and the stations drawn: the others are together in one bar (the table has them all). */
 const STRETCHES = 50, STATIONS = 12;

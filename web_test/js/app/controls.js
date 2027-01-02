@@ -1,12 +1,10 @@
 // How the pieces are moved: buttons, gestures, or along one axis at a time as in SketchUp («Bottoni», «Gesti», «SketchUp»).
-import { $ } from "../dom.js?v=46be97f5c1";
-import { t } from "./language.js?v=46be97f5c1";
-import { CONTROLS, profile, store } from "./settings.js?v=46be97f5c1";
-import { toast } from "./ui.js?v=46be97f5c1";
-import { state } from "./state.js?v=46be97f5c1";
+import { $ } from "../dom.js?v=82c7213894";
+import { t } from "./language.js?v=82c7213894";
+import { CONTROLS, profile, store } from "./settings.js?v=82c7213894";
+import { toast } from "./ui.js?v=82c7213894";
+import { state } from "./state.js?v=82c7213894";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
-/** A screen to touch, also beside a mouse: the plugins that need fingers are only there (Plugin.touch). */
-export const hasTouch = navigator.maxTouchPoints > 0;
 state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
 /** The pieces taken with the pointer, not moved by the buttons: «Gesti» and «SketchUp». */
 export const gestures = () => state.controlsMode !== "bottoni";

@@ -356,40 +356,6 @@ body.gestures canvas { cursor: grab; }
 body.gestures canvas[data-zone="middle"] { cursor: move; }
 body.gestures canvas[data-zone="edge"] { cursor: alias; }
 body.gestures.dragging canvas { cursor: grabbing; }
-/* the two sticks (app/sticks.ts): under the controls of the piece in hand, instead of the pads; only with one in hand */
-.sticks { --stick: 124px; display: none; justify-content: space-between; margin: 0 auto 6px; padding: 0 10px; max-width: 540px; }
-.sticks[data-size="small"] { --stick: 100px; }
-.sticks[data-size="large"] { --stick: 152px; }
-.sticks[data-move="right"] { flex-direction: row-reverse; }
-body.sticks-on .controls:not(.hidden) + .sticks { display: flex; }
-body.sticks-on :is(.pads, .gesturehelp) { display: none !important; } /* the figure needs the room */
-.stick {
-  --way: 80, 170, 255;
-  position: relative; width: var(--stick); height: var(--stick); box-sizing: border-box; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab;
-  background: radial-gradient(circle, rgba(34, 29, 20, .75) 40%, rgba(34, 29, 20, .5)); border: 2px solid rgba(var(--way), .9);
-}
-.stick--turn { --way: 255, 200, 60; }
-.stick--held { cursor: grabbing; }
-.stick svg { position: absolute; inset: 0; z-index: 1; /* the way in hand shows over the knob */ width: 100%; height: 100%; pointer-events: none; }
-.stick path { fill: rgba(var(--way), .7); }
-.stick path.now { fill: #fff; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
-.stick__knob {
-  position: absolute; inset: 27%; border-radius: 50%; display: flex; align-items: center; justify-content: center; pointer-events: none;
-  background: rgb(var(--way)); color: #1d1a14; font-size: 10px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 3px 8px rgba(0, 0, 0, .45);
-}
-@media (max-width: 700px), (orientation: landscape) and (max-height: 600px) {
-  #ui:has(#jollyPanel:not(.hidden)) #sticks { display: none; }
-}
-/* phone in landscape: one under each thumb, the piece's controls above the right one */
-@media (orientation: landscape) and (max-height: 600px) {
-  .sticks { --stick: 112px; }
-  .sticks[data-size="small"] { --stick: 92px; }
-  .sticks[data-size="large"] { --stick: 128px; }
-  .stick { position: absolute; bottom: calc(var(--card) + 30px + var(--safe-b)); }
-  .sticks[data-move="left"] .stick--move, .sticks[data-move="right"] .stick--turn { left: 62px; } /* beside the view buttons */
-  .sticks[data-move="left"] .stick--turn, .sticks[data-move="right"] .stick--move { right: 10px; }
-  body.sticks-on .controls { bottom: auto; top: 62px; }
-}
 .turnring { position: fixed; z-index: 5; pointer-events: none; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
 .turnring.hidden { display: none; }
 /* gesture guide: the moves and turns on offer while dragging */
