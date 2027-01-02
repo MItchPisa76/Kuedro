@@ -1,23 +1,23 @@
 // The presses on a piece: what each one takes, and what it does when let go. How the piece follows the pointer meanwhile
 // is in move-follow.ts and turn-follow.ts.
-import * as THREE from "../../vendor/three.module.min.js?v=4797c20308";
-import { t } from "./language.js?v=4797c20308";
-import { settings } from "./settings.js?v=4797c20308";
-import { game, isLocked, pieceLabel } from "./current-game.js?v=4797c20308";
-import { toast } from "./ui.js?v=4797c20308";
-import { camera, canvas, toScreen } from "./scene.js?v=4797c20308";
-import { viewOf } from "./views.js?v=4797c20308";
-import { axisByAxis, gestures } from "./controls.js?v=4797c20308";
-import { select } from "./selection.js?v=4797c20308";
-import { doRotate } from "./moves.js?v=4797c20308";
-import { menuOpen } from "./keyboard.js?v=4797c20308";
-import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=4797c20308";
-import { MIDDLE, centreOf, turnOptions, zoneRadius } from "./gesture-options.js?v=4797c20308";
-import { drawGuide, drawTurnGuide } from "./arrows.js?v=4797c20308";
-import { FAR_OUT, dragMoves, dragTo, insideBox, newMove, outBy, showMoves } from "./move-follow.js?v=4797c20308";
-import { endSpin, endTurn, turnAlong, turnBy, turnTo } from "./turn-follow.js?v=4797c20308";
-import { state } from "./state.js?v=4797c20308";
-import { later, provide } from "./links.js?v=4797c20308";
+import * as THREE from "../../vendor/three.module.min.js?v=5dab63fc0a";
+import { t } from "./language.js?v=5dab63fc0a";
+import { settings } from "./settings.js?v=5dab63fc0a";
+import { game, isLocked, pieceLabel } from "./current-game.js?v=5dab63fc0a";
+import { toast } from "./ui.js?v=5dab63fc0a";
+import { camera, canvas, toScreen } from "./scene.js?v=5dab63fc0a";
+import { viewOf } from "./views.js?v=5dab63fc0a";
+import { axisByAxis, gestures } from "./controls.js?v=5dab63fc0a";
+import { select } from "./selection.js?v=5dab63fc0a";
+import { doRotate } from "./moves.js?v=5dab63fc0a";
+import { menuOpen } from "./keyboard.js?v=5dab63fc0a";
+import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=5dab63fc0a";
+import { MIDDLE, centreOf, turnOptions, zoneRadius } from "./gesture-options.js?v=5dab63fc0a";
+import { drawGuide, drawTurnGuide } from "./arrows.js?v=5dab63fc0a";
+import { FAR_OUT, dragMoves, dragTo, insideBox, newMove, outBy, showMoves } from "./move-follow.js?v=5dab63fc0a";
+import { endSpin, endTurn, turnAlong, turnBy, turnTo } from "./turn-follow.js?v=5dab63fc0a";
+import { state } from "./state.js?v=5dab63fc0a";
+import { later, provide } from "./links.js?v=5dab63fc0a";
 /** Out of the box and then taken at least 3 steps further, or out of sight: back to the tray. */
 function farOut(piece) {
     if (!piece.onBoard || insideBox(piece))

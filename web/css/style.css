@@ -254,6 +254,10 @@ html, body {
 .card__difficulty[data-level="0"] i:nth-child(n + 2), .card__difficulty[data-level="1"] i:nth-child(n + 3), .card__difficulty[data-level="2"] i:nth-child(4) { opacity: .3; }
 .card__difficulty b { margin-left: 3px; font-size: 10px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* beside the pieces laid of a solution proposed: among the buttons, so a little bigger */
+.goal__steps > .card__difficulty, .solved__buttons > .card__difficulty { align-self: center; padding: 3px 8px 4px; }
+.goal__steps > .card__difficulty b, .solved__buttons > .card__difficulty b { font-size: 12px; }
+
 /* the tables with solutions of the figure, over its name: how many, and the state when they are not all there */
 .card--goal { flex-direction: column; align-items: center; justify-content: flex-end; }
 .card__tables { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 2px; max-width: 100%; }

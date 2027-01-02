@@ -7,8 +7,8 @@
   <title translate="no">Kuedro — prototipo three.js</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=4797c20308">
-  <link rel="stylesheet" href="css/auth.css?v=4797c20308">
+  <link rel="stylesheet" href="css/style.css?v=5dab63fc0a">
+  <link rel="stylesheet" href="css/auth.css?v=5dab63fc0a">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -54,6 +54,7 @@
         <div id="solvedInfo" class="solved__info"></div>
         <div id="againAsk" class="solved__ask hidden">Come vuoi ricominciare?</div>
         <div class="solved__buttons">
+          <span id="againDifficulty" class="card__difficulty hidden"><i></i><i></i><i></i><i></i><b></b></span>
           <div id="againFewerRow" class="solved__fewer hidden">
             <button id="againLess" class="btn" aria-label="Togli meno pezzi">−</button>
             <button id="againFewer" class="btn btn--accent" title="La prossima partita, più difficile: un'altra soluzione della figura, con meno pezzi già messi">Con 1 pezzo in meno</button>
@@ -134,6 +135,7 @@
         <button id="pvLess" class="btn btn--small" aria-label="Meno pezzi già messi">−</button>
         <b id="pvCount" class="goal__count">9</b>
         <button id="pvMore" class="btn btn--small" aria-label="Più pezzi già messi">+</button>
+        <span id="pvDifficulty" class="card__difficulty hidden"><i></i><i></i><i></i><i></i><b></b></span>
         <button id="pvShuffle" class="btn btn--small" title="Lo stesso numero di pezzi, ma altri">🔀 Altri pezzi</button>
         <button id="pvJolly" class="btn btn--small" title="Il jolly può prendere solo la forma che ha nella soluzione">Jolly: solo la forma della soluzione</button>
       </div>
@@ -303,7 +305,9 @@
         <div class="setrow" data-set="solCount"><span>Soluzioni possibili</span><button id="setSolCount" class="btn btn--small btn--toggle">Sì</button></div>
         <div class="setrow" data-set="solLocal"><span>Calcolate sul dispositivo (no: contate nel database)</span><button id="setSolLocal" class="btn btn--small btn--toggle">No</button></div>
         <div class="setrow" data-set="searchDone"><span>In «Soluzione da giocare»: ricerca delle soluzioni completata o no</span><button id="setSearchDone" class="btn btn--small btn--toggle">No</button></div>
-        <div class="setrow" data-set="difficulty"><span>Difficoltà sulle carte delle figure</span>
+        <div class="setrow" data-set="jollyOnly"><span title="Il jolly può prendere solo la forma che ha nella soluzione">Jolly: solo la forma della soluzione</span><button id="setJollyOnly" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="jollyBtn"><span>In «Soluzione da giocare»: bottone della forma del jolly</span><button id="setJollyBtn" class="btn btn--small btn--toggle">Sì</button></div>
+        <div class="setrow" data-set="difficulty"><span>Difficoltà delle figure e delle soluzioni da giocare</span>
           <span class="seg" id="setDifficulty">
             <button class="btn btn--small" data-v="zones" title="Dalla forma: zone isolate, zone caotiche, figure piane">Zone</button>
             <button class="btn btn--small" data-v="both" title="A metà tra le zone della figura e i tentativi di un giocatore simulato">Zone e tentativi</button>
@@ -409,6 +413,6 @@
   <dialog id="offer" class="about offer" aria-labelledby="offerTitle"></dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=4797c20308"></script>
+  <script type="module" src="js/app.js?v=5dab63fc0a"></script>
 </body>
 </html>

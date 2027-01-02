@@ -1,14 +1,14 @@
 // After «Risolto!»: how to start again (#againAsk), and the next game, prepared while this one is played: another
 // solution of the same figure, with some of the pieces laid at this start taken away (one, unless changed there).
-import { challengeFrom, fewerPieces } from "../game.js?v=4797c20308";
-import { $ } from "../dom.js?v=4797c20308";
-import { findSolution } from "../solver.js?v=4797c20308";
-import { t } from "./language.js?v=4797c20308";
-import { game, goal, level } from "./current-game.js?v=4797c20308";
-import { counts } from "./goal-menu.js?v=4797c20308";
-import { restart, restartWith, start } from "./restart.js?v=4797c20308";
-import { later } from "./links.js?v=4797c20308";
-import { playSolution, storedSolutions } from "./challenge.js?v=4797c20308";
+import { challengeFrom, fewerPieces } from "../game.js?v=5dab63fc0a";
+import { $ } from "../dom.js?v=5dab63fc0a";
+import { findSolution } from "../solver.js?v=5dab63fc0a";
+import { t } from "./language.js?v=5dab63fc0a";
+import { game, goal, level } from "./current-game.js?v=5dab63fc0a";
+import { counts } from "./goal-menu.js?v=5dab63fc0a";
+import { restart, restartWith, start } from "./restart.js?v=5dab63fc0a";
+import { later } from "./links.js?v=5dab63fc0a";
+import { challenge, playSolution, showRest, storedSolutions } from "./challenge.js?v=5dab63fc0a";
 /** The solution of the next game: null until it is ready, or if the figure has no other one. */
 export const next = { play: null };
 let preparedFor = null; // the start (its list) the next game was prepared for
@@ -95,6 +95,8 @@ export function againUi() {
     $("againFewer").textContent = next.play
         ? (k === 1 ? t("Altra soluzione, 1 pezzo in meno") : t("Altra soluzione, {n} pezzi in meno", { n: k }))
         : k === 1 ? t("Con 1 pezzo in meno") : t("Con {n} pezzi in meno", { n: k });
+    const laid = new Set(fewerPieces(start.steps, k).map((s) => s.piece.index));
+    showRest($("againDifficulty"), !k ? null : next.play ?? { sol: game.goal?.solution ?? null, jollyForm: challenge.jollyForm }, laid);
     $("againLess").disabled = k <= 1;
     $("againMore").disabled = k >= n - 1;
     $("again").textContent = n ? t("Da vuoto") : t("Gioca ancora");

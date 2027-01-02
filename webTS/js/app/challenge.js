@@ -1,32 +1,32 @@
 // «Soluzione da giocare».
-import * as THREE from "../../vendor/three.module.min.js?v=4797c20308";
-import { challengeFrom, inDatabase } from "../game.js?v=4797c20308";
-import { $, find } from "../dom.js?v=4797c20308";
-import { countText, solutionsWord } from "../solution-counts.js?v=4797c20308";
-import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=4797c20308";
-import { encodeFigure } from "../figures.js?v=4797c20308";
-import { pieceEdges } from "../material.js?v=4797c20308";
-import { findSolution } from "../solver.js?v=4797c20308";
-import { t } from "./language.js?v=4797c20308";
-import { LOOK } from "./looks.js?v=4797c20308";
-import { ADMIN, settings, store } from "./settings.js?v=4797c20308";
-import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=4797c20308";
-import { toast } from "./ui.js?v=4797c20308";
-import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=4797c20308";
-import { facePrint } from "./figure-print.js?v=4797c20308";
-import { viewOf } from "./views.js?v=4797c20308";
-import { select, setJollyPanel, trayCards } from "./selection.js?v=4797c20308";
-import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=4797c20308";
-import { flyAll, layStart } from "./restart.js?v=4797c20308";
-import { state } from "./state.js?v=4797c20308";
-import { later, provide } from "./links.js?v=4797c20308";
+import * as THREE from "../../vendor/three.module.min.js?v=5dab63fc0a";
+import { challengeFrom, inDatabase } from "../game.js?v=5dab63fc0a";
+import { $, find } from "../dom.js?v=5dab63fc0a";
+import { paintRest } from "./difficulty-badges.js?v=5dab63fc0a";
+import { countText, solutionsWord } from "../solution-counts.js?v=5dab63fc0a";
+import { ownSolutions, searchStatus, statusText } from "../solutions-search.js?v=5dab63fc0a";
+import { encodeFigure } from "../figures.js?v=5dab63fc0a";
+import { pieceEdges } from "../material.js?v=5dab63fc0a";
+import { findSolution } from "../solver.js?v=5dab63fc0a";
+import { t } from "./language.js?v=5dab63fc0a";
+import { LOOK } from "./looks.js?v=5dab63fc0a";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=5dab63fc0a";
+import { S, game, goal, goalLabel, level, lockedPieces, ownGoal, pieceLabel, shortLabel } from "./current-game.js?v=5dab63fc0a";
+import { toast } from "./ui.js?v=5dab63fc0a";
+import { pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=5dab63fc0a";
+import { facePrint } from "./figure-print.js?v=5dab63fc0a";
+import { viewOf } from "./views.js?v=5dab63fc0a";
+import { select, setJollyPanel, trayCards } from "./selection.js?v=5dab63fc0a";
+import { counts, fmt, setGoalPanel, showTotals, syncMenu } from "./goal-menu.js?v=5dab63fc0a";
+import { flyAll, layStart } from "./restart.js?v=5dab63fc0a";
+import { state } from "./state.js?v=5dab63fc0a";
+import { later, provide } from "./links.js?v=5dab63fc0a";
 // challenge: a solution of the database already laid but for a few pieces. After a figure is
 // chosen a dialog shows it first: which solution (its number in the database), how many pieces laid.
 export const challenge = {
     // pieces laid at the start (the rest to find); older versions kept the pieces missing
     placed: Math.max(0, Math.min(game.pieces.length, store.get("kuedro.challenge.placed") != null ? Number(store.get("kuedro.challenge.placed"))
         : game.pieces.length - (Number(store.get("kuedro.challenge.missing")) || 4))),
-    jollyOnly: store.get("kuedro.challenge.jolly") !== "0",
     on: false, last: -1, busy: false, where: "",
     /** the jolly's form in the solution being played */
     jollyForm: null,
@@ -59,8 +59,10 @@ export function challengeUi() {
     $("pvCount").textContent = String(challenge.placed);
     $("pvLess").disabled = challenge.placed <= 0;
     $("pvMore").disabled = challenge.placed >= game.pieces.length;
-    $("pvJolly").classList.toggle("btn--on", challenge.jollyOnly);
-    $("pvJolly").classList.toggle("hidden", !game.jolly);
+    $("pvJolly").classList.toggle("btn--on", settings.jollyOnly);
+    $("pvJolly").classList.toggle("hidden", !game.jolly || !settings.jollyBtn);
+    if (previewOpen())
+        showRest($("pvDifficulty"), preview.busy ? null : preview, laidSet());
     const ok = !!preview.steps && !preview.busy;
     $("pvPlay").disabled = !ok;
     for (const id of ["pvPrev", "pvNext", "pvRandom"])
@@ -168,15 +170,29 @@ for (const [id, d] of [["pvLess", -1], ["pvMore", 1]])
     });
 $("pvShuffle").addEventListener("click", () => { shuffleOrder(); buildPreview(); challengeUi(); });
 $("pvJolly").addEventListener("click", () => {
-    challenge.jollyOnly = !challenge.jollyOnly;
-    store.set("kuedro.challenge.jolly", challenge.jollyOnly ? "1" : "0");
-    // in a challenge going on, at once
-    if (challenge.on && game.jolly)
-        game.jolly.allowed = challenge.jollyOnly && challenge.jollyForm != null ? new Set([challenge.jollyForm]) : null;
-    state.countKey = "";
-    challengeUi();
-    later.refresh();
+    settings.jollyOnly = !settings.jollyOnly;
+    saveSettings();
+    later.showSettings();
 });
+/** The forms the jolly may take in a challenge whose solution has this one (setting `jollyOnly`); null: all. */
+export const jollyForms = (form) => (settings.jollyOnly && form != null ? new Set([form]) : null);
+/** After a change of the settings: in a challenge going on too, at once. */
+export function applyJollyRule() {
+    challengeUi();
+    if (!challenge.on || !game.jolly)
+        return;
+    const allowed = jollyForms(challenge.jollyForm);
+    if (!allowed === !game.jolly.allowed)
+        return;
+    game.jolly.allowed = allowed;
+    state.countKey = "";
+    later.refresh();
+}
+/** How hard a solution is with some of its pieces (by index) already laid. */
+export function showRest(badge, play, laid) {
+    const sol = play?.sol, pieces = [...game.pieces.keys()].filter((i) => !laid.has(i));
+    paintRest(badge, goal, sol ? { cells: pieces.flatMap((i) => pieceSolCells(sol, game.pieces[i]) ?? []), pieces, jollyForm: settings.jollyOnly ? play.jollyForm : null } : null);
+}
 /** Back to a free game: every jolly form, the stored solution for the hints. */
 export function endChallenge() {
     if (!challenge.on)
@@ -316,7 +332,7 @@ export function playSolution(play, laid) {
     challenge.last = play.index;
     challenge.jollyForm = play.jollyForm;
     if (game.jolly) {
-        game.jolly.allowed = challenge.jollyOnly && play.jollyForm != null ? new Set([play.jollyForm]) : null;
+        game.jolly.allowed = jollyForms(play.jollyForm);
         // a jolly left in the tray starts in the form of the solution when only that one is allowed
         if (game.jolly.allowed && play.jollyForm != null && !laid.has(game.jolly)) {
             game.setJollyForm(play.jollyForm);

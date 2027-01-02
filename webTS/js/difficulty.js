@@ -6,10 +6,11 @@
 // - a flat figure is simpler than one with layers.
 // Tries: how many pieces a simulated player tries before finishing it (player-sim.ts).
 // Both: halfway between the two. Times: how long real players take (play-times.ts); the zones, until there are enough games.
+// A solution already begun (pointsLeft): the points of its figure, less the more of the chaos the pieces laid take away.
 // All the numbers to adjust are in RULES.
-import { Game, partialProblem } from "./game.js?v=4797c20308";
-import { msg } from "./i18n.js?v=4797c20308";
-import { LEVEL } from "./level-data.js?v=4797c20308";
+import { Game, partialProblem } from "./game.js?v=5dab63fc0a";
+import { msg } from "./i18n.js?v=5dab63fc0a";
+import { LEVEL } from "./level-data.js?v=5dab63fc0a";
 export const RULES = {
     /** A zone is isolated when no more than this many faces of its cubes touch the rest. */
     threads: 2,
@@ -21,6 +22,8 @@ export const RULES = {
     tries: [100, 30000],
     /** The same for the seconds a real player takes for each piece. */
     pace: [5, 300],
+    /** A solution begun: its points fall with this power of the chaos left; below 1 they fall slowly at first. */
+    left: 0.5,
     /** The points where the second, the third and the fourth level begin. */
     steps: [40, 65, 85],
 };
@@ -68,11 +71,12 @@ function fillable(left, near) {
     }
     return fours <= 1;
 }
-export function zonesOf(cells) {
+/** The chaos of some cubes, and the pieces of their isolated zones. may: which ways of laying a piece count; all, if missing. */
+function chaosOf(cells, axes, may = () => true) {
     const game = new Game(LEVEL, { name: "", level: 0, solutions: 0, cells, solution: null });
-    const axes = touching(cells), near = axes.map((a) => a.flat());
+    const near = axes.map((a) => a.flat());
     const { rows, meta } = partialProblem(game, []);
-    let places = rows.map((row, i) => ({ piece: meta[i].pi, cells: row.filter((c) => c < cells.length) })); // the piece has a column too
+    let places = rows.map((row, i) => ({ piece: meta[i].pi, cells: row.filter((c) => c < cells.length), may: may(meta[i]) })).filter((p) => p.may); // the piece has a column too
     const left = new Set(cells.keys()), seen = [];
     // the isolated zones, from the one held by fewest faces; without one, others may come out
     const threads = (zone) => zone.reduce((s, c) => s + near[c].filter((n) => left.has(n) && !zone.includes(n)).length, 0);
@@ -99,8 +103,16 @@ export function zonesOf(cells) {
     for (const p of places)
         for (const c of p.cells)
             ways[c]++;
-    const chaos = [...left].reduce((s, c) => s + Math.log2(1 + ways[c]), 0) / Math.max(1, cells.length);
+    return { chaos: [...left].reduce((s, c) => s + Math.log2(1 + ways[c]), 0), seen };
+}
+export function zonesOf(cells) {
+    const axes = touching(cells), { chaos, seen } = chaosOf(cells, axes), mean = chaos / Math.max(1, cells.length);
     const flat = Math.max(...[0, 1, 2].map((axis) => axes.filter((a) => !a[axis].length).length)) / Math.max(1, cells.length);
-    const raw = ((chaos - RULES.calm) / (RULES.wild - RULES.calm)) * 100 - RULES.flat * flat;
-    return { points: inRange(raw), seen, flat };
+    const raw = ((mean - RULES.calm) / (RULES.wild - RULES.calm)) * 100 - RULES.flat * flat;
+    return { points: inRange(raw), seen, flat, chaos };
+}
+/** The points of a solution begun, from those of its figure: never more, and the same with nothing laid. */
+export function pointsLeft(points, whole, { cells, pieces, jollyForm }) {
+    const { chaos } = chaosOf(cells, touching(cells), ({ pi, formIndex }) => pieces.includes(pi) && (jollyForm === null || formIndex === null || formIndex === jollyForm));
+    return inRange(points * Math.min(1, chaos / Math.max(1, whole)) ** RULES.left);
 }

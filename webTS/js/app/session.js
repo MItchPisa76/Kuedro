@@ -1,15 +1,15 @@
-import { game, goal, goals, lockedPieces } from "./current-game.js?v=4797c20308";
-import { setGoalPanel } from "./goal-menu.js?v=4797c20308";
-import { placeLayout, start } from "./restart.js?v=4797c20308";
-import { challenge, challengeUi, setPreview } from "./challenge.js?v=4797c20308";
-import { refresh } from "./progress.js?v=4797c20308";
-import { extraHints, setTold, toldList } from "./hint-limit.js?v=4797c20308";
-import { forgetMoves } from "./undo.js?v=4797c20308";
-import { challengeTime, resumeTime } from "./timer.js?v=4797c20308";
-import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=4797c20308";
-import { frame } from "./frame.js?v=4797c20308";
-import { state } from "./state.js?v=4797c20308";
-import { provide } from "./links.js?v=4797c20308";
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=5dab63fc0a";
+import { setGoalPanel } from "./goal-menu.js?v=5dab63fc0a";
+import { placeLayout, start } from "./restart.js?v=5dab63fc0a";
+import { challenge, challengeUi, jollyForms, setPreview } from "./challenge.js?v=5dab63fc0a";
+import { refresh } from "./progress.js?v=5dab63fc0a";
+import { extraHints, setTold, toldList } from "./hint-limit.js?v=5dab63fc0a";
+import { forgetMoves } from "./undo.js?v=5dab63fc0a";
+import { challengeTime, resumeTime } from "./timer.js?v=5dab63fc0a";
+import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=5dab63fc0a";
+import { frame } from "./frame.js?v=5dab63fc0a";
+import { state } from "./state.js?v=5dab63fc0a";
+import { provide } from "./links.js?v=5dab63fc0a";
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
@@ -53,7 +53,7 @@ function restoreSession() {
         challenge.on = true;
         Object.assign(challenge, { where: c.where, last: c.last, jollyForm: c.jollyForm });
         if (game.jolly)
-            game.jolly.allowed = challenge.jollyOnly && c.jollyForm != null ? new Set([c.jollyForm]) : null;
+            game.jolly.allowed = jollyForms(c.jollyForm);
     }
     if (data?.start)
         Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
