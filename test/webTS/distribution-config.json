@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 2,
+  "gameId": "kuedro",
+  "platform": "web",
+  "version": "0.3.0",
+  "preset": "sdk-preview",
+  "storage": "local",
+  "packages": {},
+  "modules": {
+    "own-ads": {
+      "between": false,
+      "menu": true,
+      "every": 1,
+      "minutes": 0
+    }
+  },
+  "languages": []
+}

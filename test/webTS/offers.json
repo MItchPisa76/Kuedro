@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "gameId": "kuedro",
+  "ownAds": [
+    {
+      "id": "sdk-demo",
+      "places": [
+        "menu"
+      ],
+      "title": {
+        "it": "Kuedro",
+        "en": "Kuedro"
+      },
+      "text": {
+        "it": "Anteprima banner SDK — annuncio di prova",
+        "en": "SDK banner preview — test advertisement"
+      },
+      "button": {
+        "it": "Prova il gioco",
+        "en": "Play the game"
+      },
+      "link": "https://mitchpisa76.github.io/Kuedro/test/web/"
+    }
+  ],
+  "codes": [],
+  "bundles": []
+}

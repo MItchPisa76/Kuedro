@@ -1,0 +1,80 @@
+// Where the game reads the figures and their solutions from, chosen in ⚙ (setting «sources»): the tables of the server's
+// database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
+import { dbQuery, textOfHex } from "./db.js?v=0cd535ab44";
+import { codeOf, encodeFigure, toGoal } from "./figures.js?v=0cd535ab44";
+import { goalsFromUnity, inDatabase } from "./game.js?v=0cd535ab44";
+import { readOpts } from "./level-options.js?v=0cd535ab44";
+import { msg } from "./i18n.js?v=0cd535ab44";
+/** Each table of figures, with that of its solutions. */
+export const SOURCES = {
+    goals: msg("Le figure del gioco; le loro soluzioni sono nella tabella solutions"),
+    goalsNT: msg("Le figure create con «Crea una figura»; le loro soluzioni sono nella tabella solutionsNT"),
+};
+export const SOURCE_NAMES = Object.keys(SOURCES);
+/** The setting ("goals,goalsNT") as a list, and with a source turned on or off: one at least stays on. */
+export const readSources = (setting) => {
+    const on = setting.split(",").map((s) => s.trim());
+    const list = SOURCE_NAMES.filter((s) => on.includes(s));
+    return list.length ? list : ["goals"];
+};
+export const toggleSource = (setting, source) => {
+    const on = readSources(setting), next = on.includes(source) ? on.filter((s) => s !== source) : [...on, source];
+    return (next.length ? next : on).join(",");
+};
+let asked = null;
+/** Its figures by code, in the order of their levels; asked once. Throws if the server does not answer or has no such table. */
+export function newGoals() {
+    asked ??= dbQuery("SELECT id, hex(name) AS name, hashSeeds, level, hex(opts) AS opts FROM goalsNT").then((answer) => {
+        if (!Array.isArray(answer))
+            throw new Error("bad answer");
+        const rows = answer.map((r) => ({ ...r, name: textOfHex(r.name) }));
+        const of = new Map(answer.map((r, i) => [rows[i].name, { id: Number(r.id), opts: readOpts(textOfHex(r.opts)) }]));
+        const list = goalsFromUnity(rows).map((goal) => {
+            const { id, opts } = of.get(goal.name), clone = Number(opts.clone) || 1, shape = encodeFigure(goal.cells);
+            return { goal, id, opts, clone, shape, code: clone > 1 ? `${shape}.${clone}` : shape };
+        });
+        const first = new Map();
+        for (const { shape, id } of [...list].sort((a, b) => a.clone - b.clone))
+            if (!first.has(shape))
+                first.set(shape, id);
+        return new Map(list.map(({ goal, opts, shape, code }) => [code, { ...goal, opts, row: first.get(shape) }]));
+    });
+    asked.catch(() => { asked = null; }); // asked again the next time
+    return asked;
+}
+/** The table changed: asked again the next time. */
+export const forgetNewGoals = () => { asked = null; };
+// ---------------------------------------------------------------- the figures of a source
+/** The figures of goalsNT as goals of the game. null: the table cannot be read. */
+export async function createdGoals() {
+    const table = await newGoals().catch(() => null);
+    return table && [...table].flatMap(([code, { name, level, opts }]) => {
+        const goal = toGoal({ title: name, code, solution: null });
+        return goal ? [{ ...goal, shared: true, source: "goalsNT", level, opts }] : [];
+    });
+}
+/** Whether each figure is in the menu with these sources: the player's own always, and each one once (the first). */
+export function shownGoals(goals, on) {
+    const seen = new Set();
+    return goals.map((g) => {
+        const source = g.source ?? (g.custom ? null : "goals");
+        if (source && !on.includes(source))
+            return false;
+        const code = codeOf(g);
+        return !seen.has(code) && !!seen.add(code);
+    });
+}
+export const ORIGINS = {
+    goals: msg("Dalla tabella goals; le soluzioni sono in solutions"),
+    goalsNT: msg("Dalla tabella goalsNT; le soluzioni sono in solutionsNT"),
+    file: msg("Dal file del gioco: non è in nessuna delle tabelle lette"),
+    browser: msg("Solo in questo browser: non è in nessuna delle tabelle lette"),
+};
+/** The origin of each figure. One of the game's file or of the player that a table has too (hidden, as a second one) comes from that table. */
+export function originsOf(goals, on) {
+    const tables = new Map();
+    for (const g of goals)
+        if (g.source && on.includes(g.source) && !tables.has(codeOf(g)))
+            tables.set(codeOf(g), g.source);
+    return goals.map((g) => (inDatabase(g) ? "goals" : g.source ?? tables.get(codeOf(g)) ?? (g.custom && !g.bundle ? "browser" : "file")));
+}

@@ -1,0 +1,32 @@
+{
+  "semplice": {
+    "name": "semplice",
+    "settings": {
+      "help": false,
+      "viewSpeed": 1.7,
+      "hints": 4,
+      "gapStart": 0,
+      "gapMove": 4,
+      "gapFixed": 2,
+      "bevel": 12,
+      "bevelFixed": 3,
+      "bevelRound": true,
+      "emptyCells": "outline",
+      "bg": "#ece0c8",
+      "light": 60,
+      "lightColor": "#f9f06b"
+    },
+    "color": "#b5835a",
+    "controls": "gesti",
+    "panel": [
+      "shadows",
+      "color",
+      "bg",
+      "light",
+      "controls",
+      "help",
+      "zones",
+      "arrows"
+    ]
+  }
+}

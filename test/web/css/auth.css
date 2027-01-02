@@ -1,0 +1,23 @@
+/* The door of the reserved pages (src/gate.ts) and who is in. Used by pages with different styles: everything is set here. */
+.gate { position: fixed; inset: 0; z-index: 9000; display: flex; padding: 20px; overflow: auto; background: #ece0c8; color: #3a3226;
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.gate__box { margin: auto; width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  padding: 26px 22px; border-radius: 14px; background: #fffaf0; box-shadow: 0 2px 14px rgba(58, 50, 38, .2); }
+.gate h1 { margin: 0; font-size: 20px; letter-spacing: .14em; }
+.gate p { margin: 0; }
+.gate__google { min-height: 44px; color-scheme: light; }
+.gate__button { width: 280px; max-width: 100%; min-height: 40px; padding: 8px 14px; border: 1px solid #b9a888; border-radius: 4px; background: #fffdf8; color: #3a3226; font: inherit; font-weight: 600; cursor: pointer; }
+.gate__button:hover:enabled { background: #fff3dc; }
+.gate__button:disabled { opacity: .5; cursor: default; }
+.gate__button--facebook, .gate__button--facebook:hover:enabled { background: #0866ff; border-color: #0866ff; color: #fff; }
+.gate__note { font-size: 14px; color: #a11; overflow-wrap: anywhere; }
+.gate__note:empty { display: none; }
+.gate__small { font-size: 13px; }
+.gate a { color: inherit; font-size: 14px; }
+[data-account] { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 5px 3px 10px; border-radius: 999px; background: rgba(58, 50, 38, .1); font-size: 13px; line-height: 1.4; }
+[data-account]:empty { display: none; }
+.account__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-account] .account__out { flex: none; padding: 1px 9px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* in the game (/admin), under the name of the figure */
+.account--game { position: absolute; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(300px, calc(100vw - 90px)); background: rgba(255, 250, 240, .92); color: #3a3226; pointer-events: auto; }
+@media (max-width: 700px) { .account--game { top: calc(100% + 36px); } } /* under the messages */
