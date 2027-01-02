@@ -85,6 +85,7 @@ Esempio: «Nel dialogo Soluzione da giocare (`previewPanel`), il bottone `pvShuf
 | `src/print-editor.ts` | Il riquadro «SERIGRAFIA» di build.html: ogni faccia stampata ha una scheda (`.pad[data-side]` in `printPads`) con la vista piatta e fino a 3 disegni (`[data-act="pick"]`, `add`, `remove`): logo, testo o immagine (`upload`), che si trascinano, si ingrandiscono e si girano |
 | `src/print-images.ts` | Le immagini caricate: rimpicciolite (512 px), tenute nel browser (`kuedro.image.<id>`) e sul server (`/figures/images`, tabella `imagesNT`); l'id è l'inizio dello SHA-256 |
 | `src/level-options.ts` | **Opzioni fisse di una figura** (colonna `opts` di `goalsNT`, JSON con i nomi delle impostazioni): valgono al posto di quelle generali quando la si gioca e non si salvano tra quelle del giocatore (`FixedOptions`). In `app/figure-options.ts`: 📌 in admin (`.admin__pin`), `adLevel`, `sendOptions` |
+| `src/keys.ts` | **I tasti del gioco**, senza pagina (testata in `tests/keys.test.mjs`): i comandi con il tasto di partenza (`ACTIONS`), l'impostazione `keys` (`readKeys`/`writeKeys`, solo quelli cambiati), lo scambio (`giveKey`), il comando di un tasto premuto (`actionOf`). **Un comando nuovo**: la sua riga in `ACTIONS` e che cosa fa in `DO` di `app/keyboard.ts`; la riga in ⚙ viene da sola |
 | `src/solver.ts` | `findSolution(level, cells)`: cerca una soluzione di una figura nel worker, ripartendo più volte con le posizioni mescolate |
 | `src/goal-names.ts` | I nomi mostrati delle figure (`GOAL_NAMES`) |
 | `src/embed.ts` | `<div data-kuedro="viewer|pezzi">` diventa un iframe |
@@ -119,6 +120,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | `challenge` | **Sfida / «Soluzione da giocare»**: `challenge`, `preview`, `loadPreview`, `buildPreview`, `startChallenge`, `playSolution` (gioca una soluzione con dei pezzi già messi), `endChallenge`, `updateSearchDone` |
 | `next-game` | **Dopo «Risolto!»**: le scelte (`againUi`) e la partita successiva, preparata mentre si gioca (`next`, `prepare`): un'altra soluzione della figura (`anotherSolution`: database, file, poi cercata sul dispositivo) con un pezzo già messo in meno |
 | `plugins-panel` | ⚙ «Plugin»: la sezione di ogni plugin (`sectionOf`), `showPlugins` |
+| `keys-panel` | ⚙ «Tastiera»: il tasto di ogni comando, la scelta (`wait`), `keys` (quelli di adesso), `showKeys` (righe, titoli dei bottoni, istruzioni) |
 | `settings-panel` | Pannello ⚙: ombre, sfondo, aiuti, sensibilità, Ripristina |
 | `profiles-panel` | Pannello ridotto (righe `data-set`; senza parametri il gioco è il profilo `semplice`, `?advanced=1` il gioco completo) e versione admin (`currentProfile`, `saveEditing`: ogni cambio va nel profilo aperto, di base `semplice`; `state.admin`) |
 | `figure-options` | Le opzioni fisse di una figura, 📌 |
@@ -180,6 +182,7 @@ Si caricano nell'ordine di `src/app.ts` e ognuno importa solo quelli **prima** d
 | | sovrapposizioni: cubi rossi, posto libero quando si lascia il pezzo (solo in `/admin`) | `setShowOverlap` (`showOverlap`, `game.sharedCells`), `setFreeOnDrop` (`offOthers`, `game.freePosition`) |
 | | il pezzo lasciato dice se la posizione è buona (saltello o scossa) | `setReactions` (`reactions`) |
 | | «Plugin»: una sezione per plugin, con «Abilita» in alto a destra (`app/plugins-panel.ts`, dai plugin di `VISITORS`) | `plugins`, `plugin-gatto`: `setCat` (`cat`), `setCatAfter` (`catAfter`), `setCatMode` (`catMode`), `setCatStays` (`catStays`), `setCatPermanent` (`catPermanent`) |
+| | «Tastiera»: configura i tasti (in ogni profilo: `ALWAYS` in `app/profiles-panel.ts`; non sul telefono) | `keysBox`, `keysList` (`data-key`), `keysNote`, `keysReset` (`keys`) |
 | | sensibilità, velocità vista, livello aiuti | `setSens`, `setViewSpeed`, `setHints` |
 | | aiuto: cerca sul dispositivo se mancano meno pezzi di (5) | `setHintLocal` (`hintLocal`) |
 | | massimo di aiuti per partita (0: senza limite); quanti ne restano: pallino su «Aiuto» | `setHintMax` (`hintMax`), `hintLeft` |
@@ -232,6 +235,7 @@ In locale: `CHROMIUM_PATH=/opt/pw-browsers/chromium`. I test aprono il gioco con
 | `telefono-gesti`, `telefono` | apertura su telefono, Bottoni, pezzo fuori, Aiuto, risolvi | ~40 s |
 | `quadrato` | scelta figura, dialogo sfida, conteggi database/locale | ~45 s |
 | `tastiera`, `mouse` | desktop: tastiera, gesti col mouse | ~5 s, ~40 s |
+| `tasti` | ⚙ «Tastiera»: cambiare e scambiare i tasti, ricarica, Ripristina | ~10 s |
 | `assi` | desktop e telefono: «SketchUp», un asse alla volta | ~30 s |
 | `jolly` | la scelta della forma non copre la figura (telefono, girato, desktop) | ~15 s |
 | `annulla` | bottone ↶ e Ctrl+Z | ~10 s |

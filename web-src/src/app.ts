@@ -25,6 +25,7 @@ import "./app/challenge.js";
 import "./app/next-game.js";
 import "./app/colors.js";
 import "./app/plugins-panel.js";
+import "./app/keys-panel.js";
 import "./app/hint-limit.js";
 import "./app/settings-panel.js";
 import "./app/profiles-panel.js";
