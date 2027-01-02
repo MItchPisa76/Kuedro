@@ -1,20 +1,20 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=d1d96d5b52";
-import { createSolutionsDb } from "../solutions-db.js?v=d1d96d5b52";
-import { inDatabase } from "../game.js?v=d1d96d5b52";
-import { $, find } from "../dom.js?v=d1d96d5b52";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=d1d96d5b52";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=d1d96d5b52";
-import { shapeCodeOf } from "../figures.js?v=d1d96d5b52";
-import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=d1d96d5b52";
-import { locale, t } from "./language.js?v=d1d96d5b52";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=d1d96d5b52";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=d1d96d5b52";
-import { onTap, ui } from "./ui.js?v=d1d96d5b52";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=d1d96d5b52";
-import { select } from "./selection.js?v=d1d96d5b52";
-import { showDifficulty } from "./difficulty-badges.js?v=d1d96d5b52";
-import { later, provide } from "./links.js?v=d1d96d5b52";
+import { SolutionCounts } from "../solution-counts.js?v=9f06a56ec3";
+import { createSolutionsDb } from "../solutions-db.js?v=9f06a56ec3";
+import { inDatabase } from "../game.js?v=9f06a56ec3";
+import { $, find } from "../dom.js?v=9f06a56ec3";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=9f06a56ec3";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=9f06a56ec3";
+import { shapeCodeOf } from "../figures.js?v=9f06a56ec3";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=9f06a56ec3";
+import { locale, t } from "./language.js?v=9f06a56ec3";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=9f06a56ec3";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=9f06a56ec3";
+import { onTap, ui } from "./ui.js?v=9f06a56ec3";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=9f06a56ec3";
+import { select } from "./selection.js?v=9f06a56ec3";
+import { showDifficulty } from "./difficulty-badges.js?v=9f06a56ec3";
+import { later, provide } from "./links.js?v=9f06a56ec3";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
