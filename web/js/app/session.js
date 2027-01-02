@@ -1,15 +1,15 @@
-import { game, goal, goals, lockedPieces } from "./current-game.js?v=2fb4c39126";
-import { setGoalPanel } from "./goal-menu.js?v=2fb4c39126";
-import { placeLayout, start } from "./restart.js?v=2fb4c39126";
-import { challenge, challengeUi, setPreview } from "./challenge.js?v=2fb4c39126";
-import { refresh } from "./progress.js?v=2fb4c39126";
-import { extraHints, setTold, toldList } from "./hint-limit.js?v=2fb4c39126";
-import { forgetMoves } from "./undo.js?v=2fb4c39126";
-import { challengeTime, resumeTime } from "./timer.js?v=2fb4c39126";
-import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=2fb4c39126";
-import { frame } from "./frame.js?v=2fb4c39126";
-import { state } from "./state.js?v=2fb4c39126";
-import { provide } from "./links.js?v=2fb4c39126";
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=7890421f88";
+import { setGoalPanel } from "./goal-menu.js?v=7890421f88";
+import { placeLayout, start } from "./restart.js?v=7890421f88";
+import { challenge, challengeUi, setPreview } from "./challenge.js?v=7890421f88";
+import { refresh } from "./progress.js?v=7890421f88";
+import { extraHints, setTold, toldList } from "./hint-limit.js?v=7890421f88";
+import { forgetMoves } from "./undo.js?v=7890421f88";
+import { challengeTime, resumeTime } from "./timer.js?v=7890421f88";
+import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=7890421f88";
+import { frame } from "./frame.js?v=7890421f88";
+import { state } from "./state.js?v=7890421f88";
+import { provide } from "./links.js?v=7890421f88";
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");

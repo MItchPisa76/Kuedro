@@ -1,8 +1,8 @@
-import { $ } from "../dom.js?v=3920629638";
-import { t } from "./language.js?v=3920629638";
-import { HINT, settings } from "./settings.js?v=3920629638";
-import { boardKey } from "./current-game.js?v=3920629638";
-import { later } from "./links.js?v=3920629638";
+import { $ } from "../dom.js?v=72d9f20043";
+import { t } from "./language.js?v=72d9f20043";
+import { HINT, settings } from "./settings.js?v=72d9f20043";
+import { boardKey } from "./current-game.js?v=72d9f20043";
+import { later } from "./links.js?v=72d9f20043";
 // What counts is what was told: a piece's place, with the other pieces where they were (at the level «Pezzo», the
 // piece alone). Told again it costs nothing, and neither does an answer with no place to go to. Undoing a move gives
 // nothing back; a new game does (forgetMoves), and the session keeps them over a reload.

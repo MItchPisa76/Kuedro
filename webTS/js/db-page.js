@@ -1,11 +1,11 @@
 // db.html (published at /db): the game's database, to look at: how the server is, the tables with their columns, and the
 // rows of a table a page at a time. What it asks the server is in db-tables.ts; nothing here changes the database.
 // Address: ?table=NAME&row=1&size=50 (row: the first one shown, from 1) and ?filter.COLUMN=text (column-filters.ts), plus ?db= and ?dbkey= as in the game.
-import { isHash } from "./column-filters.js?v=3920629638";
-import { DB_URL } from "./db.js?v=3920629638";
-import { $, find } from "./dom.js?v=3920629638";
-import { requireLogin } from "./gate.js?v=3920629638";
-import { TEXT_MAX, checkServer, countRows, loadRows, loadTables } from "./db-tables.js?v=3920629638";
+import { isHash } from "./column-filters.js?v=72d9f20043";
+import { DB_URL } from "./db.js?v=72d9f20043";
+import { $, find } from "./dom.js?v=72d9f20043";
+import { requireLogin } from "./gate.js?v=72d9f20043";
+import { TEXT_MAX, checkServer, countRows, loadRows, loadTables } from "./db-tables.js?v=72d9f20043";
 await requireLogin();
 const CHECK_EVERY = 30000; // ms between two looks at the server, while the page is in sight
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });

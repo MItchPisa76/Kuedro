@@ -1,6 +1,6 @@
 // The cat's body in 3D (three.js), made of a few round shapes so that it is light on /webTS too. It looks toward +x,
 // its paws on y = 0, about 1 tall: app/visitor.ts sizes and places it.
-import * as THREE from "../../../vendor/three.module.min.js?v=3920629638";
+import * as THREE from "../../../vendor/three.module.min.js?v=72d9f20043";
 const COLORS = { fur: 0x4a4d57, white: 0xf4efe6, eyes: 0x9be15d, dark: 0x15161a, pink: 0xf29ca3 };
 export function createCat() {
     const mats = Object.fromEntries(Object.entries(COLORS).map(([k, color]) => [k, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 })]));

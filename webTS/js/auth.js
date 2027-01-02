@@ -1,7 +1,7 @@
 // Who is in, with Google or Facebook, as the game's server knows it (SQLServer auth.js, access.js): GET /auth, POST /auth/google
 // and /auth/facebook. The server gives a token, kept in this browser and sent with everything that writes (jsonHeaders). It is the
 // server that protects the data: the closed pages (gate.ts) are only the door. No page here; nothing ever throws. Tested in tests/auth.test.mjs.
-import { DB_URL } from "./db.js?v=3920629638";
+import { DB_URL } from "./db.js?v=72d9f20043";
 // kept for each server: a page opened with ?db=another never sends it the token of this one
 const TOKEN = "kuedro.auth@" + DB_URL, WAS_OPEN = "kuedro.auth.open@" + DB_URL;
 const read = (k) => { try {
