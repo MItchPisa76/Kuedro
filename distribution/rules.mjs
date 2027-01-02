@@ -4,12 +4,15 @@
 
 /**
  * host: has an adapter in hosts/, so the platform's own ads can be turned on.
+ * target: the page of the game there, as distribution.json wants it.
  * ownAds, links: whether our ads and links to shops are allowed there. why: shown in the editor.
  */
 export const PLATFORMS = [
   { id: "web", name: "Il sito (GitHub Pages)", site: true, host: false, ownAds: true, links: true,
     why: "Per la pubblicità di una rete (per esempio Google) servono un account, il consenso dei giocatori e un adattatore in hosts/web.js." },
   { id: "itch", name: "itch.io", host: false, ownAds: true, links: true,
+    target: { label: "Pagina su itch.io", example: "utente/gioco:html5", pattern: /^[\w-]+\/[\w-]+:[\w-]+$/ },
+    extensions: "Un gioco nel browser su itch.io prende solo offerte libere e non ha estensioni da vendere a parte: i pacchetti stanno dentro il gioco, e quelli da sbloccare si aprono con un codice.",
     why: "itch.io non ha pubblicità sua e non vuole annunci invadenti: meglio pochi, o solo nel menu.", source: "https://itch.io/t/1756039/itchio-in-play-ads-policy" },
   { id: "crazygames", name: "CrazyGames", host: true, ownAds: false, links: false,
     why: "Ammette solo la pubblicità del suo SDK, attiva dal lancio completo, e vieta di promuovere altri giochi o siti.", source: "https://docs.crazygames.com/requirements/ads/" },
@@ -83,6 +86,24 @@ export function validateOffers(offers, game) {
 /** The same bundles as packages of game.json, which the template wants to know. */
 export const packagesOf = (offers) => offers.bundles.map((b) => ({ id: b.id, name: b.name.it }));
 
+/**
+ * The base game (platforms, ads, codes) of some files with the extensions (the bundles of levels, and where they go) of others:
+ * the two can be published one at a time.
+ */
+export const joinParts = (base, extensions) => ({
+  game: { ...base.game, packages: packagesOf(extensions.offers) },
+  distribution: { ...base.distribution, platforms: Object.fromEntries(Object.entries(base.distribution.platforms).map(([id, p]) => [id, { ...p, packages: extensions.distribution.platforms[id].packages }])) },
+  offers: { ...base.offers, bundles: extensions.offers.bundles },
+});
+/** The base game alone; a code that gave only bundles goes with them. */
+export function onlyBase(sources) {
+  const { platforms } = sources.distribution;
+  const none = { offers: { bundles: [] }, distribution: { platforms: Object.fromEntries(Object.keys(platforms).map((id) => [id, { packages: {} }])) } };
+  const s = joinParts(sources, none);
+  const codes = s.offers.codes.map(({ gives: { bundles: _, ...gives }, ...c }) => ({ ...c, gives })).filter((c) => Object.keys(c.gives).length);
+  return { ...s, offers: { ...s.offers, codes } };
+}
+
 /** What is on for a platform: { ads: { every: 1, ... } }, with the values of game.json where none was chosen. */
 export function modulesOf(game, choice) {
   const on = game.modules.filter((m) => choice?.modules?.[m.id]?.enabled);
@@ -97,6 +118,7 @@ export function offersFor(id, { game, distribution, offers }) {
   if (JSON.stringify(game.packages) !== JSON.stringify(packagesOf(offers))) fail("I pacchetti di game.json non sono quelli di offers.json: salvali insieme dall'editor");
   if (modules.ads && !platform.host) fail(`${name}: la sua pubblicità non si può ancora accendere. ${platform.why}`);
   if (modules["own-ads"] && !platform.ownAds) fail(`${name}: niente pubblicità personali. ${platform.why}`);
+  if (choice?.target && platform.target && !platform.target.pattern.test(choice.target)) fail(`${name}: ${platform.target.label} non valida, scrivila come ${platform.target.example}`);
   const here = (x) => !x.platforms || x.platforms.includes(id);
   const bundles = offers.bundles.filter((b) => {
     const delivery = choice?.packages?.[b.id];
