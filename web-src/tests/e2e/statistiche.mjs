@@ -88,8 +88,8 @@ section("statistiche", "Google Analytics: la domanda, niente prima del sì, gli 
     await page.evaluate(([n, p, r]) => window.kuedroTest.put(n, p, r), [name, pos, rot]);
     await page.waitForTimeout(300);
   }
-  for (let i = 0; i < 50 && !times.length; i++) await page.waitForTimeout(100);
-  check(times.length === 1 && times[0].code.startsWith("4x4x4-") && times[0].missing === 2 && Number.isInteger(times[0].seconds) && Object.keys(times[0]).length === 3, "stats: without hints its time goes to our server, and nothing else: " + JSON.stringify(times));
+  for (let i = 0; i < 150 && !times.length; i++) await page.waitForTimeout(100); // as long as told() waits: a busy machine draws a frame in seconds
+  check(times.length === 1 && times[0].code.startsWith("4x4x4-") && times[0].missing === 2 && Number.isInteger(times[0].seconds) && Object.keys(times[0]).length === 3, "stats: without hints its time goes to our server, and nothing else: " + JSON.stringify(times) + " " + JSON.stringify((await events(page)).at(-1)));
 
   await page.goto(new URL("privacy.html?ga=G-TEST", page.url()).href);
   await page.waitForSelector("#statsNo");
