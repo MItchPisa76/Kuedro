@@ -1,23 +1,24 @@
-import { $, find, kids } from "../dom.js?v=479acfc040";
-import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=479acfc040";
-import { WHITE, lightColor } from "../light.js?v=479acfc040";
-import { createPrintBox } from "../print-box.js?v=479acfc040";
-import { locale, t } from "./language.js?v=479acfc040";
-import { LOOK, rgb } from "./looks.js?v=479acfc040";
-import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=479acfc040";
-import { toast } from "./ui.js?v=479acfc040";
-import { key, renderer, scene, selLight, spot } from "./scene.js?v=479acfc040";
-import { applyBevel } from "./piece-look.js?v=479acfc040";
-import { applyFacePrint } from "./figure-print.js?v=479acfc040";
-import { views } from "./views.js?v=479acfc040";
-import { setLight } from "./thumbs.js?v=479acfc040";
-import { setJollyPanel } from "./selection.js?v=479acfc040";
-import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=479acfc040";
-import { buildPreview, updateSearchDone } from "./challenge.js?v=479acfc040";
-import { hintLeftUi } from "./hint-limit.js?v=479acfc040";
-import { showPlugins } from "./plugins-panel.js?v=479acfc040";
-import { state } from "./state.js?v=479acfc040";
-import { later, provide } from "./links.js?v=479acfc040";
+import { $, find, kids } from "../dom.js?v=9af346041b";
+import { LOGO_GOLD, colorHex, logoColor, parseColor, setLogoColor } from "../material.js?v=9af346041b";
+import { WHITE, lightColor } from "../light.js?v=9af346041b";
+import { createPrintBox } from "../print-box.js?v=9af346041b";
+import { locale, t } from "./language.js?v=9af346041b";
+import { LOOK, rgb } from "./looks.js?v=9af346041b";
+import { BASE_SETTINGS, HINT, fixed, saveSettings, settings } from "./settings.js?v=9af346041b";
+import { toast } from "./ui.js?v=9af346041b";
+import { key, renderer, scene, selLight, spot } from "./scene.js?v=9af346041b";
+import { applyBevel } from "./piece-look.js?v=9af346041b";
+import { applyFacePrint } from "./figure-print.js?v=9af346041b";
+import { views } from "./views.js?v=9af346041b";
+import { setLight } from "./thumbs.js?v=9af346041b";
+import { setJollyPanel } from "./selection.js?v=9af346041b";
+import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTags } from "./goal-menu.js?v=9af346041b";
+import { buildPreview, updateSearchDone } from "./challenge.js?v=9af346041b";
+import { hintLeftUi } from "./hint-limit.js?v=9af346041b";
+import { showPlugins } from "./plugins-panel.js?v=9af346041b";
+import { showKeys } from "./keys-panel.js?v=9af346041b";
+import { state } from "./state.js?v=9af346041b";
+import { later, provide } from "./links.js?v=9af346041b";
 export function setSettingsPanel(open) {
     if (open) {
         setGoalPanel(false);
@@ -94,6 +95,7 @@ export function showSettings() {
         for (const b of kids($(id)))
             b.classList.toggle("btn--on", b.dataset.v === settings[k]);
     showPlugins();
+    showKeys();
     showSourceSetting();
     showTagSetting();
     showGoalTags();

@@ -18,6 +18,7 @@ import { setGoalPanel, showGoalTags, showSourceSetting, showTagSetting, updateTa
 import { buildPreview, updateSearchDone } from "./challenge.js";
 import { hintLeftUi } from "./hint-limit.js";
 import { showPlugins } from "./plugins-panel.js";
+import { showKeys } from "./keys-panel.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
 
@@ -77,6 +78,7 @@ export function showSettings() {
   for (const [id, k] of COUNT_SLIDERS) { $<HTMLInputElement>(id).value = String(settings[k]); $(id + "Out").textContent = String(settings[k]); }
   for (const [id, k] of CHOICE_SEGS) for (const b of kids($(id))) b.classList.toggle("btn--on", b.dataset.v === settings[k]);
   showPlugins();
+  showKeys();
   showSourceSetting();
   showTagSetting();
   showGoalTags();

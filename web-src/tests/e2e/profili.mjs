@@ -116,7 +116,7 @@ section("profili", "Schermo (zoom, 0 / 13, caselle vuote), figure al centro, adm
   check(await page.isVisible("#progress"), "profile: its settings are the base («0 / 13» on)");
   await page.click("#settingsBtn");
   const rows = await page.$$eval("#settingsPanel .setrow[data-set]", (rs) => rs.filter((r) => r.offsetParent).map((r) => r.dataset.set));
-  check(JSON.stringify(rows) === JSON.stringify(["sens", "reset"]) && (await page.isVisible("#profileBar")), `profile: the reduced panel shows only its rows (${rows})`);
+  check(JSON.stringify(rows) === JSON.stringify(["keys", "sens", "reset"]) && (await page.isVisible("#profileBar")), `profile: the reduced panel shows only its rows, and the keys (${rows})`);
   await page.click("#settingsClose");
   await ctx.close();
   // admin: what changes there is what the simple game shows, in this browser

@@ -14,7 +14,7 @@
 export const ALL = "all";
 /** The sections that open the game (index.html). */
 export const GAME = ["telefono-gesti", "telefono", "quadrato", "jolly", "tastiera", "annulla", "volo", "mouse", "assi", "impostazioni", "foto", "sfida",
-  "profili", "aiuto-misto", "aiuto-ricerca", "aiuto-massimo", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue", "privacy", "statistiche"];
+  "profili", "aiuto-misto", "aiuto-ricerca", "aiuto-massimo", "vuoti", "cronometro", "foto-livelli", "foto-angoli", "foto-strati", "fonti", "serigrafia", "opzioni-figura", "costruisci", "seleziona", "pannelli", "tag", "gatto", "gatto-resta", "about", "accesso", "lingue", "privacy", "statistiche", "tasti"];
 /** For a change of looks only: the game opens on a phone and on a desktop, the layout of the screen, the viewers. */
 export const QUICK = ["telefono-gesti", "tastiera", "profili", "viewer"], QUICK_WEBTS = ["telefono-gesti", "viewer"];
 /** The pages, by their script, and the sections that open each one. */
@@ -45,6 +45,7 @@ export const MODULES = [
   { name: "pezzo scelto e vassoio", files: app("selection"), sections: ["telefono", "jolly", "tastiera", "mouse", "annulla", "volo", "vuoti"] },
   { name: "comandi e gesti", files: app("controls", "moves", "keyboard", "canvas-pointer", "gesture-options", "arrows", "zones", "move-follow", "turn-follow", "drag", "axis-moves"),
     sections: ["telefono-gesti", "telefono", "tastiera", "mouse", "assi", "annulla", "profili"] },
+  { name: "tasti", files: [...app("keys-panel"), ...src("keys")], sections: ["tasti", "tastiera", "assi", "annulla"] },
   { name: "annulla", files: [...app("undo"), ...src("history")], sections: ["annulla"] },
   { name: "aiuto", files: [...app("hints", "hint-limit"), ...src("hint-places")], sections: ["telefono", "quadrato", "aiuto-misto", "aiuto-ricerca", "aiuto-massimo", "vuoti", "impostazioni"] },
   { name: "pezzo lasciato", files: [...app("put-down"), ...src("reactions")], sections: ["vuoti", "aiuto-misto", "aiuto-ricerca", "serigrafia", "impostazioni", "gatto"] },

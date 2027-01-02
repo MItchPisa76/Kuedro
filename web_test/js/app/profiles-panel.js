@@ -1,20 +1,22 @@
 // The profiles: the panel with fewer rows, the admin version.
-import { $, find } from "../dom.js?v=479acfc040";
-import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=479acfc040";
-import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=479acfc040";
-import { gameHome } from "../old-address.js?v=479acfc040";
-import { parseColor } from "../material.js?v=479acfc040";
-import { t } from "./language.js?v=479acfc040";
-import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=479acfc040";
-import { views } from "./views.js?v=479acfc040";
-import { applyControls } from "./controls.js?v=479acfc040";
-import { buildPreview } from "./challenge.js?v=479acfc040";
-import { applyColors } from "./colors.js?v=479acfc040";
-import { applyShadows, showSettings } from "./settings-panel.js?v=479acfc040";
-import { state } from "./state.js?v=479acfc040";
-import { later } from "./links.js?v=479acfc040";
+import { $, find } from "../dom.js?v=9af346041b";
+import { DEFAULT_PANEL, DEFAULT_PROFILE, clearOwnChoices, deleteLocalProfile, encodeProfile, fileProfiles, localProfiles, saveLocalProfile } from "../profiles.js?v=9af346041b";
+import { removeProfile, sendProfile, tableProfiles } from "../profiles-db.js?v=9af346041b";
+import { gameHome } from "../old-address.js?v=9af346041b";
+import { parseColor } from "../material.js?v=9af346041b";
+import { t } from "./language.js?v=9af346041b";
+import { ADMIN, BASE_SETTINGS, CHOICES, CONTROLS, OWN_KEYS, SETTINGS, byName, fixed, generalSetting, profile, reduced, settings, tidySettings } from "./settings.js?v=9af346041b";
+import { views } from "./views.js?v=9af346041b";
+import { applyControls } from "./controls.js?v=9af346041b";
+import { buildPreview } from "./challenge.js?v=9af346041b";
+import { applyColors } from "./colors.js?v=9af346041b";
+import { applyShadows, showSettings } from "./settings-panel.js?v=9af346041b";
+import { state } from "./state.js?v=9af346041b";
+import { later } from "./links.js?v=9af346041b";
 // profiles: the reduced panel (?profile=) and the admin version (/admin), see js/profiles.js
 export const setRows = [...document.querySelectorAll("#settingsPanel .setrow[data-set]")];
+/** The rows every player has, whatever the profile: how a keyboard is used is theirs. */
+const ALWAYS = ["keys", "reset"];
 /** Hides the section titles with no row left under them («Ripristina» alone does not keep one). */
 function tidySections() {
     for (const h of document.querySelectorAll("#settingsPanel .settings__body > h3")) {
@@ -28,7 +30,7 @@ function tidySections() {
         s.classList.toggle("hidden", !s.querySelector(".setrow:not(.hidden)"));
 }
 if (reduced && profile) {
-    const keep = new Set([...profile.panel, "reset"]);
+    const keep = new Set([...profile.panel, ...ALWAYS]);
     for (const r of setRows)
         r.classList.toggle("hidden", !keep.has(r.dataset.set ?? ""));
     tidySections();
@@ -65,7 +67,7 @@ if (ADMIN) {
     const seen = new Set();
     for (const r of setRows) {
         const k = r.dataset.set ?? "";
-        if (k === "reset" || seen.has(k))
+        if (ALWAYS.includes(k) || seen.has(k))
             continue; // one tick per setting (the background has two rows)
         seen.add(k);
         const box = document.createElement("input");

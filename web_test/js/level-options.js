@@ -1,5 +1,5 @@
-/** Settings that are not of one figure: which figures the menu shows, and where they are read from. */
-const GENERAL = ["sources", "tagsOff", "tagsOut", "tagTabs", "reset"];
+/** Settings that are not of one figure: which figures the menu shows, where they are read from, the keys. */
+const GENERAL = ["sources", "tagsOff", "tagsOut", "tagTabs", "keys", "reset"];
 export const canBeFixed = (key) => !GENERAL.includes(key);
 /** The options written in opts; anything else counts as none. */
 export function readOpts(opts) {
