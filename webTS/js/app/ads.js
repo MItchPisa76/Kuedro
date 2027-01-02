@@ -1,20 +1,20 @@
 // When an ad may show, and which: the platform's first (../distribution/contract.ts, Host), ours when it has none. Only between
 // two games, never while one is played. All off unless the distribution of this copy turns it on.
-import { $ } from "../dom.js?v=8d0ab6bdea";
-import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=8d0ab6bdea";
-import { createAdBanner } from "../distribution/sdk.js?v=8d0ab6bdea";
-import { currentLanguage } from "../i18n.js?v=8d0ab6bdea";
-import { config, gifts, host, offers } from "./distribution.js?v=8d0ab6bdea";
-import { t } from "./language.js?v=8d0ab6bdea";
-import { game } from "./current-game.js?v=8d0ab6bdea";
-import { toast } from "./ui.js?v=8d0ab6bdea";
-import { showOffer } from "./offer-window.js?v=8d0ab6bdea";
-import { askCode } from "./bundles.js?v=8d0ab6bdea";
-import { showTotals } from "./goal-menu.js?v=8d0ab6bdea";
-import { giveHint } from "./hint-limit.js?v=8d0ab6bdea";
-import { menuOpen } from "./keyboard.js?v=8d0ab6bdea";
-import { state } from "./state.js?v=8d0ab6bdea";
-import { provide } from "./links.js?v=8d0ab6bdea";
+import { $ } from "../dom.js?v=b8496d0d88";
+import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=b8496d0d88";
+import { createAdBanner } from "../distribution/sdk.js?v=b8496d0d88";
+import { currentLanguage } from "../i18n.js?v=b8496d0d88";
+import { config, gifts, host, offers } from "./distribution.js?v=b8496d0d88";
+import { t } from "./language.js?v=b8496d0d88";
+import { game } from "./current-game.js?v=b8496d0d88";
+import { toast } from "./ui.js?v=b8496d0d88";
+import { showOffer } from "./offer-window.js?v=b8496d0d88";
+import { askCode } from "./bundles.js?v=b8496d0d88";
+import { showTotals } from "./goal-menu.js?v=b8496d0d88";
+import { giveHint } from "./hint-limit.js?v=b8496d0d88";
+import { menuOpen } from "./keyboard.js?v=b8496d0d88";
+import { state } from "./state.js?v=b8496d0d88";
+import { provide } from "./links.js?v=b8496d0d88";
 const { ads, "own-ads": own } = config.modules;
 const words = (w) => wordsIn(w, currentLanguage().id);
 const ourAd = (place) => (own?.[place] && !gifts.noAds ? pickAd(offers.ownAds, place, dayOf(new Date()), Math.random()) : null);

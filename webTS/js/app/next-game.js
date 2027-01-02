@@ -1,14 +1,14 @@
 // After «Risolto!»: how to start again (#againAsk), and the next game, prepared while this one is played: another
 // solution of the same figure, with some of the pieces laid at this start taken away (one, unless changed there).
-import { challengeFrom, fewerPieces } from "../game.js?v=8d0ab6bdea";
-import { $ } from "../dom.js?v=8d0ab6bdea";
-import { findSolution } from "../solver.js?v=8d0ab6bdea";
-import { t } from "./language.js?v=8d0ab6bdea";
-import { game, goal, level } from "./current-game.js?v=8d0ab6bdea";
-import { counts } from "./goal-menu.js?v=8d0ab6bdea";
-import { restart, restartWith, start } from "./restart.js?v=8d0ab6bdea";
-import { later } from "./links.js?v=8d0ab6bdea";
-import { challenge, playSolution, showRest, storedSolutions } from "./challenge.js?v=8d0ab6bdea";
+import { challengeFrom, fewerPieces } from "../game.js?v=b8496d0d88";
+import { $ } from "../dom.js?v=b8496d0d88";
+import { findSolution } from "../solver.js?v=b8496d0d88";
+import { t } from "./language.js?v=b8496d0d88";
+import { game, goal, level } from "./current-game.js?v=b8496d0d88";
+import { counts } from "./goal-menu.js?v=b8496d0d88";
+import { restart, restartWith, start } from "./restart.js?v=b8496d0d88";
+import { later } from "./links.js?v=b8496d0d88";
+import { challenge, playSolution, showRest, storedSolutions } from "./challenge.js?v=b8496d0d88";
 /** The solution of the next game: null until it is ready, or if the figure has no other one. */
 export const next = { play: null };
 let preparedFor = null; // the start (its list) the next game was prepared for

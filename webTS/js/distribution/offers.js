@@ -1,4 +1,4 @@
-import { codeOf, toGoal } from "../figures.js?v=8d0ab6bdea";
+import { codeOf, toGoal } from "../figures.js?v=b8496d0d88";
 export const wordsIn = (words, language) => (language === "it" ? words.it : words.en);
 /** yyyy-mm-dd where the player is. */
 export const dayOf = (now) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");

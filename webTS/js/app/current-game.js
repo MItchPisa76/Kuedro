@@ -1,17 +1,17 @@
 // The level, the figure asked for and the game being played on it.
-import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=8d0ab6bdea";
-import { LEVEL } from "../level-data.js?v=8d0ab6bdea";
-import { GOAL_NAMES } from "../goal-names.js?v=8d0ab6bdea";
-import { readSources } from "../goal-sources.js?v=8d0ab6bdea";
-import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=8d0ab6bdea";
-import { parseColor } from "../material.js?v=8d0ab6bdea";
-import { isLocked as isShut, levelsOf } from "../distribution/offers.js?v=8d0ab6bdea";
-import { gifts, offers } from "./distribution.js?v=8d0ab6bdea";
-import { t } from "./language.js?v=8d0ab6bdea";
-import { LOOK, LOOK_NAME } from "./looks.js?v=8d0ab6bdea";
-import { keptTags, shownTags } from "../tags.js?v=8d0ab6bdea";
-import { profile, settings, store } from "./settings.js?v=8d0ab6bdea";
-import { state } from "./state.js?v=8d0ab6bdea";
+import { Game, goalsFromUnity, inDatabase, levelFromUnityBlocks, readGoals } from "../game.js?v=b8496d0d88";
+import { LEVEL } from "../level-data.js?v=b8496d0d88";
+import { GOAL_NAMES } from "../goal-names.js?v=b8496d0d88";
+import { readSources } from "../goal-sources.js?v=b8496d0d88";
+import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js?v=b8496d0d88";
+import { parseColor } from "../material.js?v=b8496d0d88";
+import { isLocked as isShut, levelsOf } from "../distribution/offers.js?v=b8496d0d88";
+import { gifts, offers } from "./distribution.js?v=b8496d0d88";
+import { t } from "./language.js?v=b8496d0d88";
+import { LOOK, LOOK_NAME } from "./looks.js?v=b8496d0d88";
+import { keptTags, shownTags } from "../tags.js?v=b8496d0d88";
+import { profile, settings, store } from "./settings.js?v=b8496d0d88";
+import { state } from "./state.js?v=b8496d0d88";
 async function loadLevel() {
     const q = new URLSearchParams(location.search).get("level");
     if (!q)
@@ -37,7 +37,7 @@ async function loadGoals() {
     const q = new URLSearchParams(location.search);
     const get = async (url) => (await fetch(url)).json();
     try {
-        const data = await get(q.get("goals") || "data/goals.json?v=8d0ab6bdea");
+        const data = await get(q.get("goals") || "data/goals.json?v=b8496d0d88");
         if (!Array.isArray(data))
             return [];
         if (data.length && data[0].hashSeeds !== undefined) {

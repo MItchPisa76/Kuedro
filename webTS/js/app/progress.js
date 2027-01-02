@@ -1,13 +1,13 @@
-import { find } from "../dom.js?v=8d0ab6bdea";
-import { msg, t } from "./language.js?v=8d0ab6bdea";
-import { game, isLocked, pieceLabel, shortLabel } from "./current-game.js?v=8d0ab6bdea";
-import { ui } from "./ui.js?v=8d0ab6bdea";
-import { startParty, stopParty } from "./party.js?v=8d0ab6bdea";
-import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js?v=8d0ab6bdea";
-import { againUi } from "./next-game.js?v=8d0ab6bdea";
-import { countSolutions } from "./solution-count.js?v=8d0ab6bdea";
-import { state } from "./state.js?v=8d0ab6bdea";
-import { provide } from "./links.js?v=8d0ab6bdea";
+import { find } from "../dom.js?v=b8496d0d88";
+import { msg, t } from "./language.js?v=b8496d0d88";
+import { game, isLocked, pieceLabel, shortLabel } from "./current-game.js?v=b8496d0d88";
+import { ui } from "./ui.js?v=b8496d0d88";
+import { startParty, stopParty } from "./party.js?v=b8496d0d88";
+import { formCards, overlapped, setJollyPanel, trayCards } from "./selection.js?v=b8496d0d88";
+import { againUi } from "./next-game.js?v=b8496d0d88";
+import { countSolutions } from "./solution-count.js?v=b8496d0d88";
+import { state } from "./state.js?v=b8496d0d88";
+import { provide } from "./links.js?v=b8496d0d88";
 const STATE_TEXT = { ok: [msg("al suo posto"), "chip--good"], outside: [msg("fuori"), "chip--bad"], overlap: [msg("sovrapposto"), "chip--bad"], tray: [msg("nel vassoio"), ""] };
 let wasSolved = false; // solved at the last refresh: the party starts when the figure is just finished
 export function refresh() {
