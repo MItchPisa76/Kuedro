@@ -1,14 +1,14 @@
 // The piece just put down: is there still a solution with it there?
-import { countCovers, coverProblem } from "../game.js?v=9f06a56ec3";
-import { t } from "./language.js?v=9f06a56ec3";
-import { settings } from "./settings.js?v=9f06a56ec3";
-import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=9f06a56ec3";
-import { toast } from "./ui.js?v=9f06a56ec3";
-import { facePrint } from "./figure-print.js?v=9f06a56ec3";
-import { viewOf } from "./views.js?v=9f06a56ec3";
-import { HINT_STEPS } from "./hints.js?v=9f06a56ec3";
-import { state } from "./state.js?v=9f06a56ec3";
-import { provide } from "./links.js?v=9f06a56ec3";
+import { countCovers, coverProblem } from "../game.js?v=4dfe4f84c4";
+import { t } from "./language.js?v=4dfe4f84c4";
+import { settings } from "./settings.js?v=4dfe4f84c4";
+import { boardKey, game, pieceLabel, placeKey, refused, unchecked } from "./current-game.js?v=4dfe4f84c4";
+import { toast } from "./ui.js?v=4dfe4f84c4";
+import { facePrint } from "./figure-print.js?v=4dfe4f84c4";
+import { viewOf } from "./views.js?v=4dfe4f84c4";
+import { HINT_STEPS } from "./hints.js?v=4dfe4f84c4";
+import { state } from "./state.js?v=4dfe4f84c4";
+import { provide } from "./links.js?v=4dfe4f84c4";
 /**
  * After a piece is put down: a solution with every piece placed as now? The piece answers (reactions.ts,
  * setting `reactions`): happy if there is one, else an error, and it glows until the board changes.
@@ -48,7 +48,7 @@ export function checkPutDown(p, quiet = false) {
     };
     try {
         deadWorker?.terminate();
-        deadWorker = new Worker(new URL("../count-worker.js?v=9f06a56ec3", import.meta.url), { type: "module" });
+        deadWorker = new Worker(new URL("../count-worker.js?v=4dfe4f84c4", import.meta.url), { type: "module" });
         deadWorker.onmessage = (e) => { if (e.data.done) {
             done(e.data.count, e.data.complete);
             deadWorker?.terminate();

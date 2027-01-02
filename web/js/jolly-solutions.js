@@ -1,9 +1,9 @@
 // The solutions found by «Trova le soluzioni» by the shape the jolly has in them (column jollyId of solutionsNT), for the page
 // /stats: the questions to the server and what the answers mean, without the page (tests/jolly-solutions.test.mjs).
-import { dbQuery, sqlText } from "./db.js?v=9af346041b";
-import { solutionFromRow } from "./game.js?v=9af346041b";
-import { OTHERS } from "./jolly-shapes.js?v=9af346041b";
-import { LEVEL } from "./level-data.js?v=9af346041b";
+import { dbQuery, sqlText } from "./db.js?v=46be97f5c1";
+import { solutionFromRow } from "./game.js?v=46be97f5c1";
+import { OTHERS } from "./jolly-shapes.js?v=46be97f5c1";
+import { LEVEL } from "./level-data.js?v=46be97f5c1";
 const TIMEOUT = 120000; // counting is slow on the server
 /** How many solutions are asked at a time. */
 const BATCH = 20;

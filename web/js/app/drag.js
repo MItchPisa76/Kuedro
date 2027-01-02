@@ -1,20 +1,20 @@
 // A piece that follows the pointer.
-import * as THREE from "../../vendor/three.module.min.js?v=9af346041b";
-import { t } from "./language.js?v=9af346041b";
-import { settings } from "./settings.js?v=9af346041b";
-import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=9af346041b";
-import { toast } from "./ui.js?v=9af346041b";
-import { camera, canvas, toScreen } from "./scene.js?v=9af346041b";
-import { viewOf } from "./views.js?v=9af346041b";
-import { axisByAxis, gestures } from "./controls.js?v=9af346041b";
-import { select } from "./selection.js?v=9af346041b";
-import { doRotate, gridAxes, turnsOf } from "./moves.js?v=9af346041b";
-import { menuOpen } from "./keyboard.js?v=9af346041b";
-import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=9af346041b";
-import { MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius } from "./gesture-options.js?v=9af346041b";
-import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=9af346041b";
-import { state } from "./state.js?v=9af346041b";
-import { later, provide } from "./links.js?v=9af346041b";
+import * as THREE from "../../vendor/three.module.min.js?v=46be97f5c1";
+import { t } from "./language.js?v=46be97f5c1";
+import { settings } from "./settings.js?v=46be97f5c1";
+import { D, S, game, isLocked, pieceLabel } from "./current-game.js?v=46be97f5c1";
+import { toast } from "./ui.js?v=46be97f5c1";
+import { camera, canvas, toScreen } from "./scene.js?v=46be97f5c1";
+import { viewOf } from "./views.js?v=46be97f5c1";
+import { axisByAxis, gestures } from "./controls.js?v=46be97f5c1";
+import { select } from "./selection.js?v=46be97f5c1";
+import { doRotate, gridAxes, turnsOf } from "./moves.js?v=46be97f5c1";
+import { menuOpen } from "./keyboard.js?v=46be97f5c1";
+import { hitPiece, letGo, pieceOfHit, raycaster } from "./canvas-pointer.js?v=46be97f5c1";
+import { MIDDLE, TURN_AT, axisOption, centreOf, closest, len2, moveOptions, turnOptions, zoneRadius } from "./gesture-options.js?v=46be97f5c1";
+import { drawGuide, drawMoveGuide, drawTurnGuide } from "./arrows.js?v=46be97f5c1";
+import { state } from "./state.js?v=46be97f5c1";
+import { later, provide } from "./links.js?v=46be97f5c1";
 const insideBox = (piece) => piece.worldCells().some((c) => c.every((v, i) => v >= 0 && v < D[i]));
 /** How many steps the piece is out of the box: 0 if any cell is in it, 1 right next to it, and so on. */
 export const outBy = (piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));
@@ -29,7 +29,7 @@ function farOut(piece) {
     return c.x < 0 || c.y < 0 || c.x > window.innerWidth || c.y > window.innerHeight;
 }
 /** Would this step take it so far out of the box that it goes back to the tray? */
-function tooFar(piece, axis) {
+export function tooFar(piece, axis) {
     const now = outBy(piece), at = piece.pos;
     piece.pos = at.map((v, i) => v + axis[i]);
     const then = outBy(piece);

@@ -1,15 +1,15 @@
 // «Annulla mossa».
-import { History, applySnapshot } from "../history.js?v=9af346041b";
-import { $ } from "../dom.js?v=9af346041b";
-import { t } from "./language.js?v=9af346041b";
-import { game, isLocked } from "./current-game.js?v=9af346041b";
-import { toast } from "./ui.js?v=9af346041b";
-import { views } from "./views.js?v=9af346041b";
-import { setJollyPanel } from "./selection.js?v=9af346041b";
-import { setTold } from "./hint-limit.js?v=9af346041b";
-import { clearHint } from "./hints.js?v=9af346041b";
-import { state } from "./state.js?v=9af346041b";
-import { later, provide } from "./links.js?v=9af346041b";
+import { History, applySnapshot } from "../history.js?v=46be97f5c1";
+import { $ } from "../dom.js?v=46be97f5c1";
+import { t } from "./language.js?v=46be97f5c1";
+import { game, isLocked } from "./current-game.js?v=46be97f5c1";
+import { toast } from "./ui.js?v=46be97f5c1";
+import { views } from "./views.js?v=46be97f5c1";
+import { setJollyPanel } from "./selection.js?v=46be97f5c1";
+import { setTold } from "./hint-limit.js?v=46be97f5c1";
+import { clearHint } from "./hints.js?v=46be97f5c1";
+import { state } from "./state.js?v=46be97f5c1";
+import { later, provide } from "./links.js?v=46be97f5c1";
 // «Annulla» and Ctrl+Z go back one move at a time to the start of the game (history.ts). A press of the
 // pointer is one move, however many cells the piece goes: a drag, a button held down.
 export const history = new History(game);
@@ -18,11 +18,13 @@ const undoUi = () => { undoBtn.disabled = !history.canUndo; };
 game.onChange(() => { history.note(); undoUi(); });
 /** A new game (or one found again): nothing before it to go back to. */
 export function forgetMoves() { state.games++; history.reset(); setTold(); undoUi(); }
-window.addEventListener("pointerdown", (e) => { if (e.isPrimary)
+window.addEventListener("pointerdown", (e) => { if (e.isPrimary && !later.sticksHeld())
     history.begin(); }, true);
-/** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
+/** With the two sticks the first finger may go while the other still pushes: the move ends with the last (sticks.ts).
+ * After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
 const endPress = (e) => { if (e.isPrimary)
-    setTimeout(() => { history.end(); undoUi(); }, 0); };
+    setTimeout(() => { if (!later.sticksHeld())
+        history.end(); undoUi(); }, 0); };
 for (const ev of ["pointerup", "pointercancel"])
     window.addEventListener(ev, endPress);
 export function undo() {
