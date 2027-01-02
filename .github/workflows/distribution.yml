@@ -1,0 +1,54 @@
+# The distribution (distribution/): ads, discount codes and bundles of levels of the site.
+# A change there is tested and, on main, given at once to the published game (web/ and webTS/), which is not built again:
+# the game comes, already built and tested, from the private repository Kuedro_private (its web.yml), and that
+# one too passes here (dress.mjs) before it is published.
+# The packages for the other platforms: distribute.yml in Kuedro_private.
+name: Distribution
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'distribution/**'
+      - '.github/workflows/distribution.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: distribution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  distribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # not the old Unity build
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            distribution
+            web
+            webTS
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: node --test distribution/distribution.test.mjs
+      - name: Give it to the published game
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # main may move meanwhile (a new game published): start again from it
+          for i in 1 2 3 4; do
+            git fetch -q --depth=1 origin main && git reset -q --hard FETCH_HEAD
+            for d in web webTS; do node distribution/dress.mjs $d web; done
+            git add -A web webTS
+            if git diff --cached --quiet; then echo "Nothing to change in the published game."; exit 0; fi
+            git commit -q -m "Distribuzione del sito aggiornata (${GITHUB_SHA::7})"
+            git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

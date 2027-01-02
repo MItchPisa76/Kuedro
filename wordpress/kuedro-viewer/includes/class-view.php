@@ -1,7 +1,7 @@
 <?php
 /**
  * A 3D view of the Kuedro site: which page (a solution or the pieces), its options, its size.
- * Reads what «Incorpora» gives (script, iframe or link) and writes the iframe, as web-src/src/embed.ts does.
+ * Reads what «Incorpora» gives (script, iframe or link) and writes the iframe, as Kuedro_private/web-src/src/embed.ts does.
  * The pasted HTML is never printed: only the page's options are taken from it, and the address is always
  * the one of the Kuedro site. No WordPress functions here: tested alone in wordpress/tests/view-test.php.
  */
@@ -34,7 +34,7 @@ final class View {
 
 	/**
 	 * @param string               $page    A key of PAGES; anything else is the viewer.
-	 * @param array<string,string> $options Options of the page (README of web-src), plus width and height.
+	 * @param array<string,string> $options Options of the page (README of Kuedro_private/web-src), plus width and height.
 	 */
 	public function __construct( $page, array $options ) {
 		$this->page = isset( self::PAGES[ $page ] ) ? $page : ( 'pieces' === $page ? 'pezzi' : 'viewer' );

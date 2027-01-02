@@ -1,4 +1,4 @@
-// CrazyGames: its SDK v3 behind the Host of web-src/src/distribution/contract.ts. https://docs.crazygames.com/sdk/html5-v3/intro
+// CrazyGames: its SDK v3 behind the Host of ../contract.ts. https://docs.crazygames.com/sdk/html5-v3/intro
 // It never throws: without the SDK, off its site or before the full launch, every ad is "unavailable" and the game goes on.
 const SCRIPT = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
 /** The ad must start within this time, or the game goes on without it. */

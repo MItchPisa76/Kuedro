@@ -1,5 +1,5 @@
 // The rules of offers.json (own ads, codes, bundles) and what each platform allows. No Node and no page here: the editor and
-// dress.mjs share it. What comes out of offersFor() is what the game reads: web-src/src/distribution/contract.ts.
+// dress.mjs share it. What comes out of offersFor() is what the game reads: contract.ts.
 // The form of game.json and distribution.json is of game-distribution-template, which checks them again when it packages.
 
 /**
@@ -111,7 +111,7 @@ export function offersFor(id, { game, distribution, offers }) {
   return { needed, modules, offers: { schemaVersion: 1, gameId: game.id, ownAds, codes, bundles } };
 }
 
-/** As the player's browser makes it (codeHash in web-src/src/distribution/offers.ts): the code itself never goes in the file. */
+/** As the player's browser makes it (codeHash in js/distribution/offers.js): the code itself never goes in the file. */
 export const cleanCode = (code) => code.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
 export async function codeHash(gameId, code) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${gameId}:${cleanCode(code)}`));
