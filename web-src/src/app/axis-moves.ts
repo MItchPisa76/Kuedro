@@ -7,6 +7,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import type { Cell, Piece } from "../game.js";
 import { find } from "../dom.js";
+import { actionOf } from "../keys.js";
 import { t } from "./language.js";
 import { game, isLocked } from "./current-game.js";
 import { canvas, toScreen } from "./scene.js";
@@ -14,6 +15,7 @@ import { viewOf } from "./views.js";
 import { axisByAxis } from "./controls.js";
 import { select } from "./selection.js";
 import { camAxes } from "./moves.js";
+import { keys } from "./keys-panel.js";
 import { menuOpen } from "./keyboard.js";
 import { hitPiece, letGo, pieceOfHit } from "./canvas-pointer.js";
 import { AXES3, axisOption, centreOf, len2, zoneRadius, type MoveDrag, type Pt, type Spin } from "./gesture-options.js";
@@ -93,9 +95,9 @@ canvas.addEventListener("pointerleave", stopFollow);
 window.addEventListener("pointerdown", stopFollow, true);
 window.addEventListener("keydown", (e) => {
   if (follow) { stopFollow(); later.history.end(); }
-  // the space bar: from moving to turning and back, without going through the other axes
+  // the key `swap` (the space bar, unless changed in ⚙): from moving to turning and back, without going through the other axes
   const p = state.selected;
-  if (e.key !== " " || e.repeat || !p || !axisMode() || state.drag || menuOpen() || (e.target instanceof Element && e.target.closest("button, a, input, select, textarea"))) return;
+  if (actionOf(keys, e) !== "swap" || e.repeat || !p || !axisMode() || state.drag || menuOpen() || (e.target instanceof Element && e.target.closest("button, a, input, select, textarea"))) return;
   begin(p, handOf(p).what === "move" ? "turn" : "move");
   e.preventDefault();
 }, true);

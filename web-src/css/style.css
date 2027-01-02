@@ -668,3 +668,16 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .consent__buttons { display: flex; align-items: center; gap: 8px; }
 .consent__buttons .btn { flex: 0 1 120px; height: 38px; min-width: 0; padding: 0 8px; font-size: 15px; }
 #consentClose { float: right; width: 32px; min-width: 32px; height: 32px; margin: -2px -4px 4px 8px; font-size: 15px; }
+
+/* «Tastiera» in ⚙: the key of each command (app/keys-panel.ts); not on a device with fingers only */
+.keys { flex: 1 1 100%; }
+.keys summary { min-height: 32px; display: list-item; align-content: center; cursor: pointer; }
+.keys h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .1em; color: rgba(255,255,255,.7); }
+.keys__help, .keys__note { margin: 2px 0; font-size: 13px; color: rgba(255,255,255,.85); }
+.keys__note { position: sticky; bottom: 0; color: #ffd24a; background: #3a2e20; border-radius: 6px; }
+.keys__note:not(:empty) { padding: 6px 8px; }
+.keyrow { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.keyrow span { flex: 1; }
+.keyrow .btn { min-width: 74px; }
+.keyrow kbd { font: inherit; font-size: 12px; opacity: .8; }
+@media not all and (any-pointer: fine) { .with-keys { display: none; } }

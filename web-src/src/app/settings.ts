@@ -5,6 +5,7 @@ import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey, type Setti
 import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js";
 import { PLUGINS } from "../plugins.js";
+import { readKeys, writeKeys } from "../keys.js";
 import { FixedOptions } from "../level-options.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
 import { state } from "./state.js";
@@ -42,7 +43,7 @@ export const store = {
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const HINT_LOCAL_MAX = 14, HINT_MAX = 20;
 export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sticks: false, stickMove: "left", stickSize: "medium", sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, hintMax: 0, solCount: true, solLocal: false, searchDone: false, difficulty: "zones", sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
-  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
+  zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "", keys: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;
 export type SettingKey = keyof Settings;
@@ -96,6 +97,7 @@ export function tidySettings() {
   settings.light = lightLevel(settings.light);
   settings.lightColor = lightColor(settings.lightColor);
   settings.logoColor = logoColor(settings.logoColor);
+  settings.keys = writeKeys(readKeys(String(settings.keys)));
   settings.hints = Math.min(HINT.mixed, Math.max(HINT.none, Math.round(Number(settings.hints)))) || (settings.hints === 0 ? HINT.none : HINT.place);
   for (const [k, list] of Object.entries(CHOICES)) if (list && !list.includes(byName(settings)[k])) byName(settings)[k] = byName(BASE_SETTINGS)[k];
 }

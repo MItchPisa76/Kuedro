@@ -1,5 +1,6 @@
 // Keyboard and menus.
 import { $ } from "../dom.js";
+import { actionOf, type ActionId } from "../keys.js";
 import { game } from "./current-game.js";
 import { select } from "./selection.js";
 import { setGoalPanel } from "./goal-menu.js";
@@ -7,6 +8,7 @@ import { previewOpen, setPreview } from "./challenge.js";
 import { setSettingsPanel } from "./settings-panel.js";
 import { setPhotoPanel } from "./photo-import.js";
 import { doMove, doRotate, type MoveKind, type RotKind } from "./moves.js";
+import { keys } from "./keys-panel.js";
 import { undo } from "./undo.js";
 import { aboutOpen } from "./about.js";
 import { state } from "./state.js";
@@ -15,6 +17,17 @@ import { provide } from "./links.js";
 // a menu open (figures, settings, About): the input is for the menu, not the game
 export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen()) setPreview(false); }
+
+const move = (kind: MoveKind) => () => doMove(kind), turn = (kind: RotKind) => () => doRotate(kind);
+/** What each command does (the keys are in ../keys.ts, chosen in ⚙); false: nothing, the key is left to the browser. `swap` is of axis-moves.ts. */
+const DO: Record<Exclude<ActionId, "swap">, () => void | false> & { swap?: undefined } = {
+  left: move("left"), right: move("right"), up: move("up"), down: move("down"), away: move("away"), near: move("near"),
+  spinL: turn("spinL"), spinR: turn("spinR"), tiltUp: turn("tiltUp"), tiltDown: turn("tiltDown"), turnL: turn("turnL"), turnR: turn("turnR"),
+  toTray: () => { if (!state.selected) return false; game.toTray(state.selected); select(null); },
+  done: () => { select(null); },
+  hint: () => $<HTMLButtonElement>("hint").click(),
+  undo: () => undo(),
+};
 
 // keyboard (desktop)
 window.addEventListener("keydown", (e) => {
@@ -28,13 +41,10 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (typing || (e.target instanceof Element && e.target.closest(".panel"))) return;
-  const mv = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", PageUp: "away", PageDown: "near" } as Record<string, MoveKind>)[k];
-  const rt = ({ q: "spinL", e: "spinR", r: "tiltUp", f: "tiltDown", a: "turnL", d: "turnR" } as Record<string, RotKind>)[k.toLowerCase()];
-  if (mv) { doMove(mv); e.preventDefault(); }
-  else if (rt) doRotate(rt);
-  else if (k === "Escape") select(null);
-  else if (k === "Backspace" && state.selected) { game.toTray(state.selected); select(null); e.preventDefault(); }
-  else if (k.toLowerCase() === "h") $<HTMLButtonElement>("hint").click();
+  if (k === "Escape") { select(null); return; }
+  const id = actionOf(keys, e);
+  const command = id && DO[id];
+  if (command && command() !== false) e.preventDefault();
 });
 
 provide({ menuOpen });
