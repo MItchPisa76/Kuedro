@@ -22,7 +22,7 @@ function shown( $code ) {
 }
 $site = View::SITE;
 
-// the three codes of «Incorpora» (web-src/src/view3d.ts, embedPanel)
+// the three codes of «Incorpora» (Kuedro_private/web-src/src/view3d.ts, embedPanel)
 $script = '<div data-kuedro="viewer" data-goal="Cube4x4x4" data-id="123" data-hide="X,T" data-ui="0" data-width="640" data-height="480"></div>' . "\n" . '<script src="' . $site . 'web/js/embed.js" defer></script>';
 $same   = "{$site}viewer/?goal=Cube4x4x4&id=123&hide=X%2CT&ui=0 | 640px | 480px";
 check( shown( $script ) === $same, 'script' );

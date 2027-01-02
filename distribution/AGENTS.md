@@ -1,10 +1,11 @@
 # La distribuzione di Kuedro
 
-Che cosa ha il gioco su ogni piattaforma: pubblicità, codici sconto, pacchetti di livelli. Il gioco (`../web-src/`) non ne sa nulla:
-trova accanto a sé i file descritti in `../web-src/src/distribution/contract.ts`. Oggi è tutto spento, e il sito è il gioco di sempre.
+Che cosa ha il gioco su ogni piattaforma: pubblicità, codici sconto, pacchetti di livelli. Il gioco (sorgente nel repository privato Kuedro_private) non ne sa nulla:
+trova accanto a sé i file descritti in `contract.ts`. Oggi è tutto spento, e il sito è il gioco di sempre.
 
 **Editor**: https://mitchpisa76.github.io/Kuedro/distribution/editor/ . Si sceglie, si scaricano i file cambiati, si caricano in questa
-cartella su GitHub. In locale: `node web-src/scripts/serve.mjs ../distribution` e poi `/editor/`.
+cartella su GitHub. In locale: `python3 -m http.server` in questa cartella e poi `/editor/`.
+Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/distribution.yml`).
 
 | File | Che cosa c'è | Chi lo scrive |
 |---|---|---|
@@ -12,8 +13,9 @@ cartella su GitHub. In locale: `node web-src/scripts/serve.mjs ../distribution` 
 | `distribution.json` | che cosa si è scelto per ogni piattaforma | l'editor |
 | `offers.json` | pubblicità personali, codici (solo l'impronta), pacchetti con le figure | l'editor |
 | `rules.mjs` | **le regole**: che cosa ammette ogni piattaforma (`PLATFORMS`), i controlli, che cosa riceve il gioco (`offersFor`) | a mano |
+| `contract.ts` | che cosa si aspetta il gioco | la CI di Kuedro_private: si cambia là, in `web-src/src/distribution/` |
 | `hosts/<piattaforma>.js` | l'SDK della piattaforma dietro un'interfaccia uguale per tutte (`createHost`) | a mano |
-| `dress.mjs` | aggiunge i file a una copia già costruita del gioco | |
+| `dress.mjs` | aggiunge i file a una copia già costruita del gioco, o li aggiorna | |
 | `assemble.mjs` | una cartella per ogni piattaforma accesa, con dentro la versione senza WebGL (`canvas2d/`) | |
 | `editor/` | la pagina dell'editor, senza compilazione | a mano |
 
@@ -41,4 +43,5 @@ cartella su GitHub. In locale: `node web-src/scripts/serve.mjs ../distribution` 
 
 ## Prove
 
-`node --test distribution/distribution.test.mjs` (anche in CI, a ogni push). Nel browser: `npm run test:e2e -- offerte` in `web-src/`.
+`node --test distribution/distribution.test.mjs` (anche in CI, a ogni push): prova con il gioco pubblicato in `web/`, o con quello in `GAME`.
+Nel browser le prova il repository privato: `npm run test:e2e -- offerte` in `web-src/`.

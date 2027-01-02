@@ -1,15 +1,18 @@
-// The distribution: node --test distribution/
+// The distribution: node --test distribution/distribution.test.mjs
+// GAME: the folder of a built game to check against; without it, the one published in web/.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble } from "./assemble.mjs";
 import { dress, readSources } from "./dress.mjs";
 import { PLATFORMS, codeHash, newCode, offersFor, packagesOf, validateOffers } from "./rules.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "kuedro-distribution-"));
 after(() => rm(root, { recursive: true, force: true }));
+const game = process.env.GAME ? resolve(process.env.GAME) : fileURLToPath(new URL("../web", import.meta.url));
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const real = await readSources();
 const both = (x) => ({ it: x, en: x });
@@ -85,6 +88,18 @@ test("nothing turned on: the folder stays as it is", async () => {
   assert.deepEqual([await readFile(join(at, "index.html"), "utf8"), (await readdir(at)).sort()], [before, ["index.html", "js"]]);
 });
 
+test("dressed again, a folder has only what is on now", async () => {
+  const at = join(await built("again"), "dist"), before = await readFile(join(at, "index.html"), "utf8");
+  const on = sources({ ownAds: [ad], on: { web: { modules: ["own-ads"] } } });
+  await dress(at, "web", { sources: on });
+  const first = await readFile(join(at, "index.html"), "utf8");
+  assert.notEqual(first, before);
+  await dress(at, "web", { sources: on });
+  assert.equal(await readFile(join(at, "index.html"), "utf8"), first);
+  await dress(at, "web", { sources: sources() });
+  assert.deepEqual([await readFile(join(at, "index.html"), "utf8"), (await readdir(at)).sort()], [before, ["index.html", "js"]]);
+});
+
 test("a folder for each platform that is on, with its files and the version without WebGL inside", async () => {
   const s = sources({ codes: [code], bundles: [bundle], on: { crazygames: { modules: ["ads", "codes"], packages: { extra: "bundled" } }, itch: {} } }), out = join(root, "out");
   const source = await built("game");
@@ -108,6 +123,6 @@ test("a figure without its 64 cubes stops", async () => {
 test("codes: made at random, and with the same hash the game makes", async () => {
   assert.match(newCode(), /^([A-HJ-NP-Z2-9]{4}-){2}[A-HJ-NP-Z2-9]{4}$/);
   assert.notEqual(newCode(), newCode());
-  const game = await readFile(new URL("../web-src/src/distribution/offers.ts", import.meta.url), "utf8"), rules = await readFile(new URL("./rules.mjs", import.meta.url), "utf8");
-  for (const line of ['code.toUpperCase().replace(/[^\\p{L}\\p{N}]/gu, "")', "new TextEncoder().encode(`${gameId}:${cleanCode(code)}`)"]) assert.ok(game.includes(line) && rules.includes(line), line);
+  const made = await import(pathToFileURL(join(game, "js/distribution/offers.js")).href);
+  for (const c of ["APRITI", "abcd-2345 EFGH", "perché no?"]) assert.equal(await made.codeHash("kuedro", c), await codeHash("kuedro", c), c);
 });
