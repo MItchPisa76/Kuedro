@@ -1,11 +1,11 @@
 // The challenge's stopwatch (#timer, in the top bar): from «▶ Gioca questa soluzione» to the figure finished.
 // It waits while a menu is open (menuOpen in keyboard.ts) or the page is not in view.
-import { $ } from "../dom.js?v=6d8dc57471";
-import { Stopwatch, timeText } from "../stopwatch.js?v=6d8dc57471";
-import { game } from "./current-game.js?v=6d8dc57471";
-import { challenge } from "./challenge.js?v=6d8dc57471";
-import { menuOpen } from "./keyboard.js?v=6d8dc57471";
-import { state } from "./state.js?v=6d8dc57471";
+import { $ } from "../dom.js?v=6295334295";
+import { Stopwatch, timeText } from "../stopwatch.js?v=6295334295";
+import { game } from "./current-game.js?v=6295334295";
+import { challenge } from "./challenge.js?v=6295334295";
+import { menuOpen } from "./keyboard.js?v=6295334295";
+import { state } from "./state.js?v=6295334295";
 const el = $("timer");
 const watch = new Stopwatch();
 let games = state.games; // the game it is timing

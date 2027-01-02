@@ -1,7 +1,7 @@
 // The About window: what the game is and who made it. The Kuedro logo at the top left opens it, and «About» in ⚙.
 // It is a modal <dialog>: what was open under it (a menu, the game) stays as it was. To change what it says: `CONTENT`.
-import { $ } from "../dom.js?v=6d8dc57471";
-import { msg, t } from "./language.js?v=6d8dc57471";
+import { $ } from "../dom.js?v=6295334295";
+import { msg, t } from "./language.js?v=6295334295";
 const CONTENT = [
     { lines: [
             [msg("Con gli stessi tredici pezzi di legno si compongono un quadrato, un cubo, una piramide e tante altre figure.")],
