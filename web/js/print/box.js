@@ -1,8 +1,8 @@
-// The simple controls to choose a print (face-print.ts): the sides of the figure, and the same logo or text on each. Used by
-// viewer.html and by ⚙. build.html has more: print-editor.ts.
-import { $ } from "./dom.js?v=b74fe3473b";
-import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint, newPrint, printsOn } from "./face-print.js?v=b74fe3473b";
-import { t } from "./i18n.js?v=b74fe3473b";
+// The simple controls to choose a print (code.ts): the sides of the figure, and the same logo or text on each. Used by
+// ⚙. build.html and viewer.html have more: editor.ts.
+import { $ } from "../dom.js?v=b9f48ae0b9";
+import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint, newPrint, printsOn } from "./code.js?v=b9f48ae0b9";
+import { t } from "../i18n.js?v=b9f48ae0b9";
 /** A button for each side in `holder`; pressed: one was. The answer shows which are chosen. */
 export function sideButtons(holder, look, pressed) {
     const buttons = SIDE_NAMES.map((side) => {
@@ -53,7 +53,7 @@ export function createPrintBox(parts, changed) {
     text.addEventListener("input", read);
     show();
     return {
-        /** The choice as a code (face-print.ts), "" for no print. */
+        /** The choice as a code (code.ts), "" for no print. */
         code: () => encodePrint(prints),
         set(code) {
             prints = decodePrint(code) ?? [];

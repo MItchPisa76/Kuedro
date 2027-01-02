@@ -1,10 +1,10 @@
-import { settings } from "./settings.js?v=2577317689";
-import { game } from "./current-game.js?v=2577317689";
-import { viewOf } from "./views.js?v=2577317689";
-import { camAxes, gridAxes, turnsOf } from "./moves.js?v=2577317689";
-import { BALL, closest, len2, zoneRadius } from "./gesture-options.js?v=2577317689";
-import { drawTurnGuide } from "./arrows.js?v=2577317689";
-import { provide } from "./links.js?v=2577317689";
+import { settings } from "./settings.js?v=4797c20308";
+import { game } from "./current-game.js?v=4797c20308";
+import { viewOf } from "./views.js?v=4797c20308";
+import { camAxes, gridAxes, turnsOf } from "./moves.js?v=4797c20308";
+import { BALL, closest, len2, zoneRadius } from "./gesture-options.js?v=4797c20308";
+import { drawTurnGuide } from "./arrows.js?v=4797c20308";
+import { provide } from "./links.js?v=4797c20308";
 const SPIN_START = 0.2; // round the view axis: the angle (radians) from which the piece follows
 const LINE_PX = 80; // along a line: the pixels of a quarter turn
 const START = 8; // by the edge: the pixels from which the piece follows,

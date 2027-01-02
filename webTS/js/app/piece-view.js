@@ -1,18 +1,19 @@
 // A piece in 3D: where it is, its flights, its answer when put down (`PieceView`).
-import * as THREE from "../../vendor/three.module.min.js?v=2577317689";
-import { ROTATIONS } from "../game.js?v=2577317689";
-import { REACTIONS, reactionPose } from "../reactions.js?v=2577317689";
-import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=2577317689";
-import { LOOK } from "./looks.js?v=2577317689";
-import { settings } from "./settings.js?v=2577317689";
-import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=2577317689";
-import { stillMQ } from "./ui.js?v=2577317689";
-import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=2577317689";
-import { party, partyTime } from "./party.js?v=2577317689";
-import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=2577317689";
-import { facePrint } from "./figure-print.js?v=2577317689";
-import { state } from "./state.js?v=2577317689";
-import { later } from "./links.js?v=2577317689";
+import * as THREE from "../../vendor/three.module.min.js?v=4797c20308";
+import { ROTATIONS } from "../game.js?v=4797c20308";
+import { PiecePrint } from "../print/piece-print.js?v=4797c20308";
+import { REACTIONS, reactionPose } from "../reactions.js?v=4797c20308";
+import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=4797c20308";
+import { LOOK } from "./looks.js?v=4797c20308";
+import { settings } from "./settings.js?v=4797c20308";
+import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=4797c20308";
+import { stillMQ } from "./ui.js?v=4797c20308";
+import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=4797c20308";
+import { party, partyTime } from "./party.js?v=4797c20308";
+import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=4797c20308";
+import { facePrint } from "./figure-print.js?v=4797c20308";
+import { state } from "./state.js?v=4797c20308";
+import { later } from "./links.js?v=4797c20308";
 export const rotQuat = ROTATIONS.map((m) => {
     const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     return new THREE.Quaternion().setFromRotationMatrix(mat);
@@ -39,11 +40,8 @@ export class PieceView {
     thumbMesh;
     thumbRadius = 1;
     logos;
-    /** its part of the print on the figure, and where the piece was when it was put on ("": none) */
-    prints = [];
-    printedAt = "";
-    /** the print just appeared, shining */
-    shine = null;
+    /** its part of the print on the figure */
+    print = new PiecePrint();
     /** the groove the geometry was built with */
     gap = 0;
     targetPos;
@@ -217,46 +215,26 @@ export class PieceView {
         }
         this.group.visible = !this.inTray;
     }
-    clearPrint() {
-        this.shine?.stop();
-        this.shine = null;
-        this.printedAt = "";
-        for (const m of this.prints) {
-            m.removeFromParent();
-            m.geometry.dispose();
-        }
-        this.prints = [];
-    }
     /**
      * The part of the figure's print on the piece: while it rests in the figure where some solution still has it (the check
-     * after it is put down, checkPutDown; when it cannot tell, it shows). It appears shining.
+     * after it is put down, checkPutDown; when it cannot tell, it shows). It appears, shining, once the piece is let go and checked.
      */
     showPrint(dt) {
         if (!facePrint)
             return;
-        if (this.shine && !this.shine.step(dt))
-            this.shine = null;
-        const p = this.piece;
+        this.print.step(dt);
+        const p = this.piece, decals = facePrint;
         const rests = settings.facePrint && p.onBoard && p.state === "ok" && !this.swings.length
             && this.group.position.distanceTo(this.targetPos) < S * 0.1 && this.group.quaternion.angleTo(this.targetQuat) < 0.1;
-        let at = rests && refused.get(p) !== placeKey(p) ? placeKey(p) + ":" + this.gap : "";
-        if (at === this.printedAt)
-            return;
-        // it appears once the piece is let go and checked; one already there stays (only the groove changed)
-        const again = !!at && this.printedAt.split(":")[0] === placeKey(p);
-        if (at && !again && (p === state.selected || unchecked.has(p)))
-            at = "";
-        if (at === this.printedAt)
-            return;
-        this.clearPrint();
-        this.printedAt = at;
-        this.prints = at ? facePrint.on(p.worldCells(), p.pos, S, this.gap) : [];
-        for (const m of this.prints) {
-            m.quaternion.copy(rotQuat[p.rot]).invert();
-            this.mesh.add(m);
-        }
-        if (this.prints.length && !again)
-            this.shine = facePrint.shine(this.prints);
+        const place = rests && refused.get(p) !== placeKey(p) ? placeKey(p) : "";
+        this.print.put(decals, place, this.gap, p !== state.selected && !unchecked.has(p), () => {
+            const parts = decals.on(p.worldCells(), p.pos, S, this.gap);
+            for (const m of parts) {
+                m.quaternion.copy(rotQuat[p.rot]).invert();
+                this.mesh.add(m);
+            }
+            return parts;
+        });
     }
     /** The square piece's own logo gives way to the print of the figure, on the board and in the tray. */
     showLogos() { for (const d of this.logos)

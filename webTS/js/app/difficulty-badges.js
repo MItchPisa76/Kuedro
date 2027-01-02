@@ -1,12 +1,12 @@
 // How hard each figure is, on its card in the menu: four bars and a word. The rules are in src/difficulty.ts; here what
 // they need is found, a figure at a time: the simulated player in a worker, the players' times from the server.
-import { LEVELS, METHODS, levelOf, pointsBy, zonesOf } from "../difficulty.js?v=2577317689";
-import { find } from "../dom.js?v=2577317689";
-import { shapeCodeOf } from "../figures.js?v=2577317689";
-import { loadPaces } from "../play-times.js?v=2577317689";
-import { SIM_VERSION } from "../player-sim.js?v=2577317689";
-import { t } from "./language.js?v=2577317689";
-import { settings, store } from "./settings.js?v=2577317689";
+import { LEVELS, METHODS, levelOf, pointsBy, zonesOf } from "../difficulty.js?v=4797c20308";
+import { find } from "../dom.js?v=4797c20308";
+import { shapeCodeOf } from "../figures.js?v=4797c20308";
+import { loadPaces } from "../play-times.js?v=4797c20308";
+import { SIM_VERSION } from "../player-sim.js?v=4797c20308";
+import { t } from "./language.js?v=4797c20308";
+import { settings, store } from "./settings.js?v=4797c20308";
 let cards = [];
 // what is known, by shape: the same one in two tables is judged once
 const zones = new Map();
@@ -66,7 +66,7 @@ function startPlayer() {
         return;
     const fail = () => { player?.terminate(); player = null; noPlayer = true; cards.forEach(draw); }; // the zones alone
     try {
-        player = new Worker(new URL("../sim-worker.js?v=2577317689", import.meta.url), { type: "module" });
+        player = new Worker(new URL("../sim-worker.js?v=4797c20308", import.meta.url), { type: "module" });
     }
     catch {
         fail();

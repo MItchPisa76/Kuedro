@@ -1,7 +1,7 @@
-import { HOME, PRINTS_PER_SIDE, PRINT_TEXT_MAX, SIDES, SIDE_NAMES, ZOOM, cleanPlace, decodePrint, encodePrint, newPrint, printedSide, printsOn, } from "./face-print.js?v=b74fe3473b";
-import { sideButtons } from "./print-box.js?v=b74fe3473b";
-import { addPrintImage } from "./print-images.js?v=b74fe3473b";
-import { picture } from "./print-picture.js?v=b74fe3473b";
+import { HOME, PRINTS_PER_SIDE, PRINT_TEXT_MAX, SIDES, SIDE_NAMES, ZOOM, cleanPlace, decodePrint, encodePrint, newPrint, printedSide, printsOn, } from "./code.js?v=b9f48ae0b9";
+import { sideButtons } from "./box.js?v=b9f48ae0b9";
+import { addPrintImage, sendPrintImage } from "./images.js?v=b9f48ae0b9";
+import { picture } from "./picture.js?v=b9f48ae0b9";
 const LONG = 132; // the longer side of a view, in CSS pixels
 const WOOD = "#e2c08d", LINE = "rgba(90, 60, 20, 0.35)", INK = "#6b3f10";
 const WHEEL = 0.0012, KEY_STEP = 2;
@@ -13,8 +13,10 @@ function make(tag, props = {}, ...inside) {
     e.append(...inside);
     return e;
 }
-/** sides, cards: the elements it fills. changed: other pictures than before; moved: the same ones, elsewhere. */
-export function createPrintEditor(sides, cards, { changed, moved }) {
+/** host: the element it fills (css/print.css). changed: other pictures than before; moved: the same ones, elsewhere. */
+export function createPrintEditor(host, { changed, moved }) {
+    const sides = make("span", { id: "printSides" }), cards = make("div", { id: "printPads", hidden: true });
+    host.append(sides, cards);
     let prints = [], cells = [];
     const made = new Map();
     const away = new Map(); // those of the sides turned off, should they be turned on again
@@ -69,9 +71,11 @@ export function createPrintEditor(sides, cards, { changed, moved }) {
         const file = make("input", { type: "file", accept: "image/*", hidden: true });
         const upload = button("upload", "Carica immagine…", "Un'immagine PNG, JPG o simile: lo sfondo trasparente resta trasparente", () => file.click());
         const trouble = make("small", { hidden: true });
+        const tell = (words) => { trouble.textContent = words; trouble.hidden = false; };
         what.addEventListener("change", () => {
             const p = now(), kind = what.value;
             Object.assign(p, { text: "", image: "" });
+            trouble.hidden = true;
             meant.set(p, kind);
             changed();
             if (kind === "text")
@@ -91,10 +95,11 @@ export function createPrintEditor(sides, cards, { changed, moved }) {
                 p.text = "";
                 if (prints.includes(p))
                     changed();
+                if (!(await sendPrintImage(p.image)))
+                    tell("Per ora l'immagine si vede solo in questo browser: il server non l'ha presa.");
             }
             catch {
-                trouble.textContent = "Questa immagine non si apre: provane un'altra, PNG o JPG.";
-                trouble.hidden = false;
+                tell("Questa immagine non si apre: provane un'altra, PNG o JPG.");
             }
         });
         // where it is
@@ -112,7 +117,7 @@ export function createPrintEditor(sides, cards, { changed, moved }) {
             return slider;
         };
         const zoom = range("zoom", ZOOM.min, ZOOM.max, "Grandezza del disegno"), turn = range("turn", -180, 180, "Rotazione del disegno");
-        const box = make("div", { className: "pad" }, make("div", { className: "pad__head" }, make("b", { textContent: label }), value), canvas, tabs, what, text, upload, file, trouble, make("label", {}, "Zoom", zoom), make("label", {}, "Ruota", turn), make("div", { className: "pad__head" }, button("quarter", "↻ 90°", "Gira il disegno di un quarto di giro", () => put({ ...place(), turn: place().turn + 90 })), button("home", "Centra", "Di nuovo in mezzo, dritto e alla grandezza di partenza", () => put(HOME))));
+        const box = make("div", { className: "pad" }, canvas, make("div", { className: "pad__controls" }, make("div", { className: "pad__head pad__title" }, make("b", { textContent: label }), value), tabs, what, text, upload, file, trouble, make("label", {}, "Zoom", zoom), make("label", {}, "Ruota", turn), make("div", { className: "pad__head" }, button("quarter", "↻ 90°", "Gira il disegno di un quarto di giro", () => put({ ...place(), turn: place().turn + 90 })), button("home", "Centra", "Di nuovo in mezzo, dritto e alla grandezza di partenza", () => put(HOME)))));
         box.dataset.side = side;
         /** The side as seen from there with its pictures: what falls outside the cubes is faint, and so are the pictures not chosen. */
         async function show() {
@@ -229,7 +234,7 @@ export function createPrintEditor(sides, cards, { changed, moved }) {
     }
     show();
     return {
-        /** The choice as a code (face-print.ts), "" for no print. */
+        /** The choice as a code (code.ts), "" for no print. */
         code: () => encodePrint(prints),
         set(code) { prints = decodePrint(code) ?? []; away.clear(); show(); },
         /** Shows the choice on the figure made of these cells. */

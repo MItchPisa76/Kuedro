@@ -1,0 +1,31 @@
+/* The menu «Serigrafia» (js/print/editor.js), in build.html and viewer.html: the sides, and a card for each printed one. */
+#printEditor, #printSides { display: contents; }
+#printSides .chip { padding: 4px 10px; }
+#printPads { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; flex: 1 1 100%; order: 1; }
+#printPads[hidden], .pad [hidden] { display: none; }
+.pad { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 140px; font-size: 13px; }
+.pad__controls { display: contents; }
+.pad__title { order: -1; }
+.pad__head { display: flex; justify-content: space-between; width: 100%; font-variant-numeric: tabular-nums; }
+.pad canvas { cursor: move; touch-action: none; border-radius: 4px; margin: auto; }
+.pad__tabs { display: flex; gap: 4px; width: 100%; }
+.pad__tabs .sel { background: #3a2f22; color: #fff; border-color: #3a2f22; }
+.pad__tabs [data-act="remove"] { margin-left: auto; }
+.pad label { width: 100%; justify-content: space-between; }
+.pad input[type="range"] { width: 94px; margin: 0; }
+.pad select, .pad input[type="text"], .pad [data-act="upload"] { width: 100%; }
+.pad select { padding: 4px 6px; }
+.pad input[type="text"] { font: inherit; color: inherit; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 8px; }
+.pad button { padding: 3px 8px; font-size: 13px; }
+/* viewer.html: a low panel under the figure, so the cards are in a row, each with its controls beside the view */
+#printBox { max-height: 42vh; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#printBox #printPads { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: thin; padding-bottom: 4px; }
+#printBox .pad { flex: none; flex-direction: row; align-items: flex-start; gap: 10px; width: 300px; }
+#printBox .pad canvas { margin: 0; flex: none; }
+#printBox .pad__controls { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
+/* with room beside the figure the panel goes there, and the figure stays whole */
+@media (min-width: 1100px) {
+  #side:has(#printBox:not([hidden])) { left: auto; margin: 0; width: 336px; }
+  #printBox { max-height: calc(100vh - 260px); }
+  #printBox #printPads { flex-wrap: wrap; overflow: visible; }
+}

@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — crea una figura</title>
   <link rel="icon" href="../web/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../web/css/viewer.css?v=b74fe3473b">
-  <link rel="stylesheet" href="../web/css/build.css?v=b74fe3473b">
-  <link rel="stylesheet" href="../web/css/auth.css?v=b74fe3473b">
+  <link rel="stylesheet" href="../web/css/viewer.css?v=b9f48ae0b9">
+  <link rel="stylesheet" href="../web/css/print.css?v=b9f48ae0b9">
+  <link rel="stylesheet" href="../web/css/build.css?v=b9f48ae0b9">
+  <link rel="stylesheet" href="../web/css/auth.css?v=b9f48ae0b9">
 </head>
 <body class="build">
   <canvas id="view" aria-label="La figura in costruzione, in 3D"></canvas>
@@ -43,8 +44,7 @@
       <label>Autore <input id="author" type="text" maxlength="30" title="Chi ha fatto la figura: lo vedono tutti" autocomplete="off" disabled></label>
     </div>
     <div class="group"><b title="Un disegno che copre una o più facce della figura: nel gioco ogni pezzo ne porta la sua parte, quando è al suo posto">SERIGRAFIA</b>
-      <span id="printSides"></span>
-      <div id="printPads" hidden></div>
+      <div id="printEditor"></div>
     </div>
     <div class="group"><b>TAG</b>
       <span id="tags"></span>
@@ -92,6 +92,6 @@
     <button data-tab="solutionsPanel" aria-controls="solutionsPanel" title="Un altro tocco lo chiude">Soluzioni</button>
   </div>
 
-  <script type="module" src="../web/js/build.js?v=b74fe3473b"></script>
+  <script type="module" src="../web/js/build.js?v=b9f48ae0b9"></script>
 </body>
 </html>

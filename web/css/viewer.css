@@ -58,9 +58,3 @@ body.bare .panel { display: none !important; }
 #embed input[type=number] { width: 5.5em; }
 #embPrev { resize: both; overflow: hidden; border: 1px dashed #b9a888; border-radius: 6px; max-width: 100%; min-width: 120px; min-height: 100px; background: repeating-conic-gradient(#f4ecdc 0 25%, #fffaf0 0 50%) 0 0 / 16px 16px; }
 #embPrev iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: auto; }
-/* the print on the sides (js/print-box.js), in viewer.html and build.html */
-#printSides { display: contents; }
-#printSides .chip { padding: 4px 10px; }
-#printWhat { padding: 4px 8px; }
-#printText { font: inherit; color: inherit; width: 11em; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 9px; }
-#printText[hidden] { display: none; }

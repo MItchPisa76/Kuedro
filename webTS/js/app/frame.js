@@ -1,31 +1,31 @@
-import { LIGHT } from "../light.js?v=2577317689";
-import { $ } from "../dom.js?v=2577317689";
-import { LOOK } from "./looks.js?v=2577317689";
-import { settings } from "./settings.js?v=2577317689";
-import { S, game, goal } from "./current-game.js?v=2577317689";
-import { ui } from "./ui.js?v=2577317689";
-import { camera, renderer, scene, selLight } from "./scene.js?v=2577317689";
-import { band, fitDistance, freeArea, orbit, updateCamera } from "./camera.js?v=2577317689";
-import { party, partyTime } from "./party.js?v=2577317689";
-import { viewOf, views } from "./views.js?v=2577317689";
-import { THUMB_LABEL, formThumbs, goalThumbs, thumbCam, thumbDistance, thumbHolder, thumbScene, thumbTurn } from "./thumbs.js?v=2577317689";
-import { formCards, trayCards } from "./selection.js?v=2577317689";
-import { goalCards, syncMenu } from "./goal-menu.js?v=2577317689";
-import { preview, previewOpen } from "./challenge.js?v=2577317689";
-import { showSettings } from "./settings-panel.js?v=2577317689";
-import { refresh } from "./progress.js?v=2577317689";
-import { holeMat, holeMesh } from "./holes.js?v=2577317689";
-import { overlapGroup, overlapMat } from "./overlap.js?v=2577317689";
-import { tmpV } from "./moves.js?v=2577317689";
-import { hintGroup, hintMat } from "./hints.js?v=2577317689";
-import { forgetMoves } from "./undo.js?v=2577317689";
-import { drawZones } from "./zones.js?v=2577317689";
-import { axisFrame } from "./axis-moves.js?v=2577317689";
-import { sticksFrame } from "./sticks.js?v=2577317689";
-import { timerFrame } from "./timer.js?v=2577317689";
-import { playFrame } from "./play-stats.js?v=2577317689";
-import { visitorFrame } from "./visitor.js?v=2577317689";
-import { state } from "./state.js?v=2577317689";
+import { LIGHT } from "../light.js?v=4797c20308";
+import { $ } from "../dom.js?v=4797c20308";
+import { LOOK } from "./looks.js?v=4797c20308";
+import { settings } from "./settings.js?v=4797c20308";
+import { S, game, goal } from "./current-game.js?v=4797c20308";
+import { ui } from "./ui.js?v=4797c20308";
+import { camera, renderer, scene, selLight } from "./scene.js?v=4797c20308";
+import { band, fitDistance, freeArea, orbit, updateCamera } from "./camera.js?v=4797c20308";
+import { party, partyTime } from "./party.js?v=4797c20308";
+import { viewOf, views } from "./views.js?v=4797c20308";
+import { THUMB_LABEL, formThumbs, goalThumbs, thumbCam, thumbDistance, thumbHolder, thumbScene, thumbTurn } from "./thumbs.js?v=4797c20308";
+import { formCards, trayCards } from "./selection.js?v=4797c20308";
+import { goalCards, syncMenu } from "./goal-menu.js?v=4797c20308";
+import { preview, previewOpen } from "./challenge.js?v=4797c20308";
+import { showSettings } from "./settings-panel.js?v=4797c20308";
+import { refresh } from "./progress.js?v=4797c20308";
+import { holeMat, holeMesh } from "./holes.js?v=4797c20308";
+import { overlapGroup, overlapMat } from "./overlap.js?v=4797c20308";
+import { tmpV } from "./moves.js?v=4797c20308";
+import { hintGroup, hintMat } from "./hints.js?v=4797c20308";
+import { forgetMoves } from "./undo.js?v=4797c20308";
+import { drawZones } from "./zones.js?v=4797c20308";
+import { axisFrame } from "./axis-moves.js?v=4797c20308";
+import { sticksFrame } from "./sticks.js?v=4797c20308";
+import { timerFrame } from "./timer.js?v=4797c20308";
+import { playFrame } from "./play-stats.js?v=4797c20308";
+import { visitorFrame } from "./visitor.js?v=4797c20308";
+import { state } from "./state.js?v=4797c20308";
 function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
@@ -74,7 +74,7 @@ function atRest() {
     lastOrbit = sig;
     const camOk = same && Math.abs(h / 2 - (fa.top + fa.bottom) / 2 - orbit.shift) < 0.5 && Math.abs(w / 2 - (fa.left + fa.right) / 2 - orbit.shiftX) < 0.5
         && Math.abs(fitDistance(fa.bottom - fa.top, fa.right - fa.left) * orbit.zoom - orbit.dist) < 0.01 * orbit.dist;
-    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.reaction && !v.shine && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
+    return camOk && views.every((v) => v.piece.onBoard ? (!v.flying && !v.swinging && !v.reaction && !v.print.shine && !v.inTray && v.group.position.distanceTo(v.targetPos) < 0.01 && v.group.quaternion.angleTo(v.targetQuat) < 0.002) : v.inTray);
 }
 let last = performance.now();
 export function frame(now) {

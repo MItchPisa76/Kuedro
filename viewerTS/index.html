@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — soluzioni in 3D</title>
   <link rel="icon" href="../webTS/textures/kuedro_logo.png">
-  <link rel="stylesheet" href="../webTS/css/viewer.css?v=2577317689">
-  <link rel="stylesheet" href="../webTS/css/auth.css?v=2577317689">
+  <link rel="stylesheet" href="../webTS/css/viewer.css?v=4797c20308">
+  <link rel="stylesheet" href="../webTS/css/print.css?v=4797c20308">
+  <link rel="stylesheet" href="../webTS/css/auth.css?v=4797c20308">
 </head>
 <body>
   <canvas id="view" aria-label="Soluzione in 3D"></canvas>
@@ -56,18 +57,13 @@
       <button id="inertiaBtn" title="Trascinando veloce e lasciando, la figura continua a girare e rallenta">Inerzia</button>
     </div>
     <div id="printBox" class="group" hidden>
-      <span id="printSides"></span>
-      <select id="printWhat" aria-label="Che cosa si stampa">
-        <option value="logo">Logo Kuedro</option>
-        <option value="text">Testo</option>
-      </select>
-      <input id="printText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare" autocomplete="off" hidden>
+      <div id="printEditor"></div>
       <input id="logoPick" type="color" title="Il colore della serigrafia" aria-label="Il colore della serigrafia">
       <button id="logoDefault" title="La serigrafia color oro, come sul gioco vero">Oro</button>
       <button id="printOwn" title="Rimette la serigrafia che questa figura ha di suo" hidden>Della figura</button>
     </div>
   </div>
 
-  <script type="module" src="../webTS/js/viewer.js?v=2577317689"></script>
+  <script type="module" src="../webTS/js/viewer.js?v=4797c20308"></script>
 </body>
 </html>
