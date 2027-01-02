@@ -14,13 +14,14 @@ export const PLATFORMS = [
     target: { label: "Pagina su itch.io", example: "utente/gioco:html5", pattern: /^[\w-]+\/[\w-]+:[\w-]+$/ },
     extensions: "Un gioco nel browser su itch.io prende solo offerte libere e non ha estensioni da vendere a parte: i pacchetti stanno dentro il gioco, e quelli da sbloccare si aprono con un codice.",
     why: "itch.io non ha pubblicità sua e non vuole annunci invadenti: meglio pochi, o solo nel menu.", source: "https://itch.io/t/1756039/itchio-in-play-ads-policy" },
-  { id: "crazygames", name: "CrazyGames", host: true, ownAds: false, links: false,
+  { id: "crazygames", fullScreen: true, name: "CrazyGames", host: true, ownAds: false, links: false,
     why: "Ammette solo la pubblicità del suo SDK, attiva dal lancio completo, e vieta di promuovere altri giochi o siti.", source: "https://docs.crazygames.com/requirements/ads/" },
 ];
 
-const ID = /^[a-z0-9][a-z0-9-]{0,39}$/, DAY = /^\d{4}-\d\d-\d\d$/, FIGURE = /^\d+x\d+x\d+-[\w-]+(\.\d+)?$/;
-const PICTURE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const ID = /^[a-z0-9][a-z0-9-]{0,79}$/, DAY = /^\d{4}-\d\d-\d\d$/, FIGURE = /^\d+x\d+x\d+-[\w-]+(\.\d+)?$/;
+const PICTURE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 export const PICTURE_MAX = 300_000;
+const CATALOG_PICTURE_MAX = 1024 * 1024; // what the catalogue accepts
 const fail = (message) => { throw new Error(message); };
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const only = (o, keys, where) => { if (!isObject(o)) fail(`${where}: non valido`); for (const k of Object.keys(o)) if (!keys.includes(k)) fail(`${where}: campo sconosciuto «${k}»`); };
@@ -44,21 +45,65 @@ function figures(list, where) {
   for (const f of list) { only(f, ["code", "title"], where); if (!FIGURE.test(f.code ?? "") || typeof f.title !== "string" || !f.title.trim()) fail(`${where}: figura non valida «${f.title ?? f.code}»`); }
 }
 
-/** Throws, in Italian, at the first thing wrong; returns the offers unchanged. */
-export function validateOffers(offers, game) {
-  only(offers, ["schemaVersion", "gameId", "ownAds", "codes", "bases", "bundles"], "offers.json");
-  if (offers.schemaVersion !== 1 || offers.gameId !== game.id) fail("offers.json: versione o gioco sbagliati");
-  ids(offers.ownAds, "Pubblicità personali");
-  for (const ad of offers.ownAds) {
+// ---- our own ads: everything that says where they come from is here
+
+/** offers.json, adsFrom: the ads are those of the catalogue common to all the games (game-distribution-template, catalog/), not ownAds. */
+export const CATALOG = "catalog";
+/** The ads of a platform. sources.ads: { platform: its file ads/<platform>.json }, as the catalogue gives it: a public copy, the catalogue is private. */
+export function adsOf(id, { offers, ads, game }) {
+  if (offers.adsFrom !== CATALOG) return offers.ownAds.filter((a) => !a.platforms || a.platforms.includes(id));
+  const file = ads?.[id];
+  if (!file) fail(`Pubblicità: manca ads/${id}.json, la copia dal catalogo (workflow ads.yml di Kuedro_private)`);
+  if (file.schemaVersion !== 1 || file.gameId !== game.id) fail(`ads/${id}.json: versione o gioco sbagliati`);
+  validateAds(file.ownAds, CATALOG_PICTURE_MAX);
+  return file.ownAds;
+}
+function validateAds(list, pictureMax = PICTURE_MAX) {
+  ids(list, "Pubblicità personali");
+  for (const ad of list) {
     const where = `Pubblicità «${ad.id}»`;
     only(ad, ["id", "on", "places", "title", "text", "button", "link", "picture", "from", "to", "weight", "platforms"], where);
     if (typeof ad.on !== "boolean") fail(`${where}: «on» deve essere true o false`);
     if (!Array.isArray(ad.places) || !ad.places.length || ad.places.some((p) => !["between", "menu"].includes(p))) fail(`${where}: scegli dove si vede`);
     words(ad.title, `${where}, titolo`); words(ad.text, `${where}, testo`); words(ad.button, `${where}, bottone`);
     https(ad.link, where); days(ad, where); platforms(ad.platforms, where);
-    if (ad.picture !== undefined && (!PICTURE.test(ad.picture) || ad.picture.length > PICTURE_MAX)) fail(`${where}: immagine non valida o troppo grande`);
+    if (ad.picture !== undefined && (!PICTURE.test(ad.picture) || ad.picture.length > pictureMax)) fail(`${where}: immagine non valida o troppo grande`);
     if (ad.weight !== undefined && !(ad.weight > 0 && ad.weight <= 100)) fail(`${where}: il peso va da 1 a 100`);
   }
+}
+
+// ---- the devices: names and values as in the editor of PairOrBoom (src/level/devices.ts), with what Kuedro has
+
+export const DEVICES = ["web", "android", "ios"];
+/** As the game is without a choice. */
+export const USUAL_DEVICE = { steer: "", hold: "free", title: 100, figure: 100, full: false, tip: false };
+/** What has an effect on each: a page on an iPhone has no full screen, elsewhere no tip is needed. */
+export const DEVICE_OPTIONS = { web: ["steer", "title", "figure"], android: ["steer", "title", "figure", "full", "hold"], ios: ["steer", "title", "figure", "tip"] };
+/** Not below 30: the logo opens About, with the page on privacy. */
+export const DEVICE_LIMITS = { title: [30, 100], figure: [100, 150] };
+export const STEERS = { "": "Come nel profilo del gioco", gesti: "Gesti", bottoni: "Bottoni", sketchup: "SketchUp" };
+export const HOLDS = { free: "Come si tiene il telefono", landscape: "Orizzontale" };
+function validateDevices(devices) {
+  if (devices === undefined) return;
+  only(devices, DEVICES, "Dispositivi");
+  for (const [kind, d] of Object.entries(devices)) {
+    const where = `Dispositivi, ${kind}`;
+    only(d, Object.keys(USUAL_DEVICE), where);
+    if (!Object.hasOwn(STEERS, d.steer) || !Object.hasOwn(HOLDS, d.hold) || typeof d.full !== "boolean" || typeof d.tip !== "boolean") fail(`${where}: una scelta manca o non è valida`);
+    for (const [key, [min, max]] of Object.entries(DEVICE_LIMITS)) if (!(d[key] >= min && d[key] <= max)) fail(`${where}: le grandezze vanno da ${min} a ${max}`);
+    for (const key of Object.keys(USUAL_DEVICE)) if (!DEVICE_OPTIONS[kind].includes(key) && d[key] !== USUAL_DEVICE[key]) fail(`${where}: «${key}» lì non ha effetto`);
+  }
+}
+/** What a platform gives: one with a full screen button of its own keeps it. */
+const devicesFor = (platform, devices) => devices && (platform.fullScreen ? Object.fromEntries(Object.entries(devices).map(([k, d]) => [k, { ...d, full: false }])) : devices);
+
+/** Throws, in Italian, at the first thing wrong; returns the offers unchanged. */
+export function validateOffers(offers, game) {
+  only(offers, ["schemaVersion", "gameId", "adsFrom", "ownAds", "codes", "bases", "bundles", "devices"], "offers.json");
+  if (offers.schemaVersion !== 1 || offers.gameId !== game.id) fail("offers.json: versione o gioco sbagliati");
+  if (offers.adsFrom !== undefined && offers.adsFrom !== CATALOG) fail(`offers.json: «adsFrom» può essere solo «${CATALOG}»`);
+  validateAds(offers.ownAds);
+  validateDevices(offers.devices);
   ids(offers.bundles, "Pacchetti");
   for (const b of offers.bundles) {
     const where = `Pacchetto «${b.id}»`;
@@ -112,6 +157,7 @@ export const joinParts = (base, extensions) => ({
   game: { ...base.game, packages: packagesOf(extensions.offers) },
   distribution: { ...base.distribution, platforms: Object.fromEntries(Object.entries(base.distribution.platforms).map(([id, p]) => [id, { ...p, packages: extensions.distribution.platforms[id].packages }])) },
   offers: { ...base.offers, bundles: extensions.offers.bundles },
+  ...(base.ads && { ads: base.ads }),
 });
 /** The base game alone; a code that gave only bundles goes with them. */
 export function onlyBase(sources) {
@@ -131,7 +177,8 @@ export function modulesOf(game, choice) {
 }
 
 /** What the game gets on this platform. Throws when something chosen is not allowed or not built yet. */
-export function offersFor(id, { game, distribution, offers }) {
+export function offersFor(id, sources) {
+  const { game, distribution, offers } = sources;
   validateOffers(offers, game);
   const platform = PLATFORMS.find((p) => p.id === id) ?? fail(`Piattaforma sconosciuta «${id}»`), { name } = platform;
   const choice = distribution.platforms[id], modules = modulesOf(game, choice);
@@ -148,9 +195,9 @@ export function offersFor(id, { game, distribution, offers }) {
   const codes = modules.codes ? offers.codes.filter(here).map(({ note, platforms: _, ...c }) => c) : [];
   if (!platform.links && codes.some((c) => c.gives.link)) fail(`${name}: non ammette link a un negozio, togli questa piattaforma dai codici con uno sconto`);
   for (const b of bundles) if (b.access === "locked" && !b.shop && !codes.some((c) => c.gives.bundles?.includes(b.id))) fail(`${name}: nessuno può sbloccare il pacchetto «${b.id}», manca un codice o un negozio`);
-  const ownAds = modules["own-ads"] ? offers.ownAds.filter((a) => a.on && here(a)).map(({ on, platforms: _, ...a }) => a) : [];
-  const base = baseOf(offers, id), needed = Object.keys(modules).length > 0 || bundles.length > 0 || !!base;
-  return { needed, modules, offers: { schemaVersion: 1, gameId: game.id, ownAds, codes, ...(base && { base }), bundles } };
+  const ownAds = modules["own-ads"] ? adsOf(id, sources).filter((a) => a.on).map(({ on, platforms: _, ...a }) => a) : [];
+  const base = baseOf(offers, id), devices = devicesFor(platform, offers.devices), needed = Object.keys(modules).length > 0 || bundles.length > 0 || !!base || !!devices;
+  return { needed, modules, offers: { schemaVersion: 1, gameId: game.id, ownAds, codes, ...(base && { base }), bundles, ...(devices && { devices }) } };
 }
 
 /** As the player's browser makes it (codeHash in js/distribution/offers.js): the code itself never goes in the file. */

@@ -52,8 +52,25 @@ export interface Bundle {
 }
 /** The levels of the base game: these and no others, free for everyone. The ones of the bundles come on top. */
 export interface Base { figures: { code: string; title: string }[] }
-/** base: missing, all the levels the game has. */
-export interface Offers { schemaVersion: 1; gameId: string; ownAds: OwnAd[]; codes: Code[]; base?: Base; bundles: Bundle[] }
+/** Where the game is played: the browser of a computer or a tablet, a phone with Android, an iPhone. */
+export type DeviceKind = "web" | "android" | "ios";
+/** How the game is at first on one of them. The names are those of the same page in the editor of PairOrBoom, where there is one. */
+export interface Device {
+  /** how the pieces are moved, for who has not chosen: one of CONTROLS (app/settings.ts); empty: as in the profile of the game */
+  steer: string;
+  /** landscape: the phone is kept so, which a browser grants only in full screen; free: as it is held */
+  hold: "landscape" | "free";
+  /** size of the logo, in percent */
+  title: number;
+  /** size of the figure when the game opens, in percent */
+  figure: number;
+  /** full screen from the first touch */
+  full: boolean;
+  /** tells how to have the game without the address bar */
+  tip: boolean;
+}
+/** base: missing, all the levels the game has. devices: one that is missing is as always. */
+export interface Offers { schemaVersion: 1; gameId: string; devices?: Partial<Record<DeviceKind, Device>>; ownAds: OwnAd[]; codes: Code[]; base?: Base; bundles: Bundle[] }
 
 /** What the SDK of a platform can do for the game; host.js gives it. A host never throws and always answers. */
 export interface Host {

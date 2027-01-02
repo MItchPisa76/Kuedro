@@ -5,14 +5,17 @@
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { offersFor } from "./rules.mjs";
+import { CATALOG, PLATFORMS, offersFor } from "./rules.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
-/** The three files the editor writes. */
+/** The three files the editor writes and, when they come from the catalogue, the ads of each platform. */
 export const readSources = async (folder = here) => {
   const [game, distribution, offers] = await Promise.all(["game.json", "distribution.json", "offers.json"].map((f) => json(join(folder, f))));
-  return { game, distribution, offers };
+  if (offers.adsFrom !== CATALOG) return { game, distribution, offers };
+  const ads = {};
+  for (const { id, ownAds } of PLATFORMS) if (ownAds) ads[id] = await json(join(folder, "ads", id + ".json")).catch((e) => { if (e.code !== "ENOENT") throw e; });
+  return { game, distribution, offers, ads };
 };
 
 /** Takes off what an earlier dress() gave. */

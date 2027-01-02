@@ -40,3 +40,9 @@ h3 { margin: 14px 0 0; font-size: 16px; }
 .actions { margin-top: 12px; }
 .figure { width: 52px; height: 52px; flex: none; }
 .figures .name { flex: 1; }
+.option { margin: 12px 0; }
+.option .field { max-width: 420px; }
+.range { display: flex; gap: 12px; align-items: center; }
+.range input { flex: 1; padding: 0; }
+.range output { min-width: 48px; text-align: right; }
+.devices > .row { justify-content: flex-start; }
