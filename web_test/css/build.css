@@ -49,21 +49,6 @@ body.build.bare { display: block; padding: 0; }
 .build #mine[hidden] { display: none; }
 .build #mine .chip { padding: 4px 10px; }
 .build #tags { display: contents; }
-/* the pictures on each side (js/print-editor.js) */
-#printPads { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; flex: 1 1 100%; }
-#printPads[hidden], .pad [hidden] { display: none; }
-.pad { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 140px; font-size: 13px; }
-.pad__head { display: flex; justify-content: space-between; width: 100%; font-variant-numeric: tabular-nums; }
-.pad canvas { cursor: move; touch-action: none; border-radius: 4px; margin: auto; }
-.pad__tabs { display: flex; gap: 4px; width: 100%; }
-.pad__tabs .sel { background: #3a2f22; color: #fff; border-color: #3a2f22; }
-.pad__tabs [data-act="remove"] { margin-left: auto; }
-.pad label { width: 100%; justify-content: space-between; }
-.pad input[type="range"] { width: 94px; margin: 0; }
-.pad select, .pad input[type="text"], .pad [data-act="upload"] { width: 100%; }
-.pad select { padding: 4px 6px; }
-.pad input[type="text"] { font: inherit; color: inherit; border: 1px solid #b9a888; border-radius: 8px; background: #fffaf0; padding: 4px 8px; }
-.pad button { padding: 3px 8px; font-size: 13px; }
 .build .tag { display: inline-flex; }
 .build .tag .chip { padding: 4px 10px; }
 .build .tag:has(.tag__away) .chip:first-child { border-radius: 999px 0 0 999px; }

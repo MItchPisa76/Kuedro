@@ -1,11 +1,11 @@
-import { codeOf, loadFigures } from "../figures.js?v=b74fe3473b";
-import { printDecals } from "../print-decals.js?v=b74fe3473b";
-import { decodePrint } from "../face-print.js?v=b74fe3473b";
-import { $ } from "../dom.js?v=b74fe3473b";
-import { settings } from "./settings.js?v=b74fe3473b";
-import { game, goal } from "./current-game.js?v=b74fe3473b";
-import { state } from "./state.js?v=b74fe3473b";
-import { later } from "./links.js?v=b74fe3473b";
+import { codeOf, loadFigures } from "../figures.js?v=83e40ea204";
+import { printDecals } from "../print/decals.js?v=83e40ea204";
+import { decodePrint } from "../print/code.js?v=83e40ea204";
+import { $ } from "../dom.js?v=83e40ea204";
+import { settings } from "./settings.js?v=83e40ea204";
+import { game, goal } from "./current-game.js?v=83e40ea204";
+import { state } from "./state.js?v=83e40ea204";
+import { later } from "./links.js?v=83e40ea204";
 // the print on the sides of the figure: each piece in its place carries its part. It is, first of all, the one of the address,
 // then the one saved in this browser with the figure (build.html), the figure's own on the server, the general one of ⚙
 const addressPrint = new URLSearchParams(location.search).get("print");
@@ -24,7 +24,7 @@ export function applyFacePrint() {
     if (printCode() !== printed) {
         printed = printCode();
         for (const v of later.views)
-            v.clearPrint();
+            v.print.clear();
         facePrint?.dispose();
         facePrint = newFacePrint();
         later.buildPreview();

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#ece0c8">
   <title>Kuedro — soluzioni in 3D</title>
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/viewer.css?v=b74fe3473b">
-  <link rel="stylesheet" href="css/auth.css?v=b74fe3473b">
+  <link rel="stylesheet" href="css/viewer.css?v=83e40ea204">
+  <link rel="stylesheet" href="css/print.css?v=83e40ea204">
 </head>
 <body>
   <canvas id="view" aria-label="Soluzione in 3D"></canvas>
@@ -22,7 +22,6 @@
     <button id="random" title="Un ID a caso">A caso</button>
     <a class="nav" href="pezzi.html">I pezzi →</a>
     <a class="nav nav--more" href="privacy.html">Privacy</a>
-    <span data-account></span>
     <div id="status" role="status"></div>
   </div>
 
@@ -56,18 +55,13 @@
       <button id="inertiaBtn" title="Trascinando veloce e lasciando, la figura continua a girare e rallenta">Inerzia</button>
     </div>
     <div id="printBox" class="group" hidden>
-      <span id="printSides"></span>
-      <select id="printWhat" aria-label="Che cosa si stampa">
-        <option value="logo">Logo Kuedro</option>
-        <option value="text">Testo</option>
-      </select>
-      <input id="printText" type="text" placeholder="Testo da stampare" aria-label="Testo da stampare" autocomplete="off" hidden>
+      <div id="printEditor"></div>
       <input id="logoPick" type="color" title="Il colore della serigrafia" aria-label="Il colore della serigrafia">
       <button id="logoDefault" title="La serigrafia color oro, come sul gioco vero">Oro</button>
       <button id="printOwn" title="Rimette la serigrafia che questa figura ha di suo" hidden>Della figura</button>
     </div>
   </div>
 
-  <script type="module" src="js/viewer.js?v=b74fe3473b"></script>
+  <script type="module" src="js/viewer.js?v=83e40ea204"></script>
 </body>
 </html>

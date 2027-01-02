@@ -1,6 +1,6 @@
 // Look of the real Kuedro set: stained beech, satin varnish, rounded edges, a thin groove between pieces.
 // Geometry, procedural wood textures and the material (MeshStandardMaterial with rounded-edge shading).
-import * as THREE from "../vendor/three.module.min.js?v=b74fe3473b";
+import * as THREE from "../vendor/three.module.min.js?v=83e40ea204";
 // ------------------------------------------------------------------ geometry
 const FACES = [
     { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -307,7 +307,7 @@ export function setLogoColor(v) {
         m.metalness = color === LOGO_GOLD ? 0.75 : 0;
     }
 }
-/** The logo's look and colour for another picture (print-decals.ts), or only the look, with the colours of the picture; dispose when it is no longer used. */
+/** The logo's look and colour for another picture (print/decals.ts), or only the look, with the colours of the picture; dispose when it is no longer used. */
 export function inkMaterial(map, ownColors = false) {
     const material = logoMaterial().clone();
     material.map = map;

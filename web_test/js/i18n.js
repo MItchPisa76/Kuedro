@@ -2,7 +2,7 @@
 // index.html (`translatePage`); each other language has a file in lang/ with its translation of every one. A text missing there
 // stays in Italian, and tests/i18n.test.mjs says which. The other pages (build.html, viewer.html…) never call `loadLanguage`:
 // the modules they share with the game speak Italian there.
-import { LANGUAGES } from "./languages.js?v=b74fe3473b";
+import { LANGUAGES } from "./languages.js?v=83e40ea204";
 let language = LANGUAGES[0];
 let words = {};
 /** The language asked for, or the first of the browser's that there is; none of them: English. */

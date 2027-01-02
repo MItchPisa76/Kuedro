@@ -1,8 +1,8 @@
-// The images uploaded to be printed on a figure (face-print.ts): made small, kept in this browser and on the server
+// The images uploaded to be printed on a figure (code.ts): made small, kept in this browser and on the server
 // (/figures/images, SQLServer images-nt.js) for everyone. An image goes by its id, the start of the SHA-256 of its bytes.
-import { jsonHeaders } from "./auth.js?v=b74fe3473b";
-import { DB_URL } from "./db.js?v=b74fe3473b";
-import { decodePrint } from "./face-print.js?v=b74fe3473b";
+import { jsonHeaders } from "../auth.js?v=83e40ea204";
+import { DB_URL } from "../db.js?v=83e40ea204";
+import { decodePrint } from "./code.js?v=83e40ea204";
 const URL_IMAGES = DB_URL + "/figures/images";
 const KEY = "kuedro.image.";
 const SIDE_MAX = 512; // pixels of the longer side
@@ -82,7 +82,7 @@ function shrink(img) {
     throw new Error("image too large");
 }
 const bytesOf = (data) => Uint8Array.from(atob(data.slice(data.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-/** Takes an image chosen by the player: its id. It fails if the file is not an image. */
+/** Takes an image chosen by the player: its id, kept here and still to be sent (sendPrintImage). It fails if the file is not an image. */
 export async function addPrintImage(file) {
     const url = URL.createObjectURL(file);
     let data;
@@ -96,11 +96,10 @@ export async function addPrintImage(file) {
     const id = [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
     if (!find(id))
         keep(id, { data, sent: false });
-    void sendPrintImage(id);
     return id;
 }
 /** Sends an image kept here to the server; false if it did not take it. One that is not here is of the server already. */
-async function sendPrintImage(id) {
+export async function sendPrintImage(id) {
     const image = find(id);
     if (!image || image.sent)
         return true;
