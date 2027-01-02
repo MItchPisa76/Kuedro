@@ -7,7 +7,8 @@ import { readSources } from "./dress.mjs";
 import { onlyBase } from "./rules.mjs";
 
 export async function keepOnlyBase(folder) {
-  for (const [name, data] of Object.entries(onlyBase(await readSources(folder)))) await writeFile(join(folder, name + ".json"), JSON.stringify(data, null, 2) + "\n");
+  const { game, distribution, offers } = onlyBase(await readSources(folder));
+  for (const [name, data] of Object.entries({ game, distribution, offers })) await writeFile(join(folder, name + ".json"), JSON.stringify(data, null, 2) + "\n");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

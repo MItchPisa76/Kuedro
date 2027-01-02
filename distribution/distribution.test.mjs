@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble } from "./assemble.mjs";
 import { dress, readSources } from "./dress.mjs";
 import { keepOnlyBase } from "./only-base.mjs";
-import { PLATFORMS, codeHash, joinParts, newCode, offersFor, onlyBase, packagesOf, validateOffers } from "./rules.mjs";
+import { PLATFORMS, codeHash, CATALOG, USUAL_DEVICE, joinParts, newCode, offersFor, onlyBase, packagesOf, validateOffers } from "./rules.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "kuedro-distribution-"));
 after(() => rm(root, { recursive: true, force: true }));
@@ -86,6 +86,36 @@ test("each platform gets only what is its own, without our notes", () => {
   assert.deepEqual([itch.offers.ownAds.map((a) => a.id), itch.offers.bundles[0].shop, crazy.offers.ownAds, crazy.offers.bundles[0].shop], [["libro"], "https://x.it", [], undefined]);
   assert.doesNotMatch(JSON.stringify(itch), /amici|"on"|platforms/);
   assert.deepEqual(itch.modules["own-ads"], { between: true, menu: true, every: 2, minutes: 5 });
+});
+
+test("the devices: only what has an effect on each, and the full screen of a platform that has its own", () => {
+  const s = sources(), android = { ...USUAL_DEVICE, steer: "gesti", figure: 120, full: true, hold: "landscape" };
+  assert.equal(offersFor("itch", s).needed, false);
+  s.offers.devices = { android };
+  assert.deepEqual(offersFor("itch", s).offers.devices, { android });
+  assert.ok(offersFor("itch", s).needed);
+  assert.equal(offersFor("crazygames", s).offers.devices.android.full, false);
+  assert.deepEqual(onlyBase(s).offers.devices, { android });
+  for (const wrong of [{ ios: android }, { web: { ...USUAL_DEVICE, figure: 900 } }, { web: { ...USUAL_DEVICE, title: 0 } }, { web: { ...USUAL_DEVICE, steer: "volante" } }, { tv: USUAL_DEVICE }, { web: {} }])
+    assert.throws(() => validateOffers({ ...s.offers, devices: wrong }, s.game), /Dispositivi/);
+});
+
+test("our ads can come from the common catalogue, from one file for each platform", async () => {
+  const folder = join(root, "catalogue"), s = sources({ ownAds: [{ ...ad, id: "vecchia" }], on: { itch: { modules: ["own-ads"] }, crazygames: {} } });
+  await mkdir(join(folder, "ads"), { recursive: true });
+  const write = (name, data) => writeFile(join(folder, name + ".json"), JSON.stringify(data));
+  s.offers.adsFrom = CATALOG;
+  for (const [name, data] of Object.entries(s)) await write(name, data);
+  const shown = async () => offersFor("itch", await readSources(folder)).offers.ownAds;
+  await assert.rejects(shown(), /ads\/itch.json/, "never the old ones by mistake");
+  await write("ads/itch", { schemaVersion: 1, gameId: "kuedro", ownAds: [{ ...ad, id: "nuova", weight: 1 }] });
+  const { on, ...plain } = ad;
+  assert.deepEqual(await shown(), [{ ...plain, id: "nuova", weight: 1 }]);
+  offersFor("crazygames", await readSources(folder));
+  await keepOnlyBase(folder);
+  assert.equal((await shown())[0].id, "nuova");
+  await write("ads/itch", { schemaVersion: 1, gameId: "altro", ownAds: [] });
+  await assert.rejects(shown(), /gioco sbagliati/);
 });
 
 test("the base game and the extensions can be taken apart", async () => {

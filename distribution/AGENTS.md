@@ -12,7 +12,7 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 |---|---|---|
 | `game.json` | che cosa offre il gioco: moduli con le impostazioni, pacchetti | a mano; i pacchetti l'editor |
 | `distribution.json` | che cosa si è scelto per ogni piattaforma | l'editor |
-| `offers.json` | pubblicità personali, codici (solo l'impronta), pacchetti con le figure, livelli del pacchetto base di ogni piattaforma | l'editor |
+| `offers.json` | pubblicità personali, codici (solo l'impronta), pacchetti con le figure, livelli del pacchetto base di ogni piattaforma, dispositivi | l'editor |
 | `rules.mjs` | **le regole**: che cosa ammette ogni piattaforma (`PLATFORMS`), i controlli, che cosa riceve il gioco (`offersFor`) | a mano |
 | `contract.ts` | che cosa si aspetta il gioco | la CI di Kuedro_private: si cambia là, in `web-src/src/distribution/` |
 | `hosts/<piattaforma>.js` | l'SDK della piattaforma dietro un'interfaccia uguale per tutte (`createHost`) | a mano |
@@ -44,6 +44,23 @@ e le **estensioni** (i pacchetti, e dove vanno). Il gioco costruito del sito lo 
 I livelli del pacchetto base di una piattaforma stanno in `bases` di `offers.json`; scelti uno per uno (`figures`) o quelli di un pacchetto già fatto (`bundle`, e lo seguono se cambia). Una piattaforma che lì non c'è ha tutti quelli del gioco, e le figure
 create con `/build`. Con una scelta il gioco mostra solo quelli, liberi, e quelli delle estensioni: un livello del gioco tolto dalla base e messo
 in un'estensione bloccata si sblocca con quella.
+
+## Dispositivi
+
+La scheda Web / Android / iOS dell'editor, sul modello di quella di PairOrBoom (MItch, 2027-01-02): stessi nomi (`steer`, `hold`, `title`, `full`, `tip`), con `figure` al posto
+di `balls`. Sta in `devices` di `offers.json`, vale su tutte le piattaforme, e un dispositivo che manca è come sempre. Regole e valori di base in `rules.mjs` (`DEVICE_OPTIONS`,
+`USUAL_DEVICE`), nel gioco `src/app/device.ts`. Il template non l'ha ancora: se nasce lì, si passa a quella.
+
+## Da dove arrivano le pubblicità personali
+
+Oggi da `ownAds` di `offers.json`, e si cambiano con l'editor. Passeranno al catalogo comune e privato di game-distribution-template (`catalog/ads.json`,
+lo cura ChatGPT): **si passa solo quando lo dice MItch**. Il sito non può leggere un repository privato, quindi ne usa una copia in
+`ads/<piattaforma>.json`, nella forma che dà `catalog/ads.mjs`. Per passare:
+
+1. avviare a mano `ads.yml` di Kuedro_private, che scrive le copie qui (e rifarlo a ogni cambio del catalogo);
+2. mettere `"adsFrom": "catalog"` in `offers.json`. Togliendolo si torna a `ownAds`.
+
+Che cosa legge chi lo decide solo `adsOf` in `rules.mjs`; il gioco riceve la stessa forma e non si tocca. Se una copia manca ci si ferma, non si torna a quelle vecchie.
 
 ## Limiti da sapere
 

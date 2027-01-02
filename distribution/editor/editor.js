@@ -2,7 +2,7 @@
 // distribution/ and publishes the changed ones through the game's server (publish.js), or gives them back to put in their place when it cannot.
 // It keeps no secret. The base game (platforms, ads, codes) and the extensions (the bundles) can be published one at a time.
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
-import { PICTURE_MAX, PLATFORMS, baseOf, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+import { CATALOG, DEVICES, DEVICE_LIMITS, DEVICE_OPTIONS, HOLDS, PICTURE_MAX, PLATFORMS, STEERS, USUAL_DEVICE, adsOf, baseOf, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
 import { figurePicture } from "./figure-picture.js";
 import { allLevels, findLevels } from "./levels.js";
 import { publishFiles, publishPlatform, readTargets } from "./publish.js";
@@ -22,6 +22,8 @@ const targets = await readTargets();
 const versions = Object.fromEntries(FILES.map((f) => [f, targets.files?.[f + ".json"]?.version]));
 const canPublish = FILES.every((f) => versions[f]);
 let online = Object.fromEntries(await Promise.all(FILES.map(async (f) => [f, canPublish ? JSON.parse(targets.files[f + ".json"].text) : await (await fetch(`../${f}.json`, { cache: "no-cache" })).json()])));
+// the ads of the common catalogue, when they come from there: only to be looked at here
+const ads = online.offers.adsFrom !== CATALOG ? undefined : Object.fromEntries(await Promise.all(PLATFORMS.filter((p) => p.ownAds).map(async ({ id }) => [id, await fetch(`../ads/${id}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : undefined), () => undefined)])));
 let draft = structuredClone(online), notice = "";
 try {
   const kept = JSON.parse(localStorage.getItem(KEY) ?? "null");
@@ -170,6 +172,17 @@ function adCard(ad) {
     el("p", {}, el("small", { textContent: "Su quali piattaforme:" })), ...places(ad, (p) => p.ownAds), button("Elimina", () => removeFrom(list, ad)));
 }
 
+/** The ads of the common catalogue, as they are on each platform: they are changed there. */
+function catalogAds() {
+  const cards = PLATFORMS.filter((p) => p.ownAds).map((p) => {
+    let list, wrong = "";
+    try { list = adsOf(p.id, { ...draft, ads }); } catch (e) { list = []; wrong = e.message; }
+    return el("section", { className: "card" }, el("h2", { textContent: p.name }), wrong ? el("p", { className: "warn", textContent: wrong }) : list.length ? null : empty("Nessuna pubblicità."),
+      el("ul", { className: "figures" }, ...list.map((a) => el("li", {}, a.picture ? el("img", { className: "picture", src: a.picture, alt: "" }) : null, el("span", { className: "name" }, a.title.it, el("br"), el("small", { textContent: a.link }))))));
+  });
+  return [el("p", { textContent: "Le pubblicità arrivano dal catalogo comune a tutti i giochi, nel repository del template: si cambiano lì. Dove e quanto spesso si vedono si sceglie in Piattaforme." }), ...cards];
+}
+
 const made = new Map(); // the codes made on this page, by hash: only here they can be read
 function codeCard(code) {
   const { codes, bundles } = draft.offers, { gives } = code, plain = made.get(code.hash);
@@ -272,14 +285,52 @@ function firstBundle() {
     el("p", { className: "muted", textContent: "Non c'è ancora nessun pacchetto: scegli un livello e ne nasce uno, a cui poi cambi il nome. In Piattaforme si sceglie dove includerlo." }),
     levelPicker(b.id, b, () => { draft.offers.bundles.push(b); changed(); draw(); }));
 }
+// ---- the devices, a tab for each, as in the editor of PairOrBoom
+
+const DEVICE_TABS = { web: ["Web", "Il gioco nel browser di un computer o di un tablet."], android: ["Android", "I telefoni Android."], ios: ["iOS", "Gli iPhone."] };
+let kind = "web";
+function devicesCard() {
+  const { offers } = draft, now = offers.devices?.[kind] ?? USUAL_DEVICE;
+  // one left as always is not written
+  const set = (change) => {
+    const d = { ...(offers.devices?.[kind] ?? USUAL_DEVICE), ...change }, usual = Object.keys(d).every((k) => d[k] === USUAL_DEVICE[k]);
+    offers.devices = Object.fromEntries(DEVICES.flatMap((k) => { const v = k === kind ? (usual ? null : d) : offers.devices?.[k]; return v ? [[k, v]] : []; }));
+    if (!Object.keys(offers.devices).length) delete offers.devices;
+  };
+  const size = (key, name) => {
+    const [min, max] = DEVICE_LIMITS[key], out = el("output", { textContent: `${now[key]}%` }), input = el("input", { type: "range", min, max, step: 5, value: now[key] });
+    input.addEventListener("input", () => { out.textContent = `${input.value}%`; set({ [key]: input.valueAsNumber }); changed(); });
+    return field(name, el("span", { className: "range" }, input, out));
+  };
+  const note = (words) => el("p", {}, el("small", { textContent: words }));
+  const rows = {
+    steer: () => [choose("Come si muovono i pezzi all'inizio", Object.entries(STEERS), now.steer, (steer) => set({ steer })), note("I nuovi giocatori iniziano così su questo dispositivo. Chi ha già scelto nelle impostazioni ⚙ tiene la sua scelta.")],
+    title: () => [size("title", "Grandezza del logo")],
+    figure: () => [size("figure", "Grandezza della figura"), note("Quanto è vicina quando si apre il gioco. Poi ognuno la avvicina o la allontana.")],
+    full: () => [tick("Schermo intero, senza la barra degli indirizzi", now.full, (full) => set(full ? { full } : { full, hold: "free" }), { redraw: true }), note("Comincia al primo tocco. Chi ne esce non ci torna finché non riapre il gioco. CrazyGames ha il suo bottone, lì non si usa.")],
+    hold: () => [choose("Schermo mentre si gioca", Object.entries(HOLDS), now.hold, (hold) => set({ hold })), note("In orizzontale solo con lo schermo intero acceso: il browser non lo permette altrimenti.")],
+    tip: () => [tick("Un suggerimento per togliere la barra degli indirizzi", now.tip, (tip) => set({ tip })), note("Un iPhone mostra il gioco senza la barra solo se lo si apre dalla schermata Home. Il suggerimento, nella finestra delle figure, spiega come.")],
+  };
+  const tabs = el("div", { className: "row" }, ...DEVICES.map((d) => {
+    const b = button(DEVICE_TABS[d][0], () => { kind = d; draw(); });
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(d === kind));
+    return b;
+  }));
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Dispositivi");
+  return el("section", { className: "card devices" }, tabs, el("p", { textContent: DEVICE_TABS[kind][1] }), ...DEVICE_OPTIONS[kind].filter((k) => k !== "hold" || now.full).map((k) => el("div", { className: "option" }, ...rows[k]())),
+    el("div", { className: "row actions" }, button("Torna ai valori di base", () => { set(USUAL_DEVICE); changed(); draw(); })));
+}
 const empty = (words) => el("p", { className: "muted", textContent: words });
 const SECTIONS = {
   Piattaforme: () => PLATFORMS.map(platformCard),
-  "Pubblicità personali": () => [el("p", {}, button("Nuova pubblicità", () => {
+  Dispositivi: () => [el("p", { textContent: "Com'è il gioco su ogni tipo di dispositivo, su tutte le piattaforme." }), devicesCard()],
+  "Pubblicità personali": () => (ads ? catalogAds() : [el("p", {}, button("Nuova pubblicità", () => {
     const list = draft.offers.ownAds;
     list.unshift({ id: freeId(`annuncio-${new Date().toISOString().slice(0, 10)}`, list), on: true, places: ["between", "menu"], title: { it: "", en: "" }, text: { it: "", en: "" }, button: { it: "Scopri", en: "Find out" }, link: "" });
     changed(); draw();
-  }, "main")), ...(draft.offers.ownAds.length ? draft.offers.ownAds.map(adCard) : [empty("Nessuna pubblicità. Si vedono solo dove «Pubblicità personali» è accesa in Piattaforme.")])],
+  }, "main")), ...(draft.offers.ownAds.length ? draft.offers.ownAds.map(adCard) : [empty("Nessuna pubblicità. Si vedono solo dove «Pubblicità personali» è accesa in Piattaforme.")])]),
   "Codici sconto": () => {
     const typed = el("input", { type: "text", placeholder: "Vuoto: lo inventa l'editor", maxLength: 40, autocomplete: "off" });
     return [el("div", { className: "card" }, field("Il tuo codice (facoltativo). Una parola facile si può indovinare", typed), el("p", {}, button("Nuovo codice", () => addCode(typed.value.trim()), "main")),
@@ -322,7 +373,7 @@ function problem(now) {
       for (const [id, values] of Object.entries(modulesOf(now.game, choice)))
         for (const s of now.game.modules.find((m) => m.id === id).settings)
           if (s.type === "number" && !(values[s.key] >= s.min && values[s.key] <= s.max)) throw new Error(`${p.name}, ${s.name}: da ${s.min} a ${s.max}`);
-      offersFor(p.id, now);
+      offersFor(p.id, { ...now, ads });
     }
     return "";
   } catch (e) { return e.message; }
