@@ -1,4 +1,4 @@
-import { toGoal } from "../figures.js?v=059d0a671b";
+import { codeOf, toGoal } from "../figures.js?v=6d8dc57471";
 export const wordsIn = (words, language) => (language === "it" ? words.it : words.en);
 /** yyyy-mm-dd where the player is. */
 export const dayOf = (now) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -43,4 +43,24 @@ export function bundleGoals(bundles) {
                 goals.set(goal.name, { ...goal, bundle: id });
         }
     return [...goals.values()];
+}
+/** Whether the base game has this figure: with no base chosen, any. */
+export const inBase = ({ base }, goal) => !base || base.figures.some((f) => f.code === codeOf(goal));
+/** A figure of a locked bundle none of the codes used gives. */
+export const isLocked = ({ bundles }, open, { bundle }) => !!bundle && !open.has(bundle) && bundles.find((b) => b.id === bundle)?.access === "locked";
+/**
+ * The levels of this copy. own: the figures that come with the game. Those out of the base stay only if a bundle has them, and are
+ * then the bundle's; added: the figures of the base and of the bundles that the game does not have.
+ */
+export function levelsOf(own, { base, bundles }) {
+    const inBundle = bundleGoals(bundles), byCode = new Map(inBundle.map((g) => [codeOf(g), g.bundle]));
+    const kept = own.flatMap((g) => {
+        if (inBase({ base }, g))
+            return [g];
+        const bundle = byCode.get(codeOf(g));
+        return bundle ? [{ ...g, bundle }] : [];
+    });
+    const extra = (base?.figures ?? []).flatMap(({ code, title }) => toGoal({ code, title, solution: null }) ?? []);
+    const seen = new Set();
+    return { own: kept, added: [...extra, ...inBundle].filter((g) => !seen.has(g.name) && !!seen.add(g.name)) };
 }
