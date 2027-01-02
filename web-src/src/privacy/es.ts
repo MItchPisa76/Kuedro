@@ -6,9 +6,10 @@ export default {
   language: "Idioma",
   updated: "Actualizada el {date}",
   short: { title: "En resumen", lines: [
-    "Kuedro no usa cookies propias, estadísticas, publicidad ni perfiles. Por eso no hay un banner que aceptar.",
+    "Kuedro no usa cookies propias, estadísticas ni perfiles. Por eso no hay un banner que aceptar.",
     "En tu navegador solo quedan los datos técnicos que necesita el juego, y puedes borrarlos aquí abajo.",
     "Para jugar no hace falta una cuenta. Las fotos que importas se quedan en tu dispositivo: no se envían.",
+    "Kuedro puede mostrar anuncios de sus creadores, elegidos al azar y sin usar datos sobre ti. En otras plataformas los anuncios pueden ser de la plataforma, con su propio aviso de privacidad.",
   ] },
   controller: { title: "Quién responde de los datos", lines: ["El responsable del tratamiento es {controller}. Para cualquier pregunta o solicitud: [{contact}](controller)."] },
   browser: {
@@ -18,7 +19,7 @@ export default {
     ],
     head: { what: "Qué", why: "Para qué sirve", until: "Hasta cuándo" },
     rows: {
-      choices: { what: "Tus elecciones", why: "Idioma, colores, controles, ajustes, última figura", until: "Hasta que las borres" },
+      choices: { what: "Tus elecciones", why: "Idioma, colores, controles, ajustes, última figura, códigos usados", until: "Hasta que las borres" },
       game: { what: "La partida en curso", why: "Encontrar las piezas donde estaban si recargas la página", until: "Hasta que cierres la pestaña" },
       figures: { what: "Las figuras que creas", why: "Recuperar figuras, borradores e imágenes subidas", until: "Hasta que las borres" },
       copies: { what: "Copias de respuestas del servidor", why: "Mostrar números, etiquetas y perfiles aunque el servidor no responda", until: "Hasta que las borres" },
@@ -31,7 +32,7 @@ export default {
     yes: "Sí, borrar todo", no: "Cancelar", done: "Hecho: Kuedro ya no tiene datos en este navegador.",
   },
   stats: {
-    short: "Kuedro no hace publicidad ni perfiles. Solo si aceptas, Google Analytics cuenta cómo van las partidas, con sus cookies, y el servidor del juego cuenta los tiempos de cada figura.",
+    short: "Kuedro no hace perfiles. Solo si aceptas, Google Analytics cuenta cómo van las partidas, con sus cookies, y el servidor del juego cuenta los tiempos de cada figura.",
     title: "Las estadísticas, solo si aceptas", lines: [
       "Si aceptas, Google Analytics recibe cómo van las partidas: figura, piezas ya puestas, tiempo de juego, piezas colocadas, ayudas, partida terminada, abandonada o continuada. También recibe datos del navegador y del dispositivo y una ubicación aproximada. No enviamos nombres, fotos ni figuras creadas por ti.",
       "Si aceptas, el servidor del juego también recibe los tiempos: de cada partida terminada sin ayudas, la figura, las piezas que faltaban al principio y los segundos. Sirven para calcular la dificultad de las figuras. Solo guarda recuentos, sin dirección IP ni nada más sobre ti: por eso después ya no se pueden vincular contigo.",

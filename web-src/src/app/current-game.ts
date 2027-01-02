@@ -5,6 +5,8 @@ import { GOAL_NAMES } from "../goal-names.js";
 import { readSources } from "../goal-sources.js";
 import { codeOfName, customGoals, encodeFigure, isCustomName } from "../figures.js";
 import { parseColor } from "../material.js";
+import { bundleGoals } from "../distribution/offers.js";
+import { offers } from "./distribution.js";
 import { t } from "./language.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
 import { keptTags, shownTags } from "../tags.js";
@@ -56,7 +58,9 @@ export const [level, unityGoals] = await Promise.all([loadLevel(), loadGoals()])
 export const sourcesOn = () => readSources(settings.sources);
 /** The game's own figure with the shape of a player's one (goal=mia-CODE), if any: the menu shows it once. */
 const builtInOf = (name: string) => (!sourcesOn().includes("goals") ? undefined : unityGoals.find((g) => encodeFigure(g.cells) === codeOfName(name)));
-export const goals = [...unityGoals, ...customGoals(location.search).filter((g) => !builtInOf(g.name))]; // the player's own figures (build.html) last
+const fromBundles = bundleGoals(offers.bundles).filter((g) => !builtInOf(g.name));
+export const goals = [...unityGoals, ...fromBundles,
+  ...customGoals(location.search).filter((g) => !builtInOf(g.name) && !fromBundles.some((b) => b.name === g.name))]; // the player's own figures (build.html) last
 /** The figure the address asks for: it can be played even if the menu leaves it out. */
 export const linkedGoal = new URLSearchParams(location.search).get("goal");
 const asked = linkedGoal || store.get("kuedro.goal") || DEFAULT_GOAL;

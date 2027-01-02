@@ -7,6 +7,7 @@ import { t } from "./language.js";
 import { game, goal, level } from "./current-game.js";
 import { counts } from "./goal-menu.js";
 import { restart, restartWith, start } from "./restart.js";
+import { later } from "./links.js";
 import { playSolution, storedSolutions, type Playable } from "./challenge.js";
 
 /** The solution of the next game: null until it is ready, or if the figure has no other one. */
@@ -95,9 +96,10 @@ function playNext() {
   if (next.play) playSolution(next.play, new Set(steps.map((s) => s.piece)));
   else restartWith(steps);
 }
-$("againSame").addEventListener("click", () => restartWith(start.steps));
-$("againFewer").addEventListener("click", playNext);
-$("again").addEventListener("click", restart);
+// between two games there may be an ad (ads.ts)
+$("againSame").addEventListener("click", () => later.beforeNextGame(() => restartWith(start.steps)));
+$("againFewer").addEventListener("click", () => later.beforeNextGame(playNext));
+$("again").addEventListener("click", () => later.beforeNextGame(restart));
 for (const [id, d] of [["againLess", -1], ["againMore", 1]] as const)
   $(id).addEventListener("click", () => {
     fewer = Math.max(1, fewerNow() + d);

@@ -14,6 +14,7 @@ import { onTap, ui } from "./ui.js";
 import { goalThumb, goalThumbs } from "./thumbs.js";
 import { select } from "./selection.js";
 import { showDifficulty } from "./difficulty-badges.js";
+import { bundleNote, isLockedGoal, openBundle } from "./bundles.js";
 import { later, provide } from "./links.js";
 
 // target figure picker: a new figure reloads the page with ?goal=
@@ -24,7 +25,8 @@ function showCardCount(el: HTMLElement, gl: Goal) {
   const { total, origin } = counts.known(gl);
   find(el, ".card__info b").textContent = total ? fmt(total) : "";
   find(el, ".card__info small").textContent = total ? (origin === "database" ? t("nel database") : total === 1 ? t("soluzione") : t("soluzioni"))
-    : gl.custom ? (gl.shared ? t("dei giocatori") : t("creata da te")) : "";
+    : gl.custom ? (gl.bundle ? bundleNote(gl) : gl.shared ? t("dei giocatori") : t("creata da te")) : "";
+  el.classList.toggle("card--locked", isLockedGoal(gl));
 }
 const goalCard = (gl: Goal, i: number) => {
   const el = document.createElement("div");
@@ -33,6 +35,7 @@ const goalCard = (gl: Goal, i: number) => {
   find(el, ".card__label").textContent = goalLabel(gl);
   showCardCount(el, gl);
   onTap(el, () => {
+    if (isLockedGoal(gl)) { openBundle(gl).then((open) => { if (open) showTotals(); }); return; }
     if (gl === goal) { later.setPreview(true); return; } // the figure already loaded: straight to its solution
     later.figurePicked();
     store.set("kuedro.goal", gl.name);
@@ -171,7 +174,7 @@ export function syncMenu(open = !ui.goalPanel.classList.contains("hidden") || !$
 export function setGoalPanel(open: boolean) {
   if (open) { select(null); ui.jollyPanel.classList.add("hidden"); $("settingsPanel").classList.add("hidden"); $("photoPanel").classList.add("hidden"); $("previewPanel").classList.add("hidden"); }
   ui.goalPanel.classList.toggle("hidden", !open);
-  if (open) { showGoalTags(); updateTags(); addSharedGoals(); }
+  if (open) { showGoalTags(); updateTags(); addSharedGoals(); later.showMenuAd(); }
   syncMenu();
   if (open && typeof later.goalImported === "function") later.goalImported();
   find(document, ".cambar").classList.toggle("hidden", open);

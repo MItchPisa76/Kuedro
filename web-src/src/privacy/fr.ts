@@ -6,9 +6,10 @@ export default {
   language: "Langue",
   updated: "Mise à jour le {date}",
   short: { title: "En bref", lines: [
-    "Kuedro n'utilise ni cookies propres, ni statistiques, ni publicité, ni profilage. C'est pourquoi il n'y a pas de bandeau à accepter.",
+    "Kuedro n'utilise ni cookies propres, ni statistiques, ni profilage. C'est pourquoi il n'y a pas de bandeau à accepter.",
     "Seules les données techniques nécessaires au jeu restent dans votre navigateur, et vous pouvez les effacer ci-dessous.",
     "Aucun compte n'est nécessaire pour jouer. Les photos que vous importez restent sur votre appareil : elles ne sont pas envoyées.",
+    "Kuedro peut afficher des annonces de ses créateurs, choisies au hasard et sans utiliser de données sur vous. Sur d'autres plateformes, les annonces peuvent être celles de la plateforme, selon sa propre politique de confidentialité.",
   ] },
   controller: { title: "Qui est responsable des données", lines: ["Le responsable du traitement est {controller}. Pour toute question ou demande : [{contact}](controller)."] },
   browser: {
@@ -18,7 +19,7 @@ export default {
     ],
     head: { what: "Quoi", why: "À quoi ça sert", until: "Jusqu'à quand" },
     rows: {
-      choices: { what: "Vos choix", why: "Langue, couleurs, commandes, réglages, dernière figure", until: "Jusqu'à ce que vous les effaciez" },
+      choices: { what: "Vos choix", why: "Langue, couleurs, commandes, réglages, dernière figure, codes utilisés", until: "Jusqu'à ce que vous les effaciez" },
       game: { what: "La partie en cours", why: "Retrouver les pièces à leur place si vous rechargez la page", until: "Jusqu'à la fermeture de l'onglet" },
       figures: { what: "Les figures que vous créez", why: "Retrouver les figures, brouillons et images chargées", until: "Jusqu'à ce que vous les effaciez" },
       copies: { what: "Copies des réponses du serveur", why: "Afficher nombres, tags et profils même si le serveur ne répond pas", until: "Jusqu'à ce que vous les effaciez" },
@@ -31,7 +32,7 @@ export default {
     yes: "Oui, tout effacer", no: "Annuler", done: "C'est fait : Kuedro n'a plus de données dans ce navigateur.",
   },
   stats: {
-    short: "Kuedro ne fait ni publicité ni profilage. Seulement si vous acceptez, Google Analytics compte comment se passent les parties, avec ses cookies, et le serveur du jeu compte les temps de chaque figure.",
+    short: "Kuedro ne fait pas de profilage. Seulement si vous acceptez, Google Analytics compte comment se passent les parties, avec ses cookies, et le serveur du jeu compte les temps de chaque figure.",
     title: "Les statistiques, seulement si vous acceptez", lines: [
       "Si vous acceptez, Google Analytics reçoit le déroulement des parties : figure, pièces déjà posées, temps de jeu, pièces placées, aides, partie terminée, quittée ou poursuivie. Il reçoit aussi des données sur le navigateur et l'appareil et une position approximative. Nous n'envoyons ni noms, ni photos, ni figures que vous avez créées.",
       "Si vous acceptez, le serveur du jeu reçoit aussi les temps : pour chaque partie terminée sans aide, la figure, les pièces qui manquaient au début et les secondes. Ils servent à calculer la difficulté des figures. Il ne conserve que des totaux, sans adresse IP ni rien d'autre sur vous : ensuite, on ne peut donc plus les relier à vous.",

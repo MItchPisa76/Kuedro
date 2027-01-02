@@ -150,7 +150,7 @@ async function nextHint() {
   const same = hint?.piece === p && hint.key === key ? hint : null;
   if (same?.busy) return; // for a board changed meanwhile, a new one
   const over = !hintsLeft() && !same?.named; // the place of a piece just named goes with its name
-  if (over && !anyTold(p)) { noneLeft(); return; }
+  if (over && !anyTold(p)) { if (!later.offerHint()) noneLeft(); return; }
   const h = same && same.local === missingWith(p) < settings.hintLocal ? same : startHint(p, key);
   hint = h;
   if (!h.cands.length) { toast(t("{piece}: non entra più nella figura, prova a togliere un pezzo.", { piece: pieceLabel(p) })); return; }
