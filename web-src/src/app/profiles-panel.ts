@@ -16,6 +16,8 @@ import { later } from "./links.js";
 
 // profiles: the reduced panel (?profile=) and the admin version (/admin), see js/profiles.js
 export const setRows = [...document.querySelectorAll<HTMLElement>("#settingsPanel .setrow[data-set]")];
+/** The rows every player has, whatever the profile: how a keyboard is used is theirs. */
+const ALWAYS = ["keys", "reset"];
 /** Hides the section titles with no row left under them («Ripristina» alone does not keep one). */
 function tidySections() {
   for (const h of document.querySelectorAll<HTMLElement>("#settingsPanel .settings__body > h3")) {
@@ -27,7 +29,7 @@ function tidySections() {
   for (const s of document.querySelectorAll("#plugins .plugin")) s.classList.toggle("hidden", !s.querySelector(".setrow:not(.hidden)"));
 }
 if (reduced && profile) {
-  const keep = new Set([...profile.panel, "reset"]);
+  const keep = new Set([...profile.panel, ...ALWAYS]);
   for (const r of setRows) r.classList.toggle("hidden", !keep.has(r.dataset.set ?? ""));
   tidySections();
   $("profileBar").textContent = t("Profilo «{name}»", { name: profile.name });
@@ -56,7 +58,7 @@ if (ADMIN) {
   const seen = new Set<string>();
   for (const r of setRows) {
     const k = r.dataset.set ?? "";
-    if (k === "reset" || seen.has(k)) continue; // one tick per setting (the background has two rows)
+    if (ALWAYS.includes(k) || seen.has(k)) continue; // one tick per setting (the background has two rows)
     seen.add(k);
     const box = document.createElement("input");
     box.type = "checkbox"; box.className = "admin__pick";

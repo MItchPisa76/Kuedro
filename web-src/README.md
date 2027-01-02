@@ -64,7 +64,7 @@ Usa il token del workflow (`GITHUB_TOKEN`, permesso `contents: write`): non serv
   - Una direzione vista quasi di punta si segue muovendo il mouse in su (lontano, o in alto). Il pezzo che segue il mouse non si allontana mai tanto da tornare nel vassoio.
   - **Rotazioni**, con lo stesso giro: dall'anello del pezzo fermo (o con la barra spaziatrice, in ogni momento) il pezzo gira con il mouse attorno a un asse, segnato da un cerchio colorato; ogni clic passa all'asse dopo (volta, inclina, gira: sempre tutti e tre) e il quarto lo ferma.
   - Si ruota anche dal bordo, con il tasto destro in cerchio, due dita o tastiera, come con i gesti. ↶ annulla tutta la strada fatta tra due clic.
-- **Tastiera:** frecce, PagSu e PagGiù per muovere; Q/E, R/F, A/D per ruotare; Esc per Fatto, Backspace per Vassoio, H per Aiuto.
+- **Tastiera:** frecce, PagSu e PagGiù per muovere; Q/E, R/F, A/D per ruotare; Esc per Fatto, Backspace per Vassoio, H per Aiuto, Ctrl+Z per annullare. Si cambiano in ⚙ «Tastiera».
 
 Un pezzo fuori dal cubo o sovrapposto a un altro diventa semitrasparente con il bordo rosso.
 La figura è risolta quando tutte le sue 64 celle sono occupate.
@@ -125,6 +125,7 @@ Il bottone ⚙ in alto a destra apre il pannello. Le scelte restano nel browser 
 | Cornice blu sul pezzo selezionato | `selFrame` | Il pezzo selezionato ha una cornice blu spessa (sì di base) |
 | Cubi rossi dove due pezzi si sovrappongono | `showOverlap` | Le caselle condivise si vedono attraverso i pezzi; lo stato dice sopra quali pezzi si è (sì di base) |
 | Lasciato sopra altri pezzi: va nel posto libero più vicino | `freeOnDrop` | Deselezionando un pezzo sovrapposto, si sposta senza girarsi nel posto libero più vicino, nella figura o fuori dalla scatola (sì di base) |
+| Tastiera: configura i tasti | `keys` | Il tasto di ogni comando: si tocca quello di adesso e si preme il nuovo; se era di un altro comando, i due si scambiano. Esc (Fatto) e Ctrl+Z (Annulla) valgono sempre. Nell'indirizzo solo quelli cambiati: `keys=left=a,hint=Space`. C'è in ogni profilo, e non dove ci sono solo le dita |
 | Sensibilità: gesti sui pezzi | `sens` | 0,5–2: più alto, meno strada col mouse per un passo o un quarto di giro |
 | Sensibilità: rotazione della vista | `viewSpeed` | 0,5–2: velocità con cui si gira la scatola |
 | Lingua del gioco (menu con la bandiera) | `lang` | `it`, `en`, `fr`, `de`, `es`, `zh`, `ko`; senza, quella scelta l'ultima volta o quella del browser |
