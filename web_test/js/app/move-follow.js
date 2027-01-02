@@ -2,14 +2,14 @@
 // sets out on, and when the drag bends or goes askew along a second one too, so that it keeps up wherever the pointer
 // goes (setting oneAxis: never the second). The axes do not change for the whole press: back where it was taken, the
 // piece is back in its place.
-import * as THREE from "../../vendor/three.module.min.js?v=87cf3ecd36";
-import { settings } from "./settings.js?v=87cf3ecd36";
-import { D, S, game } from "./current-game.js?v=87cf3ecd36";
-import { viewOf } from "./views.js?v=87cf3ecd36";
-import { gridAxes } from "./moves.js?v=87cf3ecd36";
-import { axisOption, centreOf, closest, len2, moveOptions, screenStep } from "./gesture-options.js?v=87cf3ecd36";
-import { drawMoveGuide } from "./arrows.js?v=87cf3ecd36";
-import { later } from "./links.js?v=87cf3ecd36";
+import * as THREE from "../../vendor/three.module.min.js?v=f35da1c0c8";
+import { settings } from "./settings.js?v=f35da1c0c8";
+import { D, S, game } from "./current-game.js?v=f35da1c0c8";
+import { viewOf } from "./views.js?v=f35da1c0c8";
+import { gridAxes } from "./moves.js?v=f35da1c0c8";
+import { axisOption, centreOf, closest, len2, moveOptions, screenStep } from "./gesture-options.js?v=f35da1c0c8";
+import { drawMoveGuide } from "./arrows.js?v=f35da1c0c8";
+import { later } from "./links.js?v=f35da1c0c8";
 const START = 8; // pixels of the pointer before the axis is chosen
 const STEP_MIN = 22; // the least the pointer goes for one cell, or an axis seen almost end on would run at a touch
 const STEP_AT = 0.6; // the share of a cell from which the game takes the step: over a half, so that it does not flicker
