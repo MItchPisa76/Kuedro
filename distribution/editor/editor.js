@@ -3,6 +3,7 @@
 // It keeps no secret. The base game (platforms, ads, codes) and the extensions (the bundles) can be published one at a time.
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
 import { PICTURE_MAX, PLATFORMS, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+import { figurePicture } from "./figure-picture.js";
 import { allLevels, findLevels } from "./levels.js";
 import { publishFiles, publishPlatform, readTargets } from "./publish.js";
 import { requireLogin } from "../../web/js/gate.js";
@@ -191,7 +192,7 @@ function levelPicker(b, onChange) {
         const others = draft.offers.bundles.filter((x) => x !== b && x.figures.some((f) => f.code === l.code)).map((x) => `«${x.name.it}»`);
         const notes = [l.tags.join(", "), others.length ? `anche in ${others.join(", ")}` : ""].filter(Boolean).join(" · ");
         const row = tick("", chosen(l), (on) => { put(l, on); onChange(); show.buttons(); });
-        row.append(el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero per tutti, anche se lo metti in un pacchetto da sbloccare" }) : null, el("small", { textContent: notes })));
+        row.append(figurePicture(l.code), el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero per tutti, anche se lo metti in un pacchetto da sbloccare" }) : null, el("small", { textContent: notes })));
         return el("li", {}, row);
       }));
       if (!found.length) list.append(el("li", { className: "muted", textContent: "Nessun livello con questo nome e questo tag." }));
@@ -212,7 +213,7 @@ function bundleCard(b) {
   const link = el("input", { type: "url", placeholder: "https://…?goal=mia-…" }), title = el("h3"), inside = el("ul", { className: "figures" });
   const showInside = () => {
     title.textContent = `Livelli nel pacchetto: ${b.figures.length}`;
-    inside.replaceChildren(...b.figures.map((f) => el("li", {}, f.title, button("Togli", () => { b.figures.splice(b.figures.indexOf(f), 1); changed(); showInside(); picker.refresh?.(); }))));
+    inside.replaceChildren(...b.figures.map((f) => el("li", {}, figurePicture(f.code), el("span", { className: "name", textContent: f.title }), button("Togli", () => { b.figures.splice(b.figures.indexOf(f), 1); changed(); showInside(); picker.refresh?.(); }))));
   };
   const picker = levelPicker(b, () => showInside());
   showInside();
