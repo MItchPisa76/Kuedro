@@ -1,9 +1,9 @@
 // «Tastiera» in ⚙: the key of each command (../keys.ts), changed by pressing the new one. Also what on the screen names a
 // key: the titles of the buttons, the instructions. The keys at work are in keyboard.ts. Loaded before the modules that look for the rows of ⚙.
-import { $, find } from "../dom.js?v=b9f48ae0b9";
-import { ACTIONS, GROUPS, canBeKey, giveKey, isModifier, keyName, keyOf, readKeys, writeKeys } from "../keys.js?v=b9f48ae0b9";
-import { t } from "./language.js?v=b9f48ae0b9";
-import { saveSettings, settings } from "./settings.js?v=b9f48ae0b9";
+import { $, find } from "../dom.js?v=fbaa5058c9";
+import { ACTIONS, GROUPS, canBeKey, giveKey, isModifier, keyName, keyOf, readKeys, writeKeys } from "../keys.js?v=fbaa5058c9";
+import { t } from "./language.js?v=fbaa5058c9";
+import { saveSettings, settings } from "./settings.js?v=fbaa5058c9";
 /** The keys of now. */
 export let keys = readKeys(settings.keys);
 /** The buttons of the game that do the same as a key: their title says which. */
