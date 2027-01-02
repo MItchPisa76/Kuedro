@@ -1,16 +1,17 @@
-import { $ } from "../dom.js?v=2f57deebea";
-import { t } from "./language.js?v=2f57deebea";
-import { HINT, settings } from "./settings.js?v=2f57deebea";
-import { boardKey } from "./current-game.js?v=2f57deebea";
-import { later } from "./links.js?v=2f57deebea";
+import { $ } from "../dom.js?v=2fb4c39126";
+import { t } from "./language.js?v=2fb4c39126";
+import { HINT, settings } from "./settings.js?v=2fb4c39126";
+import { boardKey } from "./current-game.js?v=2fb4c39126";
+import { later } from "./links.js?v=2fb4c39126";
 // What counts is what was told: a piece's place, with the other pieces where they were (at the level «Pezzo», the
 // piece alone). Told again it costs nothing, and neither does an answer with no place to go to. Undoing a move gives
 // nothing back; a new game does (forgetMoves), and the session keeps them over a reload.
 const told = new Set();
+let extra = 0; // the ones given on top of the limit (ads.ts)
 const keyStart = (p) => `${boardKey(p)}/${p.name}/`;
 const keyOf = (p, c) => keyStart(p) + (settings.hints === HINT.piece ? `?${c.formIndex ?? ""}` : c.k);
 /** The hints left in this game (Infinity with no limit). */
-export const hintsLeft = () => (settings.hintMax ? Math.max(0, settings.hintMax - told.size) : Infinity);
+export const hintsLeft = () => (settings.hintMax ? Math.max(0, settings.hintMax + extra - told.size) : Infinity);
 export const wasTold = (p, c) => told.has(keyOf(p, c));
 /** Whether something was told of this piece, on this board. */
 export const anyTold = (p) => { const s = keyStart(p); return [...told].some((k) => k.startsWith(s)); };
@@ -21,9 +22,13 @@ export function tell(p, c) {
     later.saveSession();
 }
 export const toldList = () => [...told];
+export const extraHints = () => extra;
+/** One more hint for this game. */
+export function giveHint() { extra++; hintLeftUi(); later.saveSession(); }
 /** The hints of this game: none for a new one, or those the session kept. */
-export function setTold(list = []) {
-    const change = told.size > 0 || list.length > 0;
+export function setTold(list = [], given = 0) {
+    const change = told.size > 0 || list.length > 0 || extra !== given;
+    extra = given;
     told.clear();
     for (const k of list)
         told.add(k);

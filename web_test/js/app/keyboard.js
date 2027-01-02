@@ -1,20 +1,21 @@
 // Keyboard and menus.
-import { $ } from "../dom.js?v=2f57deebea";
-import { actionOf } from "../keys.js?v=2f57deebea";
-import { game } from "./current-game.js?v=2f57deebea";
-import { select } from "./selection.js?v=2f57deebea";
-import { setGoalPanel } from "./goal-menu.js?v=2f57deebea";
-import { previewOpen, setPreview } from "./challenge.js?v=2f57deebea";
-import { setSettingsPanel } from "./settings-panel.js?v=2f57deebea";
-import { setPhotoPanel } from "./photo-import.js?v=2f57deebea";
-import { doMove, doRotate } from "./moves.js?v=2f57deebea";
-import { keys } from "./keys-panel.js?v=2f57deebea";
-import { undo } from "./undo.js?v=2f57deebea";
-import { aboutOpen } from "./about.js?v=2f57deebea";
-import { state } from "./state.js?v=2f57deebea";
-import { provide } from "./links.js?v=2f57deebea";
+import { $ } from "../dom.js?v=2fb4c39126";
+import { actionOf } from "../keys.js?v=2fb4c39126";
+import { game } from "./current-game.js?v=2fb4c39126";
+import { select } from "./selection.js?v=2fb4c39126";
+import { setGoalPanel } from "./goal-menu.js?v=2fb4c39126";
+import { previewOpen, setPreview } from "./challenge.js?v=2fb4c39126";
+import { setSettingsPanel } from "./settings-panel.js?v=2fb4c39126";
+import { setPhotoPanel } from "./photo-import.js?v=2fb4c39126";
+import { doMove, doRotate } from "./moves.js?v=2fb4c39126";
+import { keys } from "./keys-panel.js?v=2fb4c39126";
+import { undo } from "./undo.js?v=2fb4c39126";
+import { aboutOpen } from "./about.js?v=2fb4c39126";
+import { offerOpen } from "./offer-window.js?v=2fb4c39126";
+import { state } from "./state.js?v=2fb4c39126";
+import { provide } from "./links.js?v=2fb4c39126";
 // a menu open (figures, settings, About): the input is for the menu, not the game
-export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen();
+export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen() || offerOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen())
     setPreview(false); }
 const move = (kind) => () => doMove(kind), turn = (kind) => () => doRotate(kind);

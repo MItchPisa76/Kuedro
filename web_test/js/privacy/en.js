@@ -4,9 +4,10 @@ export default {
     language: "Language",
     updated: "Updated on {date}",
     short: { title: "In short", lines: [
-            "Kuedro uses no cookies of its own, no statistics, no advertising and no profiling. That is why there is no banner to accept.",
+            "Kuedro uses no cookies of its own, no statistics and no profiling. That is why there is no banner to accept.",
             "Only the technical data the game needs stays in your browser, and you can delete it below.",
             "You need no account to play. The photos you import stay on your device: they are not sent.",
+            "Kuedro may show ads from its makers, picked at random and without using data about you. On other platforms the ads may be the platform's, under its own privacy notice.",
         ] },
     controller: { title: "Who is responsible for the data", lines: ["The data controller is {controller}. For any question or request: [{contact}](controller)."] },
     browser: {
@@ -16,7 +17,7 @@ export default {
         ],
         head: { what: "What", why: "What it is for", until: "Until when" },
         rows: {
-            choices: { what: "Your choices", why: "Language, colours, controls, settings, last figure", until: "Until you delete them" },
+            choices: { what: "Your choices", why: "Language, colours, controls, settings, last figure, codes used", until: "Until you delete them" },
             game: { what: "The game in progress", why: "Finding the pieces where they were if you reload the page", until: "Until you close the tab" },
             figures: { what: "The figures you make", why: "Finding figures, drafts and uploaded pictures again", until: "Until you delete them" },
             copies: { what: "Copies of the server's answers", why: "Showing numbers, tags and profiles even if the server does not answer", until: "Until you delete them" },
@@ -29,7 +30,7 @@ export default {
         yes: "Yes, delete everything", no: "Cancel", done: "Done: Kuedro has no more data in this browser.",
     },
     stats: {
-        short: "Kuedro does no advertising and no profiling. Only if you accept, Google Analytics counts how games go, with its cookies, and the game's server counts the times of each figure.",
+        short: "Kuedro does no profiling. Only if you accept, Google Analytics counts how games go, with its cookies, and the game's server counts the times of each figure.",
         title: "Statistics, only if you accept", lines: [
             "If you accept, Google Analytics receives how games go: figure, pieces already laid, playing time, pieces placed, hints, game finished, left or continued. It also receives data about the browser and device and an approximate location. We send no names, photos or figures you made.",
             "If you accept, the game's server receives the times too: for each game finished without hints, the figure, the pieces missing at the start and the seconds. They are used to work out how hard the figures are. It keeps only counts, with no IP address or anything else about you: so afterwards they can no longer be linked to you.",
