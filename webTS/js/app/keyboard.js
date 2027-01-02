@@ -1,19 +1,19 @@
 // Keyboard and menus.
-import { $ } from "../dom.js?v=72d9f20043";
-import { actionOf } from "../keys.js?v=72d9f20043";
-import { game } from "./current-game.js?v=72d9f20043";
-import { select } from "./selection.js?v=72d9f20043";
-import { setGoalPanel } from "./goal-menu.js?v=72d9f20043";
-import { previewOpen, setPreview } from "./challenge.js?v=72d9f20043";
-import { setSettingsPanel } from "./settings-panel.js?v=72d9f20043";
-import { setPhotoPanel } from "./photo-import.js?v=72d9f20043";
-import { doMove, doRotate } from "./moves.js?v=72d9f20043";
-import { keys } from "./keys-panel.js?v=72d9f20043";
-import { undo } from "./undo.js?v=72d9f20043";
-import { aboutOpen } from "./about.js?v=72d9f20043";
-import { offerOpen } from "./offer-window.js?v=72d9f20043";
-import { state } from "./state.js?v=72d9f20043";
-import { provide } from "./links.js?v=72d9f20043";
+import { $ } from "../dom.js?v=6651d9da2a";
+import { actionOf } from "../keys.js?v=6651d9da2a";
+import { game } from "./current-game.js?v=6651d9da2a";
+import { select } from "./selection.js?v=6651d9da2a";
+import { setGoalPanel } from "./goal-menu.js?v=6651d9da2a";
+import { previewOpen, setPreview } from "./challenge.js?v=6651d9da2a";
+import { setSettingsPanel } from "./settings-panel.js?v=6651d9da2a";
+import { setPhotoPanel } from "./photo-import.js?v=6651d9da2a";
+import { doMove, doRotate } from "./moves.js?v=6651d9da2a";
+import { keys } from "./keys-panel.js?v=6651d9da2a";
+import { undo } from "./undo.js?v=6651d9da2a";
+import { aboutOpen } from "./about.js?v=6651d9da2a";
+import { offerOpen } from "./offer-window.js?v=6651d9da2a";
+import { state } from "./state.js?v=6651d9da2a";
+import { provide } from "./links.js?v=6651d9da2a";
 // a menu open (figures, settings, About): the input is for the menu, not the game
 export const menuOpen = () => ["goalPanel", "settingsPanel", "photoPanel", "previewPanel"].some((id) => !$(id).classList.contains("hidden")) || aboutOpen() || offerOpen();
 export function closeMenus() { setSettingsPanel(false); setGoalPanel(false); setPhotoPanel(false); if (previewOpen())

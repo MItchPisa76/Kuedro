@@ -1,19 +1,19 @@
 // When an ad may show, and which: the platform's first (../distribution/contract.ts, Host), ours when it has none. Only between
 // two games, never while one is played. All off unless the distribution of this copy turns it on.
-import { $ } from "../dom.js?v=7890421f88";
-import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=7890421f88";
-import { currentLanguage } from "../i18n.js?v=7890421f88";
-import { config, gifts, host, offers } from "./distribution.js?v=7890421f88";
-import { t } from "./language.js?v=7890421f88";
-import { game } from "./current-game.js?v=7890421f88";
-import { toast } from "./ui.js?v=7890421f88";
-import { showOffer } from "./offer-window.js?v=7890421f88";
-import { askCode } from "./bundles.js?v=7890421f88";
-import { showTotals } from "./goal-menu.js?v=7890421f88";
-import { giveHint } from "./hint-limit.js?v=7890421f88";
-import { menuOpen } from "./keyboard.js?v=7890421f88";
-import { state } from "./state.js?v=7890421f88";
-import { provide } from "./links.js?v=7890421f88";
+import { $ } from "../dom.js?v=f35da1c0c8";
+import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=f35da1c0c8";
+import { currentLanguage } from "../i18n.js?v=f35da1c0c8";
+import { config, gifts, host, offers } from "./distribution.js?v=f35da1c0c8";
+import { t } from "./language.js?v=f35da1c0c8";
+import { game } from "./current-game.js?v=f35da1c0c8";
+import { toast } from "./ui.js?v=f35da1c0c8";
+import { showOffer } from "./offer-window.js?v=f35da1c0c8";
+import { askCode } from "./bundles.js?v=f35da1c0c8";
+import { showTotals } from "./goal-menu.js?v=f35da1c0c8";
+import { giveHint } from "./hint-limit.js?v=f35da1c0c8";
+import { menuOpen } from "./keyboard.js?v=f35da1c0c8";
+import { state } from "./state.js?v=f35da1c0c8";
+import { provide } from "./links.js?v=f35da1c0c8";
 const { ads, "own-ads": own } = config.modules;
 const words = (w) => wordsIn(w, currentLanguage().id);
 const ourAd = (place) => (own?.[place] && !gifts.noAds ? pickAd(offers.ownAds, place, dayOf(new Date()), Math.random()) : null);
@@ -38,15 +38,19 @@ if (ads || own) {
         wasSolved = game.solved;
     });
 }
-/** While the platform shows its ad nothing of the page answers; what its SDK adds does. */
+let platformAd = false;
+/** While the platform shows its ad nothing of the page answers; what its SDK adds does. It is told first that nobody plays. */
 async function withPageStill(show) {
     const page = [...document.body.children].filter((el) => !el.hasAttribute("inert"));
     for (const el of page)
         el.setAttribute("inert", "");
+    platformAd = true;
+    tellPlaying();
     try {
         return await show();
     }
     finally {
+        platformAd = false;
         for (const el of page)
             el.removeAttribute("inert");
     }
@@ -120,19 +124,19 @@ export function offerHint() {
     return true;
 }
 // ---------------------------------------------------------------- the platform knows when one plays
+let playing = false;
+function tellPlaying() {
+    const now = !game.solved && !menuOpen() && !document.hidden && !platformAd;
+    if (now !== playing) {
+        playing = now;
+        if (now)
+            host?.gameplayStart();
+        else
+            host?.gameplayStop();
+    }
+}
 if (host) {
-    const platform = host;
-    platform.ready();
-    let playing = false;
-    setInterval(() => {
-        const now = !game.solved && !menuOpen() && !document.hidden;
-        if (now !== playing) {
-            playing = now;
-            if (now)
-                platform.gameplayStart();
-            else
-                platform.gameplayStop();
-        }
-    }, 500);
+    host.ready();
+    setInterval(tellPlaying, 500);
 }
 provide({ beforeNextGame, offerHint, showMenuAd });

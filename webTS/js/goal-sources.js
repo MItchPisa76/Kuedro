@@ -1,10 +1,10 @@
 // Where the game reads the figures and their solutions from, chosen in ⚙ (setting «sources»): the tables of the server's
 // database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
-import { dbQuery, textOfHex } from "./db.js?v=72d9f20043";
-import { codeOf, encodeFigure, toGoal } from "./figures.js?v=72d9f20043";
-import { goalsFromUnity, inDatabase } from "./game.js?v=72d9f20043";
-import { readOpts } from "./level-options.js?v=72d9f20043";
-import { msg } from "./i18n.js?v=72d9f20043";
+import { dbQuery, textOfHex } from "./db.js?v=6651d9da2a";
+import { codeOf, encodeFigure, toGoal } from "./figures.js?v=6651d9da2a";
+import { goalsFromUnity, inDatabase } from "./game.js?v=6651d9da2a";
+import { readOpts } from "./level-options.js?v=6651d9da2a";
+import { msg } from "./i18n.js?v=6651d9da2a";
 /** Each table of figures, with that of its solutions. */
 export const SOURCES = {
     goals: msg("Le figure del gioco; le loro soluzioni sono nella tabella solutions"),
