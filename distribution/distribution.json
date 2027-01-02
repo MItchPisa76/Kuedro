@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 2,
+  "gameId": "kuedro",
+  "platforms": {
+    "web": {"enabled": false, "automatic": false, "target": "MItchPisa76/Kuedro", "preset": "default", "storage": "local", "packages": {}, "modules": {}},
+    "itch": {"enabled": true, "automatic": false, "target": "", "preset": "default", "storage": "local", "packages": {}, "modules": {}},
+    "crazygames": {"enabled": true, "automatic": false, "target": "", "preset": "default", "storage": "local", "packages": {}, "modules": {}}
+  }
+}

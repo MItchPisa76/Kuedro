@@ -1,0 +1,223 @@
+// The editor of the distribution: what each platform has, our ads, the codes, the bundles of levels. It reads the files of
+// distribution/ and gives back the changed ones to put in their place: it cannot write on GitHub, and it keeps no secret.
+// The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
+import { PICTURE_MAX, PLATFORMS, codeHash, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+
+const UPLOAD = "https://github.com/MItchPisa76/Kuedro/upload/main/distribution";
+const FILES = ["game", "distribution", "offers"], KEY = "kuedro.distribution.draft";
+const $ = (id) => document.getElementById(id);
+const text = (data) => JSON.stringify(data, null, 2) + "\n";
+
+const online = Object.fromEntries(await Promise.all(FILES.map(async (f) => [f, await (await fetch(`../${f}.json`, { cache: "no-cache" })).json()])));
+let draft = structuredClone(online), notice = "";
+try {
+  const kept = JSON.parse(localStorage.getItem(KEY) ?? "null");
+  // a draft made on files that have changed since would bring the old ones back
+  if (kept && text(kept.from) === text(online)) { draft = kept.draft; notice = "Ho ritrovato le modifiche di prima, non ancora scaricate. "; }
+  else if (kept) { localStorage.removeItem(KEY); notice = "I file online sono cambiati: le modifiche di prima sono state scartate. "; }
+} catch { /* starts from the files */ }
+
+// ---------------------------------------------------------------- pieces of page
+
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter((c) => c != null)); return e; };
+const field = (name, input, wide) => el("label", { className: "field" + (wide ? " wide" : "") }, name, input);
+function write(name, value, set, { wide, ...props } = {}) {
+  const input = el("input", { type: "text", ...props, value: value ?? "" });
+  input.addEventListener("input", () => { set(props.type === "number" ? input.valueAsNumber : input.value.trim()); changed(); });
+  return field(name, input, wide);
+}
+function tick(name, value, set, { disabled = false, redraw = false } = {}) {
+  const input = el("input", { type: "checkbox", checked: value, disabled });
+  input.addEventListener("change", () => { set(input.checked); changed(); if (redraw) draw(); });
+  return el("label", { className: "check" + (disabled ? " off" : "") }, input, name);
+}
+function choose(name, options, value, set) {
+  const input = el("select", {}, ...options.map(([id, label]) => new Option(label, id)));
+  input.value = value;
+  input.addEventListener("change", () => { set(input.value); changed(); draw(); });
+  return field(name, input);
+}
+const button = (name, act, className = "") => { const b = el("button", { type: "button", textContent: name, className }); b.addEventListener("click", act); return b; };
+const optional = (o, key) => (v) => { if (v) o[key] = v; else delete o[key]; };
+const both = (name, words, wide) => [["it", "italiano"], ["en", "inglese"]].map(([l, label]) => write(`${name} (${label})`, words[l], (v) => { words[l] = v; }, { wide }));
+const days = (o) => [write("Dal giorno (facoltativo)", o.from, optional(o, "from"), { type: "date" }), write("Fino al giorno (facoltativo)", o.to, optional(o, "to"), { type: "date" })];
+/** Where it is valid: every platform when all are ticked. */
+function places(o, allowed) {
+  const now = () => o.platforms ?? PLATFORMS.map((p) => p.id);
+  return PLATFORMS.map((p) => tick(p.name, now().includes(p.id) && allowed(p), (on) => {
+    const list = PLATFORMS.map((x) => x.id).filter((id) => (id === p.id ? on : now().includes(id)));
+    if (list.length === PLATFORMS.length) delete o.platforms; else o.platforms = list;
+  }, { disabled: !allowed(p) }));
+}
+const freeId = (name, list) => {
+  const base = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "nuovo";
+  let id = base;
+  for (let n = 2; list.some((x) => x.id === id); n++) id = `${base}-${n}`;
+  return id;
+};
+function removeFrom(list, item) { list.splice(list.indexOf(item), 1); changed(); draw(); }
+
+// ---------------------------------------------------------------- the sections
+
+function platformCard(p) {
+  const { game, distribution, offers } = draft, choice = distribution.platforms[p.id];
+  const allowed = { ads: p.host, "own-ads": p.ownAds, codes: true };
+  const modules = game.modules.map((m) => {
+    const chosen = choice.modules[m.id] ?? { enabled: false, settings: {} };
+    const settings = m.settings.map((s) => {
+      const value = chosen.settings[s.key] ?? s.default, set = (v) => { chosen.settings[s.key] = v; };
+      return s.type === "boolean" ? tick(s.name, value, set) : write(s.name, value, set, { type: "number", min: s.min, max: s.max });
+    });
+    return el("div", {}, tick(m.name, chosen.enabled, (on) => { chosen.enabled = on; choice.modules[m.id] = chosen; }, { disabled: !allowed[m.id] && !chosen.enabled, redraw: true }),
+      chosen.enabled && settings.length ? el("div", { className: "fields" }, ...settings) : null);
+  });
+  const bundles = offers.bundles.map((b) => tick(`Pacchetto «${b.name.it}»`, choice.packages[b.id] === "bundled", (on) => { if (on) choice.packages[b.id] = "bundled"; else delete choice.packages[b.id]; }));
+  const why = el("small", {}, p.why, p.source ? el("span", {}, " ", el("a", { href: p.source, target: "_blank", rel: "noopener", textContent: "Regole" })) : null);
+  return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: p.name }),
+    p.site ? el("small", { textContent: "Sempre pubblicato" }) : tick("Fai il pacchetto", choice.enabled, (on) => { choice.enabled = on; })), el("p", {}, why), ...modules, ...bundles);
+}
+
+async function shrink(file) {
+  const picture = await createImageBitmap(file), k = Math.min(1, 640 / Math.max(picture.width, picture.height));
+  const canvas = el("canvas", { width: Math.round(picture.width * k), height: Math.round(picture.height * k) });
+  canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.85, 0.7, 0.5]) { const data = canvas.toDataURL("image/webp", quality); if (data.length <= PICTURE_MAX) return data; }
+  throw new Error("L'immagine è troppo grande.");
+}
+function adCard(ad) {
+  const list = draft.offers.ownAds, pick = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp" });
+  pick.addEventListener("change", async () => {
+    try { ad.picture = await shrink(pick.files[0]); changed(); draw(); } catch (e) { say(e.message, true); }
+  });
+  const place = (id, name) => tick(name, ad.places.includes(id), (on) => { ad.places = ["between", "menu"].filter((p) => (p === id ? on : ad.places.includes(p))); });
+  return el("section", { className: "card" },
+    el("div", { className: "row" }, el("h2", { textContent: ad.title.it || "Nuova pubblicità" }), tick("Accesa", ad.on, (on) => { ad.on = on; })),
+    el("div", { className: "fields" }, ...both("Titolo", ad.title), ...both("Testo", ad.text, true), ...both("Bottone", ad.button),
+      write("Link (https://…)", ad.link, (v) => { ad.link = v; }, { type: "url", wide: true }), ...days(ad),
+      write("Peso (più alto, più spesso)", ad.weight ?? 1, (v) => { ad.weight = v; }, { type: "number", min: 1, max: 100 }), field("Immagine (facoltativa)", pick)),
+    ad.picture ? el("div", { className: "row" }, el("img", { className: "picture", src: ad.picture, alt: "" }), button("Togli l'immagine", () => { delete ad.picture; changed(); draw(); })) : null,
+    place("between", "Tra una partita e l'altra"), place("menu", "Nel menu delle figure"),
+    el("p", {}, el("small", { textContent: "Su quali piattaforme:" })), ...places(ad, (p) => p.ownAds), button("Elimina", () => removeFrom(list, ad)));
+}
+
+const made = new Map(); // the codes made on this page, by hash: only here they can be read
+function codeCard(code) {
+  const { codes, bundles } = draft.offers, { gives } = code, plain = made.get(code.hash);
+  return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: code.note || "Codice senza nota" }), button("Elimina", () => removeFrom(codes, code))),
+    plain ? el("p", {}, el("span", { className: "code", textContent: plain }), el("br"), el("small", { textContent: "Copialo adesso: nel file va solo la sua impronta, e da lì non si può più leggere." }))
+      : el("small", { textContent: `Impronta ${code.hash.slice(0, 12)}…` }),
+    el("div", { className: "fields" }, write("Nota (è pubblica: non scriverci il codice)", code.note, optional(code, "note"), { wide: true }), ...days(code),
+      write("Sconto in % (facoltativo)", gives.percent, (v) => optional(gives, "percent")(Number.isNaN(v) ? 0 : v), { type: "number", min: 1, max: 100 }),
+      write("Pagina del negozio con lo sconto", gives.link, optional(gives, "link"), { type: "url" })),
+    tick("Toglie la pubblicità", !!gives.noAds, optional(gives, "noAds")),
+    ...bundles.map((b) => tick(`Sblocca «${b.name.it}»`, !!gives.bundles?.includes(b.id), (on) => {
+      const list = bundles.map((x) => x.id).filter((id) => (id === b.id ? on : gives.bundles?.includes(id)));
+      optional(gives, "bundles")(list.length ? list : null);
+    })),
+    el("p", {}, el("small", { textContent: "Dove vale:" })), ...places(code, () => true));
+}
+async function addCode(typed) {
+  const plain = typed || newCode();
+  if (typed && plain.replace(/[^\p{L}\p{N}]/gu, "").length < 6) { say("Un codice vuole almeno 6 lettere o numeri.", true); return; }
+  const hash = await codeHash(draft.game.id, plain);
+  if (draft.offers.codes.some((c) => c.hash === hash)) { say("Questo codice c'è già.", true); return; }
+  made.set(hash, plain);
+  draft.offers.codes.unshift({ hash, gives: { noAds: true } });
+  changed(); draw();
+}
+
+/** A figure from the address of build.html («Copia link»): ?goal=mia-CODE&title=NAME. */
+function figureOf(link) {
+  const q = new URL(link).searchParams, code = q.get("goal")?.match(/^mia-(.+)$/)?.[1];
+  if (!code) throw new Error("Serve il link di una figura, da «Copia link» di «Crea una figura».");
+  return { code, title: q.get("title") || "Figura" };
+}
+function bundleCard(b) {
+  const link = el("input", { type: "url", placeholder: "https://…?goal=mia-…" });
+  const add = () => { try { b.figures.push(figureOf(link.value)); changed(); draw(); } catch (e) { say(link.value && e.message.startsWith("Serve") ? e.message : "Il link non è valido.", true); } };
+  return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: b.name.it || "Nuovo pacchetto" }), button("Elimina", () => {
+    for (const c of Object.values(draft.distribution.platforms)) delete c.packages[b.id];
+    for (const { gives } of draft.offers.codes) { gives.bundles = gives.bundles?.filter((id) => id !== b.id); if (!gives.bundles?.length) delete gives.bundles; }
+    removeFrom(draft.offers.bundles, b);
+  })),
+    el("div", { className: "fields" }, ...both("Nome", b.name), choose("Accesso", [["free", "Libero per tutti"], ["locked", "Da sbloccare"]], b.access, (v) => { b.access = v; }),
+      write("Dove si compra (facoltativo)", b.shop, optional(b, "shop"), { type: "url" })),
+    el("ul", { className: "figures" }, ...b.figures.map((f) => el("li", {}, f.title, button("Togli", () => removeFrom(b.figures, f))))),
+    field("Aggiungi una figura: il suo link da «Crea una figura»", link, true), el("p", {}, button("Aggiungi la figura", add)));
+}
+
+const empty = (words) => el("p", { className: "muted", textContent: words });
+const SECTIONS = {
+  Piattaforme: () => PLATFORMS.map(platformCard),
+  "Pubblicità personali": () => [el("p", {}, button("Nuova pubblicità", () => {
+    const list = draft.offers.ownAds;
+    list.unshift({ id: freeId(`annuncio-${new Date().toISOString().slice(0, 10)}`, list), on: true, places: ["between", "menu"], title: { it: "", en: "" }, text: { it: "", en: "" }, button: { it: "Scopri", en: "Find out" }, link: "" });
+    changed(); draw();
+  }, "main")), ...(draft.offers.ownAds.length ? draft.offers.ownAds.map(adCard) : [empty("Nessuna pubblicità. Si vedono solo dove «Pubblicità personali» è accesa in Piattaforme.")])],
+  "Codici sconto": () => {
+    const typed = el("input", { type: "text", placeholder: "Vuoto: lo inventa l'editor", maxLength: 40, autocomplete: "off" });
+    return [el("div", { className: "card" }, field("Il tuo codice (facoltativo). Una parola facile si può indovinare", typed), el("p", {}, button("Nuovo codice", () => addCode(typed.value.trim()), "main")),
+      el("small", { textContent: "Lo stesso codice vale per chiunque lo conosca, quante volte si vuole." })),
+      ...(draft.offers.codes.length ? draft.offers.codes.map(codeCard) : [empty("Nessun codice.")])];
+  },
+  "Pacchetti di livelli": () => [el("p", {}, button("Nuovo pacchetto", () => {
+    const list = draft.offers.bundles, name = prompt("Come si chiama il pacchetto?")?.trim();
+    if (!name) return;
+    const id = freeId(name, list);
+    list.unshift({ id, name: { it: name, en: name }, access: "locked", figures: [] });
+    changed(); draw();
+  }, "main")), ...(draft.offers.bundles.length ? draft.offers.bundles.map(bundleCard) : [empty("Nessun pacchetto. In Piattaforme si sceglie dove includerlo.")])],
+};
+let open = Object.keys(SECTIONS)[0];
+function draw() {
+  $("tabs").replaceChildren(...Object.keys(SECTIONS).map((name) => {
+    const b = button(name, () => { open = name; draw(); });
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(name === open));
+    return b;
+  }));
+  $("panel").replaceChildren(...SECTIONS[open]());
+}
+
+// ---------------------------------------------------------------- checks, saving
+
+function say(words, wrong = false) { $("status").textContent = words; $("status").classList.toggle("wrong", wrong); }
+const changedFiles = () => FILES.filter((f) => text(draft[f]) !== text(online[f]));
+/** The first thing wrong, or "". */
+function problem() {
+  try {
+    validateOffers(draft.offers, draft.game);
+    for (const p of PLATFORMS) {
+      const choice = draft.distribution.platforms[p.id];
+      for (const [id, values] of Object.entries(modulesOf(draft.game, choice)))
+        for (const s of draft.game.modules.find((m) => m.id === id).settings)
+          if (s.type === "number" && !(values[s.key] >= s.min && values[s.key] <= s.max)) throw new Error(`${p.name}, ${s.name}: da ${s.min} a ${s.max}`);
+      offersFor(p.id, draft);
+    }
+    return "";
+  } catch (e) { return e.message; }
+}
+function changed() {
+  draft.game.packages = packagesOf(draft.offers);
+  const files = changedFiles(), wrong = files.length ? problem() : "";
+  try { if (files.length) localStorage.setItem(KEY, JSON.stringify({ from: online, draft })); else localStorage.removeItem(KEY); } catch { /* only until the page is left */ }
+  $("save").disabled = !files.length || !!wrong;
+  $("discard").disabled = !files.length;
+  $("upload").hidden = true;
+  if (wrong) say("Da sistemare. " + wrong, true);
+  else say(notice + (files.length ? `Da scaricare: ${files.map((f) => f + ".json").join(", ")}.` : "Nessuna modifica: questi sono i file online."));
+  notice = "";
+}
+$("save").addEventListener("click", () => {
+  const files = changedFiles();
+  for (const f of files) {
+    const url = URL.createObjectURL(new Blob([text(draft[f])], { type: "application/json" }));
+    el("a", { href: url, download: f + ".json" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  Object.assign($("upload"), { href: UPLOAD, hidden: false });
+  say(`Scaricati ${files.map((f) => f + ".json").join(", ")}. Caricali tutti insieme su GitHub, con gli stessi nomi: il sito si aggiorna da solo.`);
+});
+$("discard").addEventListener("click", () => { draft = structuredClone(online); made.clear(); changed(); draw(); });
+draw();
+changed();

@@ -1,0 +1,113 @@
+// The distribution: node --test distribution/
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { assemble } from "./assemble.mjs";
+import { dress, readSources } from "./dress.mjs";
+import { PLATFORMS, codeHash, newCode, offersFor, packagesOf, validateOffers } from "./rules.mjs";
+
+const root = await mkdtemp(join(tmpdir(), "kuedro-distribution-"));
+after(() => rm(root, { recursive: true, force: true }));
+const json = async (path) => JSON.parse(await readFile(path, "utf8"));
+const real = await readSources();
+const both = (x) => ({ it: x, en: x });
+const ad = { id: "libro", on: true, places: ["menu"], title: both("T"), text: both("X"), button: both("B"), link: "https://www.kuedro.it/" };
+const bundle = { id: "extra", name: both("Extra"), access: "locked", figures: [{ code: "4x4x4-__________8", title: "Cubo" }] };
+const code = { hash: await codeHash("kuedro", "APRITI"), note: "amici", gives: { bundles: ["extra"] } };
+/** The real files with these things in them. */
+function sources({ ownAds = [], codes = [], bundles = [], on = {} } = {}) {
+  const s = structuredClone(real);
+  s.offers = { schemaVersion: 1, gameId: "kuedro", ownAds, codes, bundles };
+  s.game.packages = packagesOf(s.offers);
+  for (const c of Object.values(s.distribution.platforms)) Object.assign(c, { enabled: false, modules: {}, packages: {} });
+  for (const [id, { modules = [], packages = {} }] of Object.entries(on))
+    Object.assign(s.distribution.platforms[id], { enabled: true, packages, modules: Object.fromEntries(modules.map((m) => [m, { enabled: true, settings: {} }])) });
+  return structuredClone(s);
+}
+/** A game as npm run build leaves it, for what is looked at here. */
+async function built(name) {
+  const at = join(root, name);
+  for (const d of ["dist", "dist-webts"]) {
+    await mkdir(join(at, d, "js"), { recursive: true });
+    await writeFile(join(at, d, "index.html"), '<!DOCTYPE html>\n<html lang="it"><body></body></html>');
+    await writeFile(join(at, d, "js/webgl-check.js"), 'export const to = "../webTS/";');
+    await writeFile(join(at, d, "js/figures.js"), "export const CUBES = 64; export const decodeFigure = (c) => (c.startsWith('4x4x4') ? Array(64) : null);");
+  }
+  await writeFile(join(at, "package.json"), '{"version":"1.2.3"}');
+  return at;
+}
+
+test("the files of the repository are good for every platform", () => {
+  for (const p of PLATFORMS) offersFor(p.id, real);
+  assert.deepEqual(Object.keys(real.distribution.platforms).sort(), PLATFORMS.map((p) => p.id).sort());
+});
+
+test("what is wrong in offers.json is said", () => {
+  const bad = (offers, message) => assert.throws(() => validateOffers({ schemaVersion: 1, gameId: "kuedro", ownAds: [], codes: [], bundles: [], ...offers }, real.game), message);
+  bad({ ownAds: [{ ...ad, link: "http://x.it" }] }, /https/);
+  bad({ ownAds: [{ ...ad, title: { it: "T", en: "" } }] }, /inglese/);
+  bad({ ownAds: [{ ...ad, picture: "https://x.it/a.png" }] }, /immagine/);
+  bad({ ownAds: [ad, ad] }, /ripetuto/);
+  bad({ ownAds: [{ ...ad, from: "2027-02-01", to: "2027-01-01" }] }, /prima di iniziare/);
+  bad({ codes: [{ ...code, gives: {} }] }, /non dà niente/);
+  bad({ codes: [code] }, /«extra» non c'è/);
+  bad({ codes: [{ ...code, gives: { percent: 20 } }] }, /negozio/);
+  bad({ codes: [{ ...code, code: "APRITI" }] }, /sconosciuto/);
+  bad({ bundles: [{ ...bundle, figures: [] }] }, /figure/);
+});
+
+test("what a platform does not allow, or is not built yet, stops", () => {
+  const bad = (id, options, message) => assert.throws(() => offersFor(id, sources(options)), message);
+  bad("web", { on: { web: { modules: ["ads"] } } }, /non si può ancora/);
+  bad("crazygames", { ownAds: [ad], on: { crazygames: { modules: ["own-ads"] } } }, /niente pubblicità personali/);
+  bad("crazygames", { codes: [{ ...code, gives: { percent: 10, link: "https://x.it" } }], on: { crazygames: { modules: ["codes"] } } }, /negozio/);
+  bad("itch", { bundles: [bundle], on: { itch: { packages: { extra: "download" } } } }, /includere/);
+  bad("itch", { bundles: [bundle], on: { itch: { packages: { extra: "bundled" } } } }, /nessuno può sbloccare/);
+  const apart = sources({ bundles: [bundle] });
+  apart.game.packages = [];
+  assert.throws(() => offersFor("web", apart), /insieme/);
+});
+
+test("each platform gets only what is its own, without our notes", () => {
+  const s = sources({ ownAds: [ad, { ...ad, id: "spenta", on: false }, { ...ad, id: "sito", platforms: ["web"] }], codes: [code], bundles: [{ ...bundle, shop: "https://x.it" }],
+    on: { itch: { modules: ["own-ads", "codes"], packages: { extra: "bundled" } }, crazygames: { modules: ["codes"], packages: { extra: "bundled" } } } });
+  const itch = offersFor("itch", s), crazy = offersFor("crazygames", s);
+  assert.deepEqual([itch.offers.ownAds.map((a) => a.id), itch.offers.bundles[0].shop, crazy.offers.ownAds, crazy.offers.bundles[0].shop], [["libro"], "https://x.it", [], undefined]);
+  assert.doesNotMatch(JSON.stringify(itch), /amici|"on"|platforms/);
+  assert.deepEqual(itch.modules["own-ads"], { between: true, menu: true, every: 2, minutes: 5 });
+});
+
+test("nothing turned on: the folder stays as it is", async () => {
+  const at = join(await built("plain"), "dist"), before = await readFile(join(at, "index.html"), "utf8");
+  assert.equal(await dress(at, "web", { sources: sources({ ownAds: [ad], codes: [code], bundles: [bundle] }) }), false);
+  assert.deepEqual([await readFile(join(at, "index.html"), "utf8"), (await readdir(at)).sort()], [before, ["index.html", "js"]]);
+});
+
+test("a folder for each platform that is on, with its files and the version without WebGL inside", async () => {
+  const s = sources({ codes: [code], bundles: [bundle], on: { crazygames: { modules: ["ads", "codes"], packages: { extra: "bundled" } }, itch: {} } }), out = join(root, "out");
+  const source = await built("game");
+  assert.deepEqual(await assemble(source, out, { sources: s }), [{ id: "itch", offers: false }, { id: "crazygames", offers: true }]);
+  const at = join(out, "crazygames"), config = await json(join(at, "distribution-config.json"));
+  assert.deepEqual([config.platform, config.version, config.modules.ads], ["crazygames", "1.2.3", { every: 1, minutes: 3, rewarded: true }]);
+  assert.equal((await json(join(at, "offers.json"))).bundles.length, 1);
+  await access(join(at, "host.js"));
+  assert.match(await readFile(join(at, "index.html"), "utf8"), /<html data-distribution=".\/" lang="it">/);
+  assert.match(await readFile(join(at, "canvas2d/index.html"), "utf8"), /data-distribution="..\/"/);
+  for (const id of ["itch", "crazygames"]) assert.match(await readFile(join(out, id, "js/webgl-check.js"), "utf8"), /"canvas2d\/"/);
+  assert.doesNotMatch(await readFile(join(out, "itch/index.html"), "utf8"), /data-distribution/);
+  await assert.rejects(assemble(source, out, { sources: s }), /EEXIST/);
+});
+
+test("a figure without its 64 cubes stops", async () => {
+  const s = sources({ codes: [code], bundles: [{ ...bundle, figures: [{ code: "2x2x2-_w", title: "Piccola" }] }], on: { itch: { modules: ["codes"], packages: { extra: "bundled" } } } });
+  await assert.rejects(dress(join(await built("small"), "dist"), "itch", { sources: s }), /Piccola/);
+});
+
+test("codes: made at random, and with the same hash the game makes", async () => {
+  assert.match(newCode(), /^([A-HJ-NP-Z2-9]{4}-){2}[A-HJ-NP-Z2-9]{4}$/);
+  assert.notEqual(newCode(), newCode());
+  const game = await readFile(new URL("../web-src/src/distribution/offers.ts", import.meta.url), "utf8"), rules = await readFile(new URL("./rules.mjs", import.meta.url), "utf8");
+  for (const line of ['code.toUpperCase().replace(/[^\\p{L}\\p{N}]/gu, "")', "new TextEncoder().encode(`${gameId}:${cleanCode(code)}`)"]) assert.ok(game.includes(line) && rules.includes(line), line);
+});
