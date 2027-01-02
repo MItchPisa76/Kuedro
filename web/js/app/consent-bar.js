@@ -1,9 +1,9 @@
 // The question about the statistics (#consent), at the first visit and again after six months; only where they are on (analytics.ts).
 // Nothing of Google is loaded before a yes. Afterwards the answer is changed in «Privacy e cookie».
-import { $ } from "../dom.js?v=f35da1c0c8";
-import { answerStats, statsId } from "../analytics.js?v=f35da1c0c8";
-import { consent } from "../consent.js?v=f35da1c0c8";
-import { statsAgreed } from "./play-stats.js?v=f35da1c0c8";
+import { $ } from "../dom.js?v=b74fe3473b";
+import { answerStats, statsId } from "../analytics.js?v=b74fe3473b";
+import { consent } from "../consent.js?v=b74fe3473b";
+import { statsAgreed } from "./play-stats.js?v=b74fe3473b";
 const bar = $("consent");
 /** The menus and the tray stay above the question (--asked in style.css): one may play without answering. */
 new ResizeObserver(() => {

@@ -1,4 +1,4 @@
-import { msg } from "../../../i18n.js?v=6651d9da2a";
+import { msg } from "../../../i18n.js?v=2577317689";
 export const oneSwipe = {
     id: "zampata",
     label: msg("Una zampata"),
