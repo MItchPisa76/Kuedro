@@ -142,8 +142,8 @@ section("assi", "«SketchUp»: il pezzo segue il mouse lungo un asse, ogni clic 
       const from = (await T("piece", piece)).rot;
       await page.mouse.move(c.x + 90, c.y, { steps: 8 });
       await page.mouse.move(c.x + 90, c.y + 90, { steps: 8 });
+      await page.mouse.click(c.x + 90, c.y + 90); // half a turn is made by then, or when let go over a third of the way
       if ((await T("piece", piece)).rot !== from) turned++;
-      await page.mouse.click(c.x + 90, c.y + 90);
       await page.mouse.move(c.x, c.y);
       await nextFrame();
     }

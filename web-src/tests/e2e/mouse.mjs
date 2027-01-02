@@ -124,7 +124,8 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
     check(zEdge.active === "edge" && !!zEdge.held, "desktop: taken by the edge, the turn zone lights up and the point held shows");
     const shown = await page.evaluate(() => window.kuedroTest.guide());
     check(shown.length >= 2 && shown.every((c) => c.startsWith("turn")), `desktop: grabbing the edge shows the turns on offer (${shown.length / 2} axes)`);
-    await page.mouse.move(ep.x + ux * 150, ep.y + uy * 150, { steps: 12 }); // a long drag: still one turn
+    await page.mouse.move(ep.x + ux * 130, ep.y + uy * 130, { steps: 12 });
+    await page.waitForTimeout(120); // stopped before letting go: no flick
     await page.mouse.up();
     check((await page.evaluate(() => window.kuedroTest.guide())).length === 0, "desktop: the turn paths go away on release");
     const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
@@ -133,19 +134,26 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       `desktop: a drag from the edge ${what} turns the piece by exactly 90 degrees and does not move it (${q} quarter turns)`);
   }
   {
-    // one gesture per press: a quarter turn, then back the same way turns it back (same axis)
+    // a quarter turn, on and on for a second one in the same press, then back the same way turns it back (same axis)
     await settle(page);
     const before = await page.evaluate((n) => window.kuedroTest.piece(n), name);
     const ep = await edgePoint();
-    const o = ep && (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).turns, [name, ep.x, ep.y]))[0];
+    // round an axis across the view: straight on, the piece goes on turning (round the view's own it turns like a wheel)
+    const o = ep && (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).turns, [name, ep.x, ep.y])).find((t) => !t.axis[idx(ax.fwd)]);
     if (!o) check(false, "desktop: found a point on the edge of the piece");
     else {
       await page.mouse.move(ep.x, ep.y);
       await page.mouse.down();
-      await page.mouse.move(ep.x + o.x * 70, ep.y + o.y * 70, { steps: 6 });
+      await page.mouse.move(ep.x + o.x * 130, ep.y + o.y * 130, { steps: 6 });
       const mid = await page.evaluate((n) => window.kuedroTest.piece(n), name);
       const shown = await page.evaluate(() => window.kuedroTest.guide());
-      await page.mouse.move(ep.x - o.x * 10, ep.y - o.y * 10, { steps: 6 });
+      const ways = new Set([before.rot, mid.rot]);
+      for (let k = 150; k <= 390; k += 20) {
+        await page.mouse.move(ep.x + o.x * k, ep.y + o.y * k);
+        ways.add((await page.evaluate((n) => window.kuedroTest.piece(n), name)).rot);
+      }
+      check(ways.size >= 3, `desktop: going on, the piece turns on past the quarter turn (${ways.size} orientations)`);
+      await page.mouse.move(ep.x - o.x * 10, ep.y - o.y * 10, { steps: 12 });
       await page.mouse.up();
       const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
       check((await quarters(before.rot, mid.rot)) === 1 && shown.length === 2,
@@ -162,8 +170,9 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       const lag = (what, min) => page.waitForFunction(([n, what, min]) => { const l = window.kuedroTest.lag(n); return l[what] > min && l; }, [name, what, min], { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
       await page.mouse.move(ep.x, ep.y);
       await page.mouse.down();
-      await page.mouse.move(ep.x + o.x * 24, ep.y + o.y * 24, { steps: 4 });
-      const tilt = await lag("angle", 20);
+      await page.mouse.move(ep.x + o.x * 30, ep.y + o.y * 30, { steps: 4 });
+      const tilt = await lag("angle", 10);
+      await page.waitForTimeout(120); // stopped before letting go: a quick flick would turn it
       await page.mouse.up();
       await settle(page);
       const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
@@ -180,26 +189,26 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       const end = await page.evaluate((n) => window.kuedroTest.piece(n), name);
       check(!!slid && JSON.stringify(end.pos) === JSON.stringify(before.pos), `desktop: a short move slides the piece with the pointer, let go it comes back (${slid?.dist.toFixed(2)} cells)`);
     }
-    // a move: once taken, only its axis until release (forward and back)
-    await settle(page);
-    const m0 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
-    await settle(page);
-  const s0 = await page.evaluate((n) => window.kuedroTest.screen(n), name);
-    const mv = (await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).moves, [name, s0.x, s0.y]))[0];
-    const l = Math.hypot(mv.x, mv.y), u = { x: mv.x / l, y: mv.y / l }, q = { x: -u.y, y: u.x }; // along the move, and across it
-    await page.mouse.move(s0.x, s0.y);
-    await page.mouse.down();
-    await page.mouse.move(s0.x + u.x * 110, s0.y + u.y * 110, { steps: 8 });
-    const m1 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
-    const p1 = { x: s0.x + u.x * 110 + q.x * 150, y: s0.y + u.y * 110 + q.y * 150 };
-    await page.mouse.move(p1.x, p1.y, { steps: 10 }); // across: another move, not taken
-    const m2 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
-    await page.mouse.move(p1.x - u.x * 110, p1.y - u.y * 110, { steps: 10 }); // back: the same move the other way
-    await page.mouse.up();
-    const m3 = await page.evaluate((n) => window.kuedroTest.piece(n), name);
-    check(JSON.stringify(m1.pos) !== JSON.stringify(m0.pos) && JSON.stringify(m2.pos) === JSON.stringify(m1.pos),
-      `desktop: after a move, a drag another way does not move the piece (${m0.pos} -> ${m1.pos} -> ${m2.pos})`);
-    check(JSON.stringify(m3.pos) === JSON.stringify(m0.pos), `desktop: in the same press, dragging back moves it back (${m3.pos})`);
+    // a move: the piece stays under the pointer, also when the drag bends; back where it was taken it is back in its
+    // place. With oneAxis it goes along the first axis only
+    for (const oneAxis of [false, true]) {
+      if (oneAxis) await page.evaluate(() => document.querySelector("#setOneAxis").click());
+      await settle(page);
+      const spot = () => page.evaluate((n) => ({ pos: window.kuedroTest.piece(n).pos, at: window.kuedroTest.screen(n) }), name);
+      const s0 = await spot(), from = s0.at;
+      const mv = await page.evaluate(([n, x, y]) => window.kuedroTest.options(n, x, y).moves, [name, from.x, from.y]);
+      const to = (k0, k1) => ({ x: from.x + mv[0].x * mv[0].len * k0 + mv[1].x * mv[1].len * k1, y: from.y + mv[0].y * mv[0].len * k0 + mv[1].y * mv[1].len * k1 });
+      const go = async (a, b) => { const p = to(a, b); await page.mouse.move(p.x, p.y, { steps: 10 }); await settle(page); return { ...(await spot()), p }; };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      const s1 = await go(2, 0), s2 = await go(2, 2), s3 = await go(0, 0);
+      await page.mouse.up();
+      const axes = (a, b) => a.pos.filter((v, i) => v !== b.pos[i]).length, off = Math.hypot(s2.at.x - s2.p.x, s2.at.y - s2.p.y);
+      if (oneAxis) check(axes(s1, s0) === 1 && axes(s2, s0) <= 1, `desktop: with oneAxis a drag moves the piece along one axis only (${s0.pos} -> ${s1.pos} -> ${s2.pos})`);
+      else check(axes(s1, s0) === 1 && axes(s2, s0) === 2 && off < 25, `desktop: a drag that bends takes the piece along, under the pointer (${s0.pos} -> ${s1.pos} -> ${s2.pos}, ${off.toFixed(0)} px away)`);
+      check(axes(s3, s0) === 0, `desktop: in the same press, dragging back moves it back (${s3.pos})`);
+    }
+    await page.evaluate(() => document.querySelector("#setOneAxis").click());
   }
   check(!same(idx(ax.fwd)) && same(idx(ax.right)) && same(idx(ax.up)), "desktop: Shift + drag moves the piece in depth only: " + c.pos + " -> " + d.pos);
   {

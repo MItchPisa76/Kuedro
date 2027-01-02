@@ -14,7 +14,8 @@ import { viewOf } from "./views.js";
 import { turnPiece } from "./moves.js";
 import { menuOpen } from "./keyboard.js";
 import { closest, len2, moveOptions, turnOptions, type Chosen, type GestureOption } from "./gesture-options.js";
-import { screenOf, tooFar } from "./drag.js";
+import { screenOf } from "./drag.js";
+import { tooFar } from "./move-follow.js";
 import { state } from "./state.js";
 import { later, provide } from "./links.js";
 

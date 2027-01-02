@@ -49,6 +49,8 @@ import "./app/canvas-pointer.js";
 import "./app/gesture-options.js";
 import "./app/arrows.js";
 import "./app/zones.js";
+import "./app/move-follow.js";
+import "./app/turn-follow.js";
 import "./app/drag.js";
 import "./app/axis-moves.js";
 import "./app/sticks.js";

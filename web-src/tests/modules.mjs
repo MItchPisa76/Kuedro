@@ -43,7 +43,7 @@ export const MODULES = [
     "frame", "session", "test-hooks")], sections: GAME },
   { name: "pezzi in 3D", files: app("piece-view", "thumbs"), sections: ["telefono", "quadrato", "jolly", "volo", "mouse", "annulla", "vuoti", "serigrafia", "sfida"] },
   { name: "pezzo scelto e vassoio", files: app("selection"), sections: ["telefono", "jolly", "tastiera", "mouse", "annulla", "volo", "vuoti"] },
-  { name: "comandi e gesti", files: app("controls", "moves", "keyboard", "canvas-pointer", "gesture-options", "arrows", "zones", "drag", "axis-moves"),
+  { name: "comandi e gesti", files: app("controls", "moves", "keyboard", "canvas-pointer", "gesture-options", "arrows", "zones", "move-follow", "turn-follow", "drag", "axis-moves"),
     sections: ["telefono-gesti", "telefono", "tastiera", "mouse", "assi", "annulla", "profili"] },
   { name: "tasti", files: [...app("keys-panel"), ...src("keys")], sections: ["tasti", "tastiera", "assi", "annulla"] },
   { name: "annulla", files: [...app("undo"), ...src("history")], sections: ["annulla"] },
