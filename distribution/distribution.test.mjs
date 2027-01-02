@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble } from "./assemble.mjs";
 import { dress, readSources } from "./dress.mjs";
 import { keepOnlyBase } from "./only-base.mjs";
-import { PLATFORMS, codeHash, joinParts, newCode, offersFor, packagesOf, validateOffers } from "./rules.mjs";
+import { PLATFORMS, codeHash, joinParts, newCode, offersFor, onlyBase, packagesOf, validateOffers } from "./rules.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "kuedro-distribution-"));
 after(() => rm(root, { recursive: true, force: true }));
@@ -59,7 +59,9 @@ test("what is wrong in offers.json is said", () => {
   bad({ codes: [code] }, /«extra» non c'è/);
   bad({ codes: [{ ...code, gives: { percent: 20 } }] }, /negozio/);
   bad({ codes: [{ ...code, code: "APRITI" }] }, /sconosciuto/);
-  bad({ bundles: [{ ...bundle, figures: [] }] }, /figure/);
+  bad({ bundles: [{ ...bundle, figures: [] }] }, /livelli/);
+  bad({ bases: { itch: { figures: [] } } }, /itch.io.*livelli/);
+  bad({ bases: { altrove: { figures: bundle.figures } } }, /sconosciuta/);
 });
 
 test("what a platform does not allow, or is not built yet, stops", () => {
@@ -101,6 +103,22 @@ test("the base game and the extensions can be taken apart", async () => {
   await keepOnlyBase(folder);
   const alone = await readSources(folder), { offers } = offersFor("itch", alone);
   assert.deepEqual([offers.bundles, offers.codes.map((c) => c.gives), offers.ownAds.length, alone.game.packages, alone.distribution.platforms.itch.packages], [[], [{ noAds: true }], 1, [], {}]);
+});
+
+test("a platform can have its own levels in the base game", async () => {
+  const s = sources({ on: { itch: {}, crazygames: {} } });
+  s.offers.bases = { itch: { figures: bundle.figures } };
+  const itch = offersFor("itch", s), crazy = offersFor("crazygames", s);
+  assert.deepEqual([itch.needed, itch.offers.base, crazy.needed, "base" in crazy.offers], [true, { figures: bundle.figures }, false, false]);
+  assert.deepEqual(joinParts(s, sources()).offers.bases, s.offers.bases, "they go with the base game, not with the extensions");
+  // or a bundle as it is
+  const b = sources({ bundles: [bundle], on: { itch: {} } });
+  b.offers.bases = { itch: { bundle: "extra" } };
+  assert.deepEqual(offersFor("itch", b).offers.base, { figures: bundle.figures });
+  assert.deepEqual(offersFor("itch", onlyBase(b)).offers, { ...offersFor("itch", b).offers, bundles: [] }, "also without the extensions");
+  assert.throws(() => offersFor("itch", joinParts(b, sources())), /«extra» non c'è/);
+  s.offers.bases.itch.figures = [{ code: "2x2x2-_w", title: "Piccola" }];
+  await assert.rejects(dress(join(await built("small base"), "dist"), "itch", { sources: s }), /Piccola/);
 });
 
 test("nothing turned on: the folder stays as it is", async () => {

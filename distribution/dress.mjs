@@ -39,7 +39,7 @@ export async function dress(folder, platform, { sources, inner = [], version = "
   await undress(folder, ["", ...inner].map((f) => join(folder, f, "index.html")));
   if (!needed) return false;
   // the game itself says whether the figures are good: 64 cubes, a code it can read
-  const figures = offers.bundles.flatMap((b) => b.figures);
+  const figures = [...(offers.base?.figures ?? []), ...offers.bundles.flatMap((b) => b.figures)];
   if (figures.length) {
     const { decodeFigure, CUBES } = await import(pathToFileURL(resolve(folder, "js/figures.js")).href);
     for (const f of figures) if (decodeFigure(f.code)?.length !== CUBES) throw new Error(`La figura «${f.title}» non ha ${CUBES} cubi`);
