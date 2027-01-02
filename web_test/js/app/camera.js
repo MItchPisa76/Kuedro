@@ -1,11 +1,11 @@
 // The camera: the view that turns round the figure, framed in the free part of the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=82c7213894";
-import { $, find } from "../dom.js?v=82c7213894";
-import { LOOK } from "./looks.js?v=82c7213894";
-import { game } from "./current-game.js?v=82c7213894";
-import { ui } from "./ui.js?v=82c7213894";
-import { boardSize, camera } from "./scene.js?v=82c7213894";
-import { state } from "./state.js?v=82c7213894";
+import * as THREE from "../../vendor/three.module.min.js?v=2f57deebea";
+import { $, find } from "../dom.js?v=2f57deebea";
+import { LOOK } from "./looks.js?v=2f57deebea";
+import { game } from "./current-game.js?v=2f57deebea";
+import { ui } from "./ui.js?v=2f57deebea";
+import { boardSize, camera } from "./scene.js?v=2f57deebea";
+import { state } from "./state.js?v=2f57deebea";
 const flat = game.dims[1] === 1;
 export const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
 export const orbitHome = { theta: orbit.theta, phi: orbit.phi };
@@ -23,6 +23,14 @@ export function freeArea() {
         if (controls.width)
             right = Math.max(w * 0.4, controls.left - 8);
         left = 56; // camera buttons
+        const sticks = document.querySelectorAll(".stick"); // the two sticks, if shown, one on each side
+        for (const s of sticks) {
+            const r = s.getBoundingClientRect();
+            if (r.width && r.left < w / 2)
+                left = Math.max(left, r.right + 8);
+            else if (r.width)
+                right = Math.min(right, r.left - 8);
+        }
     }
     const jolly = $("jollyPanel");
     if (!jolly.classList.contains("hidden")) {

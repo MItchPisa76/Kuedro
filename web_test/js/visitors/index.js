@@ -1,2 +1,2 @@
-import { cat } from "./cat/index.js?v=82c7213894";
+import { cat } from "./cat/index.js?v=2f57deebea";
 export const VISITORS = [cat];

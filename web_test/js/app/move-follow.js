@@ -2,14 +2,14 @@
 // sets out on, and when the drag bends or goes askew along a second one too, so that it keeps up wherever the pointer
 // goes (setting oneAxis: never the second). The axes do not change for the whole press: back where it was taken, the
 // piece is back in its place.
-import * as THREE from "../../vendor/three.module.min.js?v=82c7213894";
-import { settings } from "./settings.js?v=82c7213894";
-import { D, S, game } from "./current-game.js?v=82c7213894";
-import { viewOf } from "./views.js?v=82c7213894";
-import { gridAxes } from "./moves.js?v=82c7213894";
-import { axisOption, centreOf, closest, len2, moveOptions, screenStep } from "./gesture-options.js?v=82c7213894";
-import { drawMoveGuide } from "./arrows.js?v=82c7213894";
-import { later } from "./links.js?v=82c7213894";
+import * as THREE from "../../vendor/three.module.min.js?v=2f57deebea";
+import { settings } from "./settings.js?v=2f57deebea";
+import { D, S, game } from "./current-game.js?v=2f57deebea";
+import { viewOf } from "./views.js?v=2f57deebea";
+import { gridAxes } from "./moves.js?v=2f57deebea";
+import { axisOption, centreOf, closest, len2, moveOptions, screenStep } from "./gesture-options.js?v=2f57deebea";
+import { drawMoveGuide } from "./arrows.js?v=2f57deebea";
+import { later } from "./links.js?v=2f57deebea";
 const START = 8; // pixels of the pointer before the axis is chosen
 const STEP_MIN = 22; // the least the pointer goes for one cell, or an axis seen almost end on would run at a touch
 const STEP_AT = 0.6; // the share of a cell from which the game takes the step: over a half, so that it does not flicker
@@ -19,7 +19,7 @@ export const insideBox = (piece) => piece.worldCells().some((c) => c.every((v, i
 export const outBy = (piece) => Math.min(...piece.worldCells().map((c) => Math.max(...c.map((v, i) => (v < 0 ? -v : v >= D[i] ? v - D[i] + 1 : 0)))));
 export const FAR_OUT = 4; // out of the box (1) and then 3 more steps away
 /** Would this step take it so far out of the box that it goes back to the tray? */
-function tooFar(piece, axis) {
+export function tooFar(piece, axis) {
     const now = outBy(piece), at = piece.pos;
     piece.pos = at.map((v, i) => v + axis[i]);
     const then = outBy(piece);

@@ -1,7 +1,7 @@
 // The party when a figure is finished: fireworks and confetti on a canvas over the page, a surprise
 // chosen at random (what the 3D pieces do is up to the page, see app/party.ts) and a message.
 // No three.js here: only a 2D canvas, so the page and the tests are not slowed when nothing happens.
-import { msg } from "./i18n.js?v=82c7213894";
+import { msg } from "./i18n.js?v=2f57deebea";
 /** What may happen to the pieces (app/piece-view.ts) — one at random each time. */
 export const SURPRISES = ["rainbow", "hop", "spin"];
 const MESSAGES = [

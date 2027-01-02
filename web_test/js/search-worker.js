@@ -1,9 +1,9 @@
 // The worker of «Trova le soluzioni» (solutions-search.ts): it runs one part of the search at a time, for a while.
-import { decodeFigure } from "./figures.js?v=82c7213894";
-import { pathOf, pathText } from "./cover-search.js?v=82c7213894";
-import { searchOf } from "./figure-search.js?v=82c7213894";
-import { isJollys, jollyNamer } from "./jolly-shapes.js?v=82c7213894";
-import { createCounter, noTally } from "./solution-tally.js?v=82c7213894";
+import { decodeFigure } from "./figures.js?v=2f57deebea";
+import { pathOf, pathText } from "./cover-search.js?v=2f57deebea";
+import { searchOf } from "./figure-search.js?v=2f57deebea";
+import { isJollys, jollyNamer } from "./jolly-shapes.js?v=2f57deebea";
+import { createCounter, noTally } from "./solution-tally.js?v=2f57deebea";
 const worker = self;
 /** What is needed to search a figure: its search and what each row stands for. */
 function open(code) {
