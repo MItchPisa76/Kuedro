@@ -1,14 +1,14 @@
 // How many solutions are still possible.
-import { countCovers, countSql, coverProblem, placedHashes } from "../game.js?v=65ec401e59";
-import { dbQuery, firstNumber } from "../db.js?v=65ec401e59";
-import { t } from "./language.js?v=65ec401e59";
-import { settings } from "./settings.js?v=65ec401e59";
-import { game, goal } from "./current-game.js?v=65ec401e59";
-import { ui } from "./ui.js?v=65ec401e59";
-import { fmt } from "./goal-menu.js?v=65ec401e59";
-import { dbCounts } from "./challenge.js?v=65ec401e59";
-import { state } from "./state.js?v=65ec401e59";
-import { provide } from "./links.js?v=65ec401e59";
+import { countCovers, countSql, coverProblem, placedHashes } from "../game.js?v=059d0a671b";
+import { dbQuery, firstNumber } from "../db.js?v=059d0a671b";
+import { t } from "./language.js?v=059d0a671b";
+import { settings } from "./settings.js?v=059d0a671b";
+import { game, goal } from "./current-game.js?v=059d0a671b";
+import { ui } from "./ui.js?v=059d0a671b";
+import { fmt } from "./goal-menu.js?v=059d0a671b";
+import { dbCounts } from "./challenge.js?v=059d0a671b";
+import { state } from "./state.js?v=059d0a671b";
+import { provide } from "./links.js?v=059d0a671b";
 // Counted in a worker (Unity: notifyMaxHints, the count of stored solutions with the pieces placed).
 // Here every solution counts, with any jolly form: the database holds only part of them.
 const COUNT_STEPS = 2500000; // search steps before giving up: then "più di N"
@@ -66,7 +66,7 @@ function countLocal(note = "") {
                 showCount(t("Soluzioni possibili: {n}", { n: fmt(count) }) + note, count === 1 ? "solcount--one" : "");
         };
         try {
-            counter = new Worker(new URL("../count-worker.js?v=65ec401e59", import.meta.url), { type: "module" });
+            counter = new Worker(new URL("../count-worker.js?v=059d0a671b", import.meta.url), { type: "module" });
             counter.onmessage = (e) => {
                 const m = e.data;
                 if (m.id !== countId)

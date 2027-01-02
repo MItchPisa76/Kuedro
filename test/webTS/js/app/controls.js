@@ -1,9 +1,9 @@
 // How the pieces are moved: buttons, gestures, or along one axis at a time as in SketchUp («Bottoni», «Gesti», «SketchUp»).
-import { $ } from "../dom.js?v=0cd535ab44";
-import { t } from "./language.js?v=0cd535ab44";
-import { CONTROLS, profile, store } from "./settings.js?v=0cd535ab44";
-import { toast } from "./ui.js?v=0cd535ab44";
-import { state } from "./state.js?v=0cd535ab44";
+import { $ } from "../dom.js?v=8cddeadc44";
+import { t } from "./language.js?v=8cddeadc44";
+import { CONTROLS, profile, store } from "./settings.js?v=8cddeadc44";
+import { toast } from "./ui.js?v=8cddeadc44";
+import { state } from "./state.js?v=8cddeadc44";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 /** A screen to touch, also beside a mouse: the plugins that need fingers are only there (Plugin.touch). */
 export const hasTouch = navigator.maxTouchPoints > 0;

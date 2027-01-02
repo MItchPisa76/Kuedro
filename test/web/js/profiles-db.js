@@ -1,8 +1,8 @@
 // The profiles on the game's server, for everyone: the table watermarksNT (GET, PUT and DELETE /profiles, SQLServer
 // watermarks-nt.js). Who may write is decided there alone (access.js). The last answer is kept in this browser, for when
 // the server is slow or off. Nothing here ever throws. Tested in tests/profiles.test.mjs.
-import { jsonHeaders } from "./auth.js?v=65ec401e59";
-import { DB_URL } from "./db.js?v=65ec401e59";
+import { jsonHeaders } from "./auth.js?v=059d0a671b";
+import { DB_URL } from "./db.js?v=059d0a671b";
 const URL_PROFILES = DB_URL + "/profiles", CACHE = "kuedro.profiles.db";
 /** The game does not start before it has its profile: past this (ms) the last known ones do. */
 const PATIENCE = 2500;

@@ -1,4 +1,4 @@
-import { createHost, createLocalHost, PLATFORM_IDS, readDistribution } from "./sdk.js?v=65ec401e59";
+import { createHost, createLocalHost, PLATFORM_IDS, readDistribution } from "./sdk.js?v=059d0a671b";
 const NOTHING = {
     config: { schemaVersion: 2, platform: "", modules: {} },
     offers: { schemaVersion: 1, gameId: "", ownAds: [], codes: [], bundles: [] },

@@ -2,7 +2,7 @@
 // each thing, and the setting `keys` of ⚙ that holds the ones the player changed («left=a,hint=Space»).
 // A new command: its line in ACTIONS and what it does in DO of app/keyboard.ts; its row in ⚙ comes by itself.
 // A key is written as the browser calls it (KeyboardEvent.key): a letter in lower case, Space for the space bar.
-import { msg } from "./i18n.js?v=65ec401e59";
+import { msg } from "./i18n.js?v=059d0a671b";
 const MOVES = {
     left: { name: msg("Sinistra"), key: "ArrowLeft" },
     right: { name: msg("Destra"), key: "ArrowRight" },

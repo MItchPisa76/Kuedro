@@ -1,8 +1,8 @@
 // The print on the faces of a figure (chosen in build.html): a picture that covers one or more sides of the whole
 // figure and is divided among the pieces that lie there. No page and no 3D here (tests/print.test.mjs);
 // decals.ts draws it.
-import { key } from "../game.js?v=0cd535ab44";
-import { msg } from "../i18n.js?v=0cd535ab44";
+import { key } from "../game.js?v=8cddeadc44";
+import { msg } from "../i18n.js?v=8cddeadc44";
 /** The sides of a figure: outwards (n), and to the right (u) and up (v) for who looks at them. Front: towards the camera at the start. */
 export const SIDES = {
     front: { label: msg("Davanti"), n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },

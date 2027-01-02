@@ -1,8 +1,8 @@
 // The simple controls to choose a print (code.ts): the sides of the figure, and the same logo or text on each. Used by
 // ⚙. build.html and viewer.html have more: editor.ts.
-import { $ } from "../dom.js?v=0cd535ab44";
-import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint, newPrint, printsOn } from "./code.js?v=0cd535ab44";
-import { t } from "../i18n.js?v=0cd535ab44";
+import { $ } from "../dom.js?v=8cddeadc44";
+import { SIDES, SIDE_NAMES, PRINT_TEXT_MAX, decodePrint, encodePrint, newPrint, printsOn } from "./code.js?v=8cddeadc44";
+import { t } from "../i18n.js?v=8cddeadc44";
 /** A button for each side in `holder`; pressed: one was. The answer shows which are chosen. */
 export function sideButtons(holder, look, pressed) {
     const buttons = SIDE_NAMES.map((side) => {

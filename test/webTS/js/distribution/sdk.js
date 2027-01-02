@@ -109,3 +109,68 @@ export function createHost(adapter = {}, options = {}) {
     }
   };
 }
+
+/** Kuedro-style compact sponsor card. Images are embedded: no third-party requests before a click. */
+export function safeBannerPicture(value) {
+  return typeof value === 'string' && value.length <= 1024 * 1024
+    && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value) ? value : '';
+}
+
+/** Shared banner presentation only. The game decides when and whether to show it and owns its analytics. */
+export function createAdBanner({ label, title, text, button, link, picture, onClick }, doc = globalThis.document) {
+  const make = (tag, value) => {
+    const node = doc.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    return node;
+  };
+  if (!doc.getElementById('shared-sdk-ad-banner-style')) {
+    const style = make('style', '.sdk-ad-banner{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 10px;border-radius:12px;background:var(--sdk-ad-bg,rgba(0,0,0,.35));color:var(--sdk-ad-color,#fff);font-size:13px;line-height:1.3;text-align:left}.sdk-ad-banner img{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none}.sdk-ad-banner div{flex:1;min-width:0;overflow-wrap:anywhere}.sdk-ad-banner small{display:block;opacity:.75}.sdk-ad-banner a.btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:45%;padding:0 12px;margin:0;border-radius:10px;color:var(--sdk-ad-cta-color,#fff);background:var(--sdk-ad-cta-bg,#434a5e);text-decoration:none;font-weight:700;overflow-wrap:anywhere;text-align:center}');
+    style.id = 'shared-sdk-ad-banner-style';
+    doc.head.append(style);
+  }
+  const card = make('div');
+  card.className = 'menuad sdk-ad-banner';
+  const image = safeBannerPicture(picture);
+  if (image) { const img = make('img'); img.src = image; img.alt = ''; card.append(img); }
+  const body = make('div');
+  body.append(make('small', label), make('b', title), ' ', text);
+  card.append(body);
+  try {
+    const address = new URL(link);
+    if (address.protocol === 'https:') {
+      const action = make('a', button);
+      Object.assign(action, { className:'btn btn--small', href:address.href, target:'_blank', rel:'noopener sponsored', title:button });
+      if (onClick) action.addEventListener('click', onClick);
+      card.append(action);
+    }
+  } catch { /* an invalid or absent link is never clickable */ }
+  return card;
+}
+
+/** Only the materialized public ads are read by a game. Missing/invalid files do not break gameplay. */
+export async function readAdCatalog(url = './own-ads.json') {
+  try {
+    const r = await fetch(url, { cache: 'no-cache', credentials: 'omit' });
+    if (!r.ok) return null;
+    const value = await r.json();
+    if (value?.schemaVersion !== 1 || typeof value.gameId !== 'string' || !Array.isArray(value.ownAds)) return null;
+    const words = v => object(v) && text(v.it) && text(v.en);
+    const valid = a => object(a) && text(a.id) && a.on !== false && Array.isArray(a.places)
+      && words(a.title) && words(a.text) && words(a.button)
+      && typeof a.link === 'string' && (() => { try { return new URL(a.link).protocol === 'https:'; } catch { return false; } })();
+    return { schemaVersion: 1, gameId: value.gameId, ownAds: value.ownAds.filter(valid) };
+  } catch { return null; }
+}
+/** Select by menu/inter-game placement, local calendar day, and language. */
+export function catalogAds(catalog, place, language, date = new Date()) {
+  const day = [date.getFullYear(), (date.getMonth()+1).toString().padStart(2,'0'), date.getDate().toString().padStart(2,'0')].join('-');
+  const words = v => language === 'it' ? v.it : v.en;
+  return (catalog?.ownAds ?? []).filter(a=>a.on!==false && (!place || a.places.includes(place)) && (!a.from || a.from<=day) && (!a.to || a.to>=day))
+    .map(a=>({id:a.id,title:words(a.title),text:words(a.text),button:words(a.button),link:a.link,picture:safeBannerPicture(a.picture),weight:Math.max(1,Math.min(100,Number(a.weight)||1))}));
+}
+export function pickCatalogAd(ads, random = Math.random()) {
+  if (!ads.length) return null;
+  let left = Math.max(0, Math.min(1 - Number.EPSILON, random)) * ads.reduce((n,a)=>n+a.weight,0);
+  for (const a of ads) { left-=a.weight; if (left<0) return a; }
+  return ads[ads.length-1];
+}

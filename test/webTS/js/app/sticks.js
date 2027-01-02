@@ -2,21 +2,21 @@
 // in hand, whatever the way of moving: pushed towards a side, the piece goes, or its front turns, that way on the
 // screen. The ways are the ones of the gestures (gesture-options.ts) and the spokes show them as the view has them.
 // To drive them with something else (a gamepad) it is enough to call push() and release() of SIDES' sticks.
-import { find } from "../dom.js?v=0cd535ab44";
-import { PACE, Stick } from "../sticks.js?v=0cd535ab44";
-import { msg, t } from "./language.js?v=0cd535ab44";
-import { settings } from "./settings.js?v=0cd535ab44";
-import { game, isLocked } from "./current-game.js?v=0cd535ab44";
-import { ui } from "./ui.js?v=0cd535ab44";
-import { hasTouch } from "./controls.js?v=0cd535ab44";
-import { viewOf } from "./views.js?v=0cd535ab44";
-import { turnPiece } from "./moves.js?v=0cd535ab44";
-import { menuOpen } from "./keyboard.js?v=0cd535ab44";
-import { closest, len2, moveOptions, turnOptions } from "./gesture-options.js?v=0cd535ab44";
-import { screenOf } from "./drag.js?v=0cd535ab44";
-import { tooFar } from "./move-follow.js?v=0cd535ab44";
-import { state } from "./state.js?v=0cd535ab44";
-import { later, provide } from "./links.js?v=0cd535ab44";
+import { find } from "../dom.js?v=8cddeadc44";
+import { PACE, Stick } from "../sticks.js?v=8cddeadc44";
+import { msg, t } from "./language.js?v=8cddeadc44";
+import { settings } from "./settings.js?v=8cddeadc44";
+import { game, isLocked } from "./current-game.js?v=8cddeadc44";
+import { ui } from "./ui.js?v=8cddeadc44";
+import { hasTouch } from "./controls.js?v=8cddeadc44";
+import { viewOf } from "./views.js?v=8cddeadc44";
+import { turnPiece } from "./moves.js?v=8cddeadc44";
+import { menuOpen } from "./keyboard.js?v=8cddeadc44";
+import { closest, len2, moveOptions, turnOptions } from "./gesture-options.js?v=8cddeadc44";
+import { screenOf } from "./drag.js?v=8cddeadc44";
+import { tooFar } from "./move-follow.js?v=8cddeadc44";
+import { state } from "./state.js?v=8cddeadc44";
+import { later, provide } from "./links.js?v=8cddeadc44";
 const STICKY = 0.1; // the way in hand is kept unless another is closer to the push by this much (cosine)
 /** The two sticks: the ways each has for a piece, and a step of it. */
 const KINDS = [
