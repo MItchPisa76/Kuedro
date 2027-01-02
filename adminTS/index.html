@@ -8,8 +8,13 @@
   <title translate="no">Kuedro — admin</title>
   <meta name="claude:search" content="Puzzle 3D in cui si compone una figura (cubo 4×4×4, piramide, quadrato, triangolo, prisma) con pentamini di legno colorato e un pezzo jolly che cambia forma. Si scelgono i pezzi da un vassoio in basso, si muovono e ruotano con pulsanti a schermo, si gira la vista con le dita. Genere: puzzle di incastro tridimensionale, simile al cubo di Soma.">
   <link rel="icon" href="textures/kuedro_logo.png">
-  <link rel="stylesheet" href="css/style.css?v=b8496d0d88">
-  <link rel="stylesheet" href="css/auth.css?v=b8496d0d88">
+  <!-- opened from the Home Screen of a phone: without the address bar (app/device.ts) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kuedro">
+  <link rel="apple-touch-icon" href="textures/kuedro_logo.png">
+  <link rel="stylesheet" href="css/style.css?v=f55b72a0de">
+  <link rel="stylesheet" href="css/auth.css?v=f55b72a0de">
 </head>
 <body>
   <canvas id="view" aria-label="Puzzle 3D"></canvas>
@@ -89,6 +94,7 @@
       <div id="goalTabs" class="goal__tabs hidden" role="tablist" aria-label="Tag delle figure"></div>
       <div id="goalGrid" class="jolly__grid"></div>
       <div id="menuAd" class="menuad hidden"></div>
+      <div id="homeTip" class="menuad hidden"></div>
       <div id="goalNone" class="goal__step hidden">Nessuna figura ha i tag scelti nelle impostazioni ⚙.</div>
       <div class="row goal__steps">
         <span class="goal__step" id="goalStep">Figura: <b id="goalChosen"></b></span>
@@ -414,6 +420,6 @@
   <dialog id="offer" class="about offer" aria-labelledby="offerTitle"></dialog>
 
   <noscript>Serve JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=b8496d0d88"></script>
+  <script type="module" src="js/app.js?v=f55b72a0de"></script>
 </body>
 </html>

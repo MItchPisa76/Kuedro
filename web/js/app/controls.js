@@ -1,13 +1,17 @@
 // How the pieces are moved: buttons, gestures, or along one axis at a time as in SketchUp («Bottoni», «Gesti», «SketchUp»).
-import { $ } from "../dom.js?v=6d8dc57471";
-import { t } from "./language.js?v=6d8dc57471";
-import { CONTROLS, profile, store } from "./settings.js?v=6d8dc57471";
-import { toast } from "./ui.js?v=6d8dc57471";
-import { state } from "./state.js?v=6d8dc57471";
+import { $ } from "../dom.js?v=6295334295";
+import { t } from "./language.js?v=6295334295";
+import { device } from "./device.js?v=6295334295";
+import { ADMIN, CONTROLS, profile, store } from "./settings.js?v=6295334295";
+import { DEFAULT_PROFILE } from "../profiles.js?v=6295334295";
+import { toast } from "./ui.js?v=6295334295";
+import { state } from "./state.js?v=6295334295";
 const hasMouse = window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches; // also a touch laptop with a mouse
 /** A screen to touch, also beside a mouse: the plugins that need fingers are only there (Plugin.touch). */
 export const hasTouch = navigator.maxTouchPoints > 0;
-state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
+// what was chosen for the device is for who plays the simple game: a profile asked for by name keeps its own
+const usual = ADMIN || (profile && profile.name !== DEFAULT_PROFILE) ? null : device?.steer;
+state.controlsMode = [new URLSearchParams(location.search).get("controls"), store.get("kuedro.controls"), usual, profile?.controls].find((m) => CONTROLS.includes(m ?? "")) || "gesti";
 /** The pieces taken with the pointer, not moved by the buttons: «Gesti» and «SketchUp». */
 export const gestures = () => state.controlsMode !== "bottoni";
 /** «SketchUp»: gestures too, but the moves go along one axis at a time (axis-moves.ts). */

@@ -1,6 +1,6 @@
 // What goes with this copy of the game, if it is a distributed one (../distribution/contract.ts), and what the codes used here give.
-import { loadDistribution } from "../distribution/load.js?v=b8496d0d88";
-import { giftsOf } from "../distribution/offers.js?v=b8496d0d88";
+import { loadDistribution } from "../distribution/load.js?v=f55b72a0de";
+import { giftsOf } from "../distribution/offers.js?v=f55b72a0de";
 export const { config, offers, host } = await loadDistribution(document.documentElement.getAttribute("data-distribution"));
 const KEY = "kuedro.codes";
 function readUsed() {

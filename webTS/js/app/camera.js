@@ -1,14 +1,15 @@
 // The camera: the view that turns round the figure, framed in the free part of the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=b8496d0d88";
-import { $, find } from "../dom.js?v=b8496d0d88";
-import { LOOK } from "./looks.js?v=b8496d0d88";
-import { game } from "./current-game.js?v=b8496d0d88";
-import { ui } from "./ui.js?v=b8496d0d88";
-import { boardSize, camera } from "./scene.js?v=b8496d0d88";
-import { state } from "./state.js?v=b8496d0d88";
+import * as THREE from "../../vendor/three.module.min.js?v=f55b72a0de";
+import { $, find } from "../dom.js?v=f55b72a0de";
+import { homeZoom } from "./device.js?v=f55b72a0de";
+import { LOOK } from "./looks.js?v=f55b72a0de";
+import { game } from "./current-game.js?v=f55b72a0de";
+import { ui } from "./ui.js?v=f55b72a0de";
+import { boardSize, camera } from "./scene.js?v=f55b72a0de";
+import { state } from "./state.js?v=f55b72a0de";
 const flat = game.dims[1] === 1;
-export const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: 1, shift: 0, shiftX: 0 };
-export const orbitHome = { theta: orbit.theta, phi: orbit.phi };
+export const orbit = { theta: THREE.MathUtils.degToRad(flat ? 20 : 35), phi: THREE.MathUtils.degToRad(flat ? 55 : 28), dist: 30, zoom: homeZoom, shift: 0, shiftX: 0 };
+export const orbitHome = { theta: orbit.theta, phi: orbit.phi, zoom: homeZoom };
 /** Free screen area between the top bar and the dock: the board is framed there. */
 const landscapeMQ = window.matchMedia("(orientation: landscape) and (max-height: 600px)");
 export function freeArea() {

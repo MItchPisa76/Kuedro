@@ -1,17 +1,17 @@
 // Moves and turns from the buttons.
-import * as THREE from "../../vendor/three.module.min.js?v=6d8dc57471";
-import { usefulTurns } from "../game.js?v=6d8dc57471";
-import { $ } from "../dom.js?v=6d8dc57471";
-import { settings } from "./settings.js?v=6d8dc57471";
-import { game } from "./current-game.js?v=6d8dc57471";
-import { ui } from "./ui.js?v=6d8dc57471";
-import { camera } from "./scene.js?v=6d8dc57471";
-import { orbit, orbitHome } from "./camera.js?v=6d8dc57471";
-import { stopParty } from "./party.js?v=6d8dc57471";
-import { viewOf } from "./views.js?v=6d8dc57471";
-import { select, setJollyPanel } from "./selection.js?v=6d8dc57471";
-import { state } from "./state.js?v=6d8dc57471";
-import { later } from "./links.js?v=6d8dc57471";
+import * as THREE from "../../vendor/three.module.min.js?v=6295334295";
+import { usefulTurns } from "../game.js?v=6295334295";
+import { $ } from "../dom.js?v=6295334295";
+import { settings } from "./settings.js?v=6295334295";
+import { game } from "./current-game.js?v=6295334295";
+import { ui } from "./ui.js?v=6295334295";
+import { camera } from "./scene.js?v=6295334295";
+import { orbit, orbitHome } from "./camera.js?v=6295334295";
+import { stopParty } from "./party.js?v=6295334295";
+import { viewOf } from "./views.js?v=6295334295";
+import { select, setJollyPanel } from "./selection.js?v=6295334295";
+import { state } from "./state.js?v=6295334295";
+import { later } from "./links.js?v=6295334295";
 export const tmpV = new THREE.Vector3();
 export function camAxes() {
     const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -107,4 +107,4 @@ $("jollyClose").addEventListener("click", () => setJollyPanel(false));
 $("solvedClose").addEventListener("click", () => { state.solvedClosed = true; ui.solved.classList.add("hidden"); stopParty(); });
 holdRepeat($("zoomIn"), () => (orbit.zoom *= 0.92));
 holdRepeat($("zoomOut"), () => (orbit.zoom *= 1.08));
-$("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = 1; });
+$("viewReset").addEventListener("click", () => { orbit.theta = orbitHome.theta; orbit.phi = orbitHome.phi; orbit.zoom = orbitHome.zoom; });

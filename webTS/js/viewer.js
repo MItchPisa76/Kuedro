@@ -4,21 +4,21 @@
 // The figures made with build.html (table goalsNT) have their solutions in solutionsNT: &table=goalsNT.
 // Published at /viewer and /viewerTS (scripts/build.mjs).
 // URL: viewer.html?goal=Cube4x4x4&id=123 (?db=URL another server, ?db=off only the saved solutions).
-import "./old-address.js?v=b8496d0d88"; // before all: the page may have to open elsewhere
-import "./webgl-check.js?v=b8496d0d88"; // stops here with a message if there is no WebGL
-import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=b8496d0d88";
-import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=b8496d0d88";
-import { GOAL_NAMES } from "./goal-names.js?v=b8496d0d88";
-import { dbQuery, firstNumber } from "./db.js?v=b8496d0d88";
-import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, RED, S } from "./view3d.js?v=b8496d0d88";
-import { newGoals } from "./goal-sources.js?v=b8496d0d88";
-import { newRow, newTotal } from "./solutions-db.js?v=b8496d0d88";
-import { PieceColors } from "./piece-colors.js?v=b8496d0d88";
-import { panelTabs } from "./panel-tabs.js?v=b8496d0d88";
-import { createViewerPrint } from "./print/viewer.js?v=b8496d0d88";
-import { colorHex, parseColor } from "./material.js?v=b8496d0d88";
-import { $ } from "./dom.js?v=b8496d0d88";
-import { requireLogin } from "./gate.js?v=b8496d0d88";
+import "./old-address.js?v=f55b72a0de"; // before all: the page may have to open elsewhere
+import "./webgl-check.js?v=f55b72a0de"; // stops here with a message if there is no WebGL
+import { LEVEL, JOLLY_COLOR } from "./level-data.js?v=f55b72a0de";
+import { solutionFromRow, shapeKey, countSql, readGoals, inDatabase } from "./game.js?v=f55b72a0de";
+import { GOAL_NAMES } from "./goal-names.js?v=f55b72a0de";
+import { dbQuery, firstNumber } from "./db.js?v=f55b72a0de";
+import { createStage, colorChoice, embedPanel, syncUrl, lookOptions, RED, S } from "./view3d.js?v=f55b72a0de";
+import { newGoals } from "./goal-sources.js?v=f55b72a0de";
+import { newRow, newTotal } from "./solutions-db.js?v=f55b72a0de";
+import { PieceColors } from "./piece-colors.js?v=f55b72a0de";
+import { panelTabs } from "./panel-tabs.js?v=f55b72a0de";
+import { createViewerPrint } from "./print/viewer.js?v=f55b72a0de";
+import { colorHex, parseColor } from "./material.js?v=f55b72a0de";
+import { $ } from "./dom.js?v=f55b72a0de";
+import { requireLogin } from "./gate.js?v=f55b72a0de";
 // inside another page («Incorpora», the WordPress plugin) the view is for everyone; the page by itself is for who is in
 if (window.top === window)
     await requireLogin();
@@ -344,7 +344,7 @@ const created = createdGoals();
 created.catch(() => { }); // told below, if it was asked for
 let gameGoals = [];
 try {
-    gameGoals = readGoals(await (await fetch(new URL("../data/goals.json?v=b8496d0d88", import.meta.url))).json());
+    gameGoals = readGoals(await (await fetch(new URL("../data/goals.json?v=f55b72a0de", import.meta.url))).json());
 }
 catch { /* told below */ }
 if (wantsCreated) {

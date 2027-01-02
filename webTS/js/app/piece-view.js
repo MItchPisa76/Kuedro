@@ -1,19 +1,19 @@
 // A piece in 3D: where it is, its flights, its answer when put down (`PieceView`).
-import * as THREE from "../../vendor/three.module.min.js?v=b8496d0d88";
-import { ROTATIONS } from "../game.js?v=b8496d0d88";
-import { PiecePrint } from "../print/piece-print.js?v=b8496d0d88";
-import { REACTIONS, reactionPose } from "../reactions.js?v=b8496d0d88";
-import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=b8496d0d88";
-import { LOOK } from "./looks.js?v=b8496d0d88";
-import { settings } from "./settings.js?v=b8496d0d88";
-import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=b8496d0d88";
-import { stillMQ } from "./ui.js?v=b8496d0d88";
-import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=b8496d0d88";
-import { party, partyTime } from "./party.js?v=b8496d0d88";
-import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=b8496d0d88";
-import { facePrint } from "./figure-print.js?v=b8496d0d88";
-import { state } from "./state.js?v=b8496d0d88";
-import { later } from "./links.js?v=b8496d0d88";
+import * as THREE from "../../vendor/three.module.min.js?v=f55b72a0de";
+import { ROTATIONS } from "../game.js?v=f55b72a0de";
+import { PiecePrint } from "../print/piece-print.js?v=f55b72a0de";
+import { REACTIONS, reactionPose } from "../reactions.js?v=f55b72a0de";
+import { edgeBars, logoDecals, pieceEdges } from "../material.js?v=f55b72a0de";
+import { LOOK } from "./looks.js?v=f55b72a0de";
+import { settings } from "./settings.js?v=f55b72a0de";
+import { S, isLocked, placeKey, refused, unchecked } from "./current-game.js?v=f55b72a0de";
+import { stillMQ } from "./ui.js?v=f55b72a0de";
+import { camera, cellToWorld, scene, toScreen } from "./scene.js?v=f55b72a0de";
+import { party, partyTime } from "./party.js?v=f55b72a0de";
+import { LOGO_PIECE, pieceBevel, pieceColor, pieceGap, pieceGeometry, pieceMaterial } from "./piece-look.js?v=f55b72a0de";
+import { facePrint } from "./figure-print.js?v=f55b72a0de";
+import { state } from "./state.js?v=f55b72a0de";
+import { later } from "./links.js?v=f55b72a0de";
 export const rotQuat = ROTATIONS.map((m) => {
     const mat = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     return new THREE.Quaternion().setFromRotationMatrix(mat);

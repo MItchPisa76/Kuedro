@@ -1,5 +1,5 @@
 // The window of the offers (#offer): a title, a few words and some choices, one of which is always to leave it.
-import { $ } from "../dom.js?v=6d8dc57471";
+import { $ } from "../dom.js?v=6295334295";
 const dialog = $("offer");
 /** The game waits while it is open (menuOpen in keyboard.ts). */
 export const offerOpen = () => dialog.open;

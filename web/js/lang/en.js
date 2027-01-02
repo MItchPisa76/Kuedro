@@ -544,4 +544,7 @@ export default {
     "No, grazie": "No, thanks",
     "Hai un aiuto in più.": "You have one more hint.",
     "Nessun video disponibile adesso.": "No video available right now.",
+    "Gioca senza la barra degli indirizzi": "Play without the address bar",
+    "Tocca Condividi nel browser, poi «Aggiungi alla schermata Home», e apri il gioco da lì. Lì impostazioni e codici ripartono da capo.": "Tap Share in your browser, then “Add to Home Screen”, and open the game from there. Settings and codes start anew there.",
+    "Ho capito": "Got it",
 };

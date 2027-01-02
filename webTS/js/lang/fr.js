@@ -544,4 +544,7 @@ export default {
     "No, grazie": "Non, merci",
     "Hai un aiuto in più.": "Vous avez une aide de plus.",
     "Nessun video disponibile adesso.": "Aucune vidéo disponible pour le moment.",
+    "Gioca senza la barra degli indirizzi": "Jouer sans la barre d'adresse",
+    "Tocca Condividi nel browser, poi «Aggiungi alla schermata Home», e apri il gioco da lì. Lì impostazioni e codici ripartono da capo.": "Touchez Partager dans le navigateur, puis « Sur l'écran d'accueil », et ouvrez le jeu de là. Les réglages et les codes y repartent de zéro.",
+    "Ho capito": "Compris",
 };

@@ -544,4 +544,7 @@ export default {
     "No, grazie": "아니요, 괜찮습니다",
     "Hai un aiuto in più.": "힌트가 하나 더 생겼습니다.",
     "Nessun video disponibile adesso.": "지금은 볼 수 있는 동영상이 없습니다.",
+    "Gioca senza la barra degli indirizzi": "주소창 없이 플레이하기",
+    "Tocca Condividi nel browser, poi «Aggiungi alla schermata Home», e apri il gioco da lì. Lì impostazioni e codici ripartono da capo.": "브라우저에서 공유를 누르고 ‘홈 화면에 추가’를 선택한 뒤 거기서 게임을 여세요. 설정과 코드는 그곳에서 새로 시작됩니다.",
+    "Ho capito": "알겠습니다",
 };

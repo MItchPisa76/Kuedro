@@ -544,4 +544,7 @@ export default {
     "No, grazie": "不用了",
     "Hai un aiuto in più.": "你又多了一次提示。",
     "Nessun video disponibile adesso.": "目前没有可用的视频。",
+    "Gioca senza la barra degli indirizzi": "不显示地址栏来玩",
+    "Tocca Condividi nel browser, poi «Aggiungi alla schermata Home», e apri il gioco da lì. Lì impostazioni e codici ripartono da capo.": "在浏览器中点按“共享”，再点按“添加到主屏幕”，然后从那里打开游戏。设置和代码在那里会重新开始。",
+    "Ho capito": "知道了",
 };

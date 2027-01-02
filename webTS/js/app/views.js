@@ -1,13 +1,13 @@
 // The board and the pieces in the scene.
-import * as THREE from "../../vendor/three.module.min.js?v=b8496d0d88";
-import { pieceEdges, shadowFloor } from "../material.js?v=b8496d0d88";
-import { LOOK } from "./looks.js?v=b8496d0d88";
-import { settings } from "./settings.js?v=b8496d0d88";
-import { S, game } from "./current-game.js?v=b8496d0d88";
-import { boardRadius, boardSize, cellToWorld, scene } from "./scene.js?v=b8496d0d88";
-import { pieceGeometry } from "./piece-look.js?v=b8496d0d88";
-import { PieceView } from "./piece-view.js?v=b8496d0d88";
-import { provide } from "./links.js?v=b8496d0d88";
+import * as THREE from "../../vendor/three.module.min.js?v=f55b72a0de";
+import { pieceEdges, shadowFloor } from "../material.js?v=f55b72a0de";
+import { LOOK } from "./looks.js?v=f55b72a0de";
+import { settings } from "./settings.js?v=f55b72a0de";
+import { S, game } from "./current-game.js?v=f55b72a0de";
+import { boardRadius, boardSize, cellToWorld, scene } from "./scene.js?v=f55b72a0de";
+import { pieceGeometry } from "./piece-look.js?v=f55b72a0de";
+import { PieceView } from "./piece-view.js?v=f55b72a0de";
+import { provide } from "./links.js?v=f55b72a0de";
 function buildBoard() {
     const g = new THREE.Group();
     const h = boardSize.clone().multiplyScalar(0.5);

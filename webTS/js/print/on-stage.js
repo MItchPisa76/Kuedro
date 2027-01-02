@@ -1,9 +1,9 @@
 // The print on a figure shown on a stage (view3d.ts), with the menu that chooses it (editor.ts): the same in build.html and viewer.html.
-import { key } from "../game.js?v=b8496d0d88";
-import { GAP, S } from "../view3d.js?v=b8496d0d88";
-import { decodePrint } from "./code.js?v=b8496d0d88";
-import { printDecals } from "./decals.js?v=b8496d0d88";
-import { createPrintEditor } from "./editor.js?v=b8496d0d88";
+import { key } from "../game.js?v=f55b72a0de";
+import { GAP, S } from "../view3d.js?v=f55b72a0de";
+import { decodePrint } from "./code.js?v=f55b72a0de";
+import { printDecals } from "./decals.js?v=f55b72a0de";
+import { createPrintEditor } from "./editor.js?v=f55b72a0de";
 /** host: where the menu goes; changed: the player chose something. */
 export function createStagePrint(stage, host, changed) {
     let carriers = [];

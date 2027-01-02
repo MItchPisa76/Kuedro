@@ -1,11 +1,11 @@
 // The plugins in ⚙ (../plugins.ts): a section each, with its switch at the top right and all its options.
 // The rows are made from the plugin; as every other row of ⚙ they have `data-set`, so the profiles, the ticks and the 📌 of
 // the admin version find them. Loaded before the modules that look for the rows.
-import { $ } from "../dom.js?v=b8496d0d88";
-import { PLUGINS } from "../plugins.js?v=b8496d0d88";
-import { t } from "./language.js?v=b8496d0d88";
-import { hasTouch } from "./controls.js?v=b8496d0d88";
-import { ADMIN, byName, saveSettings, settings } from "./settings.js?v=b8496d0d88";
+import { $ } from "../dom.js?v=f55b72a0de";
+import { PLUGINS } from "../plugins.js?v=f55b72a0de";
+import { t } from "./language.js?v=f55b72a0de";
+import { hasTouch } from "./controls.js?v=f55b72a0de";
+import { ADMIN, byName, saveSettings, settings } from "./settings.js?v=f55b72a0de";
 function el(tag, props = {}, ...inside) {
     const e = document.createElement(tag);
     Object.assign(e, props);

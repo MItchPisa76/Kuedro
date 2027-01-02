@@ -8,10 +8,10 @@ export const UPDATED = "2027-01-02";
 /** The groups of the table, and the keys of each one: whole, or the start of them when they end with "." or "@". */
 export const KEPT = {
     /** choices of the player */
-    choices: ["kuedro.lang", "kuedro.settings", "kuedro.controls", "kuedro.color.", "kuedro.goal", "kuedro.tag", "kuedro.zoomUsed",
+    choices: ["kuedro.lang", "kuedro.settings", "kuedro.controls", "kuedro.color.", "kuedro.goal", "kuedro.tag", "kuedro.zoomUsed", "kuedro.homeTip",
         "kuedro.challenge.", "kuedro.viewer.color", "kuedro.viewer.piececolors", "kuedro.collect", "kuedro.watchEvery", "kuedro.stats.consent", "kuedro.codes"],
     /** the game going on, in this tab only (sessionStorage) */
-    game: ["kuedro.session.", "kuedro.menu", "kuedro.ads"],
+    game: ["kuedro.session.", "kuedro.menu", "kuedro.ads", "kuedro.fullScreen"],
     /** what the player made */
     figures: ["kuedro.figures", "kuedro.build.draft", "kuedro.image."],
     /** the last answers of the server */

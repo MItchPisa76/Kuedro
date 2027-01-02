@@ -1,18 +1,18 @@
 // The statistics of how the game is played: what happens here told to PlayLog (play-log.ts), which makes the events.
 // At every frame it looks at the board, so the other modules need not call it; only session.ts and goal-menu.ts do.
-import { $ } from "../dom.js?v=6d8dc57471";
-import { startStats, statsOn, track } from "../analytics.js?v=6d8dc57471";
-import { shapeCode, shapeCodeOf } from "../figures.js?v=6d8dc57471";
-import { newGoals } from "../goal-sources.js?v=6d8dc57471";
-import { PlayLog } from "../play-log.js?v=6d8dc57471";
-import { sendTime } from "../play-times.js?v=6d8dc57471";
-import { game, goal, isLocked, placeKey } from "./current-game.js?v=6d8dc57471";
-import { start } from "./restart.js?v=6d8dc57471";
-import { challenge } from "./challenge.js?v=6d8dc57471";
-import { hintSeq } from "./hints.js?v=6d8dc57471";
-import { menuOpen } from "./keyboard.js?v=6d8dc57471";
-import { state } from "./state.js?v=6d8dc57471";
-import { provide } from "./links.js?v=6d8dc57471";
+import { $ } from "../dom.js?v=6295334295";
+import { startStats, statsOn, track } from "../analytics.js?v=6295334295";
+import { shapeCode, shapeCodeOf } from "../figures.js?v=6295334295";
+import { newGoals } from "../goal-sources.js?v=6295334295";
+import { PlayLog } from "../play-log.js?v=6295334295";
+import { sendTime } from "../play-times.js?v=6295334295";
+import { game, goal, isLocked, placeKey } from "./current-game.js?v=6295334295";
+import { start } from "./restart.js?v=6295334295";
+import { challenge } from "./challenge.js?v=6295334295";
+import { hintSeq } from "./hints.js?v=6295334295";
+import { menuOpen } from "./keyboard.js?v=6295334295";
+import { state } from "./state.js?v=6295334295";
+import { provide } from "./links.js?v=6295334295";
 /** Nothing touched for this long: the player is not there, the time stops. */
 const IDLE = 120_000;
 let lastTouch = performance.now();

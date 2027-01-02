@@ -573,7 +573,7 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .topbar { align-items: flex-start; }
 .brandwrap { display: flex; flex-direction: column; align-items: center; }
 .logo { position: static; transform: none; width: auto; height: auto; display: flex; flex-direction: column; align-items: center; }
-.logo img { width: var(--logo, 58px); height: var(--logo, 58px); }
+.logo img { width: calc(var(--logo, 58px) * var(--logo-size, 1)); height: calc(var(--logo, 58px) * var(--logo-size, 1)); } /* --logo-size: app/device.ts */
 /* the logo is a button: it opens About (app/about.ts) */
 .logo__open { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
 .logo small { position: static; transform: none; margin-top: 2px; }
