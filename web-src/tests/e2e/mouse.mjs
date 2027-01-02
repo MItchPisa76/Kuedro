@@ -172,6 +172,7 @@ section("mouse", "Desktop: gesti col mouse (trascina carta, sposta, gira, Shift,
       await page.mouse.down();
       await page.mouse.move(ep.x + o.x * 30, ep.y + o.y * 30, { steps: 4 });
       const tilt = await lag("angle", 10);
+      await page.waitForTimeout(120); // stopped before letting go: a quick flick would turn it
       await page.mouse.up();
       await settle(page);
       const after = await page.evaluate((n) => window.kuedroTest.piece(n), name);
