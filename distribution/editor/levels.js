@@ -3,7 +3,7 @@
 const GAME = "../../web/";
 const part = (name) => import(`${GAME}js/${name}.js`);
 
-/** { code, title, tags, free }: free, it is in the game for everyone and cannot be locked. Created: null when the server did not answer. */
+/** { code, title, tags, free }: free, it is in the game for everyone, also when a locked bundle has it. Created: null when the server did not answer. */
 async function read() {
   const [{ readGoals }, { GOAL_NAMES }, { codeOf }, { createdGoals }, { keptTags, loadTags, tagsOf }] = await Promise.all(["game", "goal-names", "figures", "goal-sources", "tags"].map(part));
   const [file, created, tags] = await Promise.all([fetch(new URL(`${GAME}data/goals.json`, import.meta.url)).then((r) => r.json()), createdGoals(), loadTags()]);

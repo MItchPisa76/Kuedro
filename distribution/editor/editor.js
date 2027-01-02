@@ -152,22 +152,22 @@ function levelPicker(b, onChange) {
     const tag = el("select", {}, new Option("Tutti i tag", ""), ...tags.map((t) => new Option(t, t)));
     tag.value = tags.includes(search.tag) ? search.tag : "";
     const put = (l, on) => { if (on && !chosen(l)) b.figures.push({ code: l.code, title: l.title }); else if (!on) b.figures = b.figures.filter((f) => f.code !== l.code); };
-    const addAll = button("Aggiungi tutti quelli trovati", () => { for (const l of findLevels(levels, search.words, search.tag)) if (!l.free) put(l, true); changed(); onChange(); show(); });
+    const addAll = button("Aggiungi tutti quelli trovati", () => { for (const l of findLevels(levels, search.words, search.tag)) put(l, true); changed(); onChange(); show(); });
     const show = () => {
       Object.assign(search, { words: words.value, tag: tag.value });
       const found = findLevels(levels, search.words, search.tag);
       count.textContent = `${found.length} di ${levels.length} livelli`;
-      addAll.disabled = !found.some((l) => !l.free && !chosen(l));
+      addAll.disabled = found.every(chosen);
       list.replaceChildren(...found.map((l) => {
         const others = draft.offers.bundles.filter((x) => x !== b && x.figures.some((f) => f.code === l.code)).map((x) => `«${x.name.it}»`);
-        const notes = [l.tags.join(", "), l.free ? "sempre libero nel gioco" : "", others.length ? `anche in ${others.join(", ")}` : ""].filter(Boolean).join(" · ");
-        const row = tick("", chosen(l), (on) => { put(l, on); onChange(); show.buttons(); }, { disabled: l.free && !chosen(l) });
-        row.append(el("span", {}, l.title, el("small", { textContent: notes })));
+        const notes = [l.tags.join(", "), others.length ? `anche in ${others.join(", ")}` : ""].filter(Boolean).join(" · ");
+        const row = tick("", chosen(l), (on) => { put(l, on); onChange(); show.buttons(); });
+        row.append(el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero per tutti, anche se lo metti in un pacchetto da sbloccare" }) : null, el("small", { textContent: notes })));
         return el("li", {}, row);
       }));
       if (!found.length) list.append(el("li", { className: "muted", textContent: "Nessun livello con questo nome e questo tag." }));
     };
-    show.buttons = () => { addAll.disabled = !findLevels(levels, search.words, search.tag).some((l) => !l.free && !chosen(l)); };
+    show.buttons = () => { addAll.disabled = findLevels(levels, search.words, search.tag).every(chosen); };
     words.addEventListener("input", show);
     tag.addEventListener("change", show);
     const warn = missing ? "Il server non risponde: mancano le figure create con «Crea una figura»." : oldTags ? "Il server non dà i tag: questi sono gli ultimi visti in questo browser." : "";
