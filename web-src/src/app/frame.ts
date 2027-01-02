@@ -24,6 +24,7 @@ import { hintGroup, hintMat } from "./hints.js";
 import { forgetMoves } from "./undo.js";
 import { drawZones } from "./zones.js";
 import { axisFrame } from "./axis-moves.js";
+import { sticksFrame } from "./sticks.js";
 import { timerFrame } from "./timer.js";
 import { playFrame } from "./play-stats.js";
 import { visitorFrame } from "./visitor.js";
@@ -87,6 +88,7 @@ export function frame(now: number) {
   if (partyTime() !== null && party!.surprise === "spin") orbit.theta += dt * ((Math.PI * 2) / party!.seconds); // one turn round the figure
   updateCamera(dt);
 
+  sticksFrame(dt);
   visitorFrame(now);
   timerFrame(now);
   playFrame(now);

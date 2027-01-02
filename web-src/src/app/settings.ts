@@ -4,8 +4,7 @@ import { requireLogin } from "../gate.js";
 import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey, type SettingValue } from "../profiles.js";
 import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js";
 import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js";
-import { VISITOR, modeChoices } from "../visitor.js";
-import { VISITORS } from "../visitors/index.js";
+import { PLUGINS } from "../plugins.js";
 import { FixedOptions } from "../level-options.js";
 import { LOOK, LOOK_NAME } from "./looks.js";
 import { state } from "./state.js";
@@ -42,7 +41,7 @@ export const store = {
 // Settings (⚙): kept in localStorage as one JSON; a URL parameter of the same name wins for this visit
 // (?shadows=0, ?hints=0..4, ?sens=1.5, ...). Colour and controls keep their own keys (see below).
 const HINT_LOCAL_MAX = 14, HINT_MAX = 20;
-export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, hintMax: 0, solCount: true, solLocal: false, searchDone: false, difficulty: "zones", sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
+export const SETTINGS = { shadows: true, help: true, zones: true, arrows: true, outToTray: true, skipTurns: true, clickOut: true, zonesOne: true, selFrame: true, showOverlap: true, freeOnDrop: true, reactions: true, cat: true, catAfter: 120, catMode: "uno", catStays: true, catPermanent: false, sticks: false, stickMove: "left", stickSize: "medium", sens: 1, viewSpeed: 1, hints: 2, hintLocal: 5, hintMax: 0, solCount: true, solLocal: false, searchDone: false, difficulty: "zones", sources: "goals,goalsNT", tagsOff: "", tagsOut: "", tagTabs: false, gapStart: 3, gapMove: 3, gapFixed: 3, bevel: Math.round(LOOK.bevel * 100), bevelFixed: Math.round(LOOK.bevel * 100), bevelRound: false,
   zoomBtns: "auto", progress: false, emptyCells: "ghost", bg: "", light: LIGHT.normal as number, lightColor: WHITE, logoColor: LOGO_GOLD, facePrint: true, print: "" };
 /** The settings of ⚙, by name. */
 export type Settings = typeof SETTINGS;
@@ -50,7 +49,7 @@ export type SettingKey = keyof Settings;
 /** Settings read and written by name (the loops over the rows of ⚙): the same object. */
 export const byName = (s: Settings) => s as unknown as Record<string, SettingValue>;
 // the choices of the settings made of a few words
-export const CHOICES: Record<string, SettingValue[] | undefined> = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"], difficulty: [...METHODS, "off"], ...Object.fromEntries(VISITORS.map((p) => [p.settings.mode, modeChoices(p).map((m) => m.id)])) };
+export const CHOICES: Record<string, SettingValue[] | undefined> = { zoomBtns: ["auto", "show", "hide"], emptyCells: ["outline", "ghost", "cubes"], difficulty: [...METHODS, "off"], ...Object.fromEntries(PLUGINS.flatMap((p) => p.rows).flatMap((r) => (r.kind === "choice" ? [[r.key, r.choices.map((c) => c.id)]] : []))) };
 // the base: the defaults, then the profile's (only known keys of the right type)
 export const BASE_SETTINGS: Settings = { ...SETTINGS };
 for (const [k, v] of Object.entries(profile?.settings || {}))
@@ -92,7 +91,7 @@ export function tidySettings() {
   for (const k of ["sens", "viewSpeed"] as const) settings[k] = Math.min(2, Math.max(0.5, Number(settings[k]) || 1));
   for (const k of ["gapStart", "gapMove", "gapFixed"] as const) settings[k] = within(settings[k], 0, 20);
   for (const k of ["bevel", "bevelFixed"] as const) settings[k] = within(settings[k], 0, 40);
-  for (const { settings: { after } } of VISITORS) byName(settings)[after] = within(Number(byName(settings)[after]), VISITOR.after.min, VISITOR.after.max);
+  for (const r of PLUGINS.flatMap((p) => p.rows)) if (r.kind === "range") byName(settings)[r.key] = within(Number(byName(settings)[r.key]), r.min, r.max);
   settings.hintMax = within(Number(settings.hintMax), 0, HINT_MAX); // the hints of a game, 0: no limit
   settings.light = lightLevel(settings.light);
   settings.lightColor = lightColor(settings.lightColor);
