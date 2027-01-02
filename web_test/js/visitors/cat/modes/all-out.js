@@ -1,4 +1,4 @@
-import { msg } from "../../../i18n.js?v=2fb4c39126";
+import { msg } from "../../../i18n.js?v=7890421f88";
 export const allOut = {
     id: "tutto",
     label: msg("Scombussola tutto"),
