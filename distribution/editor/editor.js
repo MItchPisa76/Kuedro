@@ -2,6 +2,7 @@
 // distribution/ and gives back the changed ones to put in their place: it cannot write on GitHub, and it keeps no secret.
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
 import { PICTURE_MAX, PLATFORMS, codeHash, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+import { allLevels, findLevels } from "./levels.js";
 import { requireLogin } from "../../web/js/gate.js";
 
 // the login of /build, /db, /stats and /admin, from the published game. It is only a door: the files it reads are public, and it is
@@ -137,9 +138,56 @@ function figureOf(link) {
   if (!code) throw new Error("Serve il link di una figura, da «Copia link» di «Crea una figura».");
   return { code, title: q.get("title") || "Figura" };
 }
+const searches = new Map(); // what was typed in each bundle's list, for when the page is drawn again
+/** The list of all the levels, to put in the bundle or take out. onChange: after one of them went in or out. */
+function levelPicker(b, onChange) {
+  const search = searches.get(b.id) ?? { words: "", tag: "" };
+  searches.set(b.id, search);
+  const box = el("div", { className: "levels" }, el("p", { className: "muted", textContent: "Leggo i livelli…" }));
+  const fill = async () => {
+    let all;
+    try { all = await allLevels(); } catch { box.replaceChildren(el("p", { textContent: "L'elenco dei livelli non si carica." }), button("Riprova", fill)); return; }
+    const { levels, tags, missing, oldTags } = all, chosen = (l) => b.figures.some((f) => f.code === l.code);
+    const words = el("input", { type: "search", value: search.words, placeholder: "Nome o tag" }), list = el("ul", { className: "figures pick" }), count = el("small", { role: "status" });
+    const tag = el("select", {}, new Option("Tutti i tag", ""), ...tags.map((t) => new Option(t, t)));
+    tag.value = tags.includes(search.tag) ? search.tag : "";
+    const put = (l, on) => { if (on && !chosen(l)) b.figures.push({ code: l.code, title: l.title }); else if (!on) b.figures = b.figures.filter((f) => f.code !== l.code); };
+    const addAll = button("Aggiungi tutti quelli trovati", () => { for (const l of findLevels(levels, search.words, search.tag)) if (!l.free) put(l, true); changed(); onChange(); show(); });
+    const show = () => {
+      Object.assign(search, { words: words.value, tag: tag.value });
+      const found = findLevels(levels, search.words, search.tag);
+      count.textContent = `${found.length} di ${levels.length} livelli`;
+      addAll.disabled = !found.some((l) => !l.free && !chosen(l));
+      list.replaceChildren(...found.map((l) => {
+        const others = draft.offers.bundles.filter((x) => x !== b && x.figures.some((f) => f.code === l.code)).map((x) => `«${x.name.it}»`);
+        const notes = [l.tags.join(", "), l.free ? "sempre libero nel gioco" : "", others.length ? `anche in ${others.join(", ")}` : ""].filter(Boolean).join(" · ");
+        const row = tick("", chosen(l), (on) => { put(l, on); onChange(); show.buttons(); }, { disabled: l.free && !chosen(l) });
+        row.append(el("span", {}, l.title, el("small", { textContent: notes })));
+        return el("li", {}, row);
+      }));
+      if (!found.length) list.append(el("li", { className: "muted", textContent: "Nessun livello con questo nome e questo tag." }));
+    };
+    show.buttons = () => { addAll.disabled = !findLevels(levels, search.words, search.tag).some((l) => !l.free && !chosen(l)); };
+    words.addEventListener("input", show);
+    tag.addEventListener("change", show);
+    const warn = missing ? "Il server non risponde: mancano le figure create con «Crea una figura»." : oldTags ? "Il server non dà i tag: questi sono gli ultimi visti in questo browser." : "";
+    box.replaceChildren(el("div", { className: "fields" }, field("Cerca per nome o tag", words), field("Solo con il tag", tag)),
+      el("div", { className: "row" }, count, addAll), ...(warn ? [el("p", { className: "warn" }, warn + " ", button("Riprova", fill))] : []), list);
+    box.refresh = show;
+    show();
+  };
+  fill();
+  return box;
+}
 function bundleCard(b) {
-  const link = el("input", { type: "url", placeholder: "https://…?goal=mia-…" });
-  const add = () => { try { b.figures.push(figureOf(link.value)); changed(); draw(); } catch (e) { say(link.value && e.message.startsWith("Serve") ? e.message : "Il link non è valido.", true); } };
+  const link = el("input", { type: "url", placeholder: "https://…?goal=mia-…" }), title = el("h3"), inside = el("ul", { className: "figures" });
+  const showInside = () => {
+    title.textContent = `Livelli nel pacchetto: ${b.figures.length}`;
+    inside.replaceChildren(...b.figures.map((f) => el("li", {}, f.title, button("Togli", () => { b.figures.splice(b.figures.indexOf(f), 1); changed(); showInside(); picker.refresh?.(); }))));
+  };
+  const picker = levelPicker(b, () => showInside());
+  showInside();
+  const add = () => { try { const f = figureOf(link.value); if (b.figures.some((x) => x.code === f.code)) { say("Questa figura c'è già.", true); return; } b.figures.push(f); changed(); draw(); } catch (e) { say(link.value && e.message.startsWith("Serve") ? e.message : "Il link non è valido.", true); } };
   return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: b.name.it || "Nuovo pacchetto" }), button("Elimina", () => {
     for (const c of Object.values(draft.distribution.platforms)) delete c.packages[b.id];
     for (const { gives } of draft.offers.codes) { gives.bundles = gives.bundles?.filter((id) => id !== b.id); if (!gives.bundles?.length) delete gives.bundles; }
@@ -147,8 +195,8 @@ function bundleCard(b) {
   })),
     el("div", { className: "fields" }, ...both("Nome", b.name), choose("Accesso", [["free", "Libero per tutti"], ["locked", "Da sbloccare"]], b.access, (v) => { b.access = v; }),
       write("Dove si compra (facoltativo)", b.shop, optional(b, "shop"), { type: "url" })),
-    el("ul", { className: "figures" }, ...b.figures.map((f) => el("li", {}, f.title, button("Togli", () => removeFrom(b.figures, f))))),
-    field("Aggiungi una figura: il suo link da «Crea una figura»", link, true), el("p", {}, button("Aggiungi la figura", add)));
+    title, inside, el("h3", { textContent: "Tutti i livelli" }), picker,
+    el("details", {}, el("summary", { textContent: "Una figura che non è nell'elenco" }), field("Il suo link, da «Copia link» di «Crea una figura»", link, true), el("p", {}, button("Aggiungi la figura", add))));
 }
 
 const empty = (words) => el("p", { className: "muted", textContent: words });
