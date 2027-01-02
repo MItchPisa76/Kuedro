@@ -8,7 +8,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assemble } from "./assemble.mjs";
 import { dress, readSources } from "./dress.mjs";
-import { PLATFORMS, codeHash, newCode, offersFor, packagesOf, validateOffers } from "./rules.mjs";
+import { keepOnlyBase } from "./only-base.mjs";
+import { PLATFORMS, codeHash, joinParts, newCode, offersFor, packagesOf, validateOffers } from "./rules.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "kuedro-distribution-"));
 after(() => rm(root, { recursive: true, force: true }));
@@ -68,6 +69,9 @@ test("what a platform does not allow, or is not built yet, stops", () => {
   bad("crazygames", { codes: [{ ...code, gives: { percent: 10, link: "https://x.it" } }], on: { crazygames: { modules: ["codes"] } } }, /negozio/);
   bad("itch", { bundles: [bundle], on: { itch: { packages: { extra: "download" } } } }, /includere/);
   bad("itch", { bundles: [bundle], on: { itch: { packages: { extra: "bundled" } } } }, /nessuno può sbloccare/);
+  const away = sources();
+  away.distribution.platforms.itch.target = "kuedro";
+  assert.throws(() => offersFor("itch", away), /utente\/gioco/);
   const apart = sources({ bundles: [bundle] });
   apart.game.packages = [];
   assert.throws(() => offersFor("web", apart), /insieme/);
@@ -80,6 +84,23 @@ test("each platform gets only what is its own, without our notes", () => {
   assert.deepEqual([itch.offers.ownAds.map((a) => a.id), itch.offers.bundles[0].shop, crazy.offers.ownAds, crazy.offers.bundles[0].shop], [["libro"], "https://x.it", [], undefined]);
   assert.doesNotMatch(JSON.stringify(itch), /amici|"on"|platforms/);
   assert.deepEqual(itch.modules["own-ads"], { between: true, menu: true, every: 2, minutes: 5 });
+});
+
+test("the base game and the extensions can be taken apart", async () => {
+  const old = sources({ codes: [code], bundles: [bundle], on: { itch: { modules: ["codes"], packages: { extra: "bundled" } } } });
+  const now = sources({ ownAds: [ad], codes: [{ ...code, gives: { noAds: true, bundles: ["extra"] } }], bundles: [{ ...bundle, name: both("Altro") }, { ...bundle, id: "due" }], on: { itch: { modules: ["own-ads", "codes"], packages: { extra: "bundled", due: "bundled" } } } });
+  assert.deepEqual(joinParts(now, now), now);
+  const base = joinParts(now, old), extensions = joinParts(old, now);
+  assert.deepEqual([base.offers.ownAds.length, base.offers.bundles, base.game.packages, base.distribution.platforms.itch.packages], [1, [bundle], old.game.packages, { extra: "bundled" }]);
+  assert.deepEqual([extensions.offers.ownAds, extensions.offers.bundles.length, extensions.distribution.platforms.itch.modules["own-ads"]], [[], 2, undefined]);
+
+  const folder = join(root, "copy");
+  await mkdir(folder);
+  now.offers.codes.push(...old.offers.codes);
+  for (const [name, data] of Object.entries(now)) await writeFile(join(folder, name + ".json"), JSON.stringify(data));
+  await keepOnlyBase(folder);
+  const alone = await readSources(folder), { offers } = offersFor("itch", alone);
+  assert.deepEqual([offers.bundles, offers.codes.map((c) => c.gives), offers.ownAds.length, alone.game.packages, alone.distribution.platforms.itch.packages], [[], [{ noAds: true }], 1, [], {}]);
 });
 
 test("nothing turned on: the folder stays as it is", async () => {

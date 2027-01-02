@@ -3,8 +3,8 @@
 Che cosa ha il gioco su ogni piattaforma: pubblicità, codici sconto, pacchetti di livelli. Il gioco (sorgente nel repository privato Kuedro_private) non ne sa nulla:
 trova accanto a sé i file descritti in `contract.ts`. Oggi è tutto spento, e il sito è il gioco di sempre.
 
-**Editor**: https://mitchpisa76.github.io/Kuedro/distribution/editor/ . Si sceglie, si scaricano i file cambiati, si caricano in questa
-cartella su GitHub. Chiede lo stesso login di `/build` e `/admin` (`web/js/gate.js`), ma è solo una porta: i file JSON sono pubblici, e chi li può cambiare lo decide GitHub.
+**Editor**: https://mitchpisa76.github.io/Kuedro/distribution/editor/ . Si sceglie e si preme «Pubblica sul sito»: il
+server del gioco (SQLServer, `publish.js`) scrive i file cambiati in questa cartella. Se il server non può, l'editor li fa scaricare, da caricare su GitHub. Chiede lo stesso login di `/build` e `/admin` (`web/js/gate.js`), ma è solo una porta: i file JSON sono pubblici, e chi li può cambiare lo decidono GitHub e il server. I token stanno solo sul server.
 In locale: `python3 -m http.server` nella cartella del repository e poi `/distribution/editor/?db=off` (senza login).
 Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/distribution.yml`).
 
@@ -17,8 +17,9 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 | `contract.ts` | che cosa si aspetta il gioco | la CI di Kuedro_private: si cambia là, in `web-src/src/distribution/` |
 | `hosts/<piattaforma>.js` | l'SDK della piattaforma dietro un'interfaccia uguale per tutte (`createHost`) | a mano |
 | `dress.mjs` | aggiunge i file a una copia già costruita del gioco, o li aggiorna | |
+| `only-base.mjs` | toglie le estensioni da una copia di questi file, per il pacchetto del solo gioco base | |
 | `assemble.mjs` | una cartella per ogni piattaforma accesa, con dentro la versione senza WebGL (`canvas2d/`) | |
-| `editor/` | la pagina dell'editor, senza compilazione; `levels.js`: l'elenco di tutti i livelli con i tag, letto con i moduli del gioco pubblicato (`web/js/`) | a mano |
+| `editor/` | la pagina dell'editor, senza compilazione; `levels.js`: l'elenco di tutti i livelli con i tag, letto con i moduli del gioco pubblicato (`web/js/`); `publish.js`: le richieste al server per pubblicare | a mano |
 
 `game.json` e `distribution.json` hanno la forma di **game-distribution-template**, che li ricontrolla e fa i pacchetti
 (`distribute.yml` in Kuedro_private). Quella forma non si cambia qui.
@@ -32,9 +33,17 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 | CrazyGames | sì, SDK v3, dal lancio completo | vietate | vietati |
 
 **Una piattaforma nuova**: la riga in `PLATFORMS` con le sue regole lette dalla sua documentazione, `hosts/<id>.js` se ha una pubblicità sua
-(non lancia mai errori: senza SDK risponde `unavailable`), la sua voce in `distribution.json`. Il template deve già conoscerla (`platforms.json`).
+(non lancia mai errori: senza SDK risponde `unavailable`), `target` se ha una pagina da indicare, la sua voce in `distribution.json`. Il template deve già conoscerla (`platforms.json`).
+
+## Gioco base ed estensioni
+
+Sono due parti distinte, che si pubblicano anche una alla volta (`joinParts` in `rules.mjs`): il **gioco base** (piattaforme, pubblicità, codici)
+e le **estensioni** (i pacchetti, e dove vanno). Il gioco costruito del sito lo pubblica la CI di Kuedro_private. Per itch.io l'editor avvia
+`distribute.yml` di Kuedro_private, con il solo gioco base o con le estensioni; CrazyGames si carica a mano.
 
 ## Limiti da sapere
+
+- **itch.io**: un gioco nel browser prende solo offerte libere (https://itch.io/docs/creators/html5) e non ha contenuti aggiuntivi da vendere a parte: le estensioni stanno dentro il gioco.
 
 - **Codici**: il gioco li controlla nel browser. Un codice vale per chiunque lo conosca, quante volte vuole; chi sa programmare può aggirarlo. Codici che valgono una volta sola vogliono il server.
 - **Un codice tolto dal file** non dà più niente nemmeno a chi l'ha già usato; uno scaduto sì.

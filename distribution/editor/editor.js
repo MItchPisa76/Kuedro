@@ -1,8 +1,10 @@
 // The editor of the distribution: what each platform has, our ads, the codes, the bundles of levels. It reads the files of
-// distribution/ and gives back the changed ones to put in their place: it cannot write on GitHub, and it keeps no secret.
+// distribution/ and publishes the changed ones through the game's server (publish.js), or gives them back to put in their place when it cannot.
+// It keeps no secret. The base game (platforms, ads, codes) and the extensions (the bundles) can be published one at a time.
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
-import { PICTURE_MAX, PLATFORMS, codeHash, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+import { PICTURE_MAX, PLATFORMS, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
 import { allLevels, findLevels } from "./levels.js";
+import { publishFiles, publishPlatform, readTargets } from "./publish.js";
 import { requireLogin } from "../../web/js/gate.js";
 
 // the login of /build, /db, /stats and /admin, from the published game. It is only a door: the files it reads are public, and it is
@@ -14,12 +16,16 @@ const FILES = ["game", "distribution", "offers"], KEY = "kuedro.distribution.dra
 const $ = (id) => document.getElementById(id);
 const text = (data) => JSON.stringify(data, null, 2) + "\n";
 
-const online = Object.fromEntries(await Promise.all(FILES.map(async (f) => [f, await (await fetch(`../${f}.json`, { cache: "no-cache" })).json()])));
+// from GitHub when the server can publish there: the site may be a few minutes behind
+const targets = await readTargets();
+const versions = Object.fromEntries(FILES.map((f) => [f, targets.files?.[f + ".json"]?.version]));
+const canPublish = FILES.every((f) => versions[f]);
+let online = Object.fromEntries(await Promise.all(FILES.map(async (f) => [f, canPublish ? JSON.parse(targets.files[f + ".json"].text) : await (await fetch(`../${f}.json`, { cache: "no-cache" })).json()])));
 let draft = structuredClone(online), notice = "";
 try {
   const kept = JSON.parse(localStorage.getItem(KEY) ?? "null");
   // a draft made on files that have changed since would bring the old ones back
-  if (kept && text(kept.from) === text(online)) { draft = kept.draft; notice = "Ho ritrovato le modifiche di prima, non ancora scaricate. "; }
+  if (kept && text(kept.from) === text(online)) { draft = kept.draft; notice = "Ho ritrovato le modifiche di prima, non ancora pubblicate. "; }
   else if (kept) { localStorage.removeItem(KEY); notice = "I file online sono cambiati: le modifiche di prima sono state scartate. "; }
 } catch { /* starts from the files */ }
 
@@ -79,8 +85,31 @@ function platformCard(p) {
   });
   const bundles = offers.bundles.map((b) => tick(`Pacchetto «${b.name.it}»`, choice.packages[b.id] === "bundled", (on) => { if (on) choice.packages[b.id] = "bundled"; else delete choice.packages[b.id]; }));
   const why = el("small", {}, p.why, p.source ? el("span", {}, " ", el("a", { href: p.source, target: "_blank", rel: "noopener", textContent: "Regole" })) : null);
+  const page = p.target ? el("div", { className: "fields" }, write(p.target.label, choice.target, (v) => { choice.target = v; }, { placeholder: p.target.example, wide: true })) : null;
   return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: p.name }),
-    p.site ? el("small", { textContent: "Sempre pubblicato" }) : tick("Fai il pacchetto", choice.enabled, (on) => { choice.enabled = on; })), el("p", {}, why), ...modules, ...bundles);
+    p.site ? el("small", { textContent: "Sempre pubblicato" }) : tick("Fai il pacchetto", choice.enabled, (on) => { choice.enabled = on; })), el("p", {}, why), page,
+    el("h3", { textContent: "Gioco base" }), p.site ? el("small", { textContent: "Il gioco si pubblica da solo a ogni versione nuova. Qui si sceglie che cosa ha in più." }) : null, ...modules,
+    el("h3", { textContent: "Estensioni" }), p.extensions ? el("small", { textContent: p.extensions }) : null, ...(bundles.length ? bundles : [empty("Nessun pacchetto: si creano in «Pacchetti di livelli».")]),
+    p.target ? platformButtons(p, choice) : null);
+}
+/** A platform that gets its package from here: the base game, or with its extensions. */
+function platformButtons(p, choice) {
+  if (!targets.ids.includes(p.id)) return el("p", {}, el("small", { textContent: `Per pubblicare su ${p.name} da qui serve il suo token sul server, in data/publish.json.` }));
+  const go = async (extensions, all) => {
+    if (changedFiles(draft).length) { say("Prima pubblica sul sito le modifiche, o scartale: il pacchetto si fa con i file pubblicati.", true); return; }
+    if (!choice.enabled || !choice.target) { say(`${p.name}: serve «Fai il pacchetto» acceso e la pagina del gioco, poi pubblica le modifiche sul sito.`, true); return; }
+    if (!confirm(`Pubblicare su ${p.name} ${extensions ? "il gioco con le estensioni" : "il gioco base"}? Prende il posto di quello che c'è su ${choice.target}.`)) return;
+    for (const b of all) b.disabled = true;
+    say(`Avvio la pubblicazione su ${p.name}…`);
+    const { url, wrong } = await publishPlatform(p.id, extensions);
+    for (const b of all) b.disabled = false;
+    if (wrong) { say(`${p.name}: non è partita, ${wrong}.`, true); return; }
+    link(url, "Guarda come va");
+    say(`${p.name}: avviata. Costruisce il gioco, lo controlla e lo carica: ci vuole qualche minuto.`);
+  };
+  const all = [button("Pubblica il gioco base", () => go(false, all), "main"), button("Pubblica con le estensioni", () => go(true, all))];
+  all[1].disabled = !Object.keys(choice.packages).length;
+  return el("div", { className: "row actions" }, ...all);
 }
 
 async function shrink(file) {
@@ -242,40 +271,71 @@ function draw() {
 // ---------------------------------------------------------------- checks, saving
 
 function say(words, wrong = false) { $("status").textContent = words; $("status").classList.toggle("wrong", wrong); }
-const changedFiles = () => FILES.filter((f) => text(draft[f]) !== text(online[f]));
-/** The first thing wrong, or "". */
-function problem() {
+const link = (href, name) => Object.assign($("upload"), { href, textContent: name, hidden: false });
+const changedFiles = (now) => FILES.filter((f) => text(now[f]) !== text(online[f]));
+const PARTS = { base: "Gioco base", extensions: "Estensioni" }, parts = { base: true, extensions: true };
+/** The files with only the parts one wants to publish now. */
+const chosenFiles = () => joinParts(parts.base ? draft : online, parts.extensions ? draft : online);
+/** The first thing wrong in some files, or "". */
+function problem(now) {
   try {
-    validateOffers(draft.offers, draft.game);
+    validateOffers(now.offers, now.game);
     for (const p of PLATFORMS) {
-      const choice = draft.distribution.platforms[p.id];
-      for (const [id, values] of Object.entries(modulesOf(draft.game, choice)))
-        for (const s of draft.game.modules.find((m) => m.id === id).settings)
+      const choice = now.distribution.platforms[p.id];
+      for (const [id, values] of Object.entries(modulesOf(now.game, choice)))
+        for (const s of now.game.modules.find((m) => m.id === id).settings)
           if (s.type === "number" && !(values[s.key] >= s.min && values[s.key] <= s.max)) throw new Error(`${p.name}, ${s.name}: da ${s.min} a ${s.max}`);
-      offersFor(p.id, draft);
+      offersFor(p.id, now);
     }
     return "";
   } catch (e) { return e.message; }
 }
 function changed() {
   draft.game.packages = packagesOf(draft.offers);
-  const files = changedFiles(), wrong = files.length ? problem() : "";
-  try { if (files.length) localStorage.setItem(KEY, JSON.stringify({ from: online, draft })); else localStorage.removeItem(KEY); } catch { /* only until the page is left */ }
-  $("save").disabled = !files.length || !!wrong;
-  $("discard").disabled = !files.length;
+  const any = changedFiles(draft).length > 0;
+  // with changes in one part only there is nothing to choose
+  const both = [joinParts(draft, online), joinParts(online, draft)].every((x) => changedFiles(x).length);
+  if (!both) parts.base = parts.extensions = true;
+  $("parts").hidden = !both;
+  $("parts").replaceChildren(...(both ? Object.entries(PARTS).map(([id, name]) => tick(name, parts[id], (on) => { parts[id] = on; })) : []));
+  const now = chosenFiles(), files = changedFiles(now), wrong = files.length ? problem(now) : "";
+  try { if (any) localStorage.setItem(KEY, JSON.stringify({ from: online, draft })); else localStorage.removeItem(KEY); } catch { /* only until the page is left */ }
+  $("publish").disabled = $("save").disabled = !files.length || !!wrong;
+  $("publish").hidden = !canPublish;
+  $("save").hidden = canPublish;
+  $("discard").disabled = !any;
   $("upload").hidden = true;
   if (wrong) say("Da sistemare. " + wrong, true);
-  else say(notice + (files.length ? `Da scaricare: ${files.map((f) => f + ".json").join(", ")}.` : "Nessuna modifica: questi sono i file online."));
+  else say(notice + (files.length ? `Da ${canPublish ? "pubblicare" : "scaricare"}: ${files.map((f) => f + ".json").join(", ")}.` : any ? "Scegli che cosa pubblicare." : "Nessuna modifica: questi sono i file online.") + (canPublish ? "" : ` «Pubblica» non è pronto: ${targets.wrong ?? "mancano dei file su GitHub"}.`));
   notice = "";
 }
+$("publish").addEventListener("click", async () => {
+  const now = structuredClone(chosenFiles()), files = changedFiles(now);
+  $("publish").disabled = $("discard").disabled = true;
+  $("panel").inert = $("parts").inert = true; // what is typed meanwhile would be neither here nor there
+  $("upload").hidden = true;
+  say("Pubblico…");
+  const { url, versions: newer, wrong } = await publishFiles(Object.fromEntries(files.map((f) => [f + ".json", { text: text(now[f]), version: versions[f] }])));
+  $("panel").inert = $("parts").inert = false;
+  if (wrong) {
+    $("publish").disabled = $("discard").disabled = $("save").hidden = false;
+    say(`Non pubblicato: ${wrong}. Le modifiche restano qui, e si possono scaricare.`, true);
+    return;
+  }
+  for (const f of FILES) versions[f] = newer[f + ".json"] ?? versions[f];
+  online = now;
+  notice = "Pubblicato: il sito si aggiorna da solo in pochi minuti. ";
+  changed();
+  link(url, "Vedi su GitHub");
+});
 $("save").addEventListener("click", () => {
-  const files = changedFiles();
+  const now = chosenFiles(), files = changedFiles(now);
   for (const f of files) {
-    const url = URL.createObjectURL(new Blob([text(draft[f])], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([text(now[f])], { type: "application/json" }));
     el("a", { href: url, download: f + ".json" }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  Object.assign($("upload"), { href: UPLOAD, hidden: false });
+  link(UPLOAD, "Caricali su GitHub");
   say(`Scaricati ${files.map((f) => f + ".json").join(", ")}. Caricali tutti insieme su GitHub, con gli stessi nomi: il sito si aggiorna da solo.`);
 });
 $("discard").addEventListener("click", () => { draft = structuredClone(online); made.clear(); searches.clear(); changed(); draw(); });
