@@ -2,8 +2,45 @@
   "schemaVersion": 2,
   "gameId": "kuedro",
   "platforms": {
-    "web": {"enabled": false, "automatic": false, "target": "MItchPisa76/Kuedro", "preset": "default", "storage": "local", "packages": {}, "modules": {}},
-    "itch": {"enabled": true, "automatic": false, "target": "", "preset": "default", "storage": "local", "packages": {}, "modules": {}},
-    "crazygames": {"enabled": true, "automatic": false, "target": "", "preset": "default", "storage": "local", "packages": {}, "modules": {}}
+    "web": {
+      "enabled": false,
+      "automatic": false,
+      "target": "MItchPisa76/Kuedro",
+      "preset": "default",
+      "storage": "local",
+      "packages": {
+        "beginner": "bundled"
+      },
+      "modules": {
+        "own-ads": {
+          "enabled": true,
+          "settings": {}
+        },
+        "codes": {
+          "enabled": true,
+          "settings": {}
+        }
+      }
+    },
+    "itch": {
+      "enabled": true,
+      "automatic": false,
+      "target": "",
+      "preset": "default",
+      "storage": "local",
+      "packages": {
+        "beginner": "bundled"
+      },
+      "modules": {}
+    },
+    "crazygames": {
+      "enabled": true,
+      "automatic": false,
+      "target": "",
+      "preset": "default",
+      "storage": "local",
+      "packages": {},
+      "modules": {}
+    }
   }
 }
