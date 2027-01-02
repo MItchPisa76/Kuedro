@@ -1,13 +1,14 @@
 // After «Risolto!»: how to start again (#againAsk), and the next game, prepared while this one is played: another
 // solution of the same figure, with some of the pieces laid at this start taken away (one, unless changed there).
-import { challengeFrom, fewerPieces } from "../game.js?v=be4c9cdc71";
-import { $ } from "../dom.js?v=be4c9cdc71";
-import { findSolution } from "../solver.js?v=be4c9cdc71";
-import { t } from "./language.js?v=be4c9cdc71";
-import { game, goal, level } from "./current-game.js?v=be4c9cdc71";
-import { counts } from "./goal-menu.js?v=be4c9cdc71";
-import { restart, restartWith, start } from "./restart.js?v=be4c9cdc71";
-import { playSolution, storedSolutions } from "./challenge.js?v=be4c9cdc71";
+import { challengeFrom, fewerPieces } from "../game.js?v=3920629638";
+import { $ } from "../dom.js?v=3920629638";
+import { findSolution } from "../solver.js?v=3920629638";
+import { t } from "./language.js?v=3920629638";
+import { game, goal, level } from "./current-game.js?v=3920629638";
+import { counts } from "./goal-menu.js?v=3920629638";
+import { restart, restartWith, start } from "./restart.js?v=3920629638";
+import { later } from "./links.js?v=3920629638";
+import { playSolution, storedSolutions } from "./challenge.js?v=3920629638";
 /** The solution of the next game: null until it is ready, or if the figure has no other one. */
 export const next = { play: null };
 let preparedFor = null; // the start (its list) the next game was prepared for
@@ -107,9 +108,10 @@ function playNext() {
     else
         restartWith(steps);
 }
-$("againSame").addEventListener("click", () => restartWith(start.steps));
-$("againFewer").addEventListener("click", playNext);
-$("again").addEventListener("click", restart);
+// between two games there may be an ad (ads.ts)
+$("againSame").addEventListener("click", () => later.beforeNextGame(() => restartWith(start.steps)));
+$("againFewer").addEventListener("click", () => later.beforeNextGame(playNext));
+$("again").addEventListener("click", () => later.beforeNextGame(restart));
 for (const [id, d] of [["againLess", -1], ["againMore", 1]])
     $(id).addEventListener("click", () => {
         fewer = Math.max(1, fewerNow() + d);

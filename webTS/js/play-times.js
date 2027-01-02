@@ -1,7 +1,7 @@
 // The times of the real players, from the game's server (SQLServer play-times.js, GET /times): of each figure how many games
 // were finished, by pieces that were missing and by time. Sent at the end of a game (app/play-stats.ts), only with the
 // player's yes to the statistics. No page here (tests/play-times.test.mjs).
-import { DB_URL } from "./db.js?v=be4c9cdc71";
+import { DB_URL } from "./db.js?v=3920629638";
 /** Fewer games than this say nothing about a figure. */
 export const GAMES_MIN = 10;
 /** The times are kept in bands, 8 for each doubling of the seconds. */

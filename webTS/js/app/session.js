@@ -1,15 +1,15 @@
-import { game, goal, goals, lockedPieces } from "./current-game.js?v=be4c9cdc71";
-import { setGoalPanel } from "./goal-menu.js?v=be4c9cdc71";
-import { placeLayout, start } from "./restart.js?v=be4c9cdc71";
-import { challenge, challengeUi, setPreview } from "./challenge.js?v=be4c9cdc71";
-import { refresh } from "./progress.js?v=be4c9cdc71";
-import { setTold, toldList } from "./hint-limit.js?v=be4c9cdc71";
-import { forgetMoves } from "./undo.js?v=be4c9cdc71";
-import { challengeTime, resumeTime } from "./timer.js?v=be4c9cdc71";
-import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=be4c9cdc71";
-import { frame } from "./frame.js?v=be4c9cdc71";
-import { state } from "./state.js?v=be4c9cdc71";
-import { provide } from "./links.js?v=be4c9cdc71";
+import { game, goal, goals, lockedPieces } from "./current-game.js?v=3920629638";
+import { setGoalPanel } from "./goal-menu.js?v=3920629638";
+import { placeLayout, start } from "./restart.js?v=3920629638";
+import { challenge, challengeUi, setPreview } from "./challenge.js?v=3920629638";
+import { refresh } from "./progress.js?v=3920629638";
+import { extraHints, setTold, toldList } from "./hint-limit.js?v=3920629638";
+import { forgetMoves } from "./undo.js?v=3920629638";
+import { challengeTime, resumeTime } from "./timer.js?v=3920629638";
+import { leavePlay, resumePlay, savedPlay } from "./play-stats.js?v=3920629638";
+import { frame } from "./frame.js?v=3920629638";
+import { state } from "./state.js?v=3920629638";
+import { provide } from "./links.js?v=3920629638";
 // The pieces on the board, per figure, kept in sessionStorage while the tab lives: a reload, or a trip to
 // another figure and back, finds them where they were (a challenge too: its solution and its fixed pieces).
 const SESSION_KEY = "kuedro.session." + (goal ? goal.name : "");
@@ -24,6 +24,7 @@ export function saveSession() {
         pieces: game.pieces.filter((p) => p.onBoard).map((p) => ({ i: p.index, pos: p.pos, rot: p.rot, form: p.isJolly ? p.formIndex : null })),
         locked: [...lockedPieces].filter((p) => p.onBoard).map((p) => p.index),
         hints: toldList(),
+        extraHints: extraHints(),
         start: { steps: start.steps.map(packStep), locked: start.locked },
         challenge: challenge.on ? { sol: game.goal?.solution, where: challenge.where, last: challenge.last, jollyForm: challenge.jollyForm, time: challengeTime() } : null,
         play: savedPlay(),
@@ -42,7 +43,7 @@ function restoreSession() {
     const list = unpackSteps(data?.pieces);
     restoring = true;
     if (!list.length) {
-        setTold(data?.hints);
+        setTold(data?.hints, data?.extraHints);
         restoring = false;
         return false;
     } // the hints asked before any piece was laid
@@ -58,7 +59,7 @@ function restoreSession() {
         Object.assign(start, { steps: unpackSteps(data.start.steps), locked: data.start.locked });
     placeLayout(list);
     forgetMoves();
-    setTold(data?.hints);
+    setTold(data?.hints, data?.extraHints);
     resumeTime(c?.time ?? 0);
     resumePlay(data?.play);
     for (const i of data?.locked || [])

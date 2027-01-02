@@ -656,6 +656,23 @@ body.axisbyaxis:not(.axisstill) #gestureZones :is(.zone-move, .zl-move) { displa
 .about p { margin: 8px 0 0; }
 .about a { color: #ffd24a; }
 
+/* ---------- ads, codes, bundles (app/offer-window.ts, app/ads.ts, app/bundles.ts) ---------- */
+.offer { text-align: center; }
+.offer__label { display: block; text-align: left; font-size: 12px; opacity: .75; }
+.offer img, .menuad img { max-width: 100%; border-radius: 10px; }
+.offer img { display: block; max-height: 40vh; margin: 8px auto; }
+.offer input { box-sizing: border-box; width: 100%; height: 44px; margin-top: 12px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 10px; background: #fff; color: #221d14; font-size: 18px; text-align: center; text-transform: uppercase; }
+.offer__note { min-height: 1.45em; color: #ffd24a; }
+.offer__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+/* every choice the same size and colour: to say no is as easy as to say yes */
+.offer__buttons .btn { flex: 1 1 140px; min-height: 44px; height: auto; margin: 0; padding: 6px 10px; font-size: 16px; }
+.menuad { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .35); font-size: 13px; line-height: 1.3; }
+.menuad img { width: 56px; height: 56px; object-fit: cover; }
+.menuad div { flex: 1; min-width: 0; }
+.menuad small { display: block; opacity: .75; }
+.menuad .btn { flex: none; margin: 0; text-decoration: none; }
+.card--locked .card__label::before { content: "🔒 "; }
+
 /* the question about the statistics (consent-bar.ts): at the bottom, the game goes on above it (--asked); yes and no look the same */
 .consent {
   position: fixed; z-index: 40; left: 50%; bottom: max(6px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: border-box;

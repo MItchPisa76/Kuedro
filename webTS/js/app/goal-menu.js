@@ -1,20 +1,21 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=be4c9cdc71";
-import { createSolutionsDb } from "../solutions-db.js?v=be4c9cdc71";
-import { inDatabase } from "../game.js?v=be4c9cdc71";
-import { $, find } from "../dom.js?v=be4c9cdc71";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=be4c9cdc71";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=be4c9cdc71";
-import { shapeCodeOf } from "../figures.js?v=be4c9cdc71";
-import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=be4c9cdc71";
-import { locale, t } from "./language.js?v=be4c9cdc71";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=be4c9cdc71";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=be4c9cdc71";
-import { onTap, ui } from "./ui.js?v=be4c9cdc71";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=be4c9cdc71";
-import { select } from "./selection.js?v=be4c9cdc71";
-import { showDifficulty } from "./difficulty-badges.js?v=be4c9cdc71";
-import { later, provide } from "./links.js?v=be4c9cdc71";
+import { SolutionCounts } from "../solution-counts.js?v=3920629638";
+import { createSolutionsDb } from "../solutions-db.js?v=3920629638";
+import { inDatabase } from "../game.js?v=3920629638";
+import { $, find } from "../dom.js?v=3920629638";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=3920629638";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=3920629638";
+import { shapeCodeOf } from "../figures.js?v=3920629638";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=3920629638";
+import { locale, t } from "./language.js?v=3920629638";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=3920629638";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=3920629638";
+import { onTap, ui } from "./ui.js?v=3920629638";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=3920629638";
+import { select } from "./selection.js?v=3920629638";
+import { showDifficulty } from "./difficulty-badges.js?v=3920629638";
+import { bundleNote, isLockedGoal, openBundle } from "./bundles.js?v=3920629638";
+import { later, provide } from "./links.js?v=3920629638";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
@@ -23,7 +24,8 @@ function showCardCount(el, gl) {
     const { total, origin } = counts.known(gl);
     find(el, ".card__info b").textContent = total ? fmt(total) : "";
     find(el, ".card__info small").textContent = total ? (origin === "database" ? t("nel database") : total === 1 ? t("soluzione") : t("soluzioni"))
-        : gl.custom ? (gl.shared ? t("dei giocatori") : t("creata da te")) : "";
+        : gl.custom ? (gl.bundle ? bundleNote(gl) : gl.shared ? t("dei giocatori") : t("creata da te")) : "";
+    el.classList.toggle("card--locked", isLockedGoal(gl));
 }
 const goalCard = (gl, i) => {
     const el = document.createElement("div");
@@ -32,6 +34,11 @@ const goalCard = (gl, i) => {
     find(el, ".card__label").textContent = goalLabel(gl);
     showCardCount(el, gl);
     onTap(el, () => {
+        if (isLockedGoal(gl)) {
+            openBundle(gl).then((open) => { if (open)
+                showTotals(); });
+            return;
+        }
         if (gl === goal) {
             later.setPreview(true);
             return;
@@ -190,6 +197,7 @@ export function setGoalPanel(open) {
         showGoalTags();
         updateTags();
         addSharedGoals();
+        later.showMenuAd();
     }
     syncMenu();
     if (open && typeof later.goalImported === "function")

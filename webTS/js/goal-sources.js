@@ -1,10 +1,10 @@
 // Where the game reads the figures and their solutions from, chosen in ⚙ (setting «sources»): the tables of the server's
 // database. The figures of `goals` come with the game (data/goals.json); the others are asked when the menu opens.
-import { dbQuery, textOfHex } from "./db.js?v=be4c9cdc71";
-import { codeOf, encodeFigure, toGoal } from "./figures.js?v=be4c9cdc71";
-import { goalsFromUnity, inDatabase } from "./game.js?v=be4c9cdc71";
-import { readOpts } from "./level-options.js?v=be4c9cdc71";
-import { msg } from "./i18n.js?v=be4c9cdc71";
+import { dbQuery, textOfHex } from "./db.js?v=3920629638";
+import { codeOf, encodeFigure, toGoal } from "./figures.js?v=3920629638";
+import { goalsFromUnity, inDatabase } from "./game.js?v=3920629638";
+import { readOpts } from "./level-options.js?v=3920629638";
+import { msg } from "./i18n.js?v=3920629638";
 /** Each table of figures, with that of its solutions. */
 export const SOURCES = {
     goals: msg("Le figure del gioco; le loro soluzioni sono nella tabella solutions"),
@@ -76,5 +76,5 @@ export function originsOf(goals, on) {
     for (const g of goals)
         if (g.source && on.includes(g.source) && !tables.has(codeOf(g)))
             tables.set(codeOf(g), g.source);
-    return goals.map((g) => (inDatabase(g) ? "goals" : g.source ?? tables.get(codeOf(g)) ?? (g.custom ? "browser" : "file")));
+    return goals.map((g) => (inDatabase(g) ? "goals" : g.source ?? tables.get(codeOf(g)) ?? (g.custom && !g.bundle ? "browser" : "file")));
 }

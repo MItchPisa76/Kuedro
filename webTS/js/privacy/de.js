@@ -4,9 +4,10 @@ export default {
     language: "Sprache",
     updated: "Aktualisiert am {date}",
     short: { title: "Kurz gesagt", lines: [
-            "Kuedro verwendet keine eigenen Cookies, keine Statistik, keine Werbung und kein Profiling. Deshalb gibt es kein Banner zum Akzeptieren.",
+            "Kuedro verwendet keine eigenen Cookies, keine Statistik und kein Profiling. Deshalb gibt es kein Banner zum Akzeptieren.",
             "In deinem Browser bleiben nur technische Daten, die das Spiel braucht. Du kannst sie hier unten löschen.",
             "Zum Spielen brauchst du kein Konto. Importierte Fotos bleiben auf deinem Gerät: Sie werden nicht gesendet.",
+            "Kuedro kann Anzeigen seiner Macher zeigen, zufällig ausgewählt und ohne Daten über dich zu verwenden. Auf anderen Plattformen können die Anzeigen von der Plattform stammen; dann gilt deren Datenschutzerklärung.",
         ] },
     controller: { title: "Wer für die Daten verantwortlich ist", lines: ["Verantwortlicher ist {controller}. Für Fragen und Anträge: [{contact}](controller)."] },
     browser: {
@@ -16,7 +17,7 @@ export default {
         ],
         head: { what: "Was", why: "Wozu", until: "Bis wann" },
         rows: {
-            choices: { what: "Deine Auswahl", why: "Sprache, Farben, Steuerung, Einstellungen, letzte Figur", until: "Bis du sie löschst" },
+            choices: { what: "Deine Auswahl", why: "Sprache, Farben, Steuerung, Einstellungen, letzte Figur, verwendete Codes", until: "Bis du sie löschst" },
             game: { what: "Das laufende Spiel", why: "Die Teile nach dem Neuladen der Seite dort wiederfinden, wo sie waren", until: "Bis du den Tab schließt" },
             figures: { what: "Deine eigenen Figuren", why: "Figuren, Entwürfe und hochgeladene Bilder wiederfinden", until: "Bis du sie löschst" },
             copies: { what: "Kopien von Serverantworten", why: "Zahlen, Tags und Profile auch zeigen, wenn der Server nicht antwortet", until: "Bis du sie löschst" },
@@ -29,7 +30,7 @@ export default {
         yes: "Ja, alles löschen", no: "Abbrechen", done: "Fertig: Kuedro hat keine Daten mehr in diesem Browser.",
     },
     stats: {
-        short: "Kuedro macht keine Werbung und kein Profiling. Nur wenn du zustimmst, zählt Google Analytics mit seinen Cookies, wie die Spiele laufen, und der Server des Spiels zählt die Zeiten jeder Figur.",
+        short: "Kuedro macht kein Profiling. Nur wenn du zustimmst, zählt Google Analytics mit seinen Cookies, wie die Spiele laufen, und der Server des Spiels zählt die Zeiten jeder Figur.",
         title: "Statistik, nur mit deiner Zustimmung", lines: [
             "Wenn du zustimmst, erhält Google Analytics, wie die Spiele laufen: Figur, schon gelegte Teile, Spielzeit, platzierte Teile, Hilfen, Spiel beendet, verlassen oder fortgesetzt. Es erhält auch Daten über Browser und Gerät und einen ungefähren Standort. Wir senden keine Namen, Fotos oder von dir erstellten Figuren.",
             "Wenn du zustimmst, erhält auch der Server des Spiels die Zeiten: für jedes ohne Hilfe beendete Spiel die Figur, die am Anfang fehlenden Teile und die Sekunden. Damit wird berechnet, wie schwer die Figuren sind. Er speichert nur Zählungen, ohne IP-Adresse oder anderes über dich: Danach lassen sie sich dir nicht mehr zuordnen.",

@@ -1,7 +1,7 @@
 // How a game is played, as events for the statistics: started, each piece in place, finished, left, found again, what comes after.
 // Without the page (tested in tests/play-log.test.mjs): app/play-stats.ts says what happens in the game, analytics.ts sends.
 // What each event is for, and how to read them in Google Analytics: ANALYTICS.md. A new event or parameter goes there too.
-import { Stopwatch } from "./stopwatch.js?v=be4c9cdc71";
+import { Stopwatch } from "./stopwatch.js?v=3920629638";
 /** The time played, in a few groups that sort by themselves. */
 const BANDS = [[60, "00-01 min"], [120, "01-02 min"], [300, "02-05 min"], [600, "05-10 min"], [1200, "10-20 min"], [2400, "20-40 min"]];
 export const timeBand = (seconds) => BANDS.find(([to]) => seconds < to)?.[1] ?? "40+ min";
