@@ -1,3 +1,4 @@
+import { createHost, createLocalHost, PLATFORM_IDS, readDistribution } from "./sdk.js?v=8d0ab6bdea";
 const NOTHING = {
     config: { schemaVersion: 2, platform: "", modules: {} },
     offers: { schemaVersion: 1, gameId: "", ownAds: [], codes: [], bundles: [] },
@@ -15,19 +16,22 @@ export async function loadDistribution(folder) {
         return answer.json();
     };
     try {
-        const [config, offers] = await Promise.all([json("distribution-config.json"), json("offers.json")]);
+        const [shared, offers] = await Promise.all([readDistribution(at("distribution-config.json")), json("offers.json")]);
+        const config = shared ? { schemaVersion: 2, platform: shared.platform, modules: shared.modules } : await json("distribution-config.json");
         if (config.schemaVersion !== 2 || offers.schemaVersion !== 1)
             throw new Error("unknown version");
-        return { config, offers, host: config.modules.ads ? await loadHost(at("host.js")) : null };
+        const preview = shared?.preset === "sdk-preview";
+        const platform = PLATFORM_IDS.includes(config.platform) ? config.platform : "web";
+        return { config, offers, host: preview ? createLocalHost({ platform, namespace: "kuedro-sdk-preview" }) : config.modules.ads ? await loadHost(at("host.js"), platform) : null };
     }
     catch (e) {
         console.warn("Distribution not read, the plain game starts", e);
         return NOTHING;
     }
 }
-async function loadHost(address) {
+async function loadHost(address, platform) {
     try {
-        return await (await import(address)).createHost();
+        return createHost(await (await import(address)).createHost(), { platform, namespace: "kuedro" });
     }
     catch (e) {
         console.warn("No ads of the platform", e);

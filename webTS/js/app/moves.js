@@ -1,17 +1,17 @@
 // Moves and turns from the buttons.
-import * as THREE from "../../vendor/three.module.min.js?v=c40791fb63";
-import { usefulTurns } from "../game.js?v=c40791fb63";
-import { $ } from "../dom.js?v=c40791fb63";
-import { settings } from "./settings.js?v=c40791fb63";
-import { game } from "./current-game.js?v=c40791fb63";
-import { ui } from "./ui.js?v=c40791fb63";
-import { camera } from "./scene.js?v=c40791fb63";
-import { orbit, orbitHome } from "./camera.js?v=c40791fb63";
-import { stopParty } from "./party.js?v=c40791fb63";
-import { viewOf } from "./views.js?v=c40791fb63";
-import { select, setJollyPanel } from "./selection.js?v=c40791fb63";
-import { state } from "./state.js?v=c40791fb63";
-import { later } from "./links.js?v=c40791fb63";
+import * as THREE from "../../vendor/three.module.min.js?v=8d0ab6bdea";
+import { usefulTurns } from "../game.js?v=8d0ab6bdea";
+import { $ } from "../dom.js?v=8d0ab6bdea";
+import { settings } from "./settings.js?v=8d0ab6bdea";
+import { game } from "./current-game.js?v=8d0ab6bdea";
+import { ui } from "./ui.js?v=8d0ab6bdea";
+import { camera } from "./scene.js?v=8d0ab6bdea";
+import { orbit, orbitHome } from "./camera.js?v=8d0ab6bdea";
+import { stopParty } from "./party.js?v=8d0ab6bdea";
+import { viewOf } from "./views.js?v=8d0ab6bdea";
+import { select, setJollyPanel } from "./selection.js?v=8d0ab6bdea";
+import { state } from "./state.js?v=8d0ab6bdea";
+import { later } from "./links.js?v=8d0ab6bdea";
 export const tmpV = new THREE.Vector3();
 export function camAxes() {
     const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);

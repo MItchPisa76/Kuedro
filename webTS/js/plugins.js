@@ -1,7 +1,7 @@
-import { STICKS } from "./sticks.js?v=c40791fb63";
-import { msg } from "./i18n.js?v=c40791fb63";
-import { VISITOR, modeChoices } from "./visitor.js?v=c40791fb63";
-import { VISITORS } from "./visitors/index.js?v=c40791fb63";
+import { STICKS } from "./sticks.js?v=8d0ab6bdea";
+import { msg } from "./i18n.js?v=8d0ab6bdea";
+import { VISITOR, modeChoices } from "./visitor.js?v=8d0ab6bdea";
+import { VISITORS } from "./visitors/index.js?v=8d0ab6bdea";
 /** The options every visitor has. */
 const visitorPlugin = (p) => ({
     id: p.id, name: p.name, icon: p.icon, about: p.about, on: p.settings.on,

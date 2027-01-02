@@ -1,11 +1,11 @@
 // Draws the print on the faces of a figure (code.ts) on the pieces that lie there: each piece gets the part of the
 // picture that falls on its cells. The ink is that of the logo on the square piece (material.ts), its colour too; an uploaded image
 // keeps its own colours.
-import * as THREE from "../../vendor/three.module.min.js?v=e06e55ac1d";
-import { key } from "../game.js?v=e06e55ac1d";
-import { printedSide, step, SIDES } from "./code.js?v=e06e55ac1d";
-import { inkMaterial } from "../material.js?v=e06e55ac1d";
-import { picture } from "./picture.js?v=e06e55ac1d";
+import * as THREE from "../../vendor/three.module.min.js?v=966d3ed3c1";
+import { key } from "../game.js?v=966d3ed3c1";
+import { printedSide, step, SIDES } from "./code.js?v=966d3ed3c1";
+import { inkMaterial } from "../material.js?v=966d3ed3c1";
+import { picture } from "./picture.js?v=966d3ed3c1";
 const BLANK = 0.04; // left blank along the border of a piece, in cells: the edge is rounded there
 const LIFT = 0.004; // over the wood
 /** The part of a side's picture on a piece, or null when the piece is not there. Positions: from the cell `origin`. */

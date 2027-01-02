@@ -1,11 +1,11 @@
 // The bundles of levels and the codes: a locked figure opens with a code that gives its bundle.
-import { $ } from "../dom.js?v=c40791fb63";
-import { dayOf, findCode, isLocked, wordsIn } from "../distribution/offers.js?v=c40791fb63";
-import { currentLanguage } from "../i18n.js?v=c40791fb63";
-import { config, gifts, offers, useCode } from "./distribution.js?v=c40791fb63";
-import { t } from "./language.js?v=c40791fb63";
-import { toast } from "./ui.js?v=c40791fb63";
-import { offerInput, offerNote, showOffer } from "./offer-window.js?v=c40791fb63";
+import { $ } from "../dom.js?v=8d0ab6bdea";
+import { dayOf, findCode, isLocked, wordsIn } from "../distribution/offers.js?v=8d0ab6bdea";
+import { currentLanguage } from "../i18n.js?v=8d0ab6bdea";
+import { config, gifts, offers, useCode } from "./distribution.js?v=8d0ab6bdea";
+import { t } from "./language.js?v=8d0ab6bdea";
+import { toast } from "./ui.js?v=8d0ab6bdea";
+import { offerInput, offerNote, showOffer } from "./offer-window.js?v=8d0ab6bdea";
 const bundleOf = (goal) => offers.bundles.find((b) => b.id === goal.bundle);
 export const isLockedGoal = (goal) => isLocked(offers, gifts.bundles, goal);
 /** On the card: the name of its bundle. */

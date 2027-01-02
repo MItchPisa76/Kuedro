@@ -1,14 +1,14 @@
 // The profile being played, what the browser keeps (`store`) and the settings of ⚙ (`settings`).
-import { METHODS } from "../difficulty.js?v=e06e55ac1d";
-import { requireLogin } from "../gate.js?v=e06e55ac1d";
-import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=e06e55ac1d";
-import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=e06e55ac1d";
-import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=e06e55ac1d";
-import { PLUGINS } from "../plugins.js?v=e06e55ac1d";
-import { readKeys, writeKeys } from "../keys.js?v=e06e55ac1d";
-import { FixedOptions } from "../level-options.js?v=e06e55ac1d";
-import { LOOK, LOOK_NAME } from "./looks.js?v=e06e55ac1d";
-import { state } from "./state.js?v=e06e55ac1d";
+import { METHODS } from "../difficulty.js?v=966d3ed3c1";
+import { requireLogin } from "../gate.js?v=966d3ed3c1";
+import { DEFAULT_PROFILE, findProfile, importOldAdminChoices, ownKey } from "../profiles.js?v=966d3ed3c1";
+import { LIGHT, WHITE, lightColor, lightLevel } from "../light.js?v=966d3ed3c1";
+import { LOGO_GOLD, colorHex, logoColor, parseColor } from "../material.js?v=966d3ed3c1";
+import { PLUGINS } from "../plugins.js?v=966d3ed3c1";
+import { readKeys, writeKeys } from "../keys.js?v=966d3ed3c1";
+import { FixedOptions } from "../level-options.js?v=966d3ed3c1";
+import { LOOK, LOOK_NAME } from "./looks.js?v=966d3ed3c1";
+import { state } from "./state.js?v=966d3ed3c1";
 // The admin version (/admin) edits a profile of base settings, the simple game's unless ?profile= names another:
 // every change is saved in it at once (section «profiles»). ?profile=name (or ~inline) plays with one:
 // its settings are the base and ⚙ shows only the rows it lets the player change (js/profiles.js).

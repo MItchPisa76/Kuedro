@@ -1,8 +1,8 @@
 // «Mostra la ricerca» of build.html: the pieces the search has placed at this moment, in the place of the cubes, and
 // the choices it is trying: solid the pieces of the range it is in, which stay until it is finished, see-through the
 // ones that change. A picture every now and then: the search itself makes many thousands of steps a second.
-import { LEVEL } from "./level-data.js?v=e06e55ac1d";
-import { createPlacedPieces, pieceCss } from "./placed-pieces.js?v=e06e55ac1d";
+import { LEVEL } from "./level-data.js?v=966d3ed3c1";
+import { createPlacedPieces, pieceCss } from "./placed-pieces.js?v=966d3ed3c1";
 const PIECES = LEVEL.pieces.length + 1; // and the jolly
 /** onBack: the cubes are wanted again, after a solution was shown. */
 export function createSearchView(stage, box, onBack) {

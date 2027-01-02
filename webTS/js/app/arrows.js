@@ -1,8 +1,8 @@
 // The arrows of a gesture.
-import { find } from "../dom.js?v=c40791fb63";
-import { settings } from "./settings.js?v=c40791fb63";
-import { toScreen } from "./scene.js?v=c40791fb63";
-import { centreOf, len2, zoneRadius } from "./gesture-options.js?v=c40791fb63";
+import { find } from "../dom.js?v=8d0ab6bdea";
+import { settings } from "./settings.js?v=8d0ab6bdea";
+import { toScreen } from "./scene.js?v=8d0ab6bdea";
+import { centreOf, len2, zoneRadius } from "./gesture-options.js?v=8d0ab6bdea";
 // the arrows: an SVG over the page
 export const SVGNS = "http://www.w3.org/2000/svg";
 const guide = document.createElementNS(SVGNS, "svg");

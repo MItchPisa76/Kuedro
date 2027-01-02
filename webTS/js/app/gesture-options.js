@@ -1,9 +1,9 @@
 // The gestures: which way a piece may move or turn, as seen on the screen.
-import * as THREE from "../../vendor/three.module.min.js?v=c40791fb63";
-import { S } from "./current-game.js?v=c40791fb63";
-import { cellToWorld, toScreen } from "./scene.js?v=c40791fb63";
-import { viewOf } from "./views.js?v=c40791fb63";
-import { camAxes, turnsOf } from "./moves.js?v=c40791fb63";
+import * as THREE from "../../vendor/three.module.min.js?v=8d0ab6bdea";
+import { S } from "./current-game.js?v=8d0ab6bdea";
+import { cellToWorld, toScreen } from "./scene.js?v=8d0ab6bdea";
+import { viewOf } from "./views.js?v=8d0ab6bdea";
+import { camAxes, turnsOf } from "./moves.js?v=8d0ab6bdea";
 // A piece taken near its middle moves, taken by its edge it turns (round one axis per drag); it follows the
 // pointer all along, and settles in the nearest cell or orientation when let go.
 // Both offer only gestures that look different from this view: for each of the 3 grid axes the screen
