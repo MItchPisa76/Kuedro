@@ -2,7 +2,7 @@
 // distribution/ and publishes the changed ones through the game's server (publish.js), or gives them back to put in their place when it cannot.
 // It keeps no secret. The base game (platforms, ads, codes) and the extensions (the bundles) can be published one at a time.
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
-import { PICTURE_MAX, PLATFORMS, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+import { PICTURE_MAX, PLATFORMS, baseOf, codeHash, joinParts, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
 import { figurePicture } from "./figure-picture.js";
 import { allLevels, findLevels } from "./levels.js";
 import { publishFiles, publishPlatform, readTargets } from "./publish.js";
@@ -89,17 +89,51 @@ function platformCard(p) {
   const page = p.target ? el("div", { className: "fields" }, write(p.target.label, choice.target, (v) => { choice.target = v; }, { placeholder: p.target.example, wide: true })) : null;
   return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: p.name }),
     p.site ? el("small", { textContent: "Sempre pubblicato" }) : tick("Fai il pacchetto", choice.enabled, (on) => { choice.enabled = on; })), el("p", {}, why), page,
-    el("h3", { textContent: "Gioco base" }), p.site ? el("small", { textContent: "Il gioco si pubblica da solo a ogni versione nuova. Qui si sceglie che cosa ha in più." }) : null, ...modules,
-    el("h3", { textContent: "Estensioni" }), p.extensions ? el("small", { textContent: p.extensions }) : null, ...(bundles.length ? bundles : [empty("Nessun pacchetto: si creano in «Pacchetti di livelli».")]),
+    el("h3", { textContent: "Pacchetto base" }), p.site ? el("small", { textContent: "Il gioco si pubblica da solo a ogni versione nuova. Qui si sceglie che cosa contiene." }) : null, ...baseLevels(p), ...modules,
+    el("h3", { textContent: "Estensioni, se ne vuoi" }), p.extensions ? el("small", { textContent: p.extensions }) : null, ...(bundles.length ? bundles : [empty("Nessun pacchetto: si creano in «Pacchetti di livelli».")]),
     p.target ? platformButtons(p, choice) : null);
 }
+/** The levels of the base game on a platform: all those of the game, a bundle as it is, or the ones chosen one by one. */
+function baseLevels(p) {
+  const { offers } = draft, { bundles } = offers, base = offers.bases?.[p.id];
+  const set = (to) => {
+    if (to) (offers.bases ??= {})[p.id] = to;
+    else if (offers.bases) { delete offers.bases[p.id]; if (!Object.keys(offers.bases).length) delete offers.bases; }
+  };
+  const others = PLATFORMS.filter((x) => x !== p && offers.bases?.[x.id]);
+  const input = el("select", {}, new Option("Tutti quelli del gioco", "all"), ...bundles.map((b) => new Option(`Il pacchetto «${b.name.it}»`, `bundle ${b.id}`)),
+    new Option("Li scelgo io", "own"), ...others.map((x) => new Option(`Copia da ${x.name}`, `copy ${x.id}`)));
+  input.value = !base ? "all" : base.bundle ? `bundle ${base.bundle}` : "own";
+  input.addEventListener("change", async () => {
+    const [what, id] = input.value.split(" ");
+    if (what === "all") set(null);
+    else if (what === "bundle") set({ bundle: id });
+    else if (what === "copy") set(structuredClone(offers.bases[id]));
+    else if (base) set(structuredClone(baseOf(offers, p.id))); // from the bundle there was
+    else {
+      // from what the game has: one takes away, or adds
+      try { set({ figures: (await allLevels()).levels.filter((l) => l.free).map(({ code, title }) => ({ code, title })) }); } catch { input.value = "all"; say("L'elenco dei livelli non si carica: riprova.", true); return; }
+    }
+    changed(); draw();
+  });
+  const choice = el("div", { className: "fields" }, field("Livelli", input));
+  if (!base) return [choice];
+  const note = el("small", { textContent: "Sono liberi per tutti. Gli altri livelli del gioco ci sono solo se li aggiungi con un'estensione." });
+  if (base.bundle) return [choice, el("p", {}, note), el("ul", { className: "figures" }, ...baseOf(offers, p.id).figures.map((f) => el("li", {}, figurePicture(f.code), el("span", { className: "name", textContent: f.title }))))];
+  const name = el("summary"), count = () => { name.textContent = `Livelli nel pacchetto base: ${base.figures.length}`; };
+  count();
+  const list = el("details", { open: !closedBases.has(p.id) }, name, note, levelPicker(`base ${p.id}`, base, count));
+  list.addEventListener("toggle", () => { if (list.open) closedBases.delete(p.id); else closedBases.add(p.id); });
+  return [choice, list];
+}
+const closedBases = new Set(); // the lists one shut, for when the page is drawn again
 /** A platform that gets its package from here: the base game, or with its extensions. */
 function platformButtons(p, choice) {
   if (!targets.ids.includes(p.id)) return el("p", {}, el("small", { textContent: `Per pubblicare su ${p.name} da qui serve il suo token sul server, in data/publish.json.` }));
   const go = async (extensions, all) => {
     if (changedFiles(draft).length) { say("Prima pubblica sul sito le modifiche, o scartale: il pacchetto si fa con i file pubblicati.", true); return; }
     if (!choice.enabled || !choice.target) { say(`${p.name}: serve «Fai il pacchetto» acceso e la pagina del gioco, poi pubblica le modifiche sul sito.`, true); return; }
-    if (!confirm(`Pubblicare su ${p.name} ${extensions ? "il gioco con le estensioni" : "il gioco base"}? Prende il posto di quello che c'è su ${choice.target}.`)) return;
+    if (!confirm(`Pubblicare su ${p.name} ${extensions ? "il pacchetto base con le estensioni" : "il pacchetto base"}? Prende il posto di quello che c'è su ${choice.target}.`)) return;
     for (const b of all) b.disabled = true;
     say(`Avvio la pubblicazione su ${p.name}…`);
     const { url, wrong } = await publishPlatform(p.id, extensions);
@@ -108,7 +142,7 @@ function platformButtons(p, choice) {
     link(url, "Guarda come va");
     say(`${p.name}: avviata. Costruisce il gioco, lo controlla e lo carica: ci vuole qualche minuto.`);
   };
-  const all = [button("Pubblica il gioco base", () => go(false, all), "main"), button("Pubblica con le estensioni", () => go(true, all))];
+  const all = [button("Pubblica il pacchetto base", () => go(false, all), "main"), button("Pubblica con le estensioni", () => go(true, all))];
   all[1].disabled = !Object.keys(choice.packages).length;
   return el("div", { className: "row actions" }, ...all);
 }
@@ -169,10 +203,10 @@ function figureOf(link) {
   return { code, title: q.get("title") || "Figura" };
 }
 const searches = new Map(); // what was typed in each bundle's list, for when the page is drawn again
-/** The list of all the levels, to put in the bundle or take out. onChange: after one of them went in or out. */
-function levelPicker(b, onChange) {
-  const search = searches.get(b.id) ?? { words: "", tag: "" };
-  searches.set(b.id, search);
+/** The list of all the levels, to put in b (a bundle, or the base game of a platform) or take out. key: whose search it is; onChange: after one of them went in or out. */
+function levelPicker(key, b, onChange) {
+  const search = searches.get(key) ?? { words: "", tag: "" };
+  searches.set(key, search);
   const box = el("div", { className: "levels" }, el("p", { className: "muted", textContent: "Leggo i livelli…" }));
   const fill = async () => {
     let all;
@@ -192,7 +226,7 @@ function levelPicker(b, onChange) {
         const others = draft.offers.bundles.filter((x) => x !== b && x.figures.some((f) => f.code === l.code)).map((x) => `«${x.name.it}»`);
         const notes = [l.tags.join(", "), others.length ? `anche in ${others.join(", ")}` : ""].filter(Boolean).join(" · ");
         const row = tick("", chosen(l), (on) => { put(l, on); onChange(); show.buttons(); });
-        row.append(figurePicture(l.code), el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero per tutti, anche se lo metti in un pacchetto da sbloccare" }) : null, el("small", { textContent: notes })));
+        row.append(figurePicture(l.code), el("span", {}, l.title, l.free ? el("b", { className: "badge", textContent: "già nel gioco", title: "È libero dove il pacchetto base ce l'ha, anche se lo metti in un pacchetto da sbloccare" }) : null, el("small", { textContent: notes })));
         return el("li", {}, row);
       }));
       if (!found.length) list.append(el("li", { className: "muted", textContent: "Nessun livello con questo nome e questo tag." }));
@@ -215,10 +249,12 @@ function bundleCard(b) {
     title.textContent = `Livelli nel pacchetto: ${b.figures.length}`;
     inside.replaceChildren(...b.figures.map((f) => el("li", {}, figurePicture(f.code), el("span", { className: "name", textContent: f.title }), button("Togli", () => { b.figures.splice(b.figures.indexOf(f), 1); changed(); showInside(); picker.refresh?.(); }))));
   };
-  const picker = levelPicker(b, () => showInside());
+  const picker = levelPicker(b.id, b, () => showInside());
   showInside();
   const add = () => { try { const f = figureOf(link.value); if (b.figures.some((x) => x.code === f.code)) { say("Questa figura c'è già.", true); return; } b.figures.push(f); changed(); draw(); } catch (e) { say(link.value && e.message.startsWith("Serve") ? e.message : "Il link non è valido.", true); } };
   return el("section", { className: "card" }, el("div", { className: "row" }, el("h2", { textContent: b.name.it || "Nuovo pacchetto" }), button("Elimina", () => {
+    // a base game that was this bundle keeps its levels
+    for (const base of Object.values(draft.offers.bases ?? {})) if (base.bundle === b.id) { delete base.bundle; base.figures = structuredClone(b.figures); }
     for (const c of Object.values(draft.distribution.platforms)) delete c.packages[b.id];
     for (const { gives } of draft.offers.codes) { gives.bundles = gives.bundles?.filter((id) => id !== b.id); if (!gives.bundles?.length) delete gives.bundles; }
     removeFrom(draft.offers.bundles, b);
@@ -234,7 +270,7 @@ function firstBundle() {
   const b = { id: "pacchetto-1", name: { it: "Pacchetto 1", en: "Pack 1" }, access: "locked", figures: [] };
   return el("section", { className: "card" }, el("h2", { textContent: "Tutti i livelli" }),
     el("p", { className: "muted", textContent: "Non c'è ancora nessun pacchetto: scegli un livello e ne nasce uno, a cui poi cambi il nome. In Piattaforme si sceglie dove includerlo." }),
-    levelPicker(b, () => { draft.offers.bundles.push(b); changed(); draw(); }));
+    levelPicker(b.id, b, () => { draft.offers.bundles.push(b); changed(); draw(); }));
 }
 const empty = (words) => el("p", { className: "muted", textContent: words });
 const SECTIONS = {
@@ -274,7 +310,7 @@ function draw() {
 function say(words, wrong = false) { $("status").textContent = words; $("status").classList.toggle("wrong", wrong); }
 const link = (href, name) => Object.assign($("upload"), { href, textContent: name, hidden: false });
 const changedFiles = (now) => FILES.filter((f) => text(now[f]) !== text(online[f]));
-const PARTS = { base: "Gioco base", extensions: "Estensioni" }, parts = { base: true, extensions: true };
+const PARTS = { base: "Pacchetto base", extensions: "Estensioni" }, parts = { base: true, extensions: true };
 /** The files with only the parts one wants to publish now. */
 const chosenFiles = () => joinParts(parts.base ? draft : online, parts.extensions ? draft : online);
 /** The first thing wrong in some files, or "". */

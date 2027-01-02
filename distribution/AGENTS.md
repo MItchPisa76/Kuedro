@@ -12,7 +12,7 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 |---|---|---|
 | `game.json` | che cosa offre il gioco: moduli con le impostazioni, pacchetti | a mano; i pacchetti l'editor |
 | `distribution.json` | che cosa si è scelto per ogni piattaforma | l'editor |
-| `offers.json` | pubblicità personali, codici (solo l'impronta), pacchetti con le figure | l'editor |
+| `offers.json` | pubblicità personali, codici (solo l'impronta), pacchetti con le figure, livelli del pacchetto base di ogni piattaforma | l'editor |
 | `rules.mjs` | **le regole**: che cosa ammette ogni piattaforma (`PLATFORMS`), i controlli, che cosa riceve il gioco (`offersFor`) | a mano |
 | `contract.ts` | che cosa si aspetta il gioco | la CI di Kuedro_private: si cambia là, in `web-src/src/distribution/` |
 | `hosts/<piattaforma>.js` | l'SDK della piattaforma dietro un'interfaccia uguale per tutte (`createHost`) | a mano |
@@ -35,11 +35,15 @@ Dopo il caricamento su `main` il sito si aggiorna da solo (`.github/workflows/di
 **Una piattaforma nuova**: la riga in `PLATFORMS` con le sue regole lette dalla sua documentazione, `hosts/<id>.js` se ha una pubblicità sua
 (non lancia mai errori: senza SDK risponde `unavailable`), `target` se ha una pagina da indicare, la sua voce in `distribution.json`. Il template deve già conoscerla (`platforms.json`).
 
-## Gioco base ed estensioni
+## Pacchetto base ed estensioni
 
-Sono due parti distinte, che si pubblicano anche una alla volta (`joinParts` in `rules.mjs`): il **gioco base** (piattaforme, pubblicità, codici)
+Sono due parti distinte, che si pubblicano anche una alla volta (`joinParts` in `rules.mjs`): il **pacchetto base** (piattaforme, i livelli di ognuna, pubblicità, codici)
 e le **estensioni** (i pacchetti, e dove vanno). Il gioco costruito del sito lo pubblica la CI di Kuedro_private. Per itch.io l'editor avvia
-`distribute.yml` di Kuedro_private, con il solo gioco base o con le estensioni; CrazyGames si carica a mano.
+`distribute.yml` di Kuedro_private, con il solo pacchetto base o con le estensioni; CrazyGames si carica a mano.
+
+I livelli del pacchetto base di una piattaforma stanno in `bases` di `offers.json`; scelti uno per uno (`figures`) o quelli di un pacchetto già fatto (`bundle`, e lo seguono se cambia). Una piattaforma che lì non c'è ha tutti quelli del gioco, e le figure
+create con `/build`. Con una scelta il gioco mostra solo quelli, liberi, e quelli delle estensioni: un livello del gioco tolto dalla base e messo
+in un'estensione bloccata si sblocca con quella.
 
 ## Limiti da sapere
 

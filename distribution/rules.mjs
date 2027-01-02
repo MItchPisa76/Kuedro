@@ -39,9 +39,14 @@ function ids(list, where) {
   for (const x of list) { if (!isObject(x) || !ID.test(x.id ?? "") || seen.has(x.id)) fail(`${where}: id mancante, non valido o ripetuto «${x?.id}»`); seen.add(x.id); }
 }
 
+function figures(list, where) {
+  if (!Array.isArray(list) || !list.length) fail(`${where}: non ha livelli`);
+  for (const f of list) { only(f, ["code", "title"], where); if (!FIGURE.test(f.code ?? "") || typeof f.title !== "string" || !f.title.trim()) fail(`${where}: figura non valida «${f.title ?? f.code}»`); }
+}
+
 /** Throws, in Italian, at the first thing wrong; returns the offers unchanged. */
 export function validateOffers(offers, game) {
-  only(offers, ["schemaVersion", "gameId", "ownAds", "codes", "bundles"], "offers.json");
+  only(offers, ["schemaVersion", "gameId", "ownAds", "codes", "bases", "bundles"], "offers.json");
   if (offers.schemaVersion !== 1 || offers.gameId !== game.id) fail("offers.json: versione o gioco sbagliati");
   ids(offers.ownAds, "Pubblicità personali");
   for (const ad of offers.ownAds) {
@@ -61,8 +66,15 @@ export function validateOffers(offers, game) {
     words(b.name, where);
     if (!["free", "locked"].includes(b.access)) fail(`${where}: libero o da sbloccare`);
     if (b.shop !== undefined) https(b.shop, where);
-    if (!Array.isArray(b.figures) || !b.figures.length) fail(`${where}: non ha figure`);
-    for (const f of b.figures) { only(f, ["code", "title"], where); if (!FIGURE.test(f.code ?? "") || typeof f.title !== "string" || !f.title.trim()) fail(`${where}: figura non valida «${f.title ?? f.code}»`); }
+    figures(b.figures, where);
+  }
+  // the levels of the base game on a platform; a platform that is not here has all those of the game
+  if (offers.bases !== undefined && !isObject(offers.bases)) fail("Pacchetti base: non validi");
+  for (const [id, base] of Object.entries(offers.bases ?? {})) {
+    const where = `Pacchetto base di «${PLATFORMS.find((p) => p.id === id)?.name ?? fail(`Pacchetti base: piattaforma sconosciuta «${id}»`)}»`;
+    only(base, ["figures", "bundle"], where);
+    if (base.bundle === undefined) figures(base.figures, where);
+    else if (base.figures !== undefined || !offers.bundles.some((b) => b.id === base.bundle)) fail(`${where}: il pacchetto «${base.bundle}» non c'è`);
   }
   if (!Array.isArray(offers.codes)) fail("Codici: deve essere un elenco");
   const hashes = new Set();
@@ -83,11 +95,17 @@ export function validateOffers(offers, game) {
   return offers;
 }
 
+/** The levels of the base game on a platform, its own or those of a bundle used as it is; undefined: all those of the game. */
+export function baseOf({ bases, bundles }, id) {
+  const base = bases?.[id];
+  return base && { figures: base.bundle ? bundles.find((b) => b.id === base.bundle).figures : base.figures };
+}
+
 /** The same bundles as packages of game.json, which the template wants to know. */
 export const packagesOf = (offers) => offers.bundles.map((b) => ({ id: b.id, name: b.name.it }));
 
 /**
- * The base game (platforms, ads, codes) of some files with the extensions (the bundles of levels, and where they go) of others:
+ * The base game (platforms, ads, codes, its levels) of some files with the extensions (the bundles of levels, and where they go) of others:
  * the two can be published one at a time.
  */
 export const joinParts = (base, extensions) => ({
@@ -101,7 +119,9 @@ export function onlyBase(sources) {
   const none = { offers: { bundles: [] }, distribution: { platforms: Object.fromEntries(Object.keys(platforms).map((id) => [id, { packages: {} }])) } };
   const s = joinParts(sources, none);
   const codes = s.offers.codes.map(({ gives: { bundles: _, ...gives }, ...c }) => ({ ...c, gives })).filter((c) => Object.keys(c.gives).length);
-  return { ...s, offers: { ...s.offers, codes } };
+  // a base that is a bundle keeps its levels
+  const { bases } = s.offers, own = bases && Object.fromEntries(Object.keys(bases).map((id) => [id, baseOf(sources.offers, id)]));
+  return { ...s, offers: { ...s.offers, codes, ...(own && { bases: own }) } };
 }
 
 /** What is on for a platform: { ads: { every: 1, ... } }, with the values of game.json where none was chosen. */
@@ -129,8 +149,8 @@ export function offersFor(id, { game, distribution, offers }) {
   if (!platform.links && codes.some((c) => c.gives.link)) fail(`${name}: non ammette link a un negozio, togli questa piattaforma dai codici con uno sconto`);
   for (const b of bundles) if (b.access === "locked" && !b.shop && !codes.some((c) => c.gives.bundles?.includes(b.id))) fail(`${name}: nessuno può sbloccare il pacchetto «${b.id}», manca un codice o un negozio`);
   const ownAds = modules["own-ads"] ? offers.ownAds.filter((a) => a.on && here(a)).map(({ on, platforms: _, ...a }) => a) : [];
-  const needed = Object.keys(modules).length > 0 || bundles.length > 0;
-  return { needed, modules, offers: { schemaVersion: 1, gameId: game.id, ownAds, codes, bundles } };
+  const base = baseOf(offers, id), needed = Object.keys(modules).length > 0 || bundles.length > 0 || !!base;
+  return { needed, modules, offers: { schemaVersion: 1, gameId: game.id, ownAds, codes, ...(base && { base }), bundles } };
 }
 
 /** As the player's browser makes it (codeHash in js/distribution/offers.js): the code itself never goes in the file. */

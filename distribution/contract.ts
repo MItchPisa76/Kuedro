@@ -50,7 +50,10 @@ export interface Bundle {
   /** code as in the address of a figure (figures.ts) */
   figures: { code: string; title: string }[];
 }
-export interface Offers { schemaVersion: 1; gameId: string; ownAds: OwnAd[]; codes: Code[]; bundles: Bundle[] }
+/** The levels of the base game: these and no others, free for everyone. The ones of the bundles come on top. */
+export interface Base { figures: { code: string; title: string }[] }
+/** base: missing, all the levels the game has. */
+export interface Offers { schemaVersion: 1; gameId: string; ownAds: OwnAd[]; codes: Code[]; base?: Base; bundles: Bundle[] }
 
 /** What the SDK of a platform can do for the game; host.js gives it. A host never throws and always answers. */
 export interface Host {
