@@ -1,10 +1,10 @@
 // The figures of all the players, on the game's server (SQLServer figures.js): POST /figures (they are read from goalsNT, goal-sources.ts), and their
 // solutions: GET and POST /figures/solutions, and /figures/search to share out the search of them.
 // Without the server (or with ?db=off) the figures stay in this browser: nothing here ever throws.
-import { jsonHeaders } from "./auth.js?v=5dab63fc0a";
-import { sendPrintImages } from "./print/images.js?v=5dab63fc0a";
-import { DB_URL } from "./db.js?v=5dab63fc0a";
-import { loadFigures, markPrintSent, markSent } from "./figures.js?v=5dab63fc0a";
+import { jsonHeaders } from "./auth.js?v=c40791fb63";
+import { sendPrintImages } from "./print/images.js?v=c40791fb63";
+import { DB_URL } from "./db.js?v=c40791fb63";
+import { loadFigures, markPrintSent, markSent } from "./figures.js?v=c40791fb63";
 const URL_FIGURES = DB_URL + "/figures";
 /**
  * Sends a figure to the server, for everyone; null if it did not go. One already there keeps its name, unless rename.

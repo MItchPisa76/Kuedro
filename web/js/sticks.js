@@ -1,4 +1,4 @@
-import { msg } from "./i18n.js?v=fbaa5058c9";
+import { msg } from "./i18n.js?v=e06e55ac1d";
 export const STICKS = {
     id: "stick",
     name: msg("Due stick"), icon: "🕹️",

@@ -8,9 +8,9 @@
 // Both: halfway between the two. Times: how long real players take (play-times.ts); the zones, until there are enough games.
 // A solution already begun (pointsLeft): the points of its figure, less the more of the chaos the pieces laid take away.
 // All the numbers to adjust are in RULES.
-import { Game, partialProblem } from "./game.js?v=5dab63fc0a";
-import { msg } from "./i18n.js?v=5dab63fc0a";
-import { LEVEL } from "./level-data.js?v=5dab63fc0a";
+import { Game, partialProblem } from "./game.js?v=c40791fb63";
+import { msg } from "./i18n.js?v=c40791fb63";
+import { LEVEL } from "./level-data.js?v=c40791fb63";
 export const RULES = {
     /** A zone is isolated when no more than this many faces of its cubes touch the rest. */
     threads: 2,

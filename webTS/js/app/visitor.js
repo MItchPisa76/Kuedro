@@ -1,24 +1,24 @@
 // The visitors (../visitors/: the cat) in the game: when one comes, what it finds, how it is sent away.
 // How they move: ../visitor.ts.
-import * as THREE from "../../vendor/three.module.min.js?v=5dab63fc0a";
-import { Visitor, VISITOR, modeOf, preyOf, push, repair, scatter } from "../visitor.js?v=5dab63fc0a";
-import { VISITORS } from "../visitors/index.js?v=5dab63fc0a";
-import { applySnapshot } from "../history.js?v=5dab63fc0a";
-import { t } from "./language.js?v=5dab63fc0a";
-import { byName, settings } from "./settings.js?v=5dab63fc0a";
-import { S, game, isLocked } from "./current-game.js?v=5dab63fc0a";
-import { stillMQ, toast } from "./ui.js?v=5dab63fc0a";
-import { boardSize, camera, canvas, scene, toScreen } from "./scene.js?v=5dab63fc0a";
-import { orbit } from "./camera.js?v=5dab63fc0a";
-import { viewOf, views } from "./views.js?v=5dab63fc0a";
-import { parkScore } from "./selection.js?v=5dab63fc0a";
-import { clearHint } from "./hints.js?v=5dab63fc0a";
-import { history } from "./undo.js?v=5dab63fc0a";
-import { menuOpen } from "./keyboard.js?v=5dab63fc0a";
-import { hitPiece, raycaster } from "./canvas-pointer.js?v=5dab63fc0a";
-import { state } from "./state.js?v=5dab63fc0a";
-import { provide } from "./links.js?v=5dab63fc0a";
-import { FLOOR, apart, gapTo, landing, nook, onFloor, reachOne } from "./visitor-places.js?v=5dab63fc0a";
+import * as THREE from "../../vendor/three.module.min.js?v=c40791fb63";
+import { Visitor, VISITOR, modeOf, preyOf, push, repair, scatter } from "../visitor.js?v=c40791fb63";
+import { VISITORS } from "../visitors/index.js?v=c40791fb63";
+import { applySnapshot } from "../history.js?v=c40791fb63";
+import { t } from "./language.js?v=c40791fb63";
+import { byName, settings } from "./settings.js?v=c40791fb63";
+import { S, game, isLocked } from "./current-game.js?v=c40791fb63";
+import { stillMQ, toast } from "./ui.js?v=c40791fb63";
+import { boardSize, camera, canvas, scene, toScreen } from "./scene.js?v=c40791fb63";
+import { orbit } from "./camera.js?v=c40791fb63";
+import { viewOf, views } from "./views.js?v=c40791fb63";
+import { parkScore } from "./selection.js?v=c40791fb63";
+import { clearHint } from "./hints.js?v=c40791fb63";
+import { history } from "./undo.js?v=c40791fb63";
+import { menuOpen } from "./keyboard.js?v=c40791fb63";
+import { hitPiece, raycaster } from "./canvas-pointer.js?v=c40791fb63";
+import { state } from "./state.js?v=c40791fb63";
+import { provide } from "./links.js?v=c40791fb63";
+import { FLOOR, apart, gapTo, landing, nook, onFloor, reachOne } from "./visitor-places.js?v=c40791fb63";
 const bodies = new Map(); // each made at its first visit
 let visit = null;
 let idle = 0, pressed = false; // idle: seconds since the player's last move

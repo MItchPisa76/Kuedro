@@ -1,27 +1,27 @@
 // Kuedro: the page where the player makes a new figure (build.html, published at /build and /buildTS), cube by cube in 3D. With 64 cubes the
 // page looks for a solution; the figure is kept in this browser (figures.ts) and the game lists it with its own.
 // URL: /build/?goal=mia-CODE&title=NAME opens a figure to change it.
-import "./webgl-check.js?v=5dab63fc0a"; // first: stops here with a message if there is no WebGL
-import { LEVEL } from "./level-data.js?v=5dab63fc0a";
-import { createStage, RED, S } from "./view3d.js?v=5dab63fc0a";
-import { $ } from "./dom.js?v=5dab63fc0a";
-import { inDatabase, key } from "./game.js?v=5dab63fc0a";
-import { GOAL_NAMES } from "./goal-names.js?v=5dab63fc0a";
-import { findSolution } from "./solver.js?v=5dab63fc0a";
-import { CUBES, MAX_SIDE, cleanTitle, codeOf, codeOfName, decodeFigure, deleteFigure, encodeFigure, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, shapeCode, shapeCodeOf, sides, solutionOf, } from "./figures.js?v=5dab63fc0a";
-import { createdGoals, forgetNewGoals } from "./goal-sources.js?v=5dab63fc0a";
-import { planSave, planText } from "./save-plan.js?v=5dab63fc0a";
-import { loadSearches, stateText, tableStates, unityCount } from "./search-coverage.js?v=5dab63fc0a";
-import { SolutionCounts } from "./solution-counts.js?v=5dab63fc0a";
-import { createSolutionsDb } from "./solutions-db.js?v=5dab63fc0a";
-import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=5dab63fc0a";
-import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=5dab63fc0a";
-import { createGoalBoxes } from "./build-goal.js?v=5dab63fc0a";
-import { panelTabs } from "./panel-tabs.js?v=5dab63fc0a";
-import { createStagePrint } from "./print/on-stage.js?v=5dab63fc0a";
-import { createTagsPanel } from "./build-tags.js?v=5dab63fc0a";
-import { createSearchView } from "./search-view.js?v=5dab63fc0a";
-import { requireLogin } from "./gate.js?v=5dab63fc0a";
+import "./webgl-check.js?v=c40791fb63"; // first: stops here with a message if there is no WebGL
+import { LEVEL } from "./level-data.js?v=c40791fb63";
+import { createStage, RED, S } from "./view3d.js?v=c40791fb63";
+import { $ } from "./dom.js?v=c40791fb63";
+import { inDatabase, key } from "./game.js?v=c40791fb63";
+import { GOAL_NAMES } from "./goal-names.js?v=c40791fb63";
+import { findSolution } from "./solver.js?v=c40791fb63";
+import { CUBES, MAX_SIDE, cleanTitle, codeOf, codeOfName, decodeFigure, deleteFigure, encodeFigure, goalName, isCustomName, loadFigures, normalise, partsFit, printFor, saveFigure, shapeCode, shapeCodeOf, sides, solutionOf, } from "./figures.js?v=c40791fb63";
+import { createdGoals, forgetNewGoals } from "./goal-sources.js?v=c40791fb63";
+import { planSave, planText } from "./save-plan.js?v=c40791fb63";
+import { loadSearches, stateText, tableStates, unityCount } from "./search-coverage.js?v=c40791fb63";
+import { SolutionCounts } from "./solution-counts.js?v=c40791fb63";
+import { createSolutionsDb } from "./solutions-db.js?v=c40791fb63";
+import { resetSolutions, sendFigure, sendPrint, sendUnsent } from "./shared-figures.js?v=c40791fb63";
+import { searchSolutions, searchStatus, solutionsText, statsLines, statusOf, statusText, waitText } from "./solutions-search.js?v=c40791fb63";
+import { createGoalBoxes } from "./build-goal.js?v=c40791fb63";
+import { panelTabs } from "./panel-tabs.js?v=c40791fb63";
+import { createStagePrint } from "./print/on-stage.js?v=c40791fb63";
+import { createTagsPanel } from "./build-tags.js?v=c40791fb63";
+import { createSearchView } from "./search-view.js?v=c40791fb63";
+import { requireLogin } from "./gate.js?v=c40791fb63";
 await requireLogin();
 panelTabs($("panelTabs")); // where the page is narrow (css/build.css); elsewhere both panels are there
 const stage = createStage($("view"));
@@ -817,7 +817,7 @@ let opensWith = "";
     showState();
 }
 try {
-    goals = (await (await fetch(new URL("../data/goals.json?v=5dab63fc0a", import.meta.url))).json());
+    goals = (await (await fetch(new URL("../data/goals.json?v=c40791fb63", import.meta.url))).json());
     const game = group("Figure del gioco (goals)");
     for (const g of goals)
         option(g.name, GOAL_NAMES[g.name] || g.name, game);

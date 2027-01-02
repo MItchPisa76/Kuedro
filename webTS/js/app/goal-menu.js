@@ -1,31 +1,33 @@
 // The menu of the figures: cards, tags, tables, counts.
-import { SolutionCounts } from "../solution-counts.js?v=5dab63fc0a";
-import { createSolutionsDb } from "../solutions-db.js?v=5dab63fc0a";
-import { inDatabase } from "../game.js?v=5dab63fc0a";
-import { $, find } from "../dom.js?v=5dab63fc0a";
-import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=5dab63fc0a";
-import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=5dab63fc0a";
-import { shapeCodeOf } from "../figures.js?v=5dab63fc0a";
-import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=5dab63fc0a";
-import { locale, t } from "./language.js?v=5dab63fc0a";
-import { ADMIN, saveSettings, settings, store } from "./settings.js?v=5dab63fc0a";
-import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=5dab63fc0a";
-import { onTap, ui } from "./ui.js?v=5dab63fc0a";
-import { goalThumb, goalThumbs } from "./thumbs.js?v=5dab63fc0a";
-import { select } from "./selection.js?v=5dab63fc0a";
-import { showDifficulty } from "./difficulty-badges.js?v=5dab63fc0a";
-import { bundleNote, isLockedGoal, openBundle } from "./bundles.js?v=5dab63fc0a";
-import { later, provide } from "./links.js?v=5dab63fc0a";
+import { SolutionCounts } from "../solution-counts.js?v=c40791fb63";
+import { createSolutionsDb } from "../solutions-db.js?v=c40791fb63";
+import { inDatabase } from "../game.js?v=c40791fb63";
+import { $, find } from "../dom.js?v=c40791fb63";
+import { keptTags, loadTags, readTagList, shownTags, tagMenu, tagsOf, toggleTag } from "../tags.js?v=c40791fb63";
+import { loadSearches, stateText, tableStates, unityCount } from "../search-coverage.js?v=c40791fb63";
+import { shapeCodeOf } from "../figures.js?v=c40791fb63";
+import { ORIGINS, SOURCES, SOURCE_NAMES, createdGoals, originsOf, shownGoals, toggleSource } from "../goal-sources.js?v=c40791fb63";
+import { locale, t } from "./language.js?v=c40791fb63";
+import { ADMIN, saveSettings, settings, store } from "./settings.js?v=c40791fb63";
+import { goal, goalLabel, goals, linkedGoal, sourcesOn, unityGoals } from "./current-game.js?v=c40791fb63";
+import { onTap, ui } from "./ui.js?v=c40791fb63";
+import { goalThumb, goalThumbs } from "./thumbs.js?v=c40791fb63";
+import { select } from "./selection.js?v=c40791fb63";
+import { showDifficulty } from "./difficulty-badges.js?v=c40791fb63";
+import { inBase } from "../distribution/offers.js?v=c40791fb63";
+import { offers } from "./distribution.js?v=c40791fb63";
+import { bundleNote, isLockedGoal, openBundle } from "./bundles.js?v=c40791fb63";
+import { later, provide } from "./links.js?v=c40791fb63";
 // target figure picker: a new figure reloads the page with ?goal=
 export const fmt = (n) => n.toLocaleString(locale());
 export const counts = new SolutionCounts(createSolutionsDb(() => sourcesOn().includes("goalsNT")), store);
 /** The number on the card of a figure, or who made it. */
 function showCardCount(el, gl) {
-    const { total, origin } = counts.known(gl);
+    const { total: known, origin } = counts.known(gl), locked = isLockedGoal(gl), total = locked ? 0 : known;
     find(el, ".card__info b").textContent = total ? fmt(total) : "";
     find(el, ".card__info small").textContent = total ? (origin === "database" ? t("nel database") : total === 1 ? t("soluzione") : t("soluzioni"))
-        : gl.custom ? (gl.bundle ? bundleNote(gl) : gl.shared ? t("dei giocatori") : t("creata da te")) : "";
-    el.classList.toggle("card--locked", isLockedGoal(gl));
+        : gl.bundle || gl.custom ? (gl.bundle ? bundleNote(gl) : gl.shared ? t("dei giocatori") : t("creata da te")) : "";
+    el.classList.toggle("card--locked", locked);
 }
 const goalCard = (gl, i) => {
     const el = document.createElement("div");
@@ -92,7 +94,7 @@ function showTables() {
             tag.title = t(ORIGINS[state.table]) + (state.why && ` · ${state.why}`);
             return tag;
         }));
-        find(el, ".card__info").classList.toggle("hidden", states.some(({ total }) => total)); // the same number, said better
+        find(el, ".card__info").classList.toggle("hidden", !isLockedGoal(gl) && states.some(({ total }) => total)); // the same number, said better
     });
 }
 /** Asked each time the menu opens: the searches go on elsewhere. */
@@ -159,6 +161,8 @@ async function addSharedGoals() {
     if (!createdAsked && sourcesOn().includes("goalsNT")) {
         createdAsked = true;
         for (const gl of (await createdGoals()) ?? []) {
+            if (!inBase(offers, gl))
+                continue; // this copy has its own choice of levels
             goals.push(gl);
             goalThumbs.push(goalThumb(gl));
             goalCards.push(goalCard(gl, goals.length - 1));

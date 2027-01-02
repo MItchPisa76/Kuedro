@@ -1,12 +1,12 @@
 // «Le soluzioni per forma del jolly» of the page /stats: a bar for each shape the jolly has in the solutions of a figure and, for the
 // one chosen, its solutions in 3D one after the other. The numbers and the solutions come from jolly-solutions.ts.
-import { $ } from "./dom.js?v=fbaa5058c9";
-import { createFigureView, whyMissing } from "./figure-view.js?v=fbaa5058c9";
-import { OTHERS } from "./jolly-shapes.js?v=fbaa5058c9";
-import { loadCounts, loadSolutions } from "./jolly-solutions.js?v=fbaa5058c9";
-import { LEVEL } from "./level-data.js?v=fbaa5058c9";
-import { pieceCss } from "./placed-pieces.js?v=fbaa5058c9";
-import { TWINS } from "./solution-tally.js?v=fbaa5058c9";
+import { $ } from "./dom.js?v=e06e55ac1d";
+import { createFigureView, whyMissing } from "./figure-view.js?v=e06e55ac1d";
+import { OTHERS } from "./jolly-shapes.js?v=e06e55ac1d";
+import { loadCounts, loadSolutions } from "./jolly-solutions.js?v=e06e55ac1d";
+import { LEVEL } from "./level-data.js?v=e06e55ac1d";
+import { pieceCss } from "./placed-pieces.js?v=e06e55ac1d";
+import { TWINS } from "./solution-tally.js?v=e06e55ac1d";
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 const percent = (share) => (share < 0.001 ? "< 0,1%" : (share * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%");
 const some = (n) => `${number(n)} ${n === 1 ? "soluzione" : "soluzioni"}`;
