@@ -19,9 +19,10 @@ const undoUi = () => { undoBtn.disabled = !history.canUndo; };
 game.onChange(() => { history.note(); undoUi(); });
 /** A new game (or one found again): nothing before it to go back to. */
 export function forgetMoves() { state.games++; history.reset(); setTold(); undoUi(); }
-window.addEventListener("pointerdown", (e) => { if (e.isPrimary) history.begin(); }, true);
-/** After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
-const endPress = (e: PointerEvent) => { if (e.isPrimary) setTimeout(() => { history.end(); undoUi(); }, 0); };
+window.addEventListener("pointerdown", (e) => { if (e.isPrimary && !later.sticksHeld()) history.begin(); }, true);
+/** With the two sticks the first finger may go while the other still pushes: the move ends with the last (sticks.ts).
+ * After every other listener of the release: what they do (a piece dropped far out) is still the same move. */
+const endPress = (e: PointerEvent) => { if (e.isPrimary) setTimeout(() => { if (!later.sticksHeld()) history.end(); undoUi(); }, 0); };
 for (const ev of ["pointerup", "pointercancel"] as const) window.addEventListener(ev, endPress);
 export function undo() {
   if (state.drag || later.menuOpen()) return;

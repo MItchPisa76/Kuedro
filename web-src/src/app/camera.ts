@@ -23,6 +23,12 @@ export function freeArea() {
     const controls = ui.controls.getBoundingClientRect(); // no width: hidden
     if (controls.width) right = Math.max(w * 0.4, controls.left - 8);
     left = 56; // camera buttons
+    const sticks = document.querySelectorAll(".stick"); // the two sticks, if shown, one on each side
+    for (const s of sticks) {
+      const r = s.getBoundingClientRect();
+      if (r.width && r.left < w / 2) left = Math.max(left, r.right + 8);
+      else if (r.width) right = Math.min(right, r.left - 8);
+    }
   }
   const jolly = $("jollyPanel");
   if (!jolly.classList.contains("hidden")) {

@@ -29,7 +29,7 @@ function farOut(piece: Piece) {
   return c.x < 0 || c.y < 0 || c.x > window.innerWidth || c.y > window.innerHeight;
 }
 /** Would this step take it so far out of the box that it goes back to the tray? */
-function tooFar(piece: Piece, axis: Cell) {
+export function tooFar(piece: Piece, axis: Cell) {
   const now = outBy(piece), at = piece.pos;
   piece.pos = at.map((v, i) => v + axis[i]);
   const then = outBy(piece);
