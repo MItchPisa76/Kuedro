@@ -199,6 +199,13 @@ function bundleCard(b) {
     el("details", {}, el("summary", { textContent: "Una figura che non è nell'elenco" }), field("Il suo link, da «Copia link» di «Crea una figura»", link, true), el("p", {}, button("Aggiungi la figura", add))));
 }
 
+/** With no bundle yet the list of the levels is there all the same: the first one chosen starts a bundle. */
+function firstBundle() {
+  const b = { id: "pacchetto-1", name: { it: "Pacchetto 1", en: "Pack 1" }, access: "locked", figures: [] };
+  return el("section", { className: "card" }, el("h2", { textContent: "Tutti i livelli" }),
+    el("p", { className: "muted", textContent: "Non c'è ancora nessun pacchetto: scegli un livello e ne nasce uno, a cui poi cambi il nome. In Piattaforme si sceglie dove includerlo." }),
+    levelPicker(b, () => { draft.offers.bundles.push(b); changed(); draw(); }));
+}
 const empty = (words) => el("p", { className: "muted", textContent: words });
 const SECTIONS = {
   Piattaforme: () => PLATFORMS.map(platformCard),
@@ -219,7 +226,7 @@ const SECTIONS = {
     const id = freeId(name, list);
     list.unshift({ id, name: { it: name, en: name }, access: "locked", figures: [] });
     changed(); draw();
-  }, "main")), ...(draft.offers.bundles.length ? draft.offers.bundles.map(bundleCard) : [empty("Nessun pacchetto. In Piattaforme si sceglie dove includerlo.")])],
+  }, "main")), ...(draft.offers.bundles.length ? draft.offers.bundles.map(bundleCard) : [firstBundle()])],
 };
 let open = Object.keys(SECTIONS)[0];
 function draw() {
@@ -271,6 +278,6 @@ $("save").addEventListener("click", () => {
   Object.assign($("upload"), { href: UPLOAD, hidden: false });
   say(`Scaricati ${files.map((f) => f + ".json").join(", ")}. Caricali tutti insieme su GitHub, con gli stessi nomi: il sito si aggiorna da solo.`);
 });
-$("discard").addEventListener("click", () => { draft = structuredClone(online); made.clear(); changed(); draw(); });
+$("discard").addEventListener("click", () => { draft = structuredClone(online); made.clear(); searches.clear(); changed(); draw(); });
 draw();
 changed();
