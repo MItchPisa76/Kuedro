@@ -1,19 +1,19 @@
 // When an ad may show, and which: the platform's first (../distribution/contract.ts, Host), ours when it has none. Only between
 // two games, never while one is played. All off unless the distribution of this copy turns it on.
-import { $ } from "../dom.js?v=7890421f88";
-import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=7890421f88";
-import { currentLanguage } from "../i18n.js?v=7890421f88";
-import { config, gifts, host, offers } from "./distribution.js?v=7890421f88";
-import { t } from "./language.js?v=7890421f88";
-import { game } from "./current-game.js?v=7890421f88";
-import { toast } from "./ui.js?v=7890421f88";
-import { showOffer } from "./offer-window.js?v=7890421f88";
-import { askCode } from "./bundles.js?v=7890421f88";
-import { showTotals } from "./goal-menu.js?v=7890421f88";
-import { giveHint } from "./hint-limit.js?v=7890421f88";
-import { menuOpen } from "./keyboard.js?v=7890421f88";
-import { state } from "./state.js?v=7890421f88";
-import { provide } from "./links.js?v=7890421f88";
+import { $ } from "../dom.js?v=87cf3ecd36";
+import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=87cf3ecd36";
+import { currentLanguage } from "../i18n.js?v=87cf3ecd36";
+import { config, gifts, host, offers } from "./distribution.js?v=87cf3ecd36";
+import { t } from "./language.js?v=87cf3ecd36";
+import { game } from "./current-game.js?v=87cf3ecd36";
+import { toast } from "./ui.js?v=87cf3ecd36";
+import { showOffer } from "./offer-window.js?v=87cf3ecd36";
+import { askCode } from "./bundles.js?v=87cf3ecd36";
+import { showTotals } from "./goal-menu.js?v=87cf3ecd36";
+import { giveHint } from "./hint-limit.js?v=87cf3ecd36";
+import { menuOpen } from "./keyboard.js?v=87cf3ecd36";
+import { state } from "./state.js?v=87cf3ecd36";
+import { provide } from "./links.js?v=87cf3ecd36";
 const { ads, "own-ads": own } = config.modules;
 const words = (w) => wordsIn(w, currentLanguage().id);
 const ourAd = (place) => (own?.[place] && !gifts.noAds ? pickAd(offers.ownAds, place, dayOf(new Date()), Math.random()) : null);

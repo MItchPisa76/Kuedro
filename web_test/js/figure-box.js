@@ -1,13 +1,13 @@
 // The box beside the first chart of /stats: the chosen figure in 3D and, for a point of the way of the search, the pieces of its
 // combination. A combination is a range: the first pieces, already in their places, that all its solutions have in common. The
 // rest of the picture, see-through, is one of its solutions, or the try that got furthest (range-explorer.ts).
-import { SEARCH_VERSION } from "./cover-search.js?v=7890421f88";
-import { $ } from "./dom.js?v=7890421f88";
-import { piecesOf, searchOf } from "./figure-search.js?v=7890421f88";
-import { createFigureView, whyMissing } from "./figure-view.js?v=7890421f88";
-import { decodeFigure } from "./figures.js?v=7890421f88";
-import { pieceCss } from "./placed-pieces.js?v=7890421f88";
-import { createExplorer } from "./range-explorer.js?v=7890421f88";
+import { SEARCH_VERSION } from "./cover-search.js?v=87cf3ecd36";
+import { $ } from "./dom.js?v=87cf3ecd36";
+import { piecesOf, searchOf } from "./figure-search.js?v=87cf3ecd36";
+import { createFigureView, whyMissing } from "./figure-view.js?v=87cf3ecd36";
+import { decodeFigure } from "./figures.js?v=87cf3ecd36";
+import { pieceCss } from "./placed-pieces.js?v=87cf3ecd36";
+import { createExplorer } from "./range-explorer.js?v=87cf3ecd36";
 const PIECES = 13;
 const number = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 /** What a range gave, in words. */
