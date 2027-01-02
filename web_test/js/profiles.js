@@ -5,7 +5,7 @@
 // - the server's table watermarksNT (profiles-db.ts): shared by everyone, written by the admin («Pubblica per tutti»);
 // - data/profiles.json: shared by everyone ({ "name": profile, ... }), for the profiles the table does not have;
 // - the address itself: ?profile=~<base64url of the JSON>, a link that works anywhere without either.
-import { tableProfiles } from "./profiles-db.js?v=e06e55ac1d";
+import { tableProfiles } from "./profiles-db.js?v=059d0a671b";
 const LOCAL = "kuedro.profiles";
 export const SHARED_URL = "data/profiles.json";
 /** The profile of the game opened with no ?profile= or ?advanced=1 (the simple game), and the one /admin edits. */

@@ -1,9 +1,9 @@
 // The print in viewer.html («Serigrafia»): the menu of build.html, the colour of the ink, and the address.
 // A figure of goalsNT may have its own print (the option print of its row): it shows until another is chosen here.
 // In the address: ?print=CODE (code.ts), none for no print; ?logocolor=rrggbb the ink (gold without it).
-import { $ } from "../dom.js?v=e06e55ac1d";
-import { LOGO_GOLD, logoColor, setLogoColor } from "../material.js?v=e06e55ac1d";
-import { createStagePrint } from "./on-stage.js?v=e06e55ac1d";
+import { $ } from "../dom.js?v=059d0a671b";
+import { LOGO_GOLD, logoColor, setLogoColor } from "../material.js?v=059d0a671b";
+import { createStagePrint } from "./on-stage.js?v=059d0a671b";
 const NONE = "none";
 /** changed: the player chose something (the address is to be written again). */
 export function createViewerPrint(stage, params, changed) {

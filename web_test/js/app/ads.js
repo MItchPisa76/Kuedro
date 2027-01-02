@@ -1,19 +1,20 @@
 // When an ad may show, and which: the platform's first (../distribution/contract.ts, Host), ours when it has none. Only between
 // two games, never while one is played. All off unless the distribution of this copy turns it on.
-import { $ } from "../dom.js?v=e06e55ac1d";
-import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=e06e55ac1d";
-import { currentLanguage } from "../i18n.js?v=e06e55ac1d";
-import { config, gifts, host, offers } from "./distribution.js?v=e06e55ac1d";
-import { t } from "./language.js?v=e06e55ac1d";
-import { game } from "./current-game.js?v=e06e55ac1d";
-import { toast } from "./ui.js?v=e06e55ac1d";
-import { showOffer } from "./offer-window.js?v=e06e55ac1d";
-import { askCode } from "./bundles.js?v=e06e55ac1d";
-import { showTotals } from "./goal-menu.js?v=e06e55ac1d";
-import { giveHint } from "./hint-limit.js?v=e06e55ac1d";
-import { menuOpen } from "./keyboard.js?v=e06e55ac1d";
-import { state } from "./state.js?v=e06e55ac1d";
-import { provide } from "./links.js?v=e06e55ac1d";
+import { $ } from "../dom.js?v=059d0a671b";
+import { adIsDue, dayOf, pickAd, wordsIn } from "../distribution/offers.js?v=059d0a671b";
+import { createAdBanner } from "../distribution/sdk.js?v=059d0a671b";
+import { currentLanguage } from "../i18n.js?v=059d0a671b";
+import { config, gifts, host, offers } from "./distribution.js?v=059d0a671b";
+import { t } from "./language.js?v=059d0a671b";
+import { game } from "./current-game.js?v=059d0a671b";
+import { toast } from "./ui.js?v=059d0a671b";
+import { showOffer } from "./offer-window.js?v=059d0a671b";
+import { askCode } from "./bundles.js?v=059d0a671b";
+import { showTotals } from "./goal-menu.js?v=059d0a671b";
+import { giveHint } from "./hint-limit.js?v=059d0a671b";
+import { menuOpen } from "./keyboard.js?v=059d0a671b";
+import { state } from "./state.js?v=059d0a671b";
+import { provide } from "./links.js?v=059d0a671b";
 const { ads, "own-ads": own } = config.modules;
 const words = (w) => wordsIn(w, currentLanguage().id);
 const ourAd = (place) => (own?.[place] && !gifts.noAds ? pickAd(offers.ownAds, place, dayOf(new Date()), Math.random()) : null);
@@ -86,15 +87,11 @@ async function showAd() {
 export function showMenuAd() {
     const box = $("menuAd"), ad = ourAd("menu");
     box.classList.toggle("hidden", !ad);
+    box.classList.toggle("sdk-ad-banner", !!ad);
     if (!ad)
         return;
-    const text = document.createElement("div"), label = document.createElement("small"), title = document.createElement("b"), link = document.createElement("a");
-    label.textContent = t("Pubblicità");
-    title.textContent = words(ad.title);
-    text.append(label, title, " ", words(ad.text));
-    Object.assign(link, { className: "btn btn--small", href: ad.link, target: "_blank", rel: "noopener", textContent: words(ad.button) });
-    const picture = ad.picture ? [Object.assign(document.createElement("img"), { src: ad.picture, alt: "" })] : [];
-    box.replaceChildren(...picture, text, link);
+    const banner = createAdBanner({ label: t("Pubblicità"), title: words(ad.title), text: words(ad.text), button: words(ad.button), link: ad.link, picture: ad.picture });
+    box.replaceChildren(...banner.childNodes);
 }
 $("codeBtn").addEventListener("click", async () => { if (await askCode()) {
     showTotals();
