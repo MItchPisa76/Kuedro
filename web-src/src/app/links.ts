@@ -22,6 +22,7 @@ import type * as drag from "./drag.js";
 import type * as session from "./session.js";
 import type * as playStats from "./play-stats.js";
 import type * as axisMoves from "./axis-moves.js";
+import type * as sticks from "./sticks.js";
 import type * as visitor from "./visitor.js";
 
 type Later =
@@ -46,6 +47,7 @@ type Later =
   & Pick<typeof session, "saveSession">
   & Pick<typeof playStats, "figurePicked">
   & Pick<typeof axisMoves, "axisClick" | "axisInHand" | "axisMode" | "newTurn">
+  & Pick<typeof sticks, "sticksHeld">
   & Pick<typeof visitor, "onVisitor" | "tapVisitor">;
 
 export const later = {} as Later;

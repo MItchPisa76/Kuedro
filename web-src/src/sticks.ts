@@ -9,6 +9,7 @@ export const STICKS: Plugin = {
   name: msg("Due stick"), icon: "🕹️",
   about: msg("Due stick sullo schermo per il pezzo scelto: uno lo sposta, l'altro lo ruota. Più li spingi, più va veloce"),
   on: "sticks",
+  touch: true,
   rows: [
     { kind: "choice", key: "stickMove", label: msg("Stick che sposta"), choices: [{ id: "left", label: msg("A sinistra") }, { id: "right", label: msg("A destra") }] },
     { kind: "choice", key: "stickSize", label: msg("Grandezza"), choices: [{ id: "small", label: msg("Piccoli") }, { id: "medium", label: msg("Medi") }, { id: "large", label: msg("Grandi") }] },

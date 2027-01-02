@@ -6,7 +6,8 @@ import type { Plugin, PluginRow } from "../plugin.js";
 import { PLUGINS } from "../plugins.js";
 import type { SettingValue } from "../profiles.js";
 import { t } from "./language.js";
-import { byName, saveSettings, settings } from "./settings.js";
+import { hasTouch } from "./controls.js";
+import { ADMIN, byName, saveSettings, settings } from "./settings.js";
 
 /** An element with its properties and what is in it. */
 type Tags = HTMLElementTagNameMap;
@@ -62,6 +63,7 @@ function sectionOf(p: Plugin): { section: HTMLElement; show(): void } {
     },
   };
 }
-const sections = PLUGINS.map(sectionOf);
+// the admin version has them all: a profile made on a computer is for the phones too
+const sections = PLUGINS.filter((p) => !p.touch || hasTouch || ADMIN).map(sectionOf);
 $("plugins").append(...sections.map((s) => s.section));
 export function showPlugins() { for (const s of sections) s.show(); }

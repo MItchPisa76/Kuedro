@@ -8,8 +8,22 @@ section("stick", "i due stick: ⚙, uno sposta e uno ruota il pezzo scelto, anch
   const moved = (a, b) => a.flatMap((v, i) => (v !== b[i] ? [i] : [])).join();
   const middle = async (kind) => { const r = await page.locator(".stick--" + kind).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, reach: r.width * 0.32 }; };
 
-  // ---- a computer, with the mouse
-  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 } }, "?goal=Cube4x4x4"));
+  // ---- no touch screen: no sticks, even if asked for, and nothing in ⚙; the admin version has them, for the profiles
+  ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 } }, "?goal=Cube4x4x4&sticks=1&controls=bottoni"));
+  if (await page.isVisible("#goalClose")) await page.click("#goalClose");
+  await T("inFigure", name);
+  await settle(page);
+  const c0 = await T("screen", name);
+  await page.mouse.click(c0.x, c0.y);
+  await settle(page);
+  check(await page.isVisible(".pads") && !(await page.isVisible("#sticks")) && !(await page.$("#plugin-stick")) && !!(await page.$("#plugin-gatto")), "stick: without a touch screen they are not there, nor in ⚙");
+  await page.goto(page.url().replace("?", "?admin=1&"));
+  await page.waitForFunction(() => window.kuedroTest);
+  check(!!(await page.$("#plugin-stick")), "stick: the admin version has them in ⚙ anyway");
+  await ctx.close();
+
+  // ---- a computer with a touch screen, with the mouse
+  ({ ctx, page } = await open({ viewport: { width: 1280, height: 800 }, hasTouch: true }, "?goal=Cube4x4x4"));
   if (await page.isVisible("#goalClose")) await page.click("#goalClose");
   await T("inFigure", name);
   await settle(page);
@@ -80,19 +94,27 @@ section("stick", "i due stick: ⚙, uno sposta e uno ruota il pezzo scelto, anch
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0).slice(0, 1) });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0) });
     for (const k of [0.3, 0.7, 1]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(k) });
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     const to = await piece();
     check(moved(from.pos, to.pos) !== "" && from.rot !== to.rot, `stick, phone ${how}: two thumbs move and turn it together (${from.pos} ${from.rot} -> ${to.pos} ${to.rot})`);
+    // the first thumb goes, the other still turns it: the same move
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(1).slice(1) });
+    const more = await page.waitForFunction(([n, r]) => window.kuedroTest.piece(n).rot !== r, [name, to.rot], { timeout: 5000 }).then(() => true, () => false);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    check(more, `stick, phone ${how}: one thumb up, the other goes on`);
+    // a tap within a few ms of a drag is taken as the end of its fling, and gives no click
+    await page.waitForTimeout(150);
     await page.tap("#undo");
     const back = await piece();
-    check(moved(from.pos, back.pos) === "" && back.rot === from.rot, `stick, phone ${how}: one ↶ for both`);
+    check(moved(from.pos, back.pos) === "" && back.rot === from.rot, `stick, phone ${how}: one ↶ for both (${back.pos} ${back.rot})`);
     await ctx.close();
   }
-  ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 } }, "?goal=Cube4x4x4&sticks=1&stickMove=right&stickSize=large&controls=bottoni"));
+  ({ ctx, page } = await open({ viewport: { width: 1000, height: 760 }, hasTouch: true }, "?goal=Cube4x4x4&sticks=1&stickMove=right&stickSize=large&controls=bottoni"));
   if (await page.isVisible("#goalClose")) await page.click("#goalClose");
   await T("inFigure", name);
   await settle(page);
   at = await T("screen", name);
+  const ready = await page.evaluate(() => ({ ...document.querySelector("#sticks").dataset }));
+  check(ready.move === "right" && ready.size === "large", `stick: in their place before they show, not a frame later (${JSON.stringify(ready)})`);
   await page.mouse.click(at.x, at.y);
   check((await middle("move")).x > (await middle("turn")).x && !(await page.isVisible(".pads")), "stick: the one that moves on the right; they take the place of the buttons");
   await ctx.close();

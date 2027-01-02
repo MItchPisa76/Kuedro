@@ -9,13 +9,14 @@ import { msg, t } from "./language.js";
 import { settings } from "./settings.js";
 import { game, isLocked } from "./current-game.js";
 import { ui } from "./ui.js";
+import { hasTouch } from "./controls.js";
 import { viewOf } from "./views.js";
 import { turnPiece } from "./moves.js";
 import { menuOpen } from "./keyboard.js";
 import { closest, len2, moveOptions, turnOptions, type Chosen, type GestureOption } from "./gesture-options.js";
 import { screenOf, tooFar } from "./drag.js";
 import { state } from "./state.js";
-import { later } from "./links.js";
+import { later, provide } from "./links.js";
 
 interface StickWay extends Way { axis: Cell; o: GestureOption }
 const STICKY = 0.1; // the way in hand is kept unless another is closer to the push by this much (cosine)
@@ -79,14 +80,14 @@ function advance(s: Side, dt: number) {
 }
 
 // ---- the fingers, one for each stick at the same time
-const pushing = () => SIDES.some((s) => s.finger !== null);
+export const sticksHeld = () => SIDES.some((s) => s.finger !== null);
 function release(s: Side) {
   if (s.finger === null) return;
   s.finger = null;
   s.stick.release();
   s.el.classList.remove("stick--held");
   s.knob.style.transform = "";
-  if (!pushing()) later.history.end();
+  if (!sticksHeld()) later.history.end();
 }
 for (const s of SIDES) {
   const follow = (e: PointerEvent) => {
@@ -100,7 +101,7 @@ for (const s of SIDES) {
     e.preventDefault();
     s.el.setPointerCapture(e.pointerId);
     // from the first stick pushed to the last one let go: one move for «Annulla»
-    if (!pushing()) later.history.begin();
+    if (!sticksHeld()) later.history.begin();
     s.finger = e.pointerId;
     s.el.classList.add("stick--held");
     follow(e);
@@ -124,14 +125,17 @@ function spokes(s: Side, p: Piece) {
 }
 /** Every frame. */
 export function sticksFrame(dt: number) {
-  const on = settings.sticks && !!state.selected;
-  document.body.classList.toggle("sticks-on", settings.sticks);
-  if (!on) { if (pushing()) SIDES.forEach(release); return; }
+  const enabled = settings.sticks && hasTouch, on = enabled && !!state.selected;
+  document.body.classList.toggle("sticks-on", enabled);
+  // also with no piece in hand: they show as soon as one is taken, before the next frame
   box.dataset.move = settings.stickMove;
   box.dataset.size = settings.stickSize;
+  if (!on) { if (sticksHeld()) SIDES.forEach(release); return; }
   for (const s of SIDES) {
     advance(s, dt);
     const p = inHand();
     if (p) spokes(s, p);
   }
 }
+
+provide({ sticksHeld });

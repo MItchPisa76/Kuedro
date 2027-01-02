@@ -17,4 +17,6 @@ export interface Plugin {
   /** the setting that switches it on */
   on: string;
   rows: PluginRow[];
+  /** only where there is a touch screen: elsewhere it does nothing and ⚙ does not show it (the admin version does) */
+  touch?: boolean;
 }
