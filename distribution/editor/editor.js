@@ -2,6 +2,11 @@
 // distribution/ and gives back the changed ones to put in their place: it cannot write on GitHub, and it keeps no secret.
 // The rules are in ../rules.mjs, the same that stop a wrong file when the game is published.
 import { PICTURE_MAX, PLATFORMS, codeHash, modulesOf, newCode, offersFor, packagesOf, validateOffers } from "../rules.mjs";
+import { requireLogin } from "../../web/js/gate.js";
+
+// the login of /build, /db, /stats and /admin, from the published game. It is only a door: the files it reads are public, and it is
+// GitHub that says who may change them
+await requireLogin();
 
 const UPLOAD = "https://github.com/MItchPisa76/Kuedro/upload/main/distribution";
 const FILES = ["game", "distribution", "offers"], KEY = "kuedro.distribution.draft";

@@ -28,3 +28,4 @@ input:not([type="checkbox"]), select, textarea { width: 100%; min-height: 40px; 
 footer { position: sticky; bottom: 0; background: #ece0c8; border-top: 1px solid var(--line); }
 #status.wrong { color: var(--accent); font-weight: 600; }
 :focus-visible { outline: 3px solid #2f6fb3; outline-offset: 2px; }
+.account__out { min-height: 0; } /* «Esci», css/auth.css of the game */
