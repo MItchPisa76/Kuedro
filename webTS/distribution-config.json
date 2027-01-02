@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "gameId": "kuedro",
+  "platform": "web",
+  "version": "dev",
+  "preset": "default",
+  "storage": "local",
+  "packages": {
+    "beginner": "bundled"
+  },
+  "modules": {
+    "own-ads": {
+      "between": true,
+      "menu": true,
+      "every": 2,
+      "minutes": 5
+    },
+    "codes": {}
+  },
+  "languages": []
+}
